@@ -15,9 +15,8 @@ import {
 import { handleAction, HomeAssistant } from 'custom-card-helpers';
 import localForage from 'localforage';
 import * as pjson from '../package.json';
+import { computeColor, computeColors } from './color';
 import {
-  computeColor,
-  computeColors,
   computeName,
   computeTextColor,
   computeUom,
@@ -966,10 +965,11 @@ class ChartsCard extends LitElement {
               if (serie.type === 'column') return [];
               return [this._colors[index]];
             }),
+            this,
           ),
         };
         // graphData.fill = { colors: graphData.colors };
-        const markerColors = computeColors(this._colors);
+        const markerColors = computeColors(this._colors, this);
         graphData.legend = { markers: { fillColors: markerColors } };
         graphData.tooltip = { marker: { fillColors: markerColors } };
         graphData.fill = this._computeThresholdFill(false, graphData.series);
@@ -1008,7 +1008,7 @@ class ChartsCard extends LitElement {
                 min: currentMin < newMin ? newMin : currentMin,
                 max: currentMin < newMin ? newMin + (currentMax - currentMin) : currentMax,
               };
-        const selectionColor = computeColor('var(--primary-text-color)');
+        const selectionColor = computeColor('var(--primary-text-color)', this);
         brushData.chart = {
           selection: {
             enabled: true,
@@ -1059,7 +1059,7 @@ class ChartsCard extends LitElement {
           min: [0, null],
           max: [0, null],
         };
-        const bgColor = computeColor(this._colors[index]);
+        const bgColor = computeColor(this._colors[index], this);
         const txtColor = computeTextColor(bgColor);
         const extremas: ApexCharts.PointAnnotations[] = [];
         if (min[0] && ['min', 'min+time', true, 'time'].includes(serie.show.extremas)) {
@@ -1138,7 +1138,7 @@ class ChartsCard extends LitElement {
       },
     });
     if (withTime) {
-      let bgColorTime = new TinyColor(computeColor('var(--card-background-color)'));
+      let bgColorTime = new TinyColor(computeColor('var(--card-background-color)', this));
       bgColorTime =
         bgColorTime.isValid && bgColorTime.getLuminance() > 0.5 ? bgColorTime.darken(20) : bgColorTime.lighten(20);
       const txtColorTime = computeTextColor(bgColorTime.toHexString());
@@ -1178,7 +1178,7 @@ class ChartsCard extends LitElement {
 
   private _computeNowAnnotation(now: Date) {
     if (this._config?.now?.show) {
-      const color = computeColor(this._config.now.color || 'var(--primary-color)');
+      const color = computeColor(this._config.now.color || 'var(--primary-color)', this);
       const textColor = computeTextColor(color);
       return {
         xaxis: [
@@ -1307,7 +1307,10 @@ class ChartsCard extends LitElement {
   }
 
   private _computeChartColors(brush: boolean): (string | (({ value }) => string))[] {
-    const defaultColors: (string | (({ value }) => string))[] = computeColors(brush ? this._brushColors : this._colors);
+    const defaultColors: (string | (({ value }) => string))[] = computeColors(
+      brush ? this._brushColors : this._colors,
+      this,
+    );
     const series = brush ? this._config?.series_in_brush : this._config?.series_in_graph;
     series?.forEach((serie, index) => {
       if (
@@ -1318,8 +1321,8 @@ class ChartsCard extends LitElement {
       ) {
         const colors = brush ? this._brushColors : this._colors;
         const thresholds = serie.color_threshold;
-        defaultColors[index] = function ({ value }, sortedL = thresholds, defColor = colors[index]) {
-          return thresholdStepColor(sortedL, value, defColor);
+        defaultColors[index] = ({ value }, sortedL = thresholds, defColor = colors[index]) => {
+          return thresholdStepColor(sortedL, value, defColor, this);
         };
       }
     });
@@ -1339,7 +1342,7 @@ class ChartsCard extends LitElement {
       gradient: {
         type: 'vertical',
         colorStops: configs.map((serie, index) =>
-          seriesGradientStops(serie, seriesData(series[index]), computeColor(colors[index]), axes?.[index], fillToEnd),
+          seriesGradientStops(serie, seriesData(series[index]), computeColor(colors[index], this), axes?.[index], fillToEnd, this),
         ),
       },
     };
@@ -1384,8 +1387,11 @@ class ChartsCard extends LitElement {
         serie.color_threshold.length > 0 &&
         value !== null
       ) {
-        color = headerThresholdColor(serie, value, this._headerColors[serie.index]) || '';
+        color = headerThresholdColor(serie, value, this._headerColors[serie.index], this) || '';
       } else {
+        // The color is used as-is here: when it is a CSS variable, the browser
+        // resolves it itself, and computeColor() now reads those variables from
+        // this very element, so the chart and the header always match.
         return this._headerColors && this._headerColors.length > 0 ? `color: ${this._headerColors[serie.index]};` : '';
       }
     }

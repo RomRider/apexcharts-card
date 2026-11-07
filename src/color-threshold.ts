@@ -1,7 +1,8 @@
 import { DEFAULT_AREA_OPACITY, PLAIN_COLOR_TYPES } from './const';
 import { ChartCardSeriesConfig } from './types';
 import { ChartCardColorThreshold } from './types-config';
-import { computeColor, interpolateColor } from './utils';
+import { computeColor } from './color';
+import { interpolateColor } from './utils';
 
 /**
  * Index of the threshold that applies to `value`: the last one whose `value` is
@@ -20,9 +21,14 @@ export function findThresholdIndex(sorted: ChartCardColorThreshold[], value: num
  * Plain (non-blended) color for `value`, as used for columns, pie, donut, radialBar and scatter.
  * Below the first threshold, the first threshold's color is used.
  */
-export function thresholdStepColor(sorted: ChartCardColorThreshold[], value: number, defColor: string): string {
+export function thresholdStepColor(
+  sorted: ChartCardColorThreshold[],
+  value: number,
+  defColor: string,
+  host?: HTMLElement,
+): string {
   const index = Math.max(findThresholdIndex(sorted, value), 0);
-  return computeColor(sorted[index].color || defColor);
+  return computeColor(sorted[index].color || defColor, host);
 }
 
 /**
@@ -30,15 +36,20 @@ export function thresholdStepColor(sorted: ChartCardColorThreshold[], value: num
  * as the line/area gradients do. Below the first or above the last threshold,
  * that threshold's color is used.
  */
-export function thresholdBlendedColor(sorted: ChartCardColorThreshold[], value: number, defColor: string): string {
+export function thresholdBlendedColor(
+  sorted: ChartCardColorThreshold[],
+  value: number,
+  defColor: string,
+  host?: HTMLElement,
+): string {
   const index = findThresholdIndex(sorted, value);
-  if (index < 0) return computeColor(sorted[0].color || defColor);
-  if (index === sorted.length - 1) return computeColor(sorted[index].color || defColor);
+  if (index < 0) return computeColor(sorted[0].color || defColor, host);
+  if (index === sorted.length - 1) return computeColor(sorted[index].color || defColor, host);
   const prev = sorted[index];
   const next = sorted[index + 1];
   return interpolateColor(
-    computeColor(prev.color || defColor),
-    computeColor(next.color || defColor),
+    computeColor(prev.color || defColor, host),
+    computeColor(next.color || defColor, host),
     (value - prev.value) / (next.value - prev.value),
   );
 }
@@ -68,6 +79,7 @@ export function thresholdGradientStops(
   box: GradientBox,
   defColor: string,
   defOpacity: number,
+  host?: HTMLElement,
 ): GradientStop[] {
   const toValue = (plotted: number) => (box.invert ? -plotted : plotted);
   const lo = Math.min(toValue(box.top), toValue(box.bottom));
@@ -75,7 +87,7 @@ export function thresholdGradientStops(
   const span = box.top - box.bottom;
   const offsetOf = (value: number) =>
     span === 0 ? 0 : Math.min(100, Math.max(0, ((box.top - (box.invert ? -value : value)) / span) * 100));
-  const colorOf = (thres: ChartCardColorThreshold) => computeColor(thres.color || defColor);
+  const colorOf = (thres: ChartCardColorThreshold) => computeColor(thres.color || defColor, host);
   const opacityOf = (thres: ChartCardColorThreshold) => (thres.opacity === undefined ? defOpacity : thres.opacity);
   // Color and opacity at `value`, between thresholds `a` and `b`
   const blend = (a: ChartCardColorThreshold, b: ChartCardColorThreshold, value: number): GradientStop => {
@@ -180,13 +192,14 @@ export function seriesGradientStops(
   defColor: string,
   axis?: DrawnAxis,
   fillToEnd = false,
+  host?: HTMLElement,
 ): GradientStop[] {
   if (!serie.color_threshold?.length || ![undefined, 'area', 'line'].includes(serie.type)) return [];
   const range = drawnRange(data);
   if (!range) return [];
   const box = gradientBox(range, axis, serie.type === 'area', fillToEnd);
   const defOpacity = serie.opacity !== undefined ? serie.opacity : serie.type === 'area' ? DEFAULT_AREA_OPACITY : 1;
-  return thresholdGradientStops(serie.color_threshold, { ...box, invert: serie.invert }, defColor, defOpacity);
+  return thresholdGradientStops(serie.color_threshold, { ...box, invert: serie.invert }, defColor, defOpacity, host);
 }
 
 /** Header color of a series' state: plain for columns, blended between thresholds otherwise */
@@ -194,9 +207,10 @@ export function headerThresholdColor(
   serie: Pick<ChartCardSeriesConfig, 'type' | 'color_threshold'>,
   value: number,
   defColor: string,
+  host?: HTMLElement,
 ): string | undefined {
   if (!serie.color_threshold?.length) return undefined;
   return serie.type === 'column'
-    ? thresholdStepColor(serie.color_threshold, value, defColor)
-    : thresholdBlendedColor(serie.color_threshold, value, defColor);
+    ? thresholdStepColor(serie.color_threshold, value, defColor, host)
+    : thresholdBlendedColor(serie.color_threshold, value, defColor, host);
 }
