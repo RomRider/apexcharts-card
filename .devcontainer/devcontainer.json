@@ -1,10 +1,18 @@
 {
   "name": "ApexCharts-card Development",
-  "image": "thomasloven/hass-custom-devcontainer",
+  "image": "romrider/hass-custom-devcontainer:latest",
   "runArgs": ["--env-file", "${localWorkspaceFolder}/test/.env"],
   "appPort": ["8123:8123", "5000:5000"],
-  "postCreateCommand": "sudo --preserve-env=PATH -E uv pip install --upgrade --force-reinstall homeassistant && sudo --preserve-env=PATH -E uv pip show homeassistant | grep -i version: | cut -d ' ' -f 2 | sudo tee /config/.HA_VERSION && sudo --preserve-env=PATH -E container setup && npm ci",
+  "postCreateCommand": "npm ci",
+  "features": {
+    "ghcr.io/devcontainers/features/github-cli:1": {},
+    "ghcr.io/anthropics/devcontainer-features/claude-code:1": {}
+  },
+  "containerEnv": {
+    "CLAUDE_CONFIG_DIR": "/home/vscode/.claude"
+  },
   "mounts": [
+    "source=apexcharts-card-vscode-claude-config,target=/home/vscode/.claude,type=volume",
     "source=${localWorkspaceFolder},target=/config/www/workspace,type=bind",
     "source=${localWorkspaceFolder}/test,target=/config/test,type=bind",
     "source=${localWorkspaceFolder}/test/configuration.yaml,target=/config/configuration.yaml,type=bind"
@@ -19,7 +27,8 @@
         "yzhang.markdown-all-in-one",
         "esbenp.prettier-vscode",
         "bierner.lit-html",
-        "cschleiden.vscode-github-actions"
+        "cschleiden.vscode-github-actions",
+        "anthropic.claude-code"
       ],
       "settings": {
         "files.eol": "\n",
