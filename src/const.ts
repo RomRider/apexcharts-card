@@ -3,7 +3,7 @@ import { extendMoment } from 'moment-range';
 import momentDurationFormatSetup from 'moment-duration-format';
 
 momentDurationFormatSetup(Moment);
-export const moment = extendMoment(Moment);
+export const moment = extendMoment(Moment as unknown as Parameters<typeof extendMoment>[0]);
 export const ONE_HOUR = 1000 * 3600;
 export const HOUR_24 = ONE_HOUR * 24;
 

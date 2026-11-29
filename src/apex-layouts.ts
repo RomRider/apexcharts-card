@@ -13,7 +13,7 @@ import {
 import { ChartCardConfig } from './types';
 import { computeName, computeUom, is12Hour, mergeDeep, myFormatNumber, prettyPrintTime } from './utils';
 import { layoutMinimal } from './layouts/minimal';
-import { getLocales, getDefaultLocale } from './locales';
+import { getLocales, getDefaultLocale, resolveLocaleName } from './locales';
 import GraphEntry from './graphEntry';
 
 export function getLayoutConfig(
@@ -22,16 +22,12 @@ export function getLayoutConfig(
   graphs: (GraphEntry | undefined)[] | undefined,
 ): unknown {
   const locales = getLocales();
+  const localeName = resolveLocaleName(config.locale) || resolveLocaleName(hass?.language) || 'en';
   const def = {
     chart: {
       height: config.section_mode ? '100%' : undefined,
-      locales: [
-        (config.locale && locales[config.locale]) || (hass?.language && locales[hass.language]) || getDefaultLocale(),
-      ],
-      defaultLocale:
-        (config.locale && locales[config.locale] && config.locale) ||
-        (hass?.language && locales[hass.language] && hass.language) ||
-        'en',
+      locales: [locales[localeName] || getDefaultLocale()],
+      defaultLocale: localeName,
       type: config.chart_type || DEFAULT_SERIE_TYPE,
       stacked: config?.stacked,
       foreColor: 'var(--primary-text-color)',
@@ -113,15 +109,11 @@ export function getBrushLayoutConfig(
   id: string,
 ): unknown {
   const locales = getLocales();
+  const localeName = resolveLocaleName(config.locale) || resolveLocaleName(hass?.language) || 'en';
   const def = {
     chart: {
-      locales: [
-        (config.locale && locales[config.locale]) || (hass?.language && locales[hass.language]) || getDefaultLocale(),
-      ],
-      defaultLocale:
-        (config.locale && locales[config.locale] && config.locale) ||
-        (hass?.language && locales[hass.language] && hass.language) ||
-        'en',
+      locales: [locales[localeName] || getDefaultLocale()],
+      defaultLocale: localeName,
       type: config.chart_type || DEFAULT_SERIE_TYPE,
       stacked: config?.stacked,
       foreColor: 'var(--primary-text-color)',

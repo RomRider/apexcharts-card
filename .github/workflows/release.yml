@@ -6,7 +6,7 @@ jobs:
   release-bundle:
     strategy:
       matrix:
-        node-version: [22.x]
+        node-version: [24.x]
 
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/master' || github.ref == 'refs/heads/dev'
