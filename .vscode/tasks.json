@@ -4,8 +4,8 @@
     {
       "type": "shell",
       "label": "watch: selected build",
-      "detail": "Rebuild the build Home Assistant loads (scripts/test-worktree.sh --current --watch)",
-      "command": "scripts/test-worktree.sh --current --watch",
+      "detail": "Rebuild the build Home Assistant loads (scripts/test-worktree.sh --current)",
+      "command": "scripts/test-worktree.sh --current",
       "group": "test",
       "isBackground": true,
       "problemMatcher": {
@@ -27,10 +27,25 @@
     {
       "type": "shell",
       "label": "test: select a worktree",
-      "detail": "Build a worktree and make Home Assistant load it (scripts/test-worktree.sh)",
+      "detail": "Make Home Assistant load a worktree, and rebuild it on every change (scripts/test-worktree.sh)",
       "command": "scripts/test-worktree.sh ${input:worktree}",
       "group": "test",
-      "problemMatcher": []
+      "isBackground": true,
+      "problemMatcher": {
+        "pattern": [
+          {
+            "regexp": ".",
+            "file": 1,
+            "location": 2,
+            "message": 3
+          }
+        ],
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "bundles\\s",
+          "endsPattern": "waiting for changes\\.\\.\\."
+        }
+      }
     },
     {
       "type": "shell",

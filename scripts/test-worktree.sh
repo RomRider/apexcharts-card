@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Build the card from the main checkout or from a git worktree, and make the
-# devcontainer's Home Assistant load that build.
+# Build the card from the main checkout or from a git worktree, make the
+# devcontainer's Home Assistant load that build, and rebuild it on every change.
 #
 # Usage:
 #   scripts/test-worktree.sh                 the main checkout
@@ -8,13 +8,14 @@
 #   scripts/test-worktree.sh <branch>        the worktree that has this branch
 #   scripts/test-worktree.sh <path>          any worktree inside the repository
 #   scripts/test-worktree.sh --current       the build selected last (what HA loads)
-#   scripts/test-worktree.sh ... --watch     rebuild on every change
+#   scripts/test-worktree.sh ... --no-watch  build once, don't watch
 #   scripts/test-worktree.sh --status        show which build is loaded
 #
-# Then reload the dashboard. The browser console shows which build was loaded.
+# Then reload the dashboard after each rebuild. The browser console shows which
+# build was loaded.
 #
 # In VS Code: the "test: select a worktree" task runs this script, and the
-# "debug" launch watches the selected build (--current --watch).
+# "debug" launch watches the selected build (--current).
 #
 # Home Assistant loads test/dev-loader.js, which imports the build named in
 # test/dev-target.json. Switching builds needs no restart of Home Assistant.
@@ -34,12 +35,13 @@ die() {
   exit 1
 }
 
-watch=false
+watch=true
 current=false
 selector=
 for arg in "$@"; do
   case $arg in
-    --watch) watch=true ;;
+    --watch) watch=true ;; # the default, kept for older commands
+    --no-watch) watch=false ;;
     --current) current=true ;;
     --status)
       if [[ -f $target_file ]]; then cat "$target_file"; else echo "main checkout (no target selected)"; fi
