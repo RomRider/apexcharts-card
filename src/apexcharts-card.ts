@@ -786,7 +786,7 @@ class ChartsCard extends LitElement {
     const brush = this.shadowRoot?.querySelector('#brush');
     if (!this._apexChart && graph && this._config) {
       this._loaded = true;
-      const layout = getLayoutConfig(this._config, this._hass, this._graphs);
+      const layout = getLayoutConfig(this._config, () => this._hass, this._graphs);
       if (this._config.series_in_brush.length) {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (layout as any).chart.id = Math.random().toString(36).substring(7);
@@ -936,6 +936,16 @@ class ChartsCard extends LitElement {
             }
           }),
         };
+      }
+      // Names come from the entities' friendly names, which may have changed since the chart was built.
+      const names = this._config.series_in_graph.map((serie, index) =>
+        computeName(index, this._config?.series_in_graph, undefined, this._hass?.states[serie.entity]),
+      );
+      if (TIMESERIES_TYPES.includes(this._config.chart_type)) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        graphData.series = graphData.series.map((serie: any, index: number) => ({ ...serie, name: names[index] }));
+      } else {
+        graphData.labels = names;
       }
       graphData.colors = this._computeChartColors(false);
       if (this._apexBrush) {
