@@ -15,8 +15,8 @@
 # Then reload the dashboard after each rebuild. The browser console shows which
 # build was loaded.
 #
-# In VS Code: the "test: select a worktree" task runs this script, and the
-# "debug" launch watches the selected build (--current).
+# In VS Code: the "test: select a worktree" task runs this script with --pick,
+# and so does the "debug" launch, before it opens the browser.
 #
 # Home Assistant loads test/dev-loader.js, which imports the build named in
 # test/dev-target.json. Switching builds needs no restart of Home Assistant.
