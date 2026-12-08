@@ -45,6 +45,17 @@ export interface ChartCardExternalConfig {
   visibility?: any;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   grid_options?: any;
+  // Keys added to the card's config by Home Assistant or by other integrations/cards, which the
+  // card doesn't use but must not reject
+  disabled?: boolean;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  uix?: any;
+  // Linked Lovelace (https://github.com/daredoes/linked-lovelace-ui)
+  ll_template?: string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  ll_context?: any;
+  ll_key?: string;
+  ll_priority?: number;
   index?: number;
   view_index?: number;
   brush?: ChartCardBrushExtConfig;
