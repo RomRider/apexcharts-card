@@ -1,3 +1,9 @@
+## [2.2.4](https://github.com/RomRider/apexcharts-card/compare/v2.2.3...v2.2.4) (2026-12-04)
+
+### Bug Fixes
+
+* this card is now archived and no longer maintained ([949fbdf](https://github.com/RomRider/apexcharts-card/commit/949fbdfaa4b61374d692401a018e5ca7415e1cec))
+
 ## [2.2.3](https://github.com/RomRider/apexcharts-card/compare/v2.2.2...v2.2.3) (2025-08-21)
 
 ### Bug Fixes

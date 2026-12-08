@@ -68,6 +68,7 @@ However, some things might be broken :grin:
   - [Change the line thickness](#change-the-line-thickness)
   - [Use apexcharts-card with auto-entities](#use-apexcharts-card-with-auto-entities)
   - [Change the height of the graph](#change-the-height-of-the-graph)
+- [Licence](#licence)
 
 ## Installation
 
@@ -89,7 +90,7 @@ This card is available in [HACS](https://hacs.xyz/) (Home Assistant Community St
 2. Grab `apexcharts-card.js`:
 
 ```
-$ wget https://github.com/RomRider/apexcharts-card/releases/download/v2.2.3/apexcharts-card.js
+$ wget https://github.com/RomRider/apexcharts-card/releases/download/v2.2.4/apexcharts-card.js
 ```
 
 3. Add the resource reference as described below.
@@ -100,7 +101,7 @@ If you configure Lovelace via YAML, add a reference to `apexcharts-card.js` insi
 
 ```yaml
 resources:
-  - url: /local/apexcharts-card.js?v=2.2.3
+  - url: /local/apexcharts-card.js?v=2.2.4
     type: module
 ```
 
@@ -1089,3 +1090,14 @@ apex_config:
 series:
   - entity: sensor.temperature
 ```
+
+## Licence
+
+This card is free and open source, released under the [MIT licence](LICENSE).
+
+It includes [ApexCharts.js](https://github.com/apexcharts/apexcharts.js), which is **not** covered by the MIT licence: it has its own licence, [the ApexCharts licence](https://apexcharts.com/license/). Free open-source projects like this card are allowed to include ApexCharts and let you configure your own charts at no cost.
+
+For your own use of the card:
+
+- Using it at home, as an individual, or in an organization with less than $2M USD in annual revenue (or budget or funding) is free.
+- Larger organizations, or anyone selling or hosting the card as part of a commercial product or service, need a licence from ApexCharts. See [the ApexCharts licence](https://apexcharts.com/license/) for the details.

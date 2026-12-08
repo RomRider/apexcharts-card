@@ -43,6 +43,8 @@ const plugins = [
     terser({
       format: {
         comments: false,
+        preamble:
+          '/*! apexcharts-card (MIT licence). Includes ApexCharts.js, which has its own licence: https://apexcharts.com/license/ */',
       },
       mangle: {
         safari10: true,
