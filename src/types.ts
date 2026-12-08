@@ -1,5 +1,6 @@
 import { ApexOptions } from 'apexcharts';
 import {
+  ChartCardBrushExtConfig,
   ChartCardExternalConfig,
   ChartCardSeriesExternalConfig,
   ChartCardSeriesShowConfigExt,
@@ -15,6 +16,7 @@ export interface ChartCardConfig extends ChartCardExternalConfig {
   graph_span: string;
   cache: boolean;
   apex_config?: ApexOptions;
+  brush?: ChartCardBrushExtConfig & { apex_config?: ApexOptions };
   yaxis?: ChartCardYAxis[];
 }
 
@@ -75,8 +77,7 @@ export interface HassHistoryEntry {
   last_updated: string;
   state: string;
   last_changed: string;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  attributes?: any;
+  attributes?: Record<string, unknown>;
 }
 
 export interface HistoryBucket {

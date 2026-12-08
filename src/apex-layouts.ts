@@ -1,5 +1,5 @@
+import { ApexLocale, ApexOptions } from 'apexcharts';
 import { HomeAssistant } from 'custom-card-helpers';
-import parse from 'parse-duration';
 import {
   DEFAULT_AREA_OPACITY,
   DEFAULT_FLOAT_PRECISION,
@@ -11,7 +11,15 @@ import {
   TIMESERIES_TYPES,
 } from './const';
 import { ChartCardConfig } from './types';
-import { computeName, computeUom, is12Hour, mergeDeep, myFormatNumber, prettyPrintTime } from './utils';
+import {
+  computeName,
+  computeUom,
+  is12Hour,
+  mergeDeep,
+  myFormatNumber,
+  prettyPrintTime,
+  validateInterval,
+} from './utils';
 import { layoutMinimal } from './layouts/minimal';
 import { getLocales, getDefaultLocale, resolveLocaleName } from './locales';
 import GraphEntry from './graphEntry';
@@ -22,7 +30,7 @@ export function getLayoutConfig(
   config: ChartCardConfig,
   getHass: () => HomeAssistant | undefined,
   graphs: (GraphEntry | undefined)[] | undefined,
-): unknown {
+): ApexOptions {
   const hass = getHass();
   const locales = getLocales();
   const localeName = resolveLocaleName(config.locale) || resolveLocaleName(hass?.language) || 'en';
@@ -104,19 +112,19 @@ export function getLayoutConfig(
   }
 
   const defaultLocales = def.chart.locales;
+  const merged = mergeDeep(def, conf) as ApexOptions;
   return config.apex_config
-    ? keepDefaultLocale(mergeDeep(mergeDeep(def, conf), config.apex_config), defaultLocales)
-    : mergeDeep(def, conf);
+    ? keepDefaultLocale(mergeDeep(merged, config.apex_config) as ApexOptions, defaultLocales)
+    : merged;
 }
 
 // `apex_config` arrays replace the card's defaults. For `chart.locales`, keep the locale the card selected
 // (`chart.defaultLocale`) available, so adding a custom locale doesn't break the chart.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function keepDefaultLocale(merged: any, defaultLocales: any[]): any {
+function keepDefaultLocale(merged: ApexOptions, defaultLocales: ApexLocale[]): ApexOptions {
   const locales = merged?.chart?.locales;
   if (!Array.isArray(locales) || locales === defaultLocales) return merged;
   const missing = defaultLocales.filter((def) => !locales.some((locale) => locale?.name === def?.name));
-  merged.chart.locales = [...locales, ...missing];
+  if (merged.chart) merged.chart.locales = [...locales, ...missing];
   return merged;
 }
 
@@ -124,7 +132,7 @@ export function getBrushLayoutConfig(
   config: ChartCardConfig,
   hass: HomeAssistant | undefined = undefined,
   id: string,
-): unknown {
+): ApexOptions {
   const locales = getLocales();
   const localeName = resolveLocaleName(config.locale) || resolveLocaleName(hass?.language) || 'en';
   const def = {
@@ -189,8 +197,8 @@ export function getBrushLayoutConfig(
   };
   const defaultLocales = def.chart.locales;
   return config.brush?.apex_config
-    ? keepDefaultLocale(mergeDeep(def, config.brush.apex_config), defaultLocales)
-    : def;
+    ? keepDefaultLocale(mergeDeep(def, config.brush.apex_config) as ApexOptions, defaultLocales)
+    : (def as ApexOptions);
 }
 
 function getFillOpacity(config: ChartCardConfig, brush: boolean): number[] {
@@ -273,23 +281,21 @@ function getDateTimeFormatter(hours12: boolean | undefined): unknown {
 function getXTooltipFormatter(
   config: ChartCardConfig,
   getHass: () => HomeAssistant | undefined,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-): ((val: number, _a: any, _b: any) => string) | undefined {
+): ((val: number) => string) | undefined {
   if (config.apex_config?.tooltip?.x?.format) return undefined;
-  // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-  const dateOptions = parse(config.graph_span)! < HOUR_24 && !config.span?.offset ? {} : DATE_OPTIONS;
+  const dateOptions =
+    validateInterval(config.graph_span, 'graph_span') < HOUR_24 && !config.span?.offset ? {} : DATE_OPTIONS;
   return function (val) {
     const hass = getHass();
     const lang = config.locale || hass?.language || 'en';
-    const hours12 = is12Hour(config, hass) ? { hour12: true } : { hourCycle: 'h23' };
+    const hours12: Intl.DateTimeFormatOptions = is12Hour(config, hass) ? { hour12: true } : { hourCycle: 'h23' };
     return new Intl.DateTimeFormat(lang, {
       ...dateOptions,
       hour: 'numeric',
       minute: 'numeric',
       second: 'numeric',
       ...hours12,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } as any).format(val);
+    }).format(val);
   };
 }
 
@@ -312,12 +318,9 @@ function getYTooltipFormatter(config: ChartCardConfig, getHass: () => HomeAssist
       hass?.states[conf.series_in_graph[opts.seriesIndex].entity],
     );
     let tooltipValue = '';
-    if (conf.series_in_graph[opts.seriesIndex]?.show.as_duration) {
-      tooltipValue = `<strong>${prettyPrintTime(
-        lValue,
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        conf.series_in_graph[opts.seriesIndex].show.as_duration!,
-      )}</strong>`;
+    const asDuration = conf.series_in_graph[opts.seriesIndex]?.show.as_duration;
+    if (asDuration) {
+      tooltipValue = `<strong>${prettyPrintTime(lValue, asDuration)}</strong>`;
     } else if (conf.series_in_graph[opts.seriesIndex]?.show.unit === 'before_value') {
       tooltipValue = `<strong>${uom} ${lValue}</strong>`;
     } else if (conf.series_in_graph[opts.seriesIndex]?.show.unit === true) {
@@ -446,12 +449,9 @@ function getLegendFormatter(config: ChartCardConfig, getHass: () => HomeAssistan
           valueString = `<strong>${NO_VALUE}</strong>`;
         }
       } else {
-        if (conf.series_in_graph[opts.seriesIndex]?.show.as_duration) {
-          valueString = `<strong>${prettyPrintTime(
-            value,
-            // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-            conf.series_in_graph[opts.seriesIndex].show.as_duration!,
-          )}</strong>`;
+        const asDuration = conf.series_in_graph[opts.seriesIndex]?.show.as_duration;
+        if (asDuration) {
+          valueString = `<strong>${prettyPrintTime(value, asDuration)}</strong>`;
         } else {
           if (conf.series_in_graph[opts.seriesIndex]?.show.unit === 'before_value') {
             valueString = `<strong>${uom} ${value}</strong>`;
@@ -510,8 +510,7 @@ function getFillType(config: ChartCardConfig, brush: boolean) {
     const series = brush ? config.series_in_brush : config.series_in_graph;
     return series.map((serie) => {
       if (
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        !PLAIN_COLOR_TYPES.includes(config.chart_type!) &&
+        !(config.chart_type && PLAIN_COLOR_TYPES.includes(config.chart_type)) &&
         serie.type !== 'column' &&
         serie.color_threshold &&
         serie.color_threshold.length > 0
@@ -529,20 +528,23 @@ function getFillType(config: ChartCardConfig, brush: boolean) {
 // A `null` value (in YAML, a key with nothing under it) counts as not set: it would otherwise replace the
 // card's or ApexCharts' defaults and break the chart. `EVAL:null` still sets `null`. In arrays, `null` is
 // kept, so that the other values keep their position.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/explicit-module-boundary-types
-export function evalApexConfig(apexConfig: any): any {
+// The copy is typed like the original: `EVAL:` is how functions get into the options that ApexCharts types as such.
+export function evalApexConfig<T>(apexConfig: T): T {
+  return evalApexValue(apexConfig) as T;
+}
+
+function evalApexValue(apexConfig: unknown): unknown {
   if (typeof apexConfig === 'string') {
     const value = apexConfig.trim();
     if (!value.startsWith('EVAL:')) return apexConfig;
     const eval2 = eval;
     return eval2(`(${value.slice(5)})`);
   }
-  if (Array.isArray(apexConfig)) return apexConfig.map((value) => evalApexConfig(value));
+  if (Array.isArray(apexConfig)) return apexConfig.map((value) => evalApexValue(value));
   if (apexConfig === null || typeof apexConfig !== 'object') return apexConfig;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const result: any = {};
-  Object.keys(apexConfig).forEach((key) => {
-    if (apexConfig[key] !== null) result[key] = evalApexConfig(apexConfig[key]);
+  const result: Record<string, unknown> = {};
+  Object.entries(apexConfig).forEach(([key, value]) => {
+    if (value !== null) result[key] = evalApexValue(value);
   });
   return result;
 }

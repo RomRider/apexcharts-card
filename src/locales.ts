@@ -1,3 +1,4 @@
+import { ApexLocale } from 'apexcharts';
 import * as ar from 'apexcharts/dist/locales/ar.json';
 import * as az from 'apexcharts/dist/locales/az.json';
 import * as be_cyrl from 'apexcharts/dist/locales/be-cyrl.json';
@@ -55,7 +56,7 @@ const LOCALE_ALIASES: Record<string, string> = {
   ua: 'uk',
 };
 
-export function getLocales(): Record<string, unknown> {
+export function getLocales(): Record<string, ApexLocale> {
   return {
     ar: ar,
     az: az,
@@ -115,6 +116,6 @@ export function resolveLocaleName(lang: string | undefined): string | undefined 
   return getLocales()[name] ? name : undefined;
 }
 
-export function getDefaultLocale(): unknown {
+export function getDefaultLocale(): ApexLocale {
   return en;
 }

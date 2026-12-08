@@ -29,7 +29,8 @@
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 declare global {
-  // eslint-disable-next-line
+  // Filled in by the declarations of the events that can be fired
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
   interface HASSDomEvents {}
 }
 
@@ -54,7 +55,6 @@ export interface HASSDomEvent<T> extends Event {
  *  `node` on which to fire the event (HTMLElement, defaults to `this`).
  * @return {Event} The new event that was fired.
  */
-// eslint-disable-next-line @typescript-eslint/explicit-module-boundary-types
 export const fireEvent = <HassEvent extends ValidHassDomEvent>(
   node: HTMLElement | Window,
   type: HassEvent,
@@ -66,16 +66,12 @@ export const fireEvent = <HassEvent extends ValidHassDomEvent>(
   },
 ) => {
   options = options || {};
-  // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-  // @ts-ignore
-  detail = detail === null || detail === undefined ? {} : detail;
   const event = new Event(type, {
     bubbles: options.bubbles === undefined ? true : options.bubbles,
     cancelable: Boolean(options.cancelable),
     composed: options.composed === undefined ? true : options.composed,
   });
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  (event as any).detail = detail;
+  Object.assign(event, { detail: detail ?? {} });
   node.dispatchEvent(event);
   return event;
 };

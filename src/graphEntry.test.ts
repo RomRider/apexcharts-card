@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, expect, it } from 'vitest';
 import GraphEntry from './graphEntry';
 import { moment } from './const';
@@ -235,5 +234,33 @@ describe('GraphEntry min / max', () => {
     entry._computedHistory = Array.from({ length: 500_000 }, (_, i) => [T0 + i, i % 1000]);
     expect(entry.min).toBe(0);
     expect(entry.max).toBe(999);
+  });
+});
+
+describe('GraphEntry aggregations with null values', () => {
+  const p = (values: (number | null)[]): EntityCachePoints => values.map((v, i) => [T0 + i * 1000, v]);
+
+  it('sum: a null counts as the last value before it, and as 0 when there is none', () => {
+    const entry = makeEntry();
+    expect(entry._sum(p([null, null, 2, null, 3]))).toBe(7);
+    expect(entry._sum(p([]))).toBe(0);
+  });
+
+  it('avg and median ignore nulls', () => {
+    const entry = makeEntry();
+    expect(entry._average(p([null, 2, 4, null]))).toBe(3);
+    expect(entry._average(p([null]))).toBeNull();
+    expect(entry._median(p([5, null, 1, 3]))).toBe(3);
+    expect(entry._median(p([4, null, 1, 3, 2]))).toBe(2.5);
+    expect(entry._median(p([null]))).toBeNull();
+  });
+});
+
+describe('GraphEntry data_generator errors', () => {
+  it('names the generator in the error', async () => {
+    const entry = makeEntry({}, { data_generator: 'throw new TypeError("boom");' });
+    await expect(entry._generateData(new Date(T0), new Date(T0 + HOUR))).rejects.toThrow(
+      `TypeError: boom in 'throw new TypeError("boom");'`,
+    );
   });
 });
