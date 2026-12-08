@@ -100,9 +100,21 @@ export function getLayoutConfig(
       break;
   }
 
+  const defaultLocales = def.chart.locales;
   return config.apex_config
-    ? mergeDeep(mergeDeep(def, conf), evalApexConfig(config.apex_config))
+    ? keepDefaultLocale(mergeDeep(mergeDeep(def, conf), evalApexConfig(config.apex_config)), defaultLocales)
     : mergeDeep(def, conf);
+}
+
+// `apex_config` arrays replace the card's defaults. For `chart.locales`, keep the locale the card selected
+// (`chart.defaultLocale`) available, so adding a custom locale doesn't break the chart.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function keepDefaultLocale(merged: any, defaultLocales: any[]): any {
+  const locales = merged?.chart?.locales;
+  if (!Array.isArray(locales) || locales === defaultLocales) return merged;
+  const missing = defaultLocales.filter((def) => !locales.some((locale) => locale?.name === def?.name));
+  merged.chart.locales = [...locales, ...missing];
+  return merged;
 }
 
 export function getBrushLayoutConfig(
@@ -172,7 +184,10 @@ export function getBrushLayoutConfig(
       text: 'Loading...',
     },
   };
-  return config.brush?.apex_config ? mergeDeep(def, evalApexConfig(config.brush.apex_config)) : def;
+  const defaultLocales = def.chart.locales;
+  return config.brush?.apex_config
+    ? keepDefaultLocale(mergeDeep(def, evalApexConfig(config.brush.apex_config)), defaultLocales)
+    : def;
 }
 
 function getFillOpacity(config: ChartCardConfig, brush: boolean): number[] {
