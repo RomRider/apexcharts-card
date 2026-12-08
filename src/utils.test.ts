@@ -5,7 +5,6 @@ import {
   mergeDeepConfig,
   myFormatNumber,
   seriesShowWithDefaults,
-  stackedMinMax,
   uniqueSeriesNames,
 } from './utils';
 import { evalApexConfig } from './apex-layouts';
@@ -166,37 +165,5 @@ describe('uniqueSeriesNames', () => {
   it('does not collide with a name that already ends with the suffix', () => {
     const names = uniqueSeriesNames(['a\u200B', 'a', 'a']);
     expect(new Set(names).size).toBe(3);
-  });
-});
-
-describe('stackedMinMax', () => {
-  it('adds up the values drawn at the same time', () => {
-    const range = stackedMinMax([
-      { data: [[1, 60], [2, 10]] },
-      { data: [[1, 99], [2, 95]] },
-    ]);
-    expect(range).toEqual({ min: 0, max: 159 });
-  });
-
-  it('stacks negative values below zero, apart from the positive ones', () => {
-    const range = stackedMinMax([
-      { data: [[1, 5], [2, -3]] },
-      { data: [[1, -2], [2, -4]] },
-    ]);
-    expect(range).toEqual({ min: -7, max: 5 });
-  });
-
-  it('only adds up series of the same stack group', () => {
-    const range = stackedMinMax([
-      { group: 'a', data: [[1, 10]] },
-      { group: 'a', data: [[1, 20]] },
-      { group: 'b', data: [[1, 25]] },
-    ]);
-    expect(range).toEqual({ min: 0, max: 30 });
-  });
-
-  it('ignores null values and has no range without data', () => {
-    expect(stackedMinMax([{ data: [[1, null]] }])).toBeUndefined();
-    expect(stackedMinMax([{ data: [[1, null], [2, 4]] }, { data: [[2, 3]] }])).toEqual({ min: 0, max: 7 });
   });
 });

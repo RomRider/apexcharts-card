@@ -19,7 +19,6 @@ import { computeColor, computeColors } from './color';
 import {
   computeName,
   uniqueSeriesNames,
-  stackedMinMax,
   computeTextColor,
   computeUom,
   formatApexDate,
@@ -46,6 +45,7 @@ import { stylesApex } from './styles';
 import { HassEntity } from 'home-assistant-js-websocket';
 import { evalApexConfig, getBrushLayoutConfig, getLayoutConfig } from './apex-layouts';
 import GraphEntry from './graphEntry';
+import { axisSeries, generateYAxes, stackedMinMax, stackedPoints, withSeriesNames } from './yaxis';
 import { createCheckers } from 'ts-interface-checker';
 import {
   ActionConfig,
@@ -57,7 +57,6 @@ import {
 import exportedTypeSuite from './types-config-ti';
 import {
   DEFAULT_FILL_RAW,
-  DEFAULT_FLOAT_PRECISION,
   DEFAULT_UPDATE_DELAY,
   moment,
   NO_VALUE,
@@ -505,7 +504,9 @@ class ChartsCard extends LitElement {
           }
         }
         if (this._config.yaxis) {
-          const yAxisConfig = this._generateYAxisConfig(this._config);
+          const yAxes = generateYAxes(this._config);
+          this._yAxisConfig = yAxes?.axes;
+          const yAxisConfig = yAxes?.apexYAxes;
           if (this._config.apex_config) {
             this._config.apex_config.yaxis = yAxisConfig;
           } else {
@@ -536,40 +537,6 @@ class ChartsCard extends LitElement {
     if (this._hass) this.hass = this._hass;
   }
 
-  // One ApexCharts y-axis per card `yaxis`, which lists its series by name (`seriesName`, filled in by
-  // `_withSeriesNames`). ApexCharts then hides an axis only once all of its series are hidden.
-  private _generateYAxisConfig(config: ChartCardConfig): ApexCharts.ApexYAxis[] | undefined {
-    const yaxes = config.yaxis;
-    if (!yaxes) return undefined;
-    const yAxisConfig: ChartCardYAxis[] = JSON.parse(JSON.stringify(yaxes));
-    this._yAxisConfig = yAxisConfig;
-    yAxisConfig.forEach((yaxis) => {
-      yaxis.series_id = [];
-    });
-    config.series_in_graph.forEach((serie, serieIndex) => {
-      const idx = yaxes.length === 1 ? 0 : yaxes.findIndex((yaxis) => yaxis.id === serie.yaxis_id);
-      if (idx < 0) {
-        throw new Error(`yaxis_id: ${serie.yaxis_id} doesn't exist.`);
-      }
-      yAxisConfig[idx].series_id?.push(serieIndex);
-    });
-    return yaxes.map((yaxis, idx) => {
-      let yAxisDup: Record<string, unknown> = JSON.parse(JSON.stringify(yaxis));
-      delete yAxisDup.apex_config;
-      delete yAxisDup.decimals;
-      yAxisDup.decimalsInFloat = yaxis.decimals === undefined ? DEFAULT_FLOAT_PRECISION : yaxis.decimals;
-      if (yaxis.apex_config) {
-        yAxisDup = mergeDeep(yAxisDup, yaxis.apex_config) as Record<string, unknown>;
-        delete yAxisDup.apex_config;
-      }
-      if (typeof yAxisDup.min !== 'number') delete yAxisDup.min;
-      if (typeof yAxisDup.max !== 'number') delete yAxisDup.max;
-      // An axis no series uses (e.g. all of them have `in_chart: false`) has nothing to show
-      yAxisDup.show = (yaxis.show === undefined ? true : yaxis.show) && !!yAxisConfig[idx].series_id?.length;
-      return yAxisDup as ApexCharts.ApexYAxis;
-    });
-  }
-
   // The names ApexCharts knows the series in the chart by. They come from the entities' friendly names,
   // which may change after the chart is built.
   private _seriesNames(): string[] {
@@ -578,14 +545,6 @@ class ChartsCard extends LitElement {
     return uniqueSeriesNames(
       series.map((serie, index) => computeName(index, series, undefined, this._hass?.states[serie.entity])),
     );
-  }
-
-  // `seriesName` must match the names of the series, so it's set each time they are sent to ApexCharts.
-  private _withSeriesNames(yaxes: ApexCharts.ApexYAxis[], names: string[]): ApexCharts.ApexYAxis[] {
-    return yaxes.map((yaxis, idx) => ({
-      ...yaxis,
-      seriesName: this._yAxisConfig?.[idx]?.series_id?.map((id) => names[id]) || [],
-    }));
   }
 
   static get styles(): CSSResultGroup {
@@ -778,7 +737,7 @@ class ChartsCard extends LitElement {
       this._loaded = true;
       const layout = getLayoutConfig(this._config, () => this._hass, this._graphs);
       if (this._yAxisConfig && Array.isArray(layout.yaxis)) {
-        layout.yaxis = this._withSeriesNames(layout.yaxis, this._seriesNames());
+        layout.yaxis = withSeriesNames(layout.yaxis, this._yAxisConfig, this._seriesNames());
       }
       // The brush finds the chart it controls by this id
       const chartId = Math.random().toString(36).substring(7);
@@ -1188,10 +1147,8 @@ class ChartsCard extends LitElement {
     if (!Array.isArray(apexYAxes)) return apexYAxes;
     this._yAxisConfig?.forEach((yaxis, yaxisIndex) => {
       if (yaxis.min_type !== minmax_type.FIXED || yaxis.max_type !== minmax_type.FIXED) {
-        const minMax = yaxis.series_id?.map((graphIndex) => {
-          // `series_id` counts the series in the chart: `index` is the position in `series`
-          const id = this._config?.series_in_graph[graphIndex]?.index;
-          if (id === undefined) return undefined;
+        const series = this._config ? axisSeries(this._config, yaxis) : [];
+        const minMax = series.map(({ index: id }) => {
           const lMinMax = this._graphs?.[id]?.minMaxWithTimestampForYAxis(
             this._seriesOffset[id] ? new Date(start.getTime() + this._seriesOffset[id]).getTime() : start.getTime(),
             this._seriesOffset[id] ? new Date(end.getTime() + this._seriesOffset[id]).getTime() : end.getTime(),
@@ -1226,7 +1183,20 @@ class ChartsCard extends LitElement {
         });
         if (this._config?.stacked) {
           // Stacked series are drawn on top of each other: make room for the whole stack
-          const stacked = this._stackedMinMax(yaxis.series_id || [], start, end);
+          const stacked = stackedMinMax(
+            series.flatMap((serie) => {
+              const history = this._graphs?.[serie.index]?.history;
+              if (!history) return [];
+              return stackedPoints(
+                serie,
+                history,
+                start.getTime(),
+                end.getTime(),
+                this._seriesOffset[serie.index],
+                this._seriesTimeDelta[serie.index],
+              );
+            }),
+          );
           if (stacked) {
             min = min === null ? stacked.min : Math.min(min, stacked.min);
             max = max === null ? stacked.max : Math.max(max, stacked.max);
@@ -1252,24 +1222,7 @@ class ChartsCard extends LitElement {
         }
       }
     });
-    return this._withSeriesNames(apexYAxes, names);
-  }
-
-  // `graphIndexes` are positions in `series_in_graph`. Points are compared at the time they are drawn at.
-  private _stackedMinMax(graphIndexes: number[], start: Date, end: Date): { min: number; max: number } | undefined {
-    const series = graphIndexes.flatMap((graphIndex) => {
-      const serie = this._config?.series_in_graph[graphIndex];
-      const history = serie ? this._graphs?.[serie.index]?.history : undefined;
-      if (!serie || !history) return [];
-      const offset = (this._seriesOffset[serie.index] || 0) - (this._seriesTimeDelta[serie.index] || 0);
-      const from = start.getTime() + (this._seriesOffset[serie.index] || 0);
-      const to = end.getTime() + (this._seriesOffset[serie.index] || 0);
-      const data: EntityCachePoints = history
-        .filter(([ts]) => ts >= from && ts <= to)
-        .map(([ts, value]) => [ts - offset, serie.invert && value !== null ? -value : value]);
-      return [{ group: serie.type === 'column' ? serie.stack_group : undefined, data }];
-    });
-    return stackedMinMax(series);
+    return withSeriesNames(apexYAxes, this._yAxisConfig || [], names);
   }
 
   private _getMinMaxBasedOnType(isMin: boolean, value: number, configMinMax: number, type?: minmax_type): number {

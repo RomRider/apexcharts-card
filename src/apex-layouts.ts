@@ -24,6 +24,7 @@ import {
 import { layoutMinimal } from './layouts/minimal';
 import { getLocales, getDefaultLocale, resolveLocaleName } from './locales';
 import GraphEntry from './graphEntry';
+import { legendClusterGroupedSeries } from './yaxis';
 
 // `getHass` returns the card's current `hass`: formatters run long after the chart is built,
 // and must use today's names, units and number format, not those of when the chart was created.
@@ -85,7 +86,7 @@ export function getLayoutConfig(
       show: true,
       formatter: getLegendFormatter(config, getHass),
       markers: getLegendMarkers(config),
-      clusterGroupedSeries: getLegendClusterGroupedSeries(config),
+      clusterGroupedSeries: legendClusterGroupedSeries(config),
     },
     stroke: {
       curve: getStrokeCurve(config, false),
@@ -201,15 +202,6 @@ export function getBrushLayoutConfig(
   return config.brush?.apex_config
     ? keepDefaultLocale(mergeDeep(def, config.brush.apex_config) as ApexOptions, defaultLocales)
     : (def as ApexOptions);
-}
-
-// ApexCharts puts the series of a group together in the legend, and a series with no `stack_group` is grouped
-// with the other series of its y-axis. Keep the legend in the order of the config unless stack groups are used.
-function getLegendClusterGroupedSeries(config: ChartCardConfig): boolean {
-  return (
-    !config.yaxis ||
-    config.series_in_graph.some((serie) => config.stacked && serie.type === 'column' && serie.stack_group)
-  );
 }
 
 function getFillOpacity(config: ChartCardConfig, brush: boolean): number[] {
