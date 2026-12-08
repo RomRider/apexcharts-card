@@ -301,10 +301,9 @@ export function truncateFloat(
   if (lValue === undefined) return null;
   if (typeof lValue === 'string') {
     lValue = parseFloat(lValue);
-    if (Number.isNaN(lValue)) {
-      return lValue;
-    }
   }
+  // Non-numeric states (unavailable, unknown, ...) have no value to show
+  if (typeof lValue === 'number' && !Number.isFinite(lValue)) return null;
   if (lValue !== null && typeof lValue === 'number' && !Number.isInteger(lValue)) {
     lValue = (lValue as number).toFixed(precision === undefined ? DEFAULT_FLOAT_PRECISION : precision);
   }
