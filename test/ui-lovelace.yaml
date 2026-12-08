@@ -1419,3 +1419,73 @@ views:
             group_by:
               duration: 1min
             # stack_group: group1
+
+      # Stacked areas only: the y axis should stop near 20.
+      - type: custom:apexcharts-card
+        header:
+          show: true
+          title: 'Stacked areas: top at 20, y axis up to about 20'
+        stacked: true
+        graph_span: 1h
+        span:
+          start: hour
+        series:
+          - entity: sensor.random_0_1000
+            name: area 1 (10)
+            type: area
+            curve: straight
+            data_generator: |
+              return [...Array(7).keys()].map((i) => [moment(start).add(i * 10, 'minutes').valueOf(), 10]);
+          - entity: sensor.random_0_1000
+            name: area 2 (10, top at 20)
+            type: area
+            curve: straight
+            data_generator: |
+              return [...Array(7).keys()].map((i) => [moment(start).add(i * 10, 'minutes').valueOf(), 10]);
+
+      # ApexCharts stacks each type on its own (columns, areas, lines), and
+      # only points with the same timestamp. Known ApexCharts issue: the y axis
+      # is sized for the sum of all series (60), so it goes up to 80.
+      - type: custom:apexcharts-card
+        header:
+          show: true
+          title: 'Stacked mixed: columns top at 10, areas at 20, lines at 30 (y axis too high, ApexCharts issue)'
+        stacked: true
+        graph_span: 1h
+        span:
+          start: hour
+        series:
+          - entity: sensor.random_0_1000
+            name: column 1 (5)
+            type: column
+            data_generator: |
+              return [...Array(7).keys()].map((i) => [moment(start).add(i * 10, 'minutes').valueOf(), 5]);
+          - entity: sensor.random_0_1000
+            name: column 2 (5, top at 10)
+            type: column
+            data_generator: |
+              return [...Array(7).keys()].map((i) => [moment(start).add(i * 10, 'minutes').valueOf(), 5]);
+          - entity: sensor.random_0_1000
+            name: area 1 (10)
+            type: area
+            curve: straight
+            data_generator: |
+              return [...Array(7).keys()].map((i) => [moment(start).add(i * 10, 'minutes').valueOf(), 10]);
+          - entity: sensor.random_0_1000
+            name: area 2 (10, top at 20)
+            type: area
+            curve: straight
+            data_generator: |
+              return [...Array(7).keys()].map((i) => [moment(start).add(i * 10, 'minutes').valueOf(), 10]);
+          - entity: sensor.random_0_1000
+            name: line 1 (15)
+            type: line
+            curve: straight
+            data_generator: |
+              return [...Array(7).keys()].map((i) => [moment(start).add(i * 10, 'minutes').valueOf(), 15]);
+          - entity: sensor.random_0_1000
+            name: line 2 (15, top at 30)
+            type: line
+            curve: straight
+            data_generator: |
+              return [...Array(7).keys()].map((i) => [moment(start).add(i * 10, 'minutes').valueOf(), 15]);

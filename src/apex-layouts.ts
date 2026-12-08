@@ -30,6 +30,8 @@ export function getLayoutConfig(
       defaultLocale: localeName,
       type: config.chart_type || DEFAULT_SERIE_TYPE,
       stacked: config?.stacked,
+      // Stack line and area series too, not only columns (the ApexCharts default)
+      stackOnlyBar: false,
       foreColor: 'var(--primary-text-color)',
       width: '100%',
       zoom: {
@@ -116,6 +118,8 @@ export function getBrushLayoutConfig(
       defaultLocale: localeName,
       type: config.chart_type || DEFAULT_SERIE_TYPE,
       stacked: config?.stacked,
+      // Stack line and area series too, not only columns (the ApexCharts default)
+      stackOnlyBar: false,
       foreColor: 'var(--primary-text-color)',
       width: '100%',
       height: '120px',
