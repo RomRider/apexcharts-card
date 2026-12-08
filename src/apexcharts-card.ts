@@ -982,14 +982,6 @@ class ChartsCard extends LitElement {
       const currentMin = chartGlobals?.minX;
       const currentMax = chartGlobals?.maxX;
       this._headerState = [...this._headerState];
-      const chartUpdates: Promise<unknown>[] = [];
-      chartUpdates.push(
-        this._apexChart?.updateOptions(
-          graphData,
-          false,
-          TIMESERIES_TYPES.includes(this._config.chart_type) ? false : true,
-        ),
-      );
       if (this._apexBrush) {
         const newMin = this._chartTime(start.getTime());
         const newMax = this._findEndOfChart(new Date(this._chartTime(end.getTime())), true);
@@ -1017,8 +1009,22 @@ class ChartsCard extends LitElement {
             fill: { color: selectionColor, opacity: 0.1 },
           },
         };
+        // The brush only zooms the main chart (its `selection` event) when it draws the selection for the
+        // first time; later updates just redraw the rectangle. Updating the main chart's series meanwhile
+        // puts its x-axis back to the full span, so set it to the selection on every update (#1113).
+        graphData.xaxis = { ...selectionXAxis };
         this._brushInit = true;
-        chartUpdates.push(this._apexBrush?.updateOptions(brushData, false, false));
+      }
+      const chartUpdates: Promise<unknown>[] = [];
+      chartUpdates.push(
+        this._apexChart?.updateOptions(
+          graphData,
+          false,
+          TIMESERIES_TYPES.includes(this._config.chart_type) ? false : true,
+        ),
+      );
+      if (this._apexBrush) {
+        chartUpdates.push(this._apexBrush.updateOptions(brushData, false, false));
       }
       await Promise.all(chartUpdates);
       if (this._apexChart === chart) await this._redrawThresholdFills(graphData, brushData);
