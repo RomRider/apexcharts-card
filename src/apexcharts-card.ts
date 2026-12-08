@@ -37,6 +37,7 @@ import {
   getLovelace,
   isUsingServerTimezone,
   serverTimeToChartTime,
+  seriesShowWithDefaults,
 } from './utils';
 import ApexCharts from 'apexcharts';
 import { stylesApex } from './styles';
@@ -55,15 +56,6 @@ import exportedTypeSuite from './types-config-ti';
 import {
   DEFAULT_FILL_RAW,
   DEFAULT_FLOAT_PRECISION,
-  DEFAULT_SHOW_IN_CHART,
-  DEFAULT_SHOW_IN_HEADER,
-  DEFAULT_SHOW_UNIT,
-  DEFAULT_SHOW_IN_LEGEND,
-  DEFAULT_SHOW_LEGEND_VALUE,
-  DEFAULT_SHOW_NAME_IN_HEADER,
-  DEFAULT_SHOW_NULL_IN_HEADER,
-  DEFAULT_SHOW_ZERO_IN_HEADER,
-  DEFAULT_SHOW_OFFSET_IN_NAME,
   DEFAULT_UPDATE_DELAY,
   moment,
   NO_VALUE,
@@ -463,38 +455,7 @@ class ChartsCard extends LitElement {
             serie.group_by.func = serie.group_by.func || DEFAULT_FUNC;
             serie.group_by.fill = serie.group_by.fill || DEFAULT_GROUP_BY_FILL;
           }
-          if (!serie.show) {
-            serie.show = {
-              in_legend: DEFAULT_SHOW_IN_LEGEND,
-              legend_value: DEFAULT_SHOW_LEGEND_VALUE,
-              in_header: DEFAULT_SHOW_IN_HEADER,
-              unit: DEFAULT_SHOW_UNIT,
-              in_chart: DEFAULT_SHOW_IN_CHART,
-              name_in_header: DEFAULT_SHOW_NAME_IN_HEADER,
-              null_in_header: DEFAULT_SHOW_NULL_IN_HEADER,
-              zero_in_header: DEFAULT_SHOW_ZERO_IN_HEADER,
-              offset_in_name: DEFAULT_SHOW_OFFSET_IN_NAME,
-            };
-          } else {
-            serie.show.in_legend = serie.show.in_legend === undefined ? DEFAULT_SHOW_IN_LEGEND : serie.show.in_legend;
-            serie.show.legend_value =
-              serie.show.legend_value === undefined ? DEFAULT_SHOW_LEGEND_VALUE : serie.show.legend_value;
-            serie.show.in_chart = serie.show.in_chart === undefined ? DEFAULT_SHOW_IN_CHART : serie.show.in_chart;
-            serie.show.in_header =
-              serie.show.in_header === undefined
-                ? !serie.show.in_chart && serie.show.in_brush
-                  ? false
-                  : DEFAULT_SHOW_IN_HEADER
-                : serie.show.in_header;
-            serie.show.name_in_header =
-              serie.show.name_in_header === undefined ? DEFAULT_SHOW_NAME_IN_HEADER : serie.show.name_in_header;
-            serie.show.null_in_header =
-              serie.show.null_in_header === undefined ? DEFAULT_SHOW_NULL_IN_HEADER : serie.show.null_in_header;
-            serie.show.zero_in_header =
-              serie.show.zero_in_header === undefined ? DEFAULT_SHOW_ZERO_IN_HEADER : serie.show.zero_in_header;
-            serie.show.offset_in_name =
-              serie.show.offset_in_name === undefined ? DEFAULT_SHOW_OFFSET_IN_NAME : serie.show.offset_in_name;
-          }
+          serie.show = seriesShowWithDefaults(serie.show);
           validateInterval(serie.group_by.duration, `series[${index}].group_by.duration`);
           if (serie.color_threshold && serie.color_threshold.length > 0) {
             const sorted: ChartCardColorThreshold[] = JSON.parse(JSON.stringify(serie.color_threshold));
