@@ -3,7 +3,7 @@
   "image": "romrider/hass-custom-devcontainer:latest",
   "runArgs": ["--env-file", "${localWorkspaceFolder}/test/.env"],
   "appPort": ["8123:8123", "5000:5000"],
-  "postCreateCommand": "sudo chown -R vscode:vscode /home/vscode/.config && ln -sfn /config/test/configuration.yaml /config/configuration.yaml && npm ci",
+  "postCreateCommand": "sudo chown -R vscode:vscode /home/vscode/.config /home/vscode/.cache && ln -sfn /config/test/configuration.yaml /config/configuration.yaml && npm ci && npx playwright install --with-deps chromium",
   "features": {
     "ghcr.io/devcontainers/features/github-cli:1": {},
     "ghcr.io/anthropics/devcontainer-features/claude-code:1": {}
@@ -14,6 +14,7 @@
   "mounts": [
     "source=apexcharts-card-vscode-claude-config,target=/home/vscode/.claude,type=volume",
     "source=apexcharts-card-gh-config,target=/home/vscode/.config/gh,type=volume",
+    "source=apexcharts-card-playwright-browsers,target=/home/vscode/.cache/ms-playwright,type=volume",
     "source=${localWorkspaceFolder},target=/config/www/workspace,type=bind",
     "source=${localWorkspaceFolder}/test,target=/config/test,type=bind"
   ],
