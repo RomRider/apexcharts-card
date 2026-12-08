@@ -1388,7 +1388,7 @@ class ChartsCard extends LitElement {
         defaultColors[index] = function ({ value }, sortedL = serie.color_threshold!, defColor = colors[index]) {
           let returnValue = sortedL[0].color || defColor;
           sortedL.forEach((color) => {
-            if (value > color.value) returnValue = color.color || defColor;
+            if (value >= color.value) returnValue = color.color || defColor;
           });
           return computeColor(returnValue);
         };
