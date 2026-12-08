@@ -25,7 +25,6 @@ import {
   formatApexDate,
   getLang,
   getPercentFromValue,
-  interpolateColor,
   is12Hour,
   log,
   mergeConfigTemplates,
@@ -87,7 +86,12 @@ import parse from 'parse-duration';
 import { TinyColor } from '@ctrl/tinycolor';
 import { actionHandler } from './action-handler-directive';
 import { OverrideFrontendLocaleData } from './types-ha';
-import { thresholdBlendedColor, thresholdStepColor } from './color-threshold';
+import {
+  GradientStop,
+  thresholdBlendedColor,
+  thresholdGradientStops,
+  thresholdStepColor,
+} from './color-threshold';
 
 /* eslint no-console: 0 */
 console.info(
@@ -1400,68 +1404,11 @@ class ChartsCard extends LitElement {
     max: number,
     defColor: string,
     invert = false,
-  ): { offset: number; color: string; opacity?: number }[] | undefined {
+  ): GradientStop[] | undefined {
     if (!serie.color_threshold) return undefined;
-    const scale = max - min;
-
-    const result = serie.color_threshold.flatMap((thres, index, arr) => {
-      if (
-        (thres.value > max && arr[index - 1] && arr[index - 1].value > max) ||
-        (thres.value < min && arr[index + 1] && arr[index + 1].value < min)
-      ) {
-        return [];
-      }
-      let color: string | undefined = undefined;
-      const defaultOp = serie.opacity !== undefined ? serie.opacity : serie.type === 'area' ? DEFAULT_AREA_OPACITY : 1;
-      let opacity = thres.opacity === undefined ? defaultOp : thres.opacity;
-      if (thres.value > max && arr[index - 1]) {
-        const factor = (max - arr[index - 1].value) / (thres.value - arr[index - 1].value);
-        color = interpolateColor(
-          new TinyColor(arr[index - 1].color || defColor).toHexString(),
-          new TinyColor(thres.color || defColor).toHexString(),
-          factor,
-        );
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        const prevOp = arr[index - 1].opacity === undefined ? defaultOp : arr[index - 1].opacity!;
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        const curOp = thres.opacity === undefined ? defaultOp : thres.opacity!;
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        if (prevOp > curOp) {
-          opacity = (prevOp - curOp) * (1 - factor) + curOp;
-        } else {
-          opacity = (curOp - prevOp) * factor + prevOp;
-        }
-        opacity = opacity < 0 ? -opacity : opacity;
-      } else if (thres.value < min && arr[index + 1]) {
-        const factor = (arr[index + 1].value - min) / (arr[index + 1].value - thres.value);
-        color = interpolateColor(
-          new TinyColor(arr[index + 1].color || defColor).toHexString(),
-          new TinyColor(thres.color || defColor).toHexString(),
-          factor,
-        );
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        const nextOp = arr[index + 1].opacity === undefined ? defaultOp : arr[index + 1].opacity!;
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        const curOp = thres.opacity === undefined ? defaultOp : thres.opacity!;
-        if (nextOp > curOp) {
-          opacity = (nextOp - curOp) * (1 - factor) + curOp;
-        } else {
-          opacity = (curOp - nextOp) * factor + nextOp;
-        }
-        opacity = opacity < 0 ? -opacity : opacity;
-      }
-      color = color || new TinyColor(thres.color || defColor).toHexString();
-      if ([undefined, 'line'].includes(serie.type)) color = new TinyColor(color).setAlpha(opacity).toHex8String();
-      return [
-        {
-          color: color || new TinyColor(thres.color || defColor).toHexString(),
-          offset:
-            scale <= 0 ? 0 : invert ? 100 - (max - thres.value) * (100 / scale) : (max - thres.value) * (100 / scale),
-          opacity,
-        },
-      ];
-    });
-    return invert ? result : result.reverse();
+    const defOpacity = serie.opacity !== undefined ? serie.opacity : serie.type === 'area' ? DEFAULT_AREA_OPACITY : 1;
+    const box = invert ? { top: -min, bottom: -max, invert } : { top: max, bottom: min };
+    return thresholdGradientStops(serie.color_threshold, box, defColor, defOpacity);
   }
 
   private _computeHeaderStateColor(serie: ChartCardSeriesConfig, value: number | null): string {
