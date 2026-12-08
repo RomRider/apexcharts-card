@@ -45,7 +45,7 @@ import ApexCharts from 'apexcharts';
 import { Ripple } from '@material/mwc-ripple';
 import { stylesApex } from './styles';
 import { HassEntity } from 'home-assistant-js-websocket';
-import { getBrushLayoutConfig, getLayoutConfig } from './apex-layouts';
+import { evalApexConfig, getBrushLayoutConfig, getLayoutConfig } from './apex-layouts';
 import GraphEntry from './graphEntry';
 import { createCheckers } from 'ts-interface-checker';
 import {
@@ -523,6 +523,11 @@ class ChartsCard extends LitElement {
           });
         } else {
           this._yAxisConfig = undefined;
+        }
+        // Evaluate the `EVAL:` values once. The chart reuses `apex_config.yaxis` on every update.
+        if (this._config.apex_config) this._config.apex_config = evalApexConfig(this._config.apex_config);
+        if (this._config.brush?.apex_config) {
+          this._config.brush.apex_config = evalApexConfig(this._config.brush.apex_config);
         }
       }
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
