@@ -9,7 +9,8 @@
     "rollup": "rollup -c",
     "lint": "eslint src/*.ts",
     "watch": "npm run build:types-check && rollup -c --watch",
-    "postversion": "npm run build"
+    "postversion": "npm run build",
+    "prepare": "npm run build:types-check"
   },
   "repository": {
     "type": "git",
