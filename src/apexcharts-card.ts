@@ -86,6 +86,7 @@ import {
   headerThresholdColor,
   seriesGradientStops,
   thresholdStepColor,
+  thresholdStrokeColors,
   usesStepColors,
 } from './color-threshold';
 
@@ -974,6 +975,8 @@ class ChartsCard extends LitElement {
         graphData.tooltip = { marker: { fillColors: markerColors } };
         graphData.fill = this._computeThresholdFill(false, graphData.series);
         if (this._apexBrush) brushData.fill = this._computeThresholdFill(true, brushData.series);
+        graphData.stroke = this._computeThresholdStroke(false, graphData.colors);
+        if (this._apexBrush) brushData.stroke = this._computeThresholdStroke(true, brushData.colors);
       }
       // graphData.tooltip = { marker: { fillColors: ['#ff0000', '#00ff00'] } };
       const chartGlobals = apexState(this._apexChart)?.axes?.w?.globals;
@@ -1333,6 +1336,14 @@ class ChartsCard extends LitElement {
       }
     });
     return defaultColors.slice(0, series?.length);
+  }
+
+  // Border colours of the columns with color_threshold (#729), see thresholdStrokeColors
+  private _computeThresholdStroke(brush: boolean, colors: ChartUpdate['colors']): ChartUpdate['stroke'] {
+    const apexConfig = brush ? this._config?.brush?.apex_config : this._config?.apex_config;
+    const strokeColors = thresholdStrokeColors(this._config?.chart_type, colors, apexConfig?.stroke?.colors);
+    // ApexCharts types `stroke.colors` as strings, but its bars take a function there too, like in `colors`
+    return strokeColors ? { colors: strokeColors as string[] } : undefined;
   }
 
   // Gradients of line/area series with color_threshold: undefined when there are none.
