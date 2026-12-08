@@ -1292,7 +1292,7 @@ class ChartsCard extends LitElement {
           }
           if (max !== null && yaxis.max_type !== minmax_type.FIXED) {
             if (max % yaxis.align_to !== 0) {
-              max = max >= 0 ? yaxis.align_to - (max % yaxis.align_to) + max : (max % yaxis.align_to) - max;
+              max = max >= 0 ? yaxis.align_to - (max % yaxis.align_to) + max : max - (max % yaxis.align_to);
             }
           }
         }
