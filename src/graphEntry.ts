@@ -127,12 +127,21 @@ export default class GraphEntry {
 
   get min(): number | undefined {
     if (!this._computedHistory || this._computedHistory.length === 0) return undefined;
-    return Math.min(...this._computedHistory.flatMap((item) => (item[1] === null ? [] : [item[1]])));
+    // A loop, not Math.min(...array): spreading a large history overflows the call stack
+    let min = Infinity;
+    for (const item of this._computedHistory) {
+      if (item[1] !== null && item[1] < min) min = item[1];
+    }
+    return min;
   }
 
   get max(): number | undefined {
     if (!this._computedHistory || this._computedHistory.length === 0) return undefined;
-    return Math.max(...this._computedHistory.flatMap((item) => (item[1] === null ? [] : [item[1]])));
+    let max = -Infinity;
+    for (const item of this._computedHistory) {
+      if (item[1] !== null && item[1] > max) max = item[1];
+    }
+    return max;
   }
 
   public minMaxWithTimestamp(
@@ -503,16 +512,19 @@ export default class GraphEntry {
     ranges.forEach((range, index) => {
       buckets[index] = { timestamp: range.valueOf(), data: [] };
     });
+    // Each entry goes into the last bucket starting at or before it. Entries before the first
+    // bucket or at/after the start of the last one are dropped. Bucket timestamps are sorted,
+    // so a binary search keeps this fast with many points and small group_by durations.
     history?.data.forEach((entry) => {
-      buckets.some((bucket, index) => {
-        if (bucket.timestamp > entry[0] && index > 0) {
-          if (entry[0] >= buckets[index - 1].timestamp) {
-            buckets[index - 1].data.push(entry);
-            return true;
-          }
-        }
-        return false;
-      });
+      let lo = 0;
+      let hi = buckets.length;
+      // first index whose timestamp is > entry[0]
+      while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        if (buckets[mid].timestamp > entry[0]) hi = mid;
+        else lo = mid + 1;
+      }
+      if (lo > 0 && lo < buckets.length) buckets[lo - 1].data.push(entry);
     });
     let lastNonNullBucketValue: number | null = null;
     const now = new Date().getTime();
