@@ -290,12 +290,12 @@ class ChartsCard extends LitElement {
   }
 
   private _reset() {
+    this._updating = false;
     if (this._apexChart) {
       this._apexChart.destroy();
       this._apexChart = undefined;
       this._loaded = false;
       this._dataLoaded = false;
-      this._updating = false;
       this._serverTimeOffset = 0;
       if (this._apexBrush) {
         this._apexBrush.destroy();
@@ -818,15 +818,23 @@ class ChartsCard extends LitElement {
   }
 
   private async _updateData() {
-    if (!this._config || !this._apexChart || !this._graphs) return;
+    // Callers set _updating before calling: it must be cleared on every exit path,
+    // otherwise no later update (update_interval, state change) will ever run again.
+    if (!this._config || !this._apexChart || !this._graphs) {
+      this._updating = false;
+      return;
+    }
+    // If the chart is destroyed or replaced while this update runs, whoever did it has
+    // already reset _updating, and a new load may own it now: leave it alone then.
+    const chart = this._apexChart;
 
-    const { start, end } = this._getSpanDates();
-    const now = new Date();
-    this._lastUpdated = now;
-    const editMode = getLovelace()?.editMode;
-    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-    const caching = editMode === true ? false : this._config!.cache;
     try {
+      const { start, end } = this._getSpanDates();
+      const now = new Date();
+      this._lastUpdated = now;
+      const editMode = getLovelace()?.editMode;
+      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+      const caching = editMode === true ? false : this._config!.cache;
       const promise = this._graphs.map((graph, index) => {
         if (graph) graph.cache = caching;
         return graph?._updateHistory(
@@ -1036,8 +1044,9 @@ class ChartsCard extends LitElement {
       await Promise.all(chartUpdates);
     } catch (err) {
       log(err);
+    } finally {
+      if (this._apexChart === chart) this._updating = false;
     }
-    this._updating = false;
   }
 
   private _computeAnnotations(start: Date, end: Date, now: Date) {
