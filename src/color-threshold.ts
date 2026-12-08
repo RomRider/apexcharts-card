@@ -1,3 +1,5 @@
+import { DEFAULT_AREA_OPACITY, PLAIN_COLOR_TYPES } from './const';
+import { ChartCardSeriesConfig } from './types';
 import { ChartCardColorThreshold } from './types-config';
 import { computeColor, interpolateColor } from './utils';
 
@@ -118,4 +120,48 @@ export function areaGradientBox(
   if (axisMin === undefined || !Number.isFinite(axisMin)) return { top: plottedMax, bottom: plottedMin };
   const base = fillToEnd || axisMin > 0 ? axisMin : 0;
   return { top: Math.max(plottedMax, base), bottom: Math.min(plottedMin, base) };
+}
+
+type ThresholdSeries = Pick<ChartCardSeriesConfig, 'type' | 'invert' | 'opacity' | 'color_threshold'>;
+
+/** Whether the chart colors a series with plain threshold colors, one per data point, rather than a gradient */
+export function usesStepColors(chartType: string | undefined, serieType: string | undefined): boolean {
+  return (chartType !== undefined && PLAIN_COLOR_TYPES.includes(chartType)) || serieType === 'column';
+}
+
+/**
+ * Threshold gradient of a line or area series, or [] for a series without one.
+ * `min` and `max` are the series' values (before `invert`), `axisMin` the bottom of its y axis
+ * as drawn, if known, and `fillToEnd` whether `plotOptions.area.fillTo` is `end`.
+ */
+export function seriesGradientStops(
+  serie: ThresholdSeries,
+  min: number | undefined,
+  max: number | undefined,
+  defColor: string,
+  axisMin?: number,
+  fillToEnd = false,
+): GradientStop[] {
+  if (!serie.color_threshold?.length || ![undefined, 'area', 'line'].includes(serie.type)) return [];
+  if (min === undefined || max === undefined) return [];
+  const plottedMin = serie.invert ? -max : min;
+  const plottedMax = serie.invert ? -min : max;
+  const box =
+    serie.type === 'area'
+      ? areaGradientBox(plottedMin, plottedMax, axisMin, fillToEnd)
+      : { top: plottedMax, bottom: plottedMin };
+  const defOpacity = serie.opacity !== undefined ? serie.opacity : serie.type === 'area' ? DEFAULT_AREA_OPACITY : 1;
+  return thresholdGradientStops(serie.color_threshold, { ...box, invert: serie.invert }, defColor, defOpacity);
+}
+
+/** Header color of a series' state: plain for columns, blended between thresholds otherwise */
+export function headerThresholdColor(
+  serie: Pick<ChartCardSeriesConfig, 'type' | 'color_threshold'>,
+  value: number,
+  defColor: string,
+): string | undefined {
+  if (!serie.color_threshold?.length) return undefined;
+  return serie.type === 'column'
+    ? thresholdStepColor(serie.color_threshold, value, defColor)
+    : thresholdBlendedColor(serie.color_threshold, value, defColor);
 }

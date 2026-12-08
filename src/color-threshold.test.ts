@@ -3,9 +3,12 @@ import {
   areaGradientBox,
   findThresholdIndex,
   GradientStop,
+  headerThresholdColor,
+  seriesGradientStops,
   thresholdBlendedColor,
   thresholdGradientStops,
   thresholdStepColor,
+  usesStepColors,
 } from './color-threshold';
 import { ChartCardColorThreshold } from './types-config';
 
@@ -255,5 +258,106 @@ describe('areaGradientBox', () => {
 
   it('is the series range while the axis is not known', () => {
     expect(areaGradientBox(50, 100, undefined)).toEqual({ top: 100, bottom: 50 });
+  });
+});
+
+describe('usesStepColors', () => {
+  it.each(['pie', 'donut', 'radialBar', 'scatter'])('uses plain colors for chart_type %s', (chartType) => {
+    expect(usesStepColors(chartType, undefined)).toBe(true);
+  });
+
+  it('uses plain colors for a column series', () => {
+    expect(usesStepColors('line', 'column')).toBe(true);
+    expect(usesStepColors(undefined, 'column')).toBe(true);
+  });
+
+  it.each([undefined, 'line', 'area'])('uses a gradient for a %s series in a line chart', (type) => {
+    expect(usesStepColors('line', type)).toBe(false);
+    expect(usesStepColors(undefined, type)).toBe(false);
+  });
+});
+
+describe('seriesGradientStops', () => {
+  const STEPS: ChartCardColorThreshold[] = [
+    { value: 60, color: 'blue' },
+    { value: 60, color: 'green' },
+    { value: 80, color: 'green' },
+    { value: 80, color: 'red' },
+  ];
+  const offsets = (stops: GradientStop[]) => stops.map((s) => s.offset);
+
+  it('has no gradient without thresholds, for a column series, or without data', () => {
+    expect(seriesGradientStops({ type: 'line' }, 50, 100, DEFAULT)).toEqual([]);
+    expect(seriesGradientStops({ type: 'line', color_threshold: [] }, 50, 100, DEFAULT)).toEqual([]);
+    expect(seriesGradientStops({ type: 'column', color_threshold: STEPS }, 50, 100, DEFAULT)).toEqual([]);
+    expect(seriesGradientStops({ type: 'line', color_threshold: STEPS }, undefined, undefined, DEFAULT)).toEqual([]);
+  });
+
+  it('spans the series range for a line, whatever the axis', () => {
+    // 50 to 100: 80 is 40% down, 60 is 80% down
+    expect(offsets(seriesGradientStops({ type: 'line', color_threshold: STEPS }, 50, 100, DEFAULT, 0))).toEqual([
+      40, 40, 80, 80,
+    ]);
+    // A series without a type is a line
+    expect(offsets(seriesGradientStops({ color_threshold: STEPS }, 50, 100, DEFAULT, 0))).toEqual([40, 40, 80, 80]);
+  });
+
+  it('reaches down to where the fill ends for an area', () => {
+    // 0 to 100: 80 is 20% down, 60 is 40% down
+    expect(offsets(seriesGradientStops({ type: 'area', color_threshold: STEPS }, 50, 100, DEFAULT, 0))).toEqual([
+      20, 20, 40, 40,
+    ]);
+    // Axis drawn from 50: the fill ends there
+    expect(offsets(seriesGradientStops({ type: 'area', color_threshold: STEPS }, 52, 100, DEFAULT, 50))).toEqual([
+      40, 40, 80, 80,
+    ]);
+    // fillTo: end on an axis from -100
+    expect(
+      offsets(seriesGradientStops({ type: 'area', color_threshold: STEPS }, 50, 100, DEFAULT, -100, true)),
+    ).toEqual([10, 10, 20, 20]);
+  });
+
+  it('reaches up to 0 for an inverted area', () => {
+    // Values 50 to 100, plotted -100 to -50, filled up to 0: 60 is 60% down, 80 is 80% down
+    const stops = seriesGradientStops({ type: 'area', invert: true, color_threshold: STEPS }, 50, 100, DEFAULT, -100);
+    expect(stops.map((s) => [s.offset, s.color])).toEqual([
+      [60, BLUE],
+      [60, GREEN],
+      [80, GREEN],
+      [80, RED],
+    ]);
+  });
+
+  it('defaults the opacity to 0.7 for an area, 1 for a line, or the series opacity', () => {
+    const opacity = (serie: Parameters<typeof seriesGradientStops>[0]) =>
+      seriesGradientStops({ ...serie, color_threshold: [{ value: 75 }] }, 50, 100, DEFAULT)[0].opacity;
+    expect(opacity({ type: 'area' })).toBe(0.7);
+    expect(opacity({ type: 'line' })).toBe(1);
+    expect(opacity({ type: 'area', opacity: 0.2 })).toBe(0.2);
+  });
+
+  it('uses the series color for thresholds without a color', () => {
+    expect(seriesGradientStops({ type: 'line', color_threshold: [{ value: 75 }] }, 50, 100, DEFAULT)[0].color).toBe(
+      DEFAULT,
+    );
+  });
+});
+
+describe('headerThresholdColor', () => {
+  it('uses the plain color for a column series', () => {
+    expect(headerThresholdColor({ type: 'column', color_threshold: THRESHOLDS }, 15, DEFAULT)).toBe(GREEN);
+  });
+
+  it.each([undefined, 'line', 'area'] as const)('blends for a %s series', (type) => {
+    // Half way from green (10) to red (20)
+    expect(headerThresholdColor({ type, color_threshold: THRESHOLDS }, 15, DEFAULT)).toBe(
+      thresholdBlendedColor(THRESHOLDS, 15, DEFAULT),
+    );
+    expect(headerThresholdColor({ type, color_threshold: THRESHOLDS }, 15, DEFAULT)).not.toBe(GREEN);
+  });
+
+  it('has no color without thresholds', () => {
+    expect(headerThresholdColor({ type: 'line' }, 15, DEFAULT)).toBeUndefined();
+    expect(headerThresholdColor({ type: 'line', color_threshold: [] }, 15, DEFAULT)).toBeUndefined();
   });
 });

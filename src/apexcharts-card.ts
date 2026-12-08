@@ -55,7 +55,6 @@ import {
 } from './types-config';
 import exportedTypeSuite from './types-config-ti';
 import {
-  DEFAULT_AREA_OPACITY,
   DEFAULT_FILL_RAW,
   DEFAULT_FLOAT_PRECISION,
   DEFAULT_SHOW_IN_CHART,
@@ -70,7 +69,6 @@ import {
   DEFAULT_UPDATE_DELAY,
   moment,
   NO_VALUE,
-  PLAIN_COLOR_TYPES,
   TIMESERIES_TYPES,
 } from './const';
 import {
@@ -87,10 +85,10 @@ import { TinyColor } from '@ctrl/tinycolor';
 import { actionHandler } from './action-handler-directive';
 import { OverrideFrontendLocaleData } from './types-ha';
 import {
-  areaGradientBox,
-  thresholdBlendedColor,
-  thresholdGradientStops,
+  headerThresholdColor,
+  seriesGradientStops,
   thresholdStepColor,
+  usesStepColors,
 } from './color-threshold';
 
 /* eslint no-console: 0 */
@@ -1362,8 +1360,7 @@ class ChartsCard extends LitElement {
     series?.forEach((serie, index) => {
       if (
         this._config?.experimental?.color_threshold &&
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        (PLAIN_COLOR_TYPES.includes(this._config!.chart_type!) || serie.type === 'column') &&
+        usesStepColors(this._config.chart_type, serie.type) &&
         serie.color_threshold &&
         serie.color_threshold.length > 0
       ) {
@@ -1387,31 +1384,16 @@ class ChartsCard extends LitElement {
     return {
       gradient: {
         type: 'vertical',
-        colorStops: series.map((serie, index) => {
-          if (!serie.color_threshold || ![undefined, 'area', 'line'].includes(serie.type)) return [];
-          const min = this._graphs?.[serie.index]?.min;
-          const max = this._graphs?.[serie.index]?.max;
-          if (min === undefined || max === undefined) return [];
-          const plottedMin = serie.invert ? -max : min;
-          const plottedMax = serie.invert ? -min : max;
-          const box =
-            serie.type === 'area'
-              ? areaGradientBox(
-                  plottedMin,
-                  plottedMax,
-                  axisMins?.[index],
-                  this._config?.apex_config?.plotOptions?.area?.fillTo === 'end',
-                )
-              : { top: plottedMax, bottom: plottedMin };
-          const defOpacity =
-            serie.opacity !== undefined ? serie.opacity : serie.type === 'area' ? DEFAULT_AREA_OPACITY : 1;
-          return thresholdGradientStops(
-            serie.color_threshold,
-            { ...box, invert: serie.invert },
+        colorStops: series.map((serie, index) =>
+          seriesGradientStops(
+            serie,
+            this._graphs?.[serie.index]?.min,
+            this._graphs?.[serie.index]?.max,
             computeColor(colors[index]),
-            defOpacity,
-          );
-        }),
+            axisMins?.[index],
+            this._config?.apex_config?.plotOptions?.area?.fillTo === 'end',
+          ),
+        ),
       },
     };
   }
@@ -1448,11 +1430,7 @@ class ChartsCard extends LitElement {
         serie.color_threshold.length > 0 &&
         value !== null
       ) {
-        const defColor = this._headerColors[serie.index];
-        color =
-          serie.type === 'column'
-            ? thresholdStepColor(serie.color_threshold, value, defColor)
-            : thresholdBlendedColor(serie.color_threshold, value, defColor);
+        color = headerThresholdColor(serie, value, this._headerColors[serie.index]) || '';
       } else {
         return this._headerColors && this._headerColors.length > 0 ? `color: ${this._headerColors[serie.index]};` : '';
       }
