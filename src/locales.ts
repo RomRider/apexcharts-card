@@ -1,6 +1,8 @@
 import * as ar from 'apexcharts/dist/locales/ar.json';
+import * as az from 'apexcharts/dist/locales/az.json';
 import * as be_cyrl from 'apexcharts/dist/locales/be-cyrl.json';
 import * as be_latn from 'apexcharts/dist/locales/be-latn.json';
+import * as bg from 'apexcharts/dist/locales/bg.json';
 import * as ca from 'apexcharts/dist/locales/ca.json';
 import * as cs from 'apexcharts/dist/locales/cs.json';
 import * as da from 'apexcharts/dist/locales/da.json';
@@ -9,9 +11,11 @@ import * as el from 'apexcharts/dist/locales/el.json';
 import * as en from 'apexcharts/dist/locales/en.json';
 import * as es from 'apexcharts/dist/locales/es.json';
 import * as et from 'apexcharts/dist/locales/et.json';
+import * as eu from 'apexcharts/dist/locales/eu.json';
 import * as fa from 'apexcharts/dist/locales/fa.json';
 import * as fi from 'apexcharts/dist/locales/fi.json';
 import * as fr from 'apexcharts/dist/locales/fr.json';
+import * as gl from 'apexcharts/dist/locales/gl.json';
 import * as he from 'apexcharts/dist/locales/he.json';
 import * as hi from 'apexcharts/dist/locales/hi.json';
 import * as hr from 'apexcharts/dist/locales/hr.json';
@@ -28,26 +32,36 @@ import * as ms from 'apexcharts/dist/locales/ms.json';
 import * as nb from 'apexcharts/dist/locales/nb.json';
 import * as nl from 'apexcharts/dist/locales/nl.json';
 import * as pl from 'apexcharts/dist/locales/pl.json';
-import * as pt_br from 'apexcharts/dist/locales/pt-br.json';
 import * as pt from 'apexcharts/dist/locales/pt.json';
-import * as rs from 'apexcharts/dist/locales/rs.json';
+import * as pt_br from 'apexcharts/dist/locales/pt-br.json';
+import * as ro from 'apexcharts/dist/locales/ro.json';
 import * as ru from 'apexcharts/dist/locales/ru.json';
-import * as se from 'apexcharts/dist/locales/se.json';
 import * as sk from 'apexcharts/dist/locales/sk.json';
 import * as sl from 'apexcharts/dist/locales/sl.json';
 import * as sq from 'apexcharts/dist/locales/sq.json';
+import * as sr from 'apexcharts/dist/locales/sr.json';
+import * as sv from 'apexcharts/dist/locales/sv.json';
 import * as th from 'apexcharts/dist/locales/th.json';
 import * as tr from 'apexcharts/dist/locales/tr.json';
-import * as ua from 'apexcharts/dist/locales/ua.json';
+import * as uk from 'apexcharts/dist/locales/uk.json';
 import * as vi from 'apexcharts/dist/locales/vi.json';
 import * as zh_cn from 'apexcharts/dist/locales/zh-cn.json';
 import * as zh_tw from 'apexcharts/dist/locales/zh-tw.json';
 
+// Locale codes renamed by apexcharts, kept for backward compatibility with existing `locale:` configs
+const LOCALE_ALIASES: Record<string, string> = {
+  rs: 'sr',
+  se: 'sv',
+  ua: 'uk',
+};
+
 export function getLocales(): Record<string, unknown> {
   return {
     ar: ar,
+    az: az,
     'be-cyrl': be_cyrl,
     'be-latn': be_latn,
+    bg: bg,
     ca: ca,
     cs: cs,
     da: da,
@@ -56,9 +70,11 @@ export function getLocales(): Record<string, unknown> {
     en: en,
     es: es,
     et: et,
+    eu: eu,
     fa: fa,
     fi: fi,
     fr: fr,
+    gl: gl,
     he: he,
     hi: hi,
     hr: hr,
@@ -75,21 +91,28 @@ export function getLocales(): Record<string, unknown> {
     nb: nb,
     nl: nl,
     pl: pl,
-    'pt-br': pt_br,
     pt: pt,
-    rs: rs,
+    'pt-br': pt_br,
+    ro: ro,
     ru: ru,
-    se: se,
     sk: sk,
     sl: sl,
     sq: sq,
+    sr: sr,
+    sv: sv,
     th: th,
     tr: tr,
-    ua: ua,
+    uk: uk,
     vi: vi,
     'zh-cn': zh_cn,
     'zh-tw': zh_tw,
   };
+}
+
+export function resolveLocaleName(lang: string | undefined): string | undefined {
+  if (!lang) return undefined;
+  const name = LOCALE_ALIASES[lang] || lang;
+  return getLocales()[name] ? name : undefined;
 }
 
 export function getDefaultLocale(): unknown {

@@ -10,5 +10,6 @@
       "other": "off"
     },
     "editor.defaultFormatter": "yzhang.markdown-all-in-one"
-  }
+  },
+  "window.title": "${dirty}${activeEditorShort}${separator}apexcharts-card${separator}${profileName}${separator}${appName}"
 }

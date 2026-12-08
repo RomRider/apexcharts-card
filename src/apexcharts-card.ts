@@ -61,6 +61,7 @@ import {
   DEFAULT_FLOAT_PRECISION,
   DEFAULT_SHOW_IN_CHART,
   DEFAULT_SHOW_IN_HEADER,
+  DEFAULT_SHOW_UNIT,
   DEFAULT_SHOW_IN_LEGEND,
   DEFAULT_SHOW_LEGEND_VALUE,
   DEFAULT_SHOW_NAME_IN_HEADER,
@@ -83,7 +84,7 @@ import {
   HOUR_24,
 } from './const';
 import parse from 'parse-duration';
-import tinycolor from '@ctrl/tinycolor';
+import { TinyColor } from '@ctrl/tinycolor';
 import { actionHandler } from './action-handler-directive';
 import { OverrideFrontendLocaleData } from './types-ha';
 
@@ -141,7 +142,7 @@ class ChartsCard extends LitElement {
 
   private _interval?: number;
 
-  private _intervalTimeout?: NodeJS.Timeout;
+  private _intervalTimeout?: ReturnType<typeof setTimeout>;
 
   private _colors: string[] = [];
 
@@ -405,6 +406,7 @@ class ChartsCard extends LitElement {
               in_legend: DEFAULT_SHOW_IN_LEGEND,
               legend_value: DEFAULT_SHOW_LEGEND_VALUE,
               in_header: DEFAULT_SHOW_IN_HEADER,
+              unit: DEFAULT_SHOW_UNIT,
               in_chart: DEFAULT_SHOW_IN_CHART,
               name_in_header: DEFAULT_SHOW_NAME_IN_HEADER,
               null_in_header: DEFAULT_SHOW_NULL_IN_HEADER,
@@ -508,15 +510,15 @@ class ChartsCard extends LitElement {
       throw new Error(`/// apexcharts-card version ${pjson.version} /// ${e.message}`);
     }
     // Full reset only happens in editor mode
-    // this._reset();
+    this._reset();
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  private _generateYAxisConfig(config: ChartCardConfig): ApexYAxis[] | undefined {
+  private _generateYAxisConfig(config: ChartCardConfig): ApexCharts.ApexYAxis[] | undefined {
     if (!config.yaxis) return undefined;
     const burned: boolean[] = [];
     this._yAxisConfig = JSON.parse(JSON.stringify(config.yaxis));
-    const yaxisConfig: ApexYAxis[] = config.series_in_graph.map((serie, serieIndex) => {
+    const yaxisConfig: ApexCharts.ApexYAxis[] = config.series_in_graph.map((serie, serieIndex) => {
       let idx = -1;
       if (config.yaxis?.length !== 1) {
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
@@ -742,6 +744,9 @@ class ChartsCard extends LitElement {
                 }}"
               >
                 <div id="state__value">
+                  ${!serie.show.as_duration && serie.show.unit === 'before_value'
+                    ? html`<span id="uom">${computeUom(index, this._config?.series, this._entities)}</span>`
+                    : ''}
                   <span id="state" style="${this._computeHeaderStateColor(serie, this._headerState?.[index])}"
                     >${this._headerState?.[index] === 0
                       ? 0
@@ -749,7 +754,7 @@ class ChartsCard extends LitElement {
                       ? prettyPrintTime(this._headerState?.[index], serie.show.as_duration)
                       : this._computeLastState(this._headerState?.[index], index) || NO_VALUE}</span
                   >
-                  ${!serie.show.as_duration
+                  ${!serie.show.as_duration && serie.show.unit === true
                     ? html`<span id="uom">${computeUom(index, this._config?.series, this._entities)}</span>`
                     : ''}
                 </div>
@@ -796,14 +801,14 @@ class ChartsCard extends LitElement {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (layout as any).chart.id = Math.random().toString(36).substring(7);
       }
-      this._apexChart = new ApexCharts(graph, layout);
-      const promises: Promise<void>[] = [];
+      this._apexChart = new ApexCharts(graph as HTMLElement, layout as ApexCharts.ApexOptions);
+      const promises: Promise<unknown>[] = [];
       promises.push(this._apexChart.render());
       if (this._config.series_in_brush.length && brush) {
         this._apexBrush = new ApexCharts(
-          brush,
+          brush as HTMLElement,
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          getBrushLayoutConfig(this._config, this._hass, (layout as any).chart.id),
+          getBrushLayoutConfig(this._config, this._hass, (layout as any).chart.id) as ApexCharts.ApexOptions,
         );
         promises.push(this._apexBrush.render());
       }
@@ -986,7 +991,7 @@ class ChartsCard extends LitElement {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const currentMax = (this._apexChart as any).axes?.w?.globals?.maxX;
       this._headerState = [...this._headerState];
-      const chartUpdates: Promise<void>[] = [];
+      const chartUpdates: Promise<unknown>[] = [];
       chartUpdates.push(
         this._apexChart?.updateOptions(
           graphData,
@@ -1142,7 +1147,7 @@ class ChartsCard extends LitElement {
       },
     });
     if (withTime) {
-      let bgColorTime = tinycolor(computeColor('var(--card-background-color)'));
+      let bgColorTime = new TinyColor(computeColor('var(--card-background-color)'));
       bgColorTime =
         bgColorTime.isValid && bgColorTime.getLuminance() > 0.5 ? bgColorTime.darken(20) : bgColorTime.lighten(20);
       const txtColorTime = computeTextColor(bgColorTime.toHexString());
@@ -1368,8 +1373,8 @@ class ChartsCard extends LitElement {
       if (thres.value > max && arr[index - 1]) {
         const factor = (max - arr[index - 1].value) / (thres.value - arr[index - 1].value);
         color = interpolateColor(
-          tinycolor(arr[index - 1].color || defColor).toHexString(),
-          tinycolor(thres.color || defColor).toHexString(),
+          new TinyColor(arr[index - 1].color || defColor).toHexString(),
+          new TinyColor(thres.color || defColor).toHexString(),
           factor,
         );
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
@@ -1386,8 +1391,8 @@ class ChartsCard extends LitElement {
       } else if (thres.value < min && arr[index + 1]) {
         const factor = (arr[index + 1].value - min) / (arr[index + 1].value - thres.value);
         color = interpolateColor(
-          tinycolor(arr[index + 1].color || defColor).toHexString(),
-          tinycolor(thres.color || defColor).toHexString(),
+          new TinyColor(arr[index + 1].color || defColor).toHexString(),
+          new TinyColor(thres.color || defColor).toHexString(),
           factor,
         );
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
@@ -1401,11 +1406,11 @@ class ChartsCard extends LitElement {
         }
         opacity = opacity < 0 ? -opacity : opacity;
       }
-      color = color || tinycolor(thres.color || defColor).toHexString();
-      if ([undefined, 'line'].includes(serie.type)) color = tinycolor(color).setAlpha(opacity).toHex8String();
+      color = color || new TinyColor(thres.color || defColor).toHexString();
+      if ([undefined, 'line'].includes(serie.type)) color = new TinyColor(color).setAlpha(opacity).toHex8String();
       return [
         {
-          color: color || tinycolor(thres.color || defColor).toHexString(),
+          color: color || new TinyColor(thres.color || defColor).toHexString(),
           offset:
             scale <= 0 ? 0 : invert ? 100 - (max - thres.value) * (100 / scale) : (max - thres.value) * (100 / scale),
           opacity,
