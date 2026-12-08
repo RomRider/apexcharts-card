@@ -33,12 +33,14 @@ export function log(message: unknown): void {
 /**
  * Performs a deep merge of `source` into `target`.
  * Mutates `target` only but not its objects and arrays.
+ * Arrays are not merged: an array in `source` replaces the value in `target`,
+ * like ApexCharts does with its own options.
  *
  * @author inspired by [jhildenbiddle](https://stackoverflow.com/a/48218209).
  */
 // eslint-disable-next-line @typescript-eslint/explicit-module-boundary-types, @typescript-eslint/no-explicit-any
 export function mergeDeep(target: any, source: any): any {
-  const isObject = (obj) => obj && typeof obj === 'object';
+  const isObject = (obj) => obj && typeof obj === 'object' && !Array.isArray(obj);
 
   if (!isObject(target) || !isObject(source)) {
     return source;
@@ -48,8 +50,8 @@ export function mergeDeep(target: any, source: any): any {
     const targetValue = target[key];
     const sourceValue = source[key];
 
-    if (Array.isArray(targetValue) && Array.isArray(sourceValue)) {
-      target[key] = targetValue.concat(sourceValue);
+    if (Array.isArray(sourceValue)) {
+      target[key] = [...sourceValue];
     } else if (isObject(targetValue) && isObject(sourceValue)) {
       target[key] = mergeDeep(Object.assign({}, targetValue), sourceValue);
     } else {
