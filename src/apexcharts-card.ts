@@ -25,7 +25,6 @@ import {
   formatApexDate,
   getLang,
   getPercentFromValue,
-  interpolateColor,
   is12Hour,
   log,
   mergeConfigTemplates,
@@ -56,7 +55,6 @@ import {
 } from './types-config';
 import exportedTypeSuite from './types-config-ti';
 import {
-  DEFAULT_AREA_OPACITY,
   DEFAULT_FILL_RAW,
   DEFAULT_FLOAT_PRECISION,
   DEFAULT_SHOW_IN_CHART,
@@ -71,7 +69,6 @@ import {
   DEFAULT_UPDATE_DELAY,
   moment,
   NO_VALUE,
-  PLAIN_COLOR_TYPES,
   TIMESERIES_TYPES,
 } from './const';
 import {
@@ -87,6 +84,13 @@ import parse from 'parse-duration';
 import { TinyColor } from '@ctrl/tinycolor';
 import { actionHandler } from './action-handler-directive';
 import { OverrideFrontendLocaleData } from './types-ha';
+import {
+  DrawnAxis,
+  headerThresholdColor,
+  seriesGradientStops,
+  thresholdStepColor,
+  usesStepColors,
+} from './color-threshold';
 
 /* eslint no-console: 0 */
 console.info(
@@ -127,6 +131,7 @@ class ChartsCard extends LitElement {
   private _hass?: HomeAssistant;
 
   private _apexChart?: ApexCharts;
+
 
   private _apexBrush?: ApexCharts;
 
@@ -990,37 +995,8 @@ class ChartsCard extends LitElement {
         // graphData.fill = { colors: graphData.colors };
         graphData.legend = { markers: { fillColors: computeColors(this._colors) } };
         graphData.tooltip = { marker: { fillColors: graphData.legend.markers.fillColors } };
-        graphData.fill = {
-          gradient: {
-            type: 'vertical',
-            colorStops: this._config.series_in_graph.map((serie, index) => {
-              if (!serie.color_threshold || ![undefined, 'area', 'line'].includes(serie.type)) return [];
-              const min = this._graphs?.[serie.index]?.min;
-              const max = this._graphs?.[serie.index]?.max;
-              if (min === undefined || max === undefined) return [];
-              return (
-                this._computeFillColorStops(serie, min, max, computeColor(this._colors[index]), serie.invert) || []
-              );
-            }),
-          },
-        };
-        if (this._apexBrush) {
-          brushData.fill = {
-            gradient: {
-              type: 'vertical',
-              colorStops: this._config.series_in_brush.map((serie, index) => {
-                if (!serie.color_threshold || ![undefined, 'area', 'line'].includes(serie.type)) return [];
-                const min = this._graphs?.[serie.index]?.min;
-                const max = this._graphs?.[serie.index]?.max;
-                if (min === undefined || max === undefined) return [];
-                return (
-                  this._computeFillColorStops(serie, min, max, computeColor(this._brushColors[index]), serie.invert) ||
-                  []
-                );
-              }),
-            },
-          };
-        }
+        graphData.fill = this._computeThresholdFill(false, graphData.series);
+        if (this._apexBrush) brushData.fill = this._computeThresholdFill(true, brushData.series);
       }
       // graphData.tooltip = { marker: { fillColors: ['#ff0000', '#00ff00'] } };
       const brushIsAtEnd =
@@ -1076,6 +1052,7 @@ class ChartsCard extends LitElement {
         chartUpdates.push(this._apexBrush?.updateOptions(brushData, false, false));
       }
       await Promise.all(chartUpdates);
+      if (this._apexChart === chart) await this._redrawThresholdFills(graphData, brushData);
     } catch (err) {
       log(err);
     } finally {
@@ -1378,93 +1355,66 @@ class ChartsCard extends LitElement {
     series?.forEach((serie, index) => {
       if (
         this._config?.experimental?.color_threshold &&
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        (PLAIN_COLOR_TYPES.includes(this._config!.chart_type!) || serie.type === 'column') &&
+        usesStepColors(this._config.chart_type, serie.type) &&
         serie.color_threshold &&
         serie.color_threshold.length > 0
       ) {
         const colors = brush ? this._brushColors : this._colors;
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
         defaultColors[index] = function ({ value }, sortedL = serie.color_threshold!, defColor = colors[index]) {
-          let returnValue = sortedL[0].color || defColor;
-          sortedL.forEach((color) => {
-            if (value > color.value) returnValue = color.color || defColor;
-          });
-          return computeColor(returnValue);
+          return thresholdStepColor(sortedL, value, defColor);
         };
       }
     });
     return defaultColors.slice(0, series?.length);
   }
 
-  private _computeFillColorStops(
-    serie: ChartCardSeriesConfig,
-    min: number,
-    max: number,
-    defColor: string,
-    invert = false,
-  ): { offset: number; color: string; opacity?: number }[] | undefined {
-    if (!serie.color_threshold) return undefined;
-    const scale = max - min;
+  // Gradients of line/area series with color_threshold: undefined when there are none.
+  // `series` is the series data as sent to the chart.
+  private _computeThresholdFill(brush: boolean, series: { data?: unknown }[]): ApexCharts.ApexFill | undefined {
+    if (!this._config?.experimental?.color_threshold || !this._config.series.some((serie) => serie.color_threshold))
+      return undefined;
+    const configs = brush ? this._config.series_in_brush : this._config.series_in_graph;
+    const colors = brush ? this._brushColors : this._colors;
+    const axes = this._drawnAxes(brush ? this._apexBrush : this._apexChart);
+    const fillToEnd = this._config.apex_config?.plotOptions?.area?.fillTo === 'end';
+    return {
+      gradient: {
+        type: 'vertical',
+        colorStops: configs.map((serie, index) =>
+          seriesGradientStops(serie, series[index]?.data, computeColor(colors[index]), axes?.[index], fillToEnd),
+        ),
+      },
+    };
+  }
 
-    const result = serie.color_threshold.flatMap((thres, index, arr) => {
-      if (
-        (thres.value > max && arr[index - 1] && arr[index - 1].value > max) ||
-        (thres.value < min && arr[index + 1] && arr[index + 1].value < min)
-      ) {
-        return [];
+  // Each series' y axis, as last drawn by the chart
+  private _drawnAxes(chart?: ApexCharts): DrawnAxis[] | undefined {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const w = (chart as any)?.w;
+    if (!w?.globals?.minYArr) return undefined;
+    return w.globals.minYArr.map((min: number, index: number) => ({
+      min,
+      max: w.globals.maxYArr?.[index],
+      reversed: !!w.config?.yaxis?.[w.globals.seriesYAxisReverseMap?.[index] ?? 0]?.reversed,
+    }));
+  }
+
+  // The threshold gradients depend on the y axes, which ApexCharts may only pick while drawing:
+  // once drawn, rebuild the gradients with the axes as drawn and redraw if they changed.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private async _redrawThresholdFills(graphData: any, brushData: any) {
+    const redraws: Promise<unknown>[] = [];
+    const redraw = (chart: ApexCharts | undefined, brush: boolean, data: { fill?: unknown; series: [] }) => {
+      if (!chart || !data.fill) return;
+      const fill = this._computeThresholdFill(brush, data.series);
+      if (fill && JSON.stringify(fill) !== JSON.stringify(data.fill)) {
+        redraws.push(chart.updateOptions({ fill }, false, false));
       }
-      let color: string | undefined = undefined;
-      const defaultOp = serie.opacity !== undefined ? serie.opacity : serie.type === 'area' ? DEFAULT_AREA_OPACITY : 1;
-      let opacity = thres.opacity === undefined ? defaultOp : thres.opacity;
-      if (thres.value > max && arr[index - 1]) {
-        const factor = (max - arr[index - 1].value) / (thres.value - arr[index - 1].value);
-        color = interpolateColor(
-          new TinyColor(arr[index - 1].color || defColor).toHexString(),
-          new TinyColor(thres.color || defColor).toHexString(),
-          factor,
-        );
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        const prevOp = arr[index - 1].opacity === undefined ? defaultOp : arr[index - 1].opacity!;
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        const curOp = thres.opacity === undefined ? defaultOp : thres.opacity!;
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        if (prevOp > curOp) {
-          opacity = (prevOp - curOp) * (1 - factor) + curOp;
-        } else {
-          opacity = (curOp - prevOp) * factor + prevOp;
-        }
-        opacity = opacity < 0 ? -opacity : opacity;
-      } else if (thres.value < min && arr[index + 1]) {
-        const factor = (arr[index + 1].value - min) / (arr[index + 1].value - thres.value);
-        color = interpolateColor(
-          new TinyColor(arr[index + 1].color || defColor).toHexString(),
-          new TinyColor(thres.color || defColor).toHexString(),
-          factor,
-        );
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        const nextOp = arr[index + 1].opacity === undefined ? defaultOp : arr[index + 1].opacity!;
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        const curOp = thres.opacity === undefined ? defaultOp : thres.opacity!;
-        if (nextOp > curOp) {
-          opacity = (nextOp - curOp) * (1 - factor) + curOp;
-        } else {
-          opacity = (curOp - nextOp) * factor + nextOp;
-        }
-        opacity = opacity < 0 ? -opacity : opacity;
-      }
-      color = color || new TinyColor(thres.color || defColor).toHexString();
-      if ([undefined, 'line'].includes(serie.type)) color = new TinyColor(color).setAlpha(opacity).toHex8String();
-      return [
-        {
-          color: color || new TinyColor(thres.color || defColor).toHexString(),
-          offset:
-            scale <= 0 ? 0 : invert ? 100 - (max - thres.value) * (100 / scale) : (max - thres.value) * (100 / scale),
-          opacity,
-        },
-      ];
-    });
-    return invert ? result : result.reverse();
+    };
+    redraw(this._apexChart, false, graphData);
+    redraw(this._apexBrush, true, brushData);
+    await Promise.all(redraws);
   }
 
   private _computeHeaderStateColor(serie: ChartCardSeriesConfig, value: number | null): string {
@@ -1477,29 +1427,7 @@ class ChartsCard extends LitElement {
         serie.color_threshold.length > 0 &&
         value !== null
       ) {
-        const index = serie.color_threshold.findIndex((thres) => {
-          return thres.value > value;
-        });
-        if (index < 0) {
-          color = computeColor(
-            serie.color_threshold[serie.color_threshold.length - 1].color || this._headerColors[serie.index],
-          );
-        } else if (index === 0) {
-          color = computeColor(serie.color_threshold[0].color || this._headerColors[serie.index]);
-        } else {
-          const prev = serie.color_threshold[index - 1];
-          const next = serie.color_threshold[index];
-          if (serie.type === 'column') {
-            color = computeColor(prev.color || this._headerColors[serie.index]);
-          } else {
-            const factor = (value - prev.value) / (next.value - prev.value);
-            color = interpolateColor(
-              computeColor(prev.color || this._headerColors[serie.index]),
-              computeColor(next.color || this._headerColors[serie.index]),
-              factor,
-            );
-          }
-        }
+        color = headerThresholdColor(serie, value, this._headerColors[serie.index]) || '';
       } else {
         return this._headerColors && this._headerColors.length > 0 ? `color: ${this._headerColors[serie.index]};` : '';
       }
