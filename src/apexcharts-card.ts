@@ -20,7 +20,6 @@ import {
   computeName,
   computeTextColor,
   computeUom,
-  decompress,
   formatApexDate,
   getLang,
   getPercentFromValue,
@@ -109,7 +108,12 @@ localForage.config({
 
 localForage
   .iterate((data, key) => {
-    const value: EntityEntryCache = key.endsWith('-raw') ? data : decompress(data);
+    // Entries without the '-raw' suffix were written compressed by old versions of the card: drop them.
+    if (!key.endsWith('-raw')) {
+      localForage.removeItem(key);
+      return;
+    }
+    const value = data as EntityEntryCache;
     if (value.card_version !== pjson.version) {
       localForage.removeItem(key);
     }
@@ -394,7 +398,6 @@ class ChartsCard extends LitElement {
         {
           graph_span: DEFAULT_GRAPH_SPAN,
           cache: true,
-          useCompress: false,
           show: { loading: true },
         },
         configDup,

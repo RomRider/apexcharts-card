@@ -1,5 +1,4 @@
 import { HassEntities, HassEntity } from 'home-assistant-js-websocket';
-import { compress as lzStringCompress, decompress as lzStringDecompress } from 'lz-string';
 import { ChartCardConfig, EntityCachePoints } from './types';
 import { TinyColor } from '@ctrl/tinycolor';
 import parse from 'parse-duration';
@@ -7,19 +6,6 @@ import { ChartCardExternalConfig, ChartCardPrettyTime, ChartCardSeriesExternalCo
 import { DEFAULT_FLOAT_PRECISION, DEFAULT_MAX, DEFAULT_MIN, moment, NO_VALUE } from './const';
 import { formatNumber, FrontendLocaleData, HomeAssistant } from 'custom-card-helpers';
 import { OverrideFrontendLocaleData } from './types-ha';
-
-export function compress(data: unknown): string {
-  return lzStringCompress(JSON.stringify(data));
-}
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function decompress(data: unknown | undefined): any | undefined {
-  if (data !== undefined && typeof data === 'string') {
-    const dec = lzStringDecompress(data);
-    return dec && JSON.parse(dec);
-  }
-  return data;
-}
 
 export function getMilli(hours: number): number {
   return hours * 60 ** 2 * 10 ** 3;
