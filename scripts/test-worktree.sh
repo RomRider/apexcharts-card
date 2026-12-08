@@ -8,6 +8,7 @@
 #   scripts/test-worktree.sh <branch>        the worktree that has this branch
 #   scripts/test-worktree.sh <path>          any worktree inside the repository
 #   scripts/test-worktree.sh --current       the build selected last (what HA loads)
+#   scripts/test-worktree.sh --pick          choose from the list of worktrees
 #   scripts/test-worktree.sh ... --no-watch  build once, don't watch
 #   scripts/test-worktree.sh --status        show which build is loaded
 #
@@ -37,12 +38,14 @@ die() {
 
 watch=true
 current=false
+pick=false
 selector=
 for arg in "$@"; do
   case $arg in
     --watch) watch=true ;; # the default, kept for older commands
     --no-watch) watch=false ;;
     --current) current=true ;;
+    --pick) pick=true ;;
     --status)
       if [[ -f $target_file ]]; then cat "$target_file"; else echo "main checkout (no target selected)"; fi
       exit 0
@@ -70,6 +73,32 @@ if $current; then
       echo "The selected worktree $selected is gone: using the main checkout."
     fi
   fi
+fi
+
+# --pick: list the worktrees Home Assistant can serve, and ask for one.
+if $pick; then
+  [[ -z $selector ]] && ! $current || die "--pick takes no worktree"
+  [[ -t 0 ]] || die "--pick needs a terminal to ask in"
+  root_real=$(cd "$root" && pwd -P)
+  loaded=$(sed -n 's/.*"path": "\(.*\)dist\/apexcharts-card\.js".*/\1/p' "$target_file" 2>/dev/null || true)
+  loaded=${loaded%/}
+  dirs=()
+  echo "Worktrees:"
+  while IFS=$'\t' read -r wt br; do
+    wt=$(cd "$wt" 2>/dev/null && pwd -P) || continue
+    case $wt/ in "$root_real"/*) ;; *) continue ;; esac
+    rel=${wt#"$root_real"} rel=${rel#/}
+    dirs+=("$wt")
+    mark=
+    [[ $rel == "$loaded" ]] && mark="  <- loaded"
+    printf '  %2d) %-40s %s%s\n' "${#dirs[@]}" "$br" "${rel:-(main checkout)}" "$mark"
+  done < <(git -C "$root" worktree list --porcelain | awk '
+    /^worktree / { wt = substr($0, 10) }
+    /^branch / { print wt "\t" substr($0, 19) }
+    /^detached/ { print wt "\t(detached)" }')
+  read -rp "Worktree to test [1-${#dirs[@]}]: " n
+  [[ $n =~ ^[0-9]+$ ]] && ((n >= 1 && n <= ${#dirs[@]})) || die "no worktree $n"
+  selector=${dirs[n - 1]}
 fi
 
 # Find the worktree.

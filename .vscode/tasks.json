@@ -28,9 +28,10 @@
       "type": "shell",
       "label": "test: select a worktree",
       "detail": "Make Home Assistant load a worktree, and rebuild it on every change (scripts/test-worktree.sh)",
-      "command": "scripts/test-worktree.sh ${input:worktree}",
+      "command": "scripts/test-worktree.sh --pick",
       "group": "test",
       "isBackground": true,
+      "presentation": { "focus": true },
       "problemMatcher": {
         "pattern": [
           {
@@ -91,14 +92,6 @@
         "-c",
         "sudo killall hass; sudo kill $(ps au | grep 'node.*rollup' | grep -v grep | awk {'print $2'}); exit 0;"
       ]
-    }
-  ],
-  "inputs": [
-    {
-      "id": "worktree",
-      "type": "promptString",
-      "description": "Worktree name or branch to test (empty: the main checkout)",
-      "default": ""
     }
   ]
 }
