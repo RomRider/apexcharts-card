@@ -13,6 +13,7 @@ import {
 import { ChartCardConfig } from './types';
 import {
   computeName,
+  uniqueSeriesNames,
   computeUom,
   is12Hour,
   mergeDeep,
@@ -23,6 +24,7 @@ import {
 import { layoutMinimal } from './layouts/minimal';
 import { getLocales, getDefaultLocale, resolveLocaleName } from './locales';
 import GraphEntry from './graphEntry';
+import { legendClusterGroupedSeries } from './yaxis';
 
 // `getHass` returns the card's current `hass`: formatters run long after the chart is built,
 // and must use today's names, units and number format, not those of when the chart was created.
@@ -84,6 +86,7 @@ export function getLayoutConfig(
       show: true,
       formatter: getLegendFormatter(config, getHass),
       markers: getLegendMarkers(config),
+      clusterGroupedSeries: legendClusterGroupedSeries(config),
     },
     stroke: {
       curve: getStrokeCurve(config, false),
@@ -211,11 +214,16 @@ function getFillOpacity(config: ChartCardConfig, brush: boolean): number[] {
 function getSeries(config: ChartCardConfig, hass: HomeAssistant | undefined, brush: boolean) {
   const series = brush ? config.series_in_brush : config.series_in_graph;
   if (TIMESERIES_TYPES.includes(config.chart_type)) {
+    const names = uniqueSeriesNames(
+      series.map((serie, index) => computeName(index, series, undefined, hass?.states[serie.entity])),
+    );
     return series.map((serie, index) => {
       return {
-        name: computeName(index, series, undefined, hass?.states[serie.entity]),
+        name: names[index],
         group: config.stacked && serie.type === 'column' ? serie.stack_group : undefined,
         type: serie.type,
+        // Hidden from the first render, not once the data is drawn
+        hidden: !brush && !!config.experimental?.hidden_by_default && !!serie.show.hidden_by_default,
         data: [],
       };
     });

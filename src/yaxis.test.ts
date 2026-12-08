@@ -1,0 +1,362 @@
+import { describe, expect, it } from 'vitest';
+import { HomeAssistant } from 'custom-card-helpers';
+import { getLayoutConfig } from './apex-layouts';
+import { ChartCardConfig, ChartCardSeriesConfig, ChartCardYAxis } from './types';
+import {
+  axisSeries,
+  generateYAxes,
+  hiddenSeries,
+  legendClusterGroupedSeries,
+  stackedMinMax,
+  stackedPoints,
+  withSeriesNames,
+} from './yaxis';
+
+type SerieOptions = Partial<Omit<ChartCardSeriesConfig, 'show'>> & { show?: Partial<ChartCardSeriesConfig['show']> };
+
+// A config as setConfig leaves it: every series has its `index` in `series`, and `series_in_graph` only keeps
+// those shown in the chart.
+function makeConfig(series: SerieOptions[], options: Partial<ChartCardConfig> = {}): ChartCardConfig {
+  const all = series.map(
+    (serie, index) =>
+      ({
+        entity: `sensor.s${index}`,
+        ...serie,
+        index,
+        show: { in_chart: true, ...serie.show },
+      }) as unknown as ChartCardSeriesConfig,
+  );
+  return {
+    type: 'custom:apexcharts-card',
+    chart_type: 'line',
+    graph_span: '1h',
+    series: all,
+    series_in_graph: all.filter((serie) => serie.show.in_chart),
+    series_in_brush: [],
+    ...options,
+  } as unknown as ChartCardConfig;
+}
+
+const TWO_AXES = { yaxis: [{ id: 'left' }, { id: 'right', opposite: true }] };
+
+describe('generateYAxes', () => {
+  it('is undefined without a card `yaxis`', () => {
+    expect(generateYAxes(makeConfig([{}]))).toBeUndefined();
+  });
+
+  it('makes one ApexCharts axis per card `yaxis`, not one per series', () => {
+    const config = makeConfig(
+      [{ yaxis_id: 'left' }, { yaxis_id: 'right' }, { yaxis_id: 'left' }, { yaxis_id: 'left' }],
+      TWO_AXES,
+    );
+    const yaxes = generateYAxes(config);
+    expect(yaxes?.apexYAxes).toHaveLength(2);
+    expect(yaxes?.axes.map((axis) => axis.series_id)).toEqual([[0, 2, 3], [1]]);
+    // Every axis is shown, with the options of its own `yaxis`
+    expect(yaxes?.apexYAxes.map((axis) => axis.show)).toEqual([true, true]);
+    expect(yaxes?.apexYAxes[1].opposite).toBe(true);
+  });
+
+  it('puts every series on the only axis, without `yaxis_id`', () => {
+    const yaxes = generateYAxes(makeConfig([{}, {}, {}], { yaxis: [{}] }));
+    expect(yaxes?.axes[0].series_id).toEqual([0, 1, 2]);
+  });
+
+  it('counts the series in the chart, skipping those with `in_chart: false`', () => {
+    const config = makeConfig(
+      [{ yaxis_id: 'left' }, { yaxis_id: 'left', show: { in_chart: false } }, { yaxis_id: 'right' }],
+      TWO_AXES,
+    );
+    const yaxes = generateYAxes(config);
+    // Positions in series_in_graph, which is what ApexCharts numbers the series by
+    expect(yaxes?.axes.map((axis) => axis.series_id)).toEqual([[0], [1]]);
+  });
+
+  it('rejects an unknown `yaxis_id`', () => {
+    expect(() => generateYAxes(makeConfig([{ yaxis_id: 'left' }, { yaxis_id: 'nope' }], TWO_AXES))).toThrow(
+      "yaxis_id: nope doesn't exist.",
+    );
+  });
+
+  it('hides an axis that no series in the chart uses, and keeps `show: false`', () => {
+    const unused = generateYAxes(
+      makeConfig([{ yaxis_id: 'left' }, { yaxis_id: 'right', show: { in_chart: false } }], TWO_AXES),
+    );
+    expect(unused?.apexYAxes.map((axis) => axis.show)).toEqual([true, false]);
+    const hidden = generateYAxes(
+      makeConfig([{ yaxis_id: 'left' }, { yaxis_id: 'right' }], {
+        yaxis: [{ id: 'left' }, { id: 'right', show: false }],
+      }),
+    );
+    expect(hidden?.apexYAxes.map((axis) => axis.show)).toEqual([true, false]);
+  });
+
+  it('turns the card options into ApexCharts options', () => {
+    const yaxes = generateYAxes(
+      makeConfig([{}], { yaxis: [{ min: 0, max: '~100', decimals: 2, apex_config: { tickAmount: 5 } }] }),
+    );
+    const axis = yaxes?.apexYAxes[0];
+    expect(axis?.decimalsInFloat).toBe(2);
+    expect(axis?.tickAmount).toBe(5);
+    // A fixed value goes to ApexCharts, the others are computed by the card from the data
+    expect(axis?.min).toBe(0);
+    expect(axis).not.toHaveProperty('max');
+    expect(axis).not.toHaveProperty('apex_config');
+    expect(axis).not.toHaveProperty('decimals');
+  });
+
+  it('uses the default precision without `decimals`', () => {
+    expect(generateYAxes(makeConfig([{}], { yaxis: [{}] }))?.apexYAxes[0].decimalsInFloat).toBe(1);
+  });
+});
+
+describe('withSeriesNames', () => {
+  it('lists the names of the series of each axis', () => {
+    const config = makeConfig([{ yaxis_id: 'left' }, { yaxis_id: 'right' }, { yaxis_id: 'left' }], TWO_AXES);
+    const yaxes = generateYAxes(config);
+    if (!yaxes) throw new Error('no yaxes');
+    const named = withSeriesNames(yaxes.apexYAxes, yaxes.axes, ['L1', 'R1', 'L2']);
+    expect(named.map((axis) => axis.seriesName)).toEqual([['L1', 'L2'], ['R1']]);
+    // The other options are kept, and the config isn't changed
+    expect(named[1].opposite).toBe(true);
+    expect(yaxes.apexYAxes[0]).not.toHaveProperty('seriesName');
+  });
+
+  it('gives an axis without series an empty list', () => {
+    const axes: ChartCardYAxis[] = [{ series_id: [] }];
+    expect(withSeriesNames([{}], axes, ['A'])[0].seriesName).toEqual([]);
+  });
+});
+
+describe('axisSeries', () => {
+  it('returns the series of the axis, with their position in `series`', () => {
+    // The 2nd series isn't in the chart: the axis of the 3rd one must not read the data of the 2nd one (#898)
+    const config = makeConfig(
+      [{ yaxis_id: 'left' }, { yaxis_id: 'left', show: { in_chart: false } }, { yaxis_id: 'right' }],
+      TWO_AXES,
+    );
+    const yaxes = generateYAxes(config);
+    if (!yaxes) throw new Error('no yaxes');
+    expect(axisSeries(config, yaxes.axes[0]).map((serie) => serie.index)).toEqual([0]);
+    expect(axisSeries(config, yaxes.axes[1]).map((serie) => serie.index)).toEqual([2]);
+  });
+
+  it('leaves out the series hidden in the chart', () => {
+    const config = makeConfig([{ yaxis_id: 'left' }, { yaxis_id: 'right' }, { yaxis_id: 'left' }], TWO_AXES);
+    const yaxes = generateYAxes(config);
+    if (!yaxes) throw new Error('no yaxes');
+    // `hidden` counts the series in the chart, like ApexCharts
+    expect(axisSeries(config, yaxes.axes[0], [0]).map((serie) => serie.index)).toEqual([2]);
+    expect(axisSeries(config, yaxes.axes[0], [0, 2])).toEqual([]);
+    expect(axisSeries(config, yaxes.axes[1], [0]).map((serie) => serie.index)).toEqual([1]);
+  });
+
+  it('counts `hidden` among the series in the chart, skipping those with `in_chart: false`', () => {
+    const config = makeConfig(
+      [{ yaxis_id: 'left', show: { in_chart: false } }, { yaxis_id: 'left' }, { yaxis_id: 'left' }],
+      TWO_AXES,
+    );
+    const yaxes = generateYAxes(config);
+    if (!yaxes) throw new Error('no yaxes');
+    // Position 0 in the chart is `series[1]`
+    expect(axisSeries(config, yaxes.axes[0], [0]).map((serie) => serie.index)).toEqual([2]);
+  });
+});
+
+describe('hiddenSeries', () => {
+  it('lists the positions of the hidden series', () => {
+    const hidden = new Set(['B', 'D']);
+    expect(hiddenSeries(['A', 'B', 'C', 'D'], (name) => hidden.has(name))).toEqual([1, 3]);
+  });
+
+  it("reads ApexCharts' `{ isHidden }` answer", () => {
+    // ApexCharts 8 returns an object, although its typings say boolean
+    const isSeriesHidden = (name: string) => ({ isHidden: name === 'B', realIndex: 1 });
+    expect(hiddenSeries(['A', 'B', 'C'], isSeriesHidden)).toEqual([1]);
+  });
+
+  it('is empty when nothing is hidden', () => {
+    expect(hiddenSeries(['A', 'B'], () => false)).toEqual([]);
+    expect(hiddenSeries([], () => true)).toEqual([]);
+  });
+});
+
+describe('stackedPoints', () => {
+  const serie = { index: 0, entity: 'sensor.a', show: {} } as unknown as ChartCardSeriesConfig;
+  const history: [number, number | null][] = [
+    [0, 1],
+    [10, 2],
+    [20, null],
+    [30, 4],
+  ];
+
+  it('keeps the points between start and end', () => {
+    expect(stackedPoints(serie, history, 10, 20).data).toEqual([
+      [10, 2],
+      [20, null],
+    ]);
+  });
+
+  it('moves the points to the time they are drawn at', () => {
+    // `offset: -10`: the series shows the data of 10 earlier, so the history to read is 10 earlier too
+    expect(stackedPoints(serie, history, 10, 20, -10).data).toEqual([
+      [10, 1],
+      [20, 2],
+    ]);
+    // `time_delta` moves the points the other way
+    expect(stackedPoints(serie, history, 10, 20, 0, 5).data).toEqual([
+      [15, 2],
+      [25, null],
+    ]);
+  });
+
+  it('inverts the values of an inverted series', () => {
+    expect(stackedPoints({ ...serie, invert: true }, history, 0, 10).data).toEqual([
+      [0, -1],
+      [10, -2],
+    ]);
+  });
+
+  it('only gives a column its stack group', () => {
+    expect(stackedPoints({ ...serie, type: 'column', stack_group: 'a' }, history, 0, 0).group).toBe('a');
+    expect(stackedPoints({ ...serie, type: 'line', stack_group: 'a' }, history, 0, 0).group).toBeUndefined();
+  });
+});
+
+describe('stackedMinMax', () => {
+  it('adds up the values drawn at the same time', () => {
+    const range = stackedMinMax([
+      {
+        data: [
+          [1, 60],
+          [2, 10],
+        ],
+      },
+      {
+        data: [
+          [1, 99],
+          [2, 95],
+        ],
+      },
+    ]);
+    expect(range).toEqual({ min: 0, max: 159 });
+  });
+
+  it('does not add up values drawn at different times', () => {
+    expect(stackedMinMax([{ data: [[1, 60]] }, { data: [[2, 99]] }])).toEqual({ min: 0, max: 99 });
+  });
+
+  it('stacks negative values below zero, apart from the positive ones', () => {
+    const range = stackedMinMax([
+      {
+        data: [
+          [1, 5],
+          [2, -3],
+        ],
+      },
+      {
+        data: [
+          [1, -2],
+          [2, -4],
+        ],
+      },
+    ]);
+    expect(range).toEqual({ min: -7, max: 5 });
+  });
+
+  it('only adds up series of the same stack group', () => {
+    const range = stackedMinMax([
+      { group: 'a', data: [[1, 10]] },
+      { group: 'a', data: [[1, 20]] },
+      { group: 'b', data: [[1, 25]] },
+    ]);
+    expect(range).toEqual({ min: 0, max: 30 });
+  });
+
+  it('ignores null values and has no range without data', () => {
+    expect(stackedMinMax([])).toBeUndefined();
+    expect(stackedMinMax([{ data: [[1, null]] }])).toBeUndefined();
+    expect(
+      stackedMinMax([
+        {
+          data: [
+            [1, null],
+            [2, 4],
+          ],
+        },
+        { data: [[2, 3]] },
+      ]),
+    ).toEqual({ min: 0, max: 7 });
+  });
+});
+
+describe('legendClusterGroupedSeries', () => {
+  it('keeps the legend in the order of the config with `yaxis`', () => {
+    expect(legendClusterGroupedSeries(makeConfig([{ yaxis_id: 'left' }, { yaxis_id: 'right' }], TWO_AXES))).toBe(
+      false,
+    );
+  });
+
+  it('keeps the ApexCharts default without `yaxis`', () => {
+    expect(legendClusterGroupedSeries(makeConfig([{}, {}]))).toBe(true);
+  });
+
+  it('keeps the ApexCharts default when stacked columns use `stack_group`', () => {
+    const series: SerieOptions[] = [{ type: 'column', stack_group: 'a' }, { type: 'column' }];
+    expect(legendClusterGroupedSeries(makeConfig(series, { yaxis: [{}], stacked: true }))).toBe(true);
+    // `stack_group` only counts for stacked columns
+    expect(legendClusterGroupedSeries(makeConfig(series, { yaxis: [{}] }))).toBe(false);
+  });
+});
+
+describe('getLayoutConfig', () => {
+  const hass = {
+    states: {
+      'sensor.s0': { entity_id: 'sensor.s0', attributes: { friendly_name: 'Power' } },
+      'sensor.s1': { entity_id: 'sensor.s1', attributes: { friendly_name: 'Power' } },
+    },
+  } as unknown as HomeAssistant;
+
+  it('gives the series unique names that look like their own', () => {
+    const layout = getLayoutConfig(makeConfig([{}, {}], { yaxis: [{}] }), () => hass, undefined);
+    const names = (layout.series as { name: string }[]).map((serie) => serie.name);
+    expect(names[0]).toBe('Power');
+    expect(names[1]).not.toBe('Power');
+    expect(names[1].replace(/\u200B/g, '')).toBe('Power');
+  });
+
+  it('sets the legend grouping', () => {
+    const withYaxis = getLayoutConfig(makeConfig([{}], { yaxis: [{}] }), () => hass, undefined);
+    expect(withYaxis.legend?.clusterGroupedSeries).toBe(false);
+    const withoutYaxis = getLayoutConfig(makeConfig([{}]), () => hass, undefined);
+    expect(withoutYaxis.legend?.clusterGroupedSeries).toBe(true);
+  });
+
+  it('lets `apex_config` change the legend grouping', () => {
+    const layout = getLayoutConfig(
+      makeConfig([{}], { yaxis: [{}], apex_config: { legend: { clusterGroupedSeries: true } } }),
+      () => hass,
+      undefined,
+    );
+    expect(layout.legend?.clusterGroupedSeries).toBe(true);
+  });
+});
+
+describe('getLayoutConfig hidden series', () => {
+  const hass = { states: {} } as unknown as HomeAssistant;
+  const series: SerieOptions[] = [{ show: { hidden_by_default: true } }, {}];
+
+  it('hides `hidden_by_default` series from the first render', () => {
+    const layout = getLayoutConfig(
+      makeConfig(series, { experimental: { hidden_by_default: true } }),
+      () => hass,
+      undefined,
+    );
+    expect((layout.series as { hidden?: boolean }[]).map((serie) => serie.hidden)).toEqual([true, false]);
+  });
+
+  it('needs `experimental: hidden_by_default`', () => {
+    const layout = getLayoutConfig(makeConfig(series), () => hass, undefined);
+    expect((layout.series as { hidden?: boolean }[]).map((serie) => serie.hidden)).toEqual([false, false]);
+  });
+});

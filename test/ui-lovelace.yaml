@@ -1848,3 +1848,102 @@ views:
                 data_generator: |
                   const n = 60;
                   return Array.from(Array(n + 1).keys()).map((i) => [start.getTime() + i * (end.getTime() - start.getTime()) / n, 50 + 50 * i / n]);
+  - title: Y axis
+    path: yaxis
+    panel: true
+    cards:
+      - type: grid
+        columns: 2
+        cards:
+          # https://github.com/RomRider/apexcharts-card/issues/599
+          # Click A in the legend: the axis keeps its labels, B still uses it.
+          # Click B instead: the axis fits A alone (0–100), and back to 0–1000 when B is shown again.
+          - type: custom:apexcharts-card
+            graph_span: 1h
+            header: { show: true, title: '#599 hide A: the axis stays for B' }
+            yaxis:
+              - id: first
+                decimals: 1
+                apex_config: { tickAmount: 5 }
+            series:
+              - { entity: sensor.random0_100, name: A, yaxis_id: first, color: red }
+              - { entity: sensor.random_0_1000, name: B, yaxis_id: first, color: green }
+          # The legend keeps the config order (L1, R1, L2), not grouped by axis.
+          # Hide L1: the left axis stays for L2 and fits it (0–50). Hide L1 and L2: the left axis goes.
+          - type: custom:apexcharts-card
+            graph_span: 1h
+            header: { show: true, title: '#599 two axes: hide L1, the left axis stays for L2' }
+            yaxis:
+              - id: left
+              - id: right
+                opposite: true
+            series:
+              - { entity: sensor.random0_100, name: L1, yaxis_id: left }
+              - { entity: sensor.random_0_1000, name: R1, yaxis_id: right }
+              - { entity: sensor.random0_100, name: L2, yaxis_id: left, transform: 'return x / 2;' }
+          # Same name on two axes: each series keeps its own axis (0–100 left, 0–1000 right).
+          - type: custom:apexcharts-card
+            graph_span: 1h
+            header: { show: true, title: 'same name on two axes: 0–100 left, 0–1000 right' }
+            yaxis:
+              - id: left
+              - id: right
+                opposite: true
+            series:
+              - { entity: sensor.random0_100, yaxis_id: left }
+              - { entity: sensor.random0_100, yaxis_id: right, transform: 'return x * 10;' }
+          # https://github.com/RomRider/apexcharts-card/issues/898
+          # The series not in the chart (0–1000) must not stretch the left axis: it stays 0–100.
+          - type: custom:apexcharts-card
+            graph_span: 1h
+            header: { show: true, title: '#898 in_chart: false: left axis 0–100, right 0–1000' }
+            yaxis:
+              - id: left
+              - id: right
+                opposite: true
+            series:
+              - { entity: sensor.random_0_1000, name: hidden, yaxis_id: left, show: { in_chart: false } }
+              - { entity: sensor.random0_100, name: small, yaxis_id: left }
+              - { entity: sensor.random_0_1000, name: big, yaxis_id: right }
+          # https://github.com/RomRider/apexcharts-card/issues/827
+          # Columns stack with a `yaxis` and no `stack_group`, and the axis fits the whole stack (0 to ~200).
+          # Hide S2: the axis fits S1 alone.
+          - type: custom:apexcharts-card
+            graph_span: 1h
+            stacked: true
+            header: { show: true, title: '#827 stacked with yaxis: whole stacks, from 0' }
+            yaxis:
+              - id: first
+            series:
+              - { entity: sensor.random0_100, name: S1, type: column, group_by: { func: avg, duration: 10min } }
+              - { entity: sensor.random0_100, name: S2, type: column, group_by: { func: max, duration: 10min } }
+          # Same chart with a `stack_group`: the axis fits the whole stack too.
+          - type: custom:apexcharts-card
+            graph_span: 1h
+            stacked: true
+            header: { show: true, title: '#827 stack_group with yaxis: whole stacks, from 0' }
+            yaxis:
+              - id: first
+            series:
+              - { entity: sensor.random0_100, name: G1, type: column, stack_group: g, group_by: { func: avg, duration: 10min } }
+              - { entity: sensor.random0_100, name: G2, type: column, stack_group: g, group_by: { func: max, duration: 10min } }
+          # Two stack groups whose series all have the same name: red + orange stack, blue + green stack next to them.
+          - type: custom:apexcharts-card
+            graph_span: 1h
+            stacked: true
+            header: { show: true, title: 'stack_group, same names: red+orange | blue+green' }
+            series:
+              - { entity: sensor.random0_100, type: column, stack_group: a, color: red, group_by: { func: min, duration: 10min } }
+              - { entity: sensor.random0_100, type: column, stack_group: a, color: orange, group_by: { func: max, duration: 10min } }
+              - { entity: sensor.random0_100, type: column, stack_group: b, color: blue, group_by: { func: avg, duration: 10min } }
+              - { entity: sensor.random0_100, type: column, stack_group: b, color: green, group_by: { func: last, duration: 10min } }
+          # H1 is hidden when the chart loads: the axis fits H2 alone (50–150). Show H1: the axis goes 0–150.
+          - type: custom:apexcharts-card
+            graph_span: 1h
+            experimental: { hidden_by_default: true }
+            header: { show: true, title: 'hidden_by_default: H1 off, axis fits H2 (50–150)' }
+            yaxis:
+              - id: first
+            series:
+              - { entity: sensor.random0_100, name: H1, show: { hidden_by_default: true } }
+              - { entity: sensor.random0_100, name: H2, transform: 'return Number(x) + 50;' }
