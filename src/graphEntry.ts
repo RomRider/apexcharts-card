@@ -10,7 +10,8 @@ import {
   Statistics,
   StatisticValue,
 } from './types';
-import { log, validateInterval } from './utils';
+import { isUsingServerTimezone, log } from './utils';
+import { bucketStarts, GroupByDuration, historyStart, parseGroupByDuration } from './group-by-duration';
 import localForage from 'localforage';
 import { HassEntity } from 'home-assistant-js-websocket';
 import { DateRange } from 'moment-range';
@@ -46,7 +47,7 @@ export default class GraphEntry {
 
   private _realEnd: Date;
 
-  private _groupByDurationMs: number;
+  private _groupByDuration: GroupByDuration;
 
   private _md5Config: string;
 
@@ -76,13 +77,18 @@ export default class GraphEntry {
     this._func = aggregateFuncMap[config.group_by.func];
     this._realEnd = new Date();
     this._realStart = new Date();
-    this._groupByDurationMs = validateInterval(config.group_by.duration, `series[${index}].group_by.duration`);
+    this._groupByDuration = parseGroupByDuration(config.group_by.duration, `series[${index}].group_by.duration`);
     this._md5Config = SparkMD5.hash(`${this._graphSpan}${JSON.stringify(this._config)}${JSON.stringify(span)}`);
   }
 
   set hass(hass: HomeAssistant) {
     this._hass = hass;
     this._entityState = this._hass.states[this._entityID];
+  }
+
+  // The time zone calendar group_by durations (days, months...) follow: the one the chart is shown in.
+  private get _timezone(): string | undefined {
+    return isUsingServerTimezone(this._hass) ? this._hass?.config.time_zone : undefined;
   }
 
   get history(): EntityCachePoints {
@@ -203,9 +209,7 @@ export default class GraphEntry {
     if (!this._entityState) return false;
     let startHistory = new Date(start);
     if (this._config.group_by.func !== 'raw') {
-      const range = end.getTime() - start.getTime();
-      const nbBuckets = Math.floor(range / this._groupByDurationMs) + (range % this._groupByDurationMs > 0 ? 1 : 0);
-      startHistory = new Date(end.getTime() - (nbBuckets + 1) * this._groupByDurationMs);
+      startHistory = new Date(historyStart(start.getTime(), end.getTime(), this._groupByDuration, this._timezone));
     }
 
     if (this._config.ignore_history) {
@@ -481,12 +485,12 @@ export default class GraphEntry {
   }
 
   private _dataBucketer(history: EntityEntryCache, timeRange: DateRange): HistoryBuckets {
-    const ranges = Array.from(timeRange.reverseBy('milliseconds', { step: this._groupByDurationMs })).reverse();
-    // const res: EntityCachePoints[] = [[]];
-    const buckets: HistoryBuckets = [];
-    ranges.forEach((range, index) => {
-      buckets[index] = { timestamp: range.valueOf(), data: [] };
-    });
+    const buckets: HistoryBuckets = bucketStarts(
+      timeRange.start.valueOf(),
+      timeRange.end.valueOf(),
+      this._groupByDuration,
+      this._timezone,
+    ).map((timestamp) => ({ timestamp, data: [] }));
     // Each entry goes into the last bucket starting at or before it. Entries before the first
     // bucket or at/after the start of the last one are dropped. Bucket timestamps are sorted,
     // so a binary search keeps this fast with many points and small group_by durations.

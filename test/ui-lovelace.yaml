@@ -1947,3 +1947,156 @@ views:
             series:
               - { entity: sensor.random0_100, name: H1, show: { hidden_by_default: true } }
               - { entity: sensor.random0_100, name: H2, transform: 'return Number(x) + 50;' }
+
+  - title: group_by
+    path: group-by
+    panel: true
+    cards:
+      - type: grid
+        columns: 2
+        cards:
+          # Calendar group_by durations. Every series uses a data_generator, so no history is needed.
+          # One point of 1 per day, summed per month: each column is the number of days of its month.
+          - type: custom:apexcharts-card
+            graph_span: 1y
+            span: { end: month }
+            header: { show: true, title: '1month, span end: month: days per month (28 to 31), on the 1st' }
+            series:
+              - entity: sun.sun
+                name: days
+                type: column
+                group_by: { func: sum, duration: 1month }
+                data_generator: |
+                  const res = [];
+                  const d = moment(start).subtract(2, 'month').startOf('day').add(12, 'hours');
+                  while (d.valueOf() < end.getTime()) { res.push([d.valueOf(), 1]); d.add(1, 'day'); }
+                  return res;
+          # Same without span: buckets are counted back from now, so they run from today's date and time each month.
+          - type: custom:apexcharts-card
+            graph_span: 1y
+            header: { show: true, title: '1month, no span: rolling months ending now (28 to 31)' }
+            series:
+              - entity: sun.sun
+                name: days
+                type: column
+                group_by: { func: sum, duration: 1month }
+                data_generator: |
+                  const res = [];
+                  const d = moment(start).subtract(2, 'month').startOf('day').add(12, 'hours');
+                  while (d.valueOf() < end.getTime()) { res.push([d.valueOf(), 1]); d.add(1, 'day'); }
+                  return res;
+          # Fixed length for comparison: 30d is not a month, its buckets drift away from the 1st.
+          - type: custom:apexcharts-card
+            graph_span: 1y
+            span: { end: month }
+            header: { show: true, title: '30d (fixed length), span end: month: 30 each, drifts off the 1st' }
+            series:
+              - entity: sun.sun
+                name: days
+                type: column
+                group_by: { func: sum, duration: 30d }
+                data_generator: |
+                  const res = [];
+                  const d = moment(start).subtract(2, 'month').startOf('day').add(12, 'hours');
+                  while (d.valueOf() < end.getTime()) { res.push([d.valueOf(), 1]); d.add(1, 'day'); }
+                  return res;
+          # The value is the day of the month: the average is (days in month + 1) / 2.
+          - type: custom:apexcharts-card
+            graph_span: 1y
+            span: { end: month }
+            header: { show: true, title: '1month avg of the day of month: 14.5 / 15.5 / 16' }
+            series:
+              - entity: sun.sun
+                name: avg day
+                type: line
+                group_by: { func: avg, duration: 1month }
+                data_generator: |
+                  const res = [];
+                  const d = moment(start).subtract(2, 'month').startOf('day').add(12, 'hours');
+                  while (d.valueOf() < end.getTime()) { res.push([d.valueOf(), d.date()]); d.add(1, 'day'); }
+                  return res;
+          # Quarters: 90 or 91 (Q1), 91, 92, 92.
+          - type: custom:apexcharts-card
+            graph_span: 1y
+            span: { end: year }
+            header: { show: true, title: '3mo, span end: year: days per quarter (90/91, 91, 92, 92)' }
+            series:
+              - entity: sun.sun
+                name: days
+                type: column
+                group_by: { func: sum, duration: 3mo }
+                data_generator: |
+                  const res = [];
+                  const d = moment(start).subtract(6, 'month').startOf('day').add(12, 'hours');
+                  while (d.valueOf() < end.getTime()) { res.push([d.valueOf(), 1]); d.add(1, 'day'); }
+                  return res;
+          # Years: 365, and 366 for 2024.
+          - type: custom:apexcharts-card
+            graph_span: 5y
+            span: { end: year }
+            header: { show: true, title: '1y, span end: year: days per year (366 in 2024)' }
+            series:
+              - entity: sun.sun
+                name: days
+                type: column
+                group_by: { func: sum, duration: 1y }
+                data_generator: |
+                  const res = [];
+                  const d = moment(start).subtract(2, 'year').startOf('day').add(12, 'hours');
+                  while (d.valueOf() < end.getTime()) { res.push([d.valueOf(), 1]); d.add(1, 'day'); }
+                  return res;
+          # Weeks: 7 days each, starting on Monday.
+          - type: custom:apexcharts-card
+            graph_span: 12w
+            span: { end: isoWeek }
+            header: { show: true, title: '1w, span end: isoWeek: 7 per week, on Mondays' }
+            series:
+              - entity: sun.sun
+                name: days
+                type: column
+                group_by: { func: sum, duration: 1w }
+                data_generator: |
+                  const res = [];
+                  const d = moment(start).subtract(2, 'week').startOf('day').add(12, 'hours');
+                  while (d.valueOf() < end.getTime()) { res.push([d.valueOf(), 1]); d.add(1, 'day'); }
+                  return res;
+          # One point of 1 per hour, summed per day: 24, and 23 / 25 on DST change days.
+          # Only shows 23 / 25 when the chart's time zone has DST (browser's, or the server's with the profile set to it).
+          - type: custom:apexcharts-card
+            graph_span: 1y
+            span: { end: day }
+            header: { show: true, title: '1d, hours per day: 24, 23/25 on DST days (with a DST time zone)' }
+            series:
+              - entity: sun.sun
+                name: hours
+                type: column
+                group_by: { func: sum, duration: 1d }
+                data_generator: |
+                  const res = [];
+                  const d = moment(start).subtract(2, 'day').startOf('hour');
+                  while (d.valueOf() < end.getTime()) { res.push([d.valueOf(), 1]); d.add(1, 'hour'); }
+                  return res;
+          # Mixed durations: the chart ends at the start of the shortest series' last bucket (the last day).
+          - type: custom:apexcharts-card
+            graph_span: 3month
+            span: { end: month }
+            header: { show: true, title: '1month columns + 1d line: chart ends at the last day bucket' }
+            series:
+              - entity: sun.sun
+                name: per month
+                type: column
+                group_by: { func: sum, duration: 1month }
+                data_generator: |
+                  const res = [];
+                  const d = moment(start).subtract(2, 'month').startOf('day').add(12, 'hours');
+                  while (d.valueOf() < end.getTime()) { res.push([d.valueOf(), 1]); d.add(1, 'day'); }
+                  return res;
+              - entity: sun.sun
+                name: day of month
+                type: line
+                group_by: { func: last, duration: 1d }
+                data_generator: |
+                  const res = [];
+                  const d = moment(start).subtract(2, 'month').startOf('day').add(12, 'hours');
+                  while (d.valueOf() < end.getTime()) { res.push([d.valueOf(), d.date()]); d.add(1, 'day'); }
+                  return res;
