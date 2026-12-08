@@ -1,14 +1,10 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 /* eslint-disable max-classes-per-file */
-import type { Ripple } from '@material/mwc-ripple';
 import { noChange } from 'lit';
 import { AttributePart, directive, Directive, DirectiveParameters } from 'lit/directive.js';
 import { fireEvent } from './fire-event';
 import { deepEqual } from './deep-equal';
 import { ActionHandlerOptions } from './types';
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0 || (navigator as any).msMaxTouchPoints > 0;
 
 interface ActionHandler extends HTMLElement {
   holdTime: number;
@@ -32,8 +28,6 @@ declare global {
 class ActionHandler extends HTMLElement implements ActionHandler {
   public holdTime = 500;
 
-  public ripple: Ripple;
-
   protected timer?: number;
 
   protected held = false;
@@ -42,23 +36,8 @@ class ActionHandler extends HTMLElement implements ActionHandler {
 
   private dblClickTimeout?: number;
 
-  constructor() {
-    super();
-    this.ripple = document.createElement('mwc-ripple');
-  }
-
   public connectedCallback() {
-    Object.assign(this.style, {
-      position: 'fixed',
-      width: isTouch ? '100px' : '50px',
-      height: isTouch ? '100px' : '50px',
-      transform: 'translate(-50%, -50%)',
-      pointerEvents: 'none',
-      zIndex: '999',
-    });
-
-    this.appendChild(this.ripple);
-    this.ripple.primary = true;
+    this.style.display = 'none';
 
     ['touchcancel', 'mouseout', 'mouseup', 'touchmove', 'mousewheel', 'wheel', 'scroll'].forEach((ev) => {
       document.addEventListener(
@@ -66,7 +45,6 @@ class ActionHandler extends HTMLElement implements ActionHandler {
         () => {
           this.cancelled = true;
           if (this.timer) {
-            this.stopAnimation();
             clearTimeout(this.timer);
             this.timer = undefined;
           }
@@ -111,22 +89,11 @@ class ActionHandler extends HTMLElement implements ActionHandler {
       return;
     }
 
-    element.actionHandler.start = (ev: Event) => {
+    element.actionHandler.start = () => {
       this.cancelled = false;
-      let x;
-      let y;
-      if ((ev as TouchEvent).touches) {
-        x = (ev as TouchEvent).touches[0].clientX;
-        y = (ev as TouchEvent).touches[0].clientY;
-      } else {
-        x = (ev as MouseEvent).clientX;
-        y = (ev as MouseEvent).clientY;
-      }
-
       if (options.hasHold) {
         this.held = false;
         this.timer = window.setTimeout(() => {
-          this.startAnimation(x, y);
           this.held = true;
         }, this.holdTime);
       }
@@ -144,7 +111,6 @@ class ActionHandler extends HTMLElement implements ActionHandler {
       }
       if (options.hasHold) {
         clearTimeout(this.timer);
-        this.stopAnimation();
         this.timer = undefined;
       }
       if (options.hasHold && this.held) {
@@ -184,23 +150,6 @@ class ActionHandler extends HTMLElement implements ActionHandler {
     element.addEventListener('click', element.actionHandler.end);
 
     element.addEventListener('keyup', element.actionHandler.handleEnter);
-  }
-
-  private startAnimation(x: number, y: number) {
-    Object.assign(this.style, {
-      left: `${x}px`,
-      top: `${y}px`,
-      display: null,
-    });
-    this.ripple.disabled = false;
-    this.ripple.startPress();
-    this.ripple.unbounded = true;
-  }
-
-  private stopAnimation() {
-    this.ripple.endPress();
-    this.ripple.disabled = true;
-    this.style.display = 'none';
   }
 }
 
