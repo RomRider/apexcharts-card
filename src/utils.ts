@@ -5,7 +5,7 @@ import parse from 'parse-duration';
 import { ChartCardExternalConfig, ChartCardPrettyTime, ChartCardSeriesExternalConfig } from './types-config';
 import { DEFAULT_FLOAT_PRECISION, DEFAULT_MAX, DEFAULT_MIN, moment, NO_VALUE } from './const';
 import { formatNumber, FrontendLocaleData, HomeAssistant } from 'custom-card-helpers';
-import { OverrideFrontendLocaleData } from './types-ha';
+import { NumberFormat, OverrideFrontendLocaleData } from './types-ha';
 
 export function getMilli(hours: number): number {
   return hours * 60 ** 2 * 10 ** 3;
@@ -295,6 +295,16 @@ export function truncateFloat(
   return lValue;
 }
 
+/**
+ * custom-card-helpers doesn't know Home Assistant's "1'234'567.89" number format and
+ * falls back to the language's format for it. Home Assistant formats it as Swiss
+ * German (de-CH), so pass that locale instead.
+ */
+function withQuoteDecimal(localeOptions: FrontendLocaleData | undefined): FrontendLocaleData | undefined {
+  if ((localeOptions?.number_format as string | undefined) !== NumberFormat.quote_decimal) return localeOptions;
+  return { ...localeOptions, number_format: 'language', language: 'de-CH' } as FrontendLocaleData;
+}
+
 export function myFormatNumber(
   num: string | number | null | undefined,
   localeOptions?: FrontendLocaleData,
@@ -308,7 +318,7 @@ export function myFormatNumber(
       return num as string;
     }
   }
-  return formatNumber(lValue, localeOptions, {
+  return formatNumber(lValue, withQuoteDecimal(localeOptions), {
     minimumFractionDigits: precision === undefined ? 0 : precision,
     maximumFractionDigits: precision === undefined ? DEFAULT_FLOAT_PRECISION : precision,
   });

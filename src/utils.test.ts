@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mergeConfigTemplates, mergeDeep, mergeDeepConfig } from './utils';
+import { mergeConfigTemplates, mergeDeep, mergeDeepConfig, myFormatNumber } from './utils';
 import { evalApexConfig } from './apex-layouts';
 
 describe('mergeDeep', () => {
@@ -74,5 +74,22 @@ describe('evalApexConfig', () => {
     expect(result.yaxis[0]).toBeNull();
     expect(result.yaxis[1].labels.formatter(21)).toBe(42);
     expect(result.title).toEqual({ text: null });
+  });
+});
+
+describe('myFormatNumber', () => {
+  const locale = (number_format: string, language = 'de') =>
+    ({ language, number_format, time_format: 'language' }) as unknown as Parameters<typeof myFormatNumber>[1];
+
+  it("formats quote_decimal as 1'234.5, whatever the language", () => {
+    // The de-CH group separator is ' or ’ depending on the browser's ICU version.
+    expect(myFormatNumber(1234.5, locale('quote_decimal'), 1)).toMatch(/^1['’]234\.5$/);
+    expect(myFormatNumber(1234567.89, locale('quote_decimal', 'en'), 2)).toMatch(/^1['’]234['’]567\.89$/);
+  });
+
+  it('keeps the other formats as they were', () => {
+    expect(myFormatNumber(1234.5, locale('language'), 1)).toBe('1.234,5');
+    expect(myFormatNumber(1234.5, locale('comma_decimal'), 1)).toBe('1,234.5');
+    expect(myFormatNumber(1234.5, locale('none'), 1)).toBe('1234.5');
   });
 });
