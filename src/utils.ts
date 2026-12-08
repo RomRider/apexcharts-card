@@ -373,7 +373,7 @@ export function serverTimeToChartTime(timezone: string | undefined): ((ts: numbe
 }
 
 export function isUsingServerTimezone(/*config: ChartCardConfig, */ hass: HomeAssistant | undefined): boolean {
-  return (hass?.locale as OverrideFrontendLocaleData).time_zone === 'server';
+  return (hass?.locale as OverrideFrontendLocaleData | undefined)?.time_zone === 'server';
 }
 
 // A series' `show:` options, with the default applied to every option the user left out.

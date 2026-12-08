@@ -207,6 +207,51 @@ describe('GraphEntry._dataBucketer', () => {
   });
 });
 
+describe('GraphEntry._dataBucketer with calendar durations', () => {
+  const TZ = 'Europe/Paris';
+  const paris = (iso: string): number => moment.tz(iso, TZ).valueOf();
+
+  function serverTzEntry(groupBy: Record<string, unknown>): any {
+    const entry = makeEntry(groupBy);
+    entry.hass = { states: {}, locale: { time_zone: 'server' }, config: { time_zone: TZ } };
+    return entry;
+  }
+
+  it('groups by calendar month in the server time zone', () => {
+    const entry = serverTzEntry({ func: 'sum', duration: '1month', fill: 'zero' });
+    const data: EntityCachePoints = [
+      [paris('2026-01-31 23:59'), 1],
+      [paris('2026-02-01 00:00'), 10],
+      [paris('2026-02-28 23:59'), 20],
+      [paris('2026-03-01 00:00'), 100],
+      [paris('2026-03-31 23:59'), 200],
+    ];
+    const range = moment.range(new Date(paris('2025-12-01 00:00')), new Date(paris('2026-04-01 00:00')));
+    const buckets: HistoryBuckets = entry._dataBucketer(history(data), range);
+    expect(buckets.map((b) => moment.tz(b.timestamp, TZ).format('YYYY-MM-DD HH:mm'))).toEqual([
+      '2026-01-01 00:00',
+      '2026-02-01 00:00',
+      '2026-03-01 00:00',
+    ]);
+    expect(buckets.map((b) => entry._sum(b.data))).toEqual([1, 30, 300]);
+  });
+
+  it('groups by calendar day across a DST change', () => {
+    const entry = serverTzEntry({ func: 'sum', duration: '1d', fill: 'zero' });
+    const data: EntityCachePoints = [
+      [paris('2026-03-29 23:30'), 1],
+      [paris('2026-03-30 00:30'), 2],
+    ];
+    const range = moment.range(new Date(paris('2026-03-28 00:00')), new Date(paris('2026-03-31 00:00')));
+    const buckets: HistoryBuckets = entry._dataBucketer(history(data), range);
+    expect(buckets.map((b) => moment.tz(b.timestamp, TZ).format('YYYY-MM-DD HH:mm'))).toEqual([
+      '2026-03-29 00:00',
+      '2026-03-30 00:00',
+    ]);
+    expect(buckets.map((b) => entry._sum(b.data))).toEqual([1, 2]);
+  });
+});
+
 describe('GraphEntry min / max', () => {
   it('ignores nulls', () => {
     const entry = makeEntry();

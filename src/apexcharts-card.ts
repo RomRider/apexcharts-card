@@ -47,7 +47,8 @@ import { HassEntity } from 'home-assistant-js-websocket';
 import { evalApexConfig, getBrushLayoutConfig, getLayoutConfig } from './apex-layouts';
 import GraphEntry from './graphEntry';
 import { axisSeries, generateYAxes, hiddenSeries, stackedMinMax, stackedPoints, withSeriesNames } from './yaxis';
-import { columnBucketMs, padColumnBuckets } from './column-buckets';
+import { columnBucketDuration, padColumnBuckets } from './column-buckets';
+import { parseGroupByDuration, shortestDuration, subtractDuration } from './group-by-duration';
 import { createCheckers } from 'ts-interface-checker';
 import {
   ActionConfig,
@@ -861,11 +862,11 @@ class ChartsCard extends LitElement {
             }
           }
           if (this._config?.series[index].type === 'column') {
-            const bucketMs = columnBucketMs(this._config.series[index]);
-            if (bucketMs) {
+            const bucket = columnBucketDuration(this._config.series[index]);
+            if (bucket) {
               data = padColumnBuckets(
                 data,
-                bucketMs,
+                bucket,
                 this._chartTime(start.getTime()),
                 this._findEndOfChart(new Date(this._chartTime(end.getTime())), false),
               );
@@ -1408,22 +1409,13 @@ class ChartsCard extends LitElement {
     column and group_by is enabled for every serie
   */
   private _findEndOfChart(end: Date, brush: boolean): number {
-    const localEnd = new Date(end);
-    let offsetEnd: number | undefined = 0;
-    const series = brush ? this._config?.series_in_brush : this._config?.series_in_graph;
-    const onlyGroupBy = series?.reduce((acc, serie) => {
-      return acc && serie.group_by.func !== 'raw';
-    }, series?.length > 0);
-    if (onlyGroupBy) {
-      offsetEnd = series?.reduce((acc, serie) => {
-        const dur = validateInterval(serie.group_by.duration, 'group_by.duration');
-        if (acc === -1 || dur < acc) {
-          return dur;
-        }
-        return acc;
-      }, -1);
-    }
-    return new Date(localEnd.getTime() - (offsetEnd ? offsetEnd : 0)).getTime();
+    const series = (brush ? this._config?.series_in_brush : this._config?.series_in_graph) || [];
+    const onlyGroupBy = series.length > 0 && series.every((serie) => serie.group_by.func !== 'raw');
+    const shortest = onlyGroupBy
+      ? shortestDuration(series.map((serie) => parseGroupByDuration(serie.group_by.duration, 'group_by.duration')))
+      : undefined;
+    // `end` is in chart time, which the browser's time zone shows: calendar durations are counted there.
+    return shortest ? subtractDuration(end.getTime(), shortest, 1) : end.getTime();
   }
 
   private _invertData(data: EntityCachePoints): EntityCachePoints {
