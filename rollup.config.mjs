@@ -38,7 +38,8 @@ const plugins = [
       ],
     ],
   }),
-  dev && serve(serveopts),
+  // eslint-disable-next-line no-undef
+  dev && !process.env.NO_SERVE && serve(serveopts),
   !dev &&
     terser({
       format: {

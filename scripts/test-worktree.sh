@@ -7,10 +7,14 @@
 #   scripts/test-worktree.sh <name>          .claude/worktrees/<name>
 #   scripts/test-worktree.sh <branch>        the worktree that has this branch
 #   scripts/test-worktree.sh <path>          any worktree inside the repository
+#   scripts/test-worktree.sh --current       the build selected last (what HA loads)
 #   scripts/test-worktree.sh ... --watch     rebuild on every change
 #   scripts/test-worktree.sh --status        show which build is loaded
 #
 # Then reload the dashboard. The browser console shows which build was loaded.
+#
+# In VS Code: the "test: select a worktree" task runs this script, and the
+# "debug" launch watches the selected build (--current --watch).
 #
 # Home Assistant loads test/dev-loader.js, which imports the build named in
 # test/dev-target.json. Switching builds needs no restart of Home Assistant.
@@ -31,10 +35,12 @@ die() {
 }
 
 watch=false
+current=false
 selector=
 for arg in "$@"; do
   case $arg in
     --watch) watch=true ;;
+    --current) current=true ;;
     --status)
       if [[ -f $target_file ]]; then cat "$target_file"; else echo "main checkout (no target selected)"; fi
       exit 0
@@ -47,6 +53,22 @@ for arg in "$@"; do
     *) [[ -z $selector ]] || die "only one worktree at a time"; selector=$arg ;;
   esac
 done
+
+# --current: the worktree of the build selected last, if it still exists.
+if $current; then
+  [[ -z $selector ]] || die "--current takes no worktree"
+  if [[ -f $target_file ]]; then
+    selected=$(sed -n 's/.*"path": "\(.*\)dist\/apexcharts-card\.js".*/\1/p' "$target_file")
+    selected=${selected%/}
+    if [[ -z $selected ]]; then
+      selector=main
+    elif [[ -d $root/$selected ]]; then
+      selector=$root/$selected
+    else
+      echo "The selected worktree $selected is gone: using the main checkout."
+    fi
+  fi
+fi
 
 # Find the worktree.
 dir=
@@ -112,7 +134,15 @@ cd "$dir"
 npm run --silent build:types-check
 if $watch; then
   echo "Watching. Reload the dashboard after each rebuild."
-  exec npx rollup -c --watch
+  # No dev server on port 5000: Home Assistant serves the build, and a second
+  # watch would stop on the busy port. Branches older than NO_SERVE still
+  # start it: stop early, rollup would quit silently.
+  if ! grep -q NO_SERVE rollup.config.mjs && (: </dev/tcp/127.0.0.1/5000) 2>/dev/null; then
+    die "port 5000 is busy, and this branch's rollup config can't do without it.
+Stop the other watch first, or rebase this branch on dev:
+$(pgrep -af 'rollup -c --watch' || true)"
+  fi
+  exec npx rollup -c --watch --environment NO_SERVE
 fi
 npx rollup -c
 echo

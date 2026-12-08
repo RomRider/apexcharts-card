@@ -2,11 +2,11 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "type": "npm",
-      "script": "watch",
+      "type": "shell",
+      "label": "watch: selected build",
+      "detail": "Rebuild the build Home Assistant loads (scripts/test-worktree.sh --current --watch)",
+      "command": "scripts/test-worktree.sh --current --watch",
       "group": "test",
-      "label": "npm: watch",
-      "detail": "rollup -c --watch",
       "isBackground": true,
       "problemMatcher": {
         "pattern": [
@@ -19,10 +19,18 @@
         ],
         "background": {
           "activeOnStart": true,
-          "beginsPattern": "^bundles\\s",
-          "endsPattern": "^.*waiting for changes\\.\\.\\."
+          "beginsPattern": "bundles\\s",
+          "endsPattern": "waiting for changes\\.\\.\\."
         }
       }
+    },
+    {
+      "type": "shell",
+      "label": "test: select a worktree",
+      "detail": "Build a worktree and make Home Assistant load it (scripts/test-worktree.sh)",
+      "command": "scripts/test-worktree.sh ${input:worktree}",
+      "group": "test",
+      "problemMatcher": []
     },
     {
       "type": "shell",
@@ -49,7 +57,7 @@
     {
       "label": "debug",
       "group": "test",
-      "dependsOn": ["devcontainer: Start HA", "npm: watch"],
+      "dependsOn": ["devcontainer: Start HA", "watch: selected build"],
       "problemMatcher": []
     },
     {
@@ -68,6 +76,14 @@
         "-c",
         "sudo killall hass; sudo kill $(ps au | grep 'node.*rollup' | grep -v grep | awk {'print $2'}); exit 0;"
       ]
+    }
+  ],
+  "inputs": [
+    {
+      "id": "worktree",
+      "type": "promptString",
+      "description": "Worktree name or branch to test (empty: the main checkout)",
+      "default": ""
     }
   ]
 }
