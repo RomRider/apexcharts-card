@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { mergeConfigTemplates, mergeDeep, mergeDeepConfig, myFormatNumber, seriesShowWithDefaults } from './utils';
+import {
+  mergeConfigTemplates,
+  mergeDeep,
+  mergeDeepConfig,
+  myFormatNumber,
+  seriesShowWithDefaults,
+  uniqueSeriesNames,
+} from './utils';
 import { evalApexConfig } from './apex-layouts';
 
 describe('mergeDeep', () => {
@@ -140,5 +147,23 @@ describe('seriesShowWithDefaults', () => {
     const show = { legend_value: false };
     seriesShowWithDefaults(show);
     expect(show).toEqual({ legend_value: false });
+  });
+});
+
+describe('uniqueSeriesNames', () => {
+  it('keeps unique names as they are', () => {
+    expect(uniqueSeriesNames(['a', 'b'])).toEqual(['a', 'b']);
+  });
+
+  it('makes repeated names unique without changing how they look', () => {
+    const names = uniqueSeriesNames(['a', 'b', 'a', 'a']);
+    expect(new Set(names).size).toBe(4);
+    expect(names.map((name) => name.replace(/\u200B/g, ''))).toEqual(['a', 'b', 'a', 'a']);
+    expect(names[0]).toBe('a');
+  });
+
+  it('does not collide with a name that already ends with the suffix', () => {
+    const names = uniqueSeriesNames(['a\u200B', 'a', 'a']);
+    expect(new Set(names).size).toBe(3);
   });
 });

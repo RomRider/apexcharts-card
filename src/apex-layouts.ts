@@ -13,6 +13,7 @@ import {
 import { ChartCardConfig } from './types';
 import {
   computeName,
+  uniqueSeriesNames,
   computeUom,
   is12Hour,
   mergeDeep,
@@ -84,6 +85,7 @@ export function getLayoutConfig(
       show: true,
       formatter: getLegendFormatter(config, getHass),
       markers: getLegendMarkers(config),
+      clusterGroupedSeries: getLegendClusterGroupedSeries(config),
     },
     stroke: {
       curve: getStrokeCurve(config, false),
@@ -201,6 +203,15 @@ export function getBrushLayoutConfig(
     : (def as ApexOptions);
 }
 
+// ApexCharts puts the series of a group together in the legend, and a series with no `stack_group` is grouped
+// with the other series of its y-axis. Keep the legend in the order of the config unless stack groups are used.
+function getLegendClusterGroupedSeries(config: ChartCardConfig): boolean {
+  return (
+    !config.yaxis ||
+    config.series_in_graph.some((serie) => config.stacked && serie.type === 'column' && serie.stack_group)
+  );
+}
+
 function getFillOpacity(config: ChartCardConfig, brush: boolean): number[] {
   const series = brush ? config.series_in_brush : config.series_in_graph;
   return series.map((serie) => {
@@ -211,9 +222,12 @@ function getFillOpacity(config: ChartCardConfig, brush: boolean): number[] {
 function getSeries(config: ChartCardConfig, hass: HomeAssistant | undefined, brush: boolean) {
   const series = brush ? config.series_in_brush : config.series_in_graph;
   if (TIMESERIES_TYPES.includes(config.chart_type)) {
+    const names = uniqueSeriesNames(
+      series.map((serie, index) => computeName(index, series, undefined, hass?.states[serie.entity])),
+    );
     return series.map((serie, index) => {
       return {
-        name: computeName(index, series, undefined, hass?.states[serie.entity]),
+        name: names[index],
         group: config.stacked && serie.type === 'column' ? serie.stack_group : undefined,
         type: serie.type,
         data: [],

@@ -83,6 +83,18 @@ export function computeName(
   return name + (series[index].show?.offset_in_name && series[index].offset ? ` (${series[index].offset})` : '');
 }
 
+// ApexCharts finds series by name (y-axis `seriesName`, `hideSeries`), so the names it gets must be unique.
+// A repeated name gets zero-width spaces appended: it still looks the same in the legend and the tooltip.
+export function uniqueSeriesNames(names: string[]): string[] {
+  const seen = new Set<string>();
+  return names.map((name) => {
+    let unique = name;
+    while (seen.has(unique)) unique += '\u200B';
+    seen.add(unique);
+    return unique;
+  });
+}
+
 export function computeUom(
   index: number,
   series: ChartCardSeriesExternalConfig[] | undefined,
