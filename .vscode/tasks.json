@@ -27,7 +27,7 @@
     {
       "type": "shell",
       "label": "devcontainer: Start HA",
-      "command": "echo 'Starting Home Assistant' && sh -c 'container start'",
+      "command": "echo 'Starting Home Assistant' && sh -c 'LOVELACE_LOCAL_FILES=test/dev-loader.js container start'",
       "problemMatcher": {
         "pattern": [
           {

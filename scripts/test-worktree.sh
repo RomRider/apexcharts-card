@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+# Build the card from the main checkout or from a git worktree, and make the
+# devcontainer's Home Assistant load that build.
+#
+# Usage:
+#   scripts/test-worktree.sh                 the main checkout
+#   scripts/test-worktree.sh <name>          .claude/worktrees/<name>
+#   scripts/test-worktree.sh <branch>        the worktree that has this branch
+#   scripts/test-worktree.sh <path>          any worktree inside the repository
+#   scripts/test-worktree.sh ... --watch     rebuild on every change
+#   scripts/test-worktree.sh --status        show which build is loaded
+#
+# Then reload the dashboard. The browser console shows which build was loaded.
+#
+# Home Assistant loads test/dev-loader.js, which imports the build named in
+# test/dev-target.json. Switching builds needs no restart of Home Assistant.
+# The worktree must be inside the repository: Home Assistant only serves the
+# repository's folder (/local/workspace).
+
+set -euo pipefail
+
+common_dir=$(git -C "$(dirname "$0")" rev-parse --path-format=absolute --git-common-dir)
+root=${common_dir%/.git}
+target_file="$root/test/dev-target.json"
+loader_url=/local/workspace/test/dev-loader.js
+resources=/config/.storage/lovelace_resources
+
+die() {
+  echo "error: $*" >&2
+  exit 1
+}
+
+watch=false
+selector=
+for arg in "$@"; do
+  case $arg in
+    --watch) watch=true ;;
+    --status)
+      if [[ -f $target_file ]]; then cat "$target_file"; else echo "main checkout (no target selected)"; fi
+      exit 0
+      ;;
+    -h | --help)
+      sed -n '2,/^$/p' "$0" | sed 's/^# \{0,1\}//'
+      exit 0
+      ;;
+    -*) die "unknown option $arg" ;;
+    *) [[ -z $selector ]] || die "only one worktree at a time"; selector=$arg ;;
+  esac
+done
+
+# Find the worktree.
+dir=
+if [[ -z $selector || $selector == main ]]; then
+  dir=$root
+elif [[ -d $selector ]]; then
+  dir=$(cd "$selector" && pwd -P)
+elif [[ -d $root/.claude/worktrees/$selector ]]; then
+  dir=$root/.claude/worktrees/$selector
+else
+  # A branch name: the worktree that has it checked out.
+  dir=$(git -C "$root" worktree list --porcelain |
+    awk -v ref="refs/heads/$selector" '/^worktree /{wt=substr($0,10)} $0=="branch " ref {print wt}')
+  [[ -n $dir ]] || die "no worktree named or checking out '$selector'. Worktrees:
+$(git -C "$root" worktree list)"
+fi
+dir=$(cd "$dir" && pwd -P)
+root_real=$(cd "$root" && pwd -P)
+[[ -f $dir/rollup.config.mjs ]] || die "$dir is not a checkout of apexcharts-card"
+case $dir/ in
+  "$root_real"/*) rel=${dir#"$root_real"} rel=${rel#/} ;;
+  *) die "$dir is outside $root_real: Home Assistant cannot serve it. Create worktrees in .claude/worktrees" ;;
+esac
+
+branch=$(git -C "$dir" branch --show-current)
+name=${branch:-$(git -C "$dir" rev-parse --short HEAD)}
+[[ $dir == "$root_real" ]] && name="main checkout ($name)"
+path=${rel:+$rel/}dist/apexcharts-card.js
+
+# A new worktree has no node_modules: share the main checkout's.
+if [[ ! -e $dir/node_modules ]]; then
+  [[ -d $root/node_modules ]] || die "run npm ci in $root first"
+  ln -s "$root/node_modules" "$dir/node_modules"
+fi
+
+# Make Home Assistant load the dev loader (once). It reads its resources at
+# startup only, and `container start` rewrites them from LOVELACE_LOCAL_FILES.
+if [[ -f $resources ]] && ! grep -q "\"$loader_url\"" "$resources"; then
+  cat >"$resources" <<EOF
+{
+    "data": {
+        "items": [
+            {
+                "id": "1",
+                "type": "module",
+                "url": "$loader_url"
+            }
+        ]
+    },
+    "key": "lovelace_resources",
+    "version": 1
+}
+EOF
+  echo "Home Assistant now loads $loader_url: restart it once for this to apply,"
+  echo "with the 'devcontainer: Start HA' task, or: LOVELACE_LOCAL_FILES=test/dev-loader.js container"
+  echo
+fi
+
+printf '{ "name": "%s", "path": "%s" }\n' "$name" "$path" >"$target_file"
+echo "Selected $name: /local/workspace/$path"
+
+cd "$dir"
+npm run --silent build:types-check
+if $watch; then
+  echo "Watching. Reload the dashboard after each rebuild."
+  exec npx rollup -c --watch
+fi
+npx rollup -c
+echo
+echo "Built. Reload the dashboard: http://localhost:8123/lovelace-yaml"
