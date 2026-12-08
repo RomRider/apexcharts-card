@@ -1,0 +1,239 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { describe, expect, it } from 'vitest';
+import GraphEntry from './graphEntry';
+import { moment } from './const';
+import { EntityCachePoints, EntityEntryCache, HistoryBuckets } from './types';
+
+const HOUR = 3600 * 1000;
+// Fixed point in the past, so that fill: last / zero (which only fill buckets <= now) always apply
+const T0 = Date.UTC(2024, 0, 1);
+
+function makeEntry(groupBy: Record<string, unknown> = {}, extra: Record<string, unknown> = {}): any {
+  return new GraphEntry(
+    0,
+    24 * HOUR,
+    false,
+    {
+      entity: 'sensor.test',
+      group_by: { func: 'avg', duration: '1h', fill: 'last', start_with_last: false, ...groupBy },
+      ...extra,
+    } as any,
+    undefined,
+  );
+}
+
+function history(data: EntityCachePoints): EntityEntryCache {
+  return { span: 0, card_version: 'test', last_fetched: new Date(T0), data };
+}
+
+function bucketize(entry: any, data: EntityCachePoints, hours = 4): HistoryBuckets {
+  return entry._dataBucketer(history(data), moment.range(new Date(T0), new Date(T0 + hours * HOUR)));
+}
+
+// The pre-optimisation implementation: for each point, scan every bucket. Used as a reference.
+function referenceAssign(buckets: HistoryBuckets, data: EntityCachePoints) {
+  data.forEach((entry) => {
+    buckets.some((bucket, index) => {
+      if (bucket.timestamp > entry[0] && index > 0) {
+        if (entry[0] >= buckets[index - 1].timestamp) {
+          buckets[index - 1].data.push(entry);
+          return true;
+        }
+      }
+      return false;
+    });
+  });
+}
+
+// Small deterministic PRNG so that failures are reproducible
+function mulberry32(seed: number) {
+  return () => {
+    seed |= 0;
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+describe('GraphEntry._dataBucketer', () => {
+  it('creates one bucket per group_by duration, without the first and last ones', () => {
+    // Range T0..T0+4h gives buckets at T0, +1h, +2h, +3h, +4h; the first and last are dropped
+    const buckets = bucketize(makeEntry({ fill: 'zero' }), [], 4);
+    expect(buckets.map((b) => b.timestamp)).toEqual([T0 + HOUR, T0 + 2 * HOUR, T0 + 3 * HOUR]);
+  });
+
+  it('puts each point in the bucket that starts at or before it', () => {
+    const data: EntityCachePoints = [
+      [T0 + HOUR, 1], // exactly on a bucket start
+      [T0 + HOUR + 30 * 60 * 1000, 2],
+      [T0 + 2 * HOUR - 1, 3], // last millisecond of the bucket
+      [T0 + 2 * HOUR, 4],
+      [T0 + 3 * HOUR + 10, 5],
+    ];
+    const buckets = bucketize(makeEntry(), data);
+    expect(buckets).toEqual([
+      { timestamp: T0 + HOUR, data: [data[0], data[1], data[2]] },
+      { timestamp: T0 + 2 * HOUR, data: [data[3]] },
+      { timestamp: T0 + 3 * HOUR, data: [data[4]] },
+    ]);
+  });
+
+  it('drops points before the first bucket and at or after the start of the last one', () => {
+    const data: EntityCachePoints = [
+      [T0 - HOUR, 1], // before the range
+      [T0 + 2 * HOUR, 2],
+      [T0 + 4 * HOUR, 3], // start of the last bucket
+      [T0 + 10 * HOUR, 4], // after the range
+    ];
+    const buckets = bucketize(makeEntry(), data);
+    const all = buckets.flatMap((b) => b.data);
+    expect(all).toContainEqual(data[1]);
+    expect(all).not.toContainEqual(data[0]);
+    expect(all).not.toContainEqual(data[2]);
+    expect(all).not.toContainEqual(data[3]);
+  });
+
+  it('handles points that are not in chronological order', () => {
+    const data: EntityCachePoints = [
+      [T0 + 3 * HOUR + 5, 3],
+      [T0 + HOUR + 5, 1],
+      [T0 + 2 * HOUR + 5, 2],
+    ];
+    const buckets = bucketize(makeEntry(), data);
+    expect(buckets.map((b) => b.data)).toEqual([[data[1]], [data[2]], [data[0]]]);
+  });
+
+  it('fills empty buckets with the last value (fill: last)', () => {
+    const buckets = bucketize(makeEntry({ fill: 'last' }), [
+      [T0 + 1, 7], // lands in the first bucket, which is dropped afterwards but sets the last value
+      [T0 + 3 * HOUR + 1, 9],
+    ]);
+    expect(buckets).toEqual([
+      { timestamp: T0 + HOUR, data: [[T0 + HOUR, 7]] },
+      { timestamp: T0 + 2 * HOUR, data: [[T0 + 2 * HOUR, 7]] },
+      { timestamp: T0 + 3 * HOUR, data: [[T0 + 3 * HOUR + 1, 9]] },
+    ]);
+  });
+
+  it('fills empty buckets with 0 (fill: zero)', () => {
+    const buckets = bucketize(makeEntry({ fill: 'zero' }), [[T0 + 2 * HOUR + 1, 5]]);
+    expect(buckets).toEqual([
+      { timestamp: T0 + HOUR, data: [[T0 + HOUR, 0]] },
+      { timestamp: T0 + 2 * HOUR, data: [[T0 + 2 * HOUR + 1, 5]] },
+      { timestamp: T0 + 3 * HOUR, data: [[T0 + 3 * HOUR, 0]] },
+    ]);
+  });
+
+  it('fills empty buckets with null and removes trailing nulls (fill: null)', () => {
+    const buckets = bucketize(makeEntry({ fill: 'null' }), [[T0 + 2 * HOUR + 1, 5]]);
+    expect(buckets).toEqual([
+      { timestamp: T0 + HOUR, data: [[T0 + HOUR, null]] },
+      { timestamp: T0 + 2 * HOUR, data: [[T0 + 2 * HOUR + 1, 5]] },
+    ]);
+  });
+
+  it('starts each bucket with the previous bucket last value (start_with_last)', () => {
+    const buckets = bucketize(makeEntry({ start_with_last: true }), [
+      [T0 + 1, 1],
+      [T0 + HOUR + 1, 2],
+      [T0 + 2 * HOUR, 3], // already on the bucket start: nothing added
+      [T0 + 3 * HOUR + 1, 4],
+    ]);
+    expect(buckets).toEqual([
+      {
+        timestamp: T0 + HOUR,
+        data: [
+          [T0 + HOUR, 1],
+          [T0 + HOUR + 1, 2],
+        ],
+      },
+      { timestamp: T0 + 2 * HOUR, data: [[T0 + 2 * HOUR, 3]] },
+      {
+        timestamp: T0 + 3 * HOUR,
+        data: [
+          [T0 + 3 * HOUR, 3],
+          [T0 + 3 * HOUR + 1, 4],
+        ],
+      },
+    ]);
+  });
+
+  it('assigns points exactly like the previous implementation', () => {
+    const rand = mulberry32(42);
+    for (let run = 0; run < 500; run += 1) {
+      const hours = 1 + Math.floor(rand() * 30);
+      const data: EntityCachePoints = Array.from({ length: Math.floor(rand() * 200) }, () => {
+        // Some points exactly on bucket boundaries, the rest anywhere around the range
+        const ts =
+          rand() < 0.2
+            ? T0 + Math.floor(rand() * (hours + 1)) * HOUR
+            : T0 - HOUR + Math.floor(rand() * (hours + 2) * HOUR);
+        return [ts, Math.round(rand() * 100)];
+      });
+      if (rand() < 0.5) data.sort((a, b) => a[0] - b[0]);
+
+      const entry = makeEntry({ fill: 'null' });
+      const ranges = Array.from(
+        moment.range(new Date(T0), new Date(T0 + hours * HOUR)).reverseBy('milliseconds', { step: HOUR }),
+      ).reverse();
+      const expected: HistoryBuckets = ranges.map((r) => ({ timestamp: r.valueOf(), data: [] }));
+      referenceAssign(expected, data);
+
+      const actual = bucketize(entry, data, hours);
+      // Compare the points actually assigned (fill: null only adds [ts, null] to empty buckets)
+      const strip = (b: HistoryBuckets) =>
+        b.map((bucket) => ({ timestamp: bucket.timestamp, data: bucket.data.filter((p) => p[1] !== null) }));
+      const expectedStripped = strip(expected.slice(1, -1));
+      expect(strip(actual)).toEqual(expectedStripped.slice(0, actual.length));
+      // Buckets removed at the end must have been empty
+      expectedStripped.slice(actual.length).forEach((b) => expect(b.data).toEqual([]));
+    }
+  });
+
+  it('handles a large history with many buckets quickly', () => {
+    const points = 200_000;
+    const hours = 24 * 30;
+    const data: EntityCachePoints = Array.from({ length: points }, (_, i) => [
+      T0 + Math.floor((i * hours * HOUR) / points),
+      i,
+    ]);
+    const entry = makeEntry({ duration: '1min' });
+    const start = performance.now();
+    const buckets = bucketize(entry, data, hours);
+    const elapsed = performance.now() - start;
+    expect(buckets.length).toBe(hours * 60 - 1);
+    // The previous implementation took several seconds here
+    expect(elapsed).toBeLessThan(1500);
+  });
+});
+
+describe('GraphEntry min / max', () => {
+  it('ignores nulls', () => {
+    const entry = makeEntry();
+    entry._computedHistory = [
+      [T0, 3],
+      [T0 + 1, null],
+      [T0 + 2, -2],
+      [T0 + 3, 8],
+    ];
+    expect(entry.min).toBe(-2);
+    expect(entry.max).toBe(8);
+  });
+
+  it('returns undefined without history and +/-Infinity when every value is null', () => {
+    const entry = makeEntry();
+    expect(entry.min).toBeUndefined();
+    expect(entry.max).toBeUndefined();
+    entry._computedHistory = [[T0, null]];
+    expect(entry.min).toBe(Infinity);
+    expect(entry.max).toBe(-Infinity);
+  });
+
+  it('does not overflow the call stack with a large history', () => {
+    const entry = makeEntry();
+    entry._computedHistory = Array.from({ length: 500_000 }, (_, i) => [T0 + i, i % 1000]);
+    expect(entry.min).toBe(0);
+    expect(entry.max).toBe(999);
+  });
+});

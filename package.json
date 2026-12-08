@@ -10,7 +10,8 @@
     "lint": "eslint src/*.ts",
     "watch": "npm run build:types-check && rollup -c --watch",
     "postversion": "npm run build",
-    "prepare": "npm run build:types-check"
+    "prepare": "npm run build:types-check",
+    "test": "vitest run"
   },
   "repository": {
     "type": "git",
@@ -77,6 +78,7 @@
     "semantic-release": "^25.0.9",
     "ts-interface-builder": "^0.3.3",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.74.0"
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
   }
 }
