@@ -1,3 +1,4 @@
 /node_modules/
 /dist/
 .DS_Store
+/test/dev-target.json

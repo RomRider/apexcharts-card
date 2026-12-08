@@ -2,12 +2,13 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "type": "npm",
-      "script": "watch",
+      "type": "shell",
+      "label": "test: select a worktree",
+      "detail": "Make Home Assistant load a worktree, and rebuild it on every change (scripts/test-worktree.sh)",
+      "command": "scripts/test-worktree.sh --pick",
       "group": "test",
-      "label": "npm: watch",
-      "detail": "rollup -c --watch",
       "isBackground": true,
+      "presentation": { "focus": true },
       "problemMatcher": {
         "pattern": [
           {
@@ -19,15 +20,15 @@
         ],
         "background": {
           "activeOnStart": true,
-          "beginsPattern": "^bundles\\s",
-          "endsPattern": "^.*waiting for changes\\.\\.\\."
+          "beginsPattern": "bundles\\s",
+          "endsPattern": "waiting for changes\\.\\.\\."
         }
       }
     },
     {
       "type": "shell",
       "label": "devcontainer: Start HA",
-      "command": "echo 'Starting Home Assistant' && sh -c 'container start'",
+      "command": "echo 'Starting Home Assistant' && sh -c 'LOVELACE_LOCAL_FILES=test/dev-loader.js container start'",
       "problemMatcher": {
         "pattern": [
           {
@@ -49,7 +50,7 @@
     {
       "label": "debug",
       "group": "test",
-      "dependsOn": ["devcontainer: Start HA", "npm: watch"],
+      "dependsOn": ["devcontainer: Start HA", "test: select a worktree"],
       "problemMatcher": []
     },
     {
