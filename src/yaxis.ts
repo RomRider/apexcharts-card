@@ -53,10 +53,26 @@ export function withSeriesNames(
   }));
 }
 
-// The series drawn against `axis`. Their `index` is their position in `series`, which the card's per-series
-// arrays (graphs, offsets...) use; `series_id` counts the series in the chart only.
-export function axisSeries(config: ChartCardConfig, axis: ChartCardYAxis): ChartCardSeriesConfig[] {
-  return (axis.series_id || []).flatMap((id) => config.series_in_graph[id] || []);
+// The series drawn against `axis`, leaving out those `hidden` in the chart (from the legend or with
+// `hidden_by_default`). Their `index` is their position in `series`, which the card's per-series arrays (graphs,
+// offsets...) use; `series_id` and `hidden` count the series in the chart only.
+export function axisSeries(
+  config: ChartCardConfig,
+  axis: ChartCardYAxis,
+  hidden: number[] = [],
+): ChartCardSeriesConfig[] {
+  return (axis.series_id || []).flatMap((id) => (hidden.includes(id) ? [] : config.series_in_graph[id] || []));
+}
+
+// The positions of the series hidden in the chart. `isSeriesHidden` is ApexCharts' own: it returns
+// `{ isHidden, realIndex }` in ApexCharts 8, although its typings say boolean.
+export function hiddenSeries(names: string[], isSeriesHidden: (name: string) => unknown): number[] {
+  return names.flatMap((name, index) => {
+    const answer = isSeriesHidden(name);
+    const hidden =
+      typeof answer === 'object' && answer !== null ? (answer as { isHidden?: boolean }).isHidden : answer;
+    return hidden ? [index] : [];
+  });
 }
 
 // The points of a series as they are stacked: between `start` and `end`, at the time they are drawn at, and

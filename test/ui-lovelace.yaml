@@ -1857,6 +1857,7 @@ views:
         cards:
           # https://github.com/RomRider/apexcharts-card/issues/599
           # Click A in the legend: the axis keeps its labels, B still uses it.
+          # Click B instead: the axis fits A alone (0–100), and back to 0–1000 when B is shown again.
           - type: custom:apexcharts-card
             graph_span: 1h
             header: { show: true, title: '#599 hide A: the axis stays for B' }
@@ -1868,7 +1869,7 @@ views:
               - { entity: sensor.random0_100, name: A, yaxis_id: first, color: red }
               - { entity: sensor.random_0_1000, name: B, yaxis_id: first, color: green }
           # The legend keeps the config order (L1, R1, L2), not grouped by axis.
-          # Hide L1: the left axis stays for L2. Hide L1 and L2: the left axis goes.
+          # Hide L1: the left axis stays for L2 and fits it (0–50). Hide L1 and L2: the left axis goes.
           - type: custom:apexcharts-card
             graph_span: 1h
             header: { show: true, title: '#599 two axes: hide L1, the left axis stays for L2' }
@@ -1906,6 +1907,7 @@ views:
               - { entity: sensor.random_0_1000, name: big, yaxis_id: right }
           # https://github.com/RomRider/apexcharts-card/issues/827
           # Columns stack with a `yaxis` and no `stack_group`, and the axis fits the whole stack (0 to ~200).
+          # Hide S2: the axis fits S1 alone.
           - type: custom:apexcharts-card
             graph_span: 1h
             stacked: true
@@ -1935,12 +1937,11 @@ views:
               - { entity: sensor.random0_100, type: column, stack_group: a, color: orange, group_by: { func: max, duration: 10min } }
               - { entity: sensor.random0_100, type: column, stack_group: b, color: blue, group_by: { func: avg, duration: 10min } }
               - { entity: sensor.random0_100, type: column, stack_group: b, color: green, group_by: { func: last, duration: 10min } }
-          # H1 is hidden when the chart loads, H2 (50–150) is drawn with its axis labels.
-          # The axis still covers H1's values (0–150): the card's range doesn't leave out hidden series.
+          # H1 is hidden when the chart loads: the axis fits H2 alone (50–150). Show H1: the axis goes 0–150.
           - type: custom:apexcharts-card
             graph_span: 1h
             experimental: { hidden_by_default: true }
-            header: { show: true, title: 'hidden_by_default: H1 off, H2 with axis 0–150' }
+            header: { show: true, title: 'hidden_by_default: H1 off, axis fits H2 (50–150)' }
             yaxis:
               - id: first
             series:

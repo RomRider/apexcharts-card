@@ -45,7 +45,7 @@ import { stylesApex } from './styles';
 import { HassEntity } from 'home-assistant-js-websocket';
 import { evalApexConfig, getBrushLayoutConfig, getLayoutConfig } from './apex-layouts';
 import GraphEntry from './graphEntry';
-import { axisSeries, generateYAxes, stackedMinMax, stackedPoints, withSeriesNames } from './yaxis';
+import { axisSeries, generateYAxes, hiddenSeries, stackedMinMax, stackedPoints, withSeriesNames } from './yaxis';
 import { createCheckers } from 'ts-interface-checker';
 import {
   ActionConfig,
@@ -211,6 +211,9 @@ class ChartsCard extends LitElement {
   private _brushSelectionSpan = 0;
 
   private _yAxisConfig?: ChartCardYAxis[];
+
+  // The series that were hidden in the chart when the y-axes' automatic range was last computed
+  private _rangeHiddenSeries: number[] = [];
 
   // Set when the user shows times in the server's time zone: see serverTimeToChartTime.
   private _toChartTime?: (ts: number) => number;
@@ -744,7 +747,10 @@ class ChartsCard extends LitElement {
       if (this._config.series_in_brush.length && layout.chart) {
         layout.chart.id = chartId;
       }
-      this._apexChart = new ApexCharts(graph as HTMLElement, layout);
+      const apexChart = new ApexCharts(graph as HTMLElement, layout);
+      this._apexChart = apexChart;
+      // Hiding or showing a series from the legend changes the automatic range of its y-axis
+      apexChart.addEventListener('updated', () => this._onChartUpdated(apexChart));
       const promises: Promise<unknown>[] = [];
       promises.push(this._apexChart.render());
       if (this._config.series_in_brush.length && brush) {
@@ -754,6 +760,27 @@ class ChartsCard extends LitElement {
       await Promise.all(promises);
       this._firstDataLoad();
     }
+  }
+
+  // ApexCharts fires `updated` after every redraw, also when a series is hidden or shown (legend click,
+  // `hidden_by_default`). The y-axes' automatic range only counts the visible series: compute it again when they
+  // changed. The update this sends fires `updated` too, with nothing changed this time.
+  private _onChartUpdated(chart: ApexCharts) {
+    if (chart !== this._apexChart || !this._config || !this._yAxisConfig) return;
+    const names = this._seriesNames();
+    const hidden = this._chartHiddenSeries(names);
+    if (
+      hidden.length === this._rangeHiddenSeries.length &&
+      hidden.every((index, i) => index === this._rangeHiddenSeries[i])
+    ) {
+      return;
+    }
+    const { start, end } = this._getSpanDates();
+    const yaxis = this._computeYAxisAutoMinMax(start, end, names, hidden);
+    // Not from within ApexCharts' own event: let it finish its redraw first
+    setTimeout(() => {
+      if (chart === this._apexChart) chart.updateOptions({ yaxis }, false, false).catch(log);
+    });
   }
 
   private async _updateData() {
@@ -1140,14 +1167,16 @@ class ChartsCard extends LitElement {
     return {};
   }
 
-  private _computeYAxisAutoMinMax(start: Date, end: Date, names: string[]) {
+  // `hidden`: the positions of the series hidden in the chart, left out of the automatic range
+  private _computeYAxisAutoMinMax(start: Date, end: Date, names: string[], hidden = this._chartHiddenSeries(names)) {
     if (!this._config) return;
+    this._rangeHiddenSeries = hidden;
     // One per card `yaxis`, generated in setConfig when `yaxis` is set, which is when this runs
     const apexYAxes = this._config.apex_config?.yaxis;
     if (!Array.isArray(apexYAxes)) return apexYAxes;
     this._yAxisConfig?.forEach((yaxis, yaxisIndex) => {
       if (yaxis.min_type !== minmax_type.FIXED || yaxis.max_type !== minmax_type.FIXED) {
-        const series = this._config ? axisSeries(this._config, yaxis) : [];
+        const series = this._config ? axisSeries(this._config, yaxis, hidden) : [];
         const minMax = series.map(({ index: id }) => {
           const lMinMax = this._graphs?.[id]?.minMaxWithTimestampForYAxis(
             this._seriesOffset[id] ? new Date(start.getTime() + this._seriesOffset[id]).getTime() : start.getTime(),
@@ -1397,6 +1426,11 @@ class ChartsCard extends LitElement {
       if (item[1] === null) return item;
       return [item[0], -item[1]];
     });
+  }
+
+  private _chartHiddenSeries(names: string[]): number[] {
+    const chart = this._apexChart;
+    return chart ? hiddenSeries(names, (name) => chart.isSeriesHidden(name)) : [];
   }
 
   private _getSpanDates(): { start: Date; end: Date } {

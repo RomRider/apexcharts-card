@@ -5,6 +5,7 @@ import { ChartCardConfig, ChartCardSeriesConfig, ChartCardYAxis } from './types'
 import {
   axisSeries,
   generateYAxes,
+  hiddenSeries,
   legendClusterGroupedSeries,
   stackedMinMax,
   stackedPoints,
@@ -138,6 +139,45 @@ describe('axisSeries', () => {
     if (!yaxes) throw new Error('no yaxes');
     expect(axisSeries(config, yaxes.axes[0]).map((serie) => serie.index)).toEqual([0]);
     expect(axisSeries(config, yaxes.axes[1]).map((serie) => serie.index)).toEqual([2]);
+  });
+
+  it('leaves out the series hidden in the chart', () => {
+    const config = makeConfig([{ yaxis_id: 'left' }, { yaxis_id: 'right' }, { yaxis_id: 'left' }], TWO_AXES);
+    const yaxes = generateYAxes(config);
+    if (!yaxes) throw new Error('no yaxes');
+    // `hidden` counts the series in the chart, like ApexCharts
+    expect(axisSeries(config, yaxes.axes[0], [0]).map((serie) => serie.index)).toEqual([2]);
+    expect(axisSeries(config, yaxes.axes[0], [0, 2])).toEqual([]);
+    expect(axisSeries(config, yaxes.axes[1], [0]).map((serie) => serie.index)).toEqual([1]);
+  });
+
+  it('counts `hidden` among the series in the chart, skipping those with `in_chart: false`', () => {
+    const config = makeConfig(
+      [{ yaxis_id: 'left', show: { in_chart: false } }, { yaxis_id: 'left' }, { yaxis_id: 'left' }],
+      TWO_AXES,
+    );
+    const yaxes = generateYAxes(config);
+    if (!yaxes) throw new Error('no yaxes');
+    // Position 0 in the chart is `series[1]`
+    expect(axisSeries(config, yaxes.axes[0], [0]).map((serie) => serie.index)).toEqual([2]);
+  });
+});
+
+describe('hiddenSeries', () => {
+  it('lists the positions of the hidden series', () => {
+    const hidden = new Set(['B', 'D']);
+    expect(hiddenSeries(['A', 'B', 'C', 'D'], (name) => hidden.has(name))).toEqual([1, 3]);
+  });
+
+  it("reads ApexCharts' `{ isHidden }` answer", () => {
+    // ApexCharts 8 returns an object, although its typings say boolean
+    const isSeriesHidden = (name: string) => ({ isHidden: name === 'B', realIndex: 1 });
+    expect(hiddenSeries(['A', 'B', 'C'], isSeriesHidden)).toEqual([1]);
+  });
+
+  it('is empty when nothing is hidden', () => {
+    expect(hiddenSeries(['A', 'B'], () => false)).toEqual([]);
+    expect(hiddenSeries([], () => true)).toEqual([]);
   });
 });
 
