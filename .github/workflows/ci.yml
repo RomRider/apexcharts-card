@@ -9,7 +9,7 @@ on:
       - '*'
 
 jobs:
-  lint:
+  build-and-test:
     strategy:
       matrix:
         node-version: [24.x]
@@ -31,30 +31,7 @@ jobs:
             ${{ runner.OS }}-
       - name: Install dependencies
         run: npm ci
-      - name: Lint the code
-        run: npm run lint --if-present
-  build:
-    runs-on: ubuntu-latest
-
-    strategy:
-      matrix:
-        node-version: [24.x]
-
-    steps:
-      - uses: actions/checkout@v5
-      - name: Use Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v4.4.0
-        with:
-          node-version: ${{ matrix.node-version }}
-      - name: Cache Node.js modules
-        uses: actions/cache@v4.2.4
-        with:
-          path: ~/.npm # npm cache files are stored in `~/.npm` on Linux/macOS
-          key: ${{ runner.OS }}-node-${{ matrix.node-version }}-${{ hashFiles('**/package-lock.json') }}
-          restore-keys: |
-            ${{ runner.OS }}-node-${{ matrix.node-version }}
-            ${{ runner.OS }}-
-      - name: Install dependencies
-        run: npm ci
-      - name: Build the project
-        run: npm run build --if-present
+      - name: Build the project (includes lint)
+        run: npm run build
+      - name: Run the tests
+        run: npm test
