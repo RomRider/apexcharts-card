@@ -1130,6 +1130,10 @@ views:
                   tickAmount: 4
             header:
               title: Test Actions
+              title_actions:
+                tap_action:
+                  action: more-info
+                  entity: sensor.random0_100
               show: true
               show_states: true
               colorize_states: true

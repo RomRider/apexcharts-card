@@ -1,6 +1,5 @@
-import 'array-flat-polyfill';
 import { LitElement, html, TemplateResult, PropertyValues, CSSResultGroup } from 'lit';
-import { property, customElement, eventOptions } from 'lit/decorators.js';
+import { property, customElement } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { ClassInfo, classMap } from 'lit/directives/class-map.js';
 import {
@@ -41,7 +40,6 @@ import {
   serverTimeToChartTime,
 } from './utils';
 import ApexCharts from 'apexcharts';
-import { Ripple } from '@material/mwc-ripple';
 import { stylesApex } from './styles';
 import { HassEntity } from 'home-assistant-js-websocket';
 import { evalApexConfig, getBrushLayoutConfig, getLayoutConfig } from './apex-layouts';
@@ -697,30 +695,9 @@ class ChartsCard extends LitElement {
           this._config?.header?.title_actions?.hold_action?.action &&
           this._config?.header?.title_actions?.hold_action.action !== 'none',
       })}
-      @focus="${(ev) => {
-        this.handleRippleFocus(ev, 'title');
-      }}"
-      @blur="${(ev) => {
-        this.handleRippleBlur(ev, 'title');
-      }}"
-      @mousedown="${(ev) => {
-        this.handleRippleActivate(ev, 'title');
-      }}"
-      @mouseup="${(ev) => {
-        this.handleRippleDeactivate(ev, 'title');
-      }}"
-      @touchstart="${(ev) => {
-        this.handleRippleActivate(ev, 'title');
-      }}"
-      @touchend="${(ev) => {
-        this.handleRippleDeactivate(ev, 'title');
-      }}"
-      @touchcancel="${(ev) => {
-        this.handleRippleDeactivate(ev, 'title');
-      }}"
     >
       <span>${this._config?.header?.title}</span>
-      <mwc-ripple unbounded id="ripple-title"></mwc-ripple>
+      ${classes === 'actions' ? html`<ha-ripple></ha-ripple>` : ''}
     </div>`;
   }
 
@@ -733,17 +710,16 @@ class ChartsCard extends LitElement {
             (serie.show.null_in_header || this._headerState?.[index] !== null) &&
             (serie.show.zero_in_header || this._headerState?.[index] !== 0)
           ) {
+            const disabled =
+              this._config?.header?.disable_actions ||
+              (serie.header_actions?.tap_action?.action === 'none' &&
+                (!serie.header_actions?.hold_action?.action || serie.header_actions?.hold_action?.action === 'none') &&
+                (!serie.header_actions?.double_tap_action?.action ||
+                  serie.header_actions?.double_tap_action?.action === 'none'));
             return html`
               <div
                 id="states__state"
-                class="${this._config?.header?.disable_actions ||
-                (serie.header_actions?.tap_action?.action === 'none' &&
-                  (!serie.header_actions?.hold_action?.action ||
-                    serie.header_actions?.hold_action?.action === 'none') &&
-                  (!serie.header_actions?.double_tap_action?.action ||
-                    serie.header_actions?.double_tap_action?.action === 'none'))
-                  ? 'disabled'
-                  : 'actions'}"
+                class="${disabled ? 'disabled' : 'actions'}"
                 @action=${(ev) => {
                   this._handleAction(ev, serie);
                 }}
@@ -754,27 +730,6 @@ class ChartsCard extends LitElement {
                   hasHold:
                     serie.header_actions?.hold_action?.action && serie.header_actions?.hold_action.action !== 'none',
                 })}
-                @focus="${(ev) => {
-                  this.handleRippleFocus(ev, index);
-                }}"
-                @blur="${(ev) => {
-                  this.handleRippleBlur(ev, index);
-                }}"
-                @mousedown="${(ev) => {
-                  this.handleRippleActivate(ev, index);
-                }}"
-                @mouseup="${(ev) => {
-                  this.handleRippleDeactivate(ev, index);
-                }}"
-                @touchstart="${(ev) => {
-                  this.handleRippleActivate(ev, index);
-                }}"
-                @touchend="${(ev) => {
-                  this.handleRippleDeactivate(ev, index);
-                }}"
-                @touchcancel="${(ev) => {
-                  this.handleRippleDeactivate(ev, index);
-                }}"
               >
                 <div id="state__value">
                   ${!serie.show.as_duration && serie.show.unit === 'before_value'
@@ -794,7 +749,7 @@ class ChartsCard extends LitElement {
                 ${serie.show.name_in_header
                   ? html`<div id="state__name">${computeName(index, this._config?.series, this._entities)}</div>`
                   : ''}
-                <mwc-ripple unbounded id="ripple-${index}"></mwc-ripple>
+                ${disabled ? '' : html`<ha-ripple></ha-ripple>`}
               </div>
             `;
           } else {
@@ -1540,27 +1495,6 @@ class ChartsCard extends LitElement {
     return;
   }
 
-  // backward compatibility
-  @eventOptions({ passive: true })
-  private handleRippleActivate(evt: Event, index: number | string): void {
-    const r = this.shadowRoot?.getElementById(`ripple-${index}`) as Ripple;
-    r && typeof r.startFocus === 'function' && r.startPress(evt);
-  }
-
-  private handleRippleDeactivate(_, index: number | string): void {
-    const r = this.shadowRoot?.getElementById(`ripple-${index}`) as Ripple;
-    r && typeof r.startFocus === 'function' && r.endPress();
-  }
-
-  private handleRippleFocus(_, index: number | string): void {
-    const r = this.shadowRoot?.getElementById(`ripple-${index}`) as Ripple;
-    r && typeof r.startFocus === 'function' && r.startFocus();
-  }
-
-  private handleRippleBlur(_, index: number | string): void {
-    const r = this.shadowRoot?.getElementById(`ripple-${index}`) as Ripple;
-    r && typeof r.startFocus === 'function' && r.endFocus();
-  }
 
   public getCardSize(): number {
     return 3;
