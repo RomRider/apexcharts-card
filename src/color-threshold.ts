@@ -100,26 +100,66 @@ export function thresholdGradientStops(
     }
     return [{ offset: offsetOf(thres.value), color: colorOf(thres), opacity: opacityOf(thres) }];
   });
-  // Thresholds are sorted by value: highest value first unless inverted
-  return box.invert ? stops : stops.reverse();
+  // Thresholds are sorted by value, so the stops are in ascending offset when values grow downward
+  // (inverted series or reversed axis), and in descending offset otherwise
+  return toValue(box.bottom) > toValue(box.top) ? stops : stops.reverse();
 }
 
 /**
- * Box of an area series' threshold gradient. ApexCharts sizes the gradient to the filled shape,
- * which goes from the series down (or up) to 0, or to the bottom of the y axis when 0 is below it
- * or when `plotOptions.area.fillTo` is `end`.
- * `axisMin` is the bottom of the series' y axis as drawn; when not known yet, the box is the series' range.
+ * Lowest and highest plotted values of the part of a line or area series that ApexCharts draws,
+ * which is what it sizes the series' gradient to. A point between two gaps (`null`) is not drawn
+ * (no line goes through it), so it does not count. undefined when nothing is drawn.
+ */
+export function drawnRange(data: unknown): { min: number; max: number } | undefined {
+  if (!Array.isArray(data)) return undefined;
+  const value = (index: number): number | null | undefined => {
+    const point = data[index];
+    return Array.isArray(point) && typeof point[1] === 'number' ? point[1] : null;
+  };
+  let min = Infinity;
+  let max = -Infinity;
+  for (let i = 0; i < data.length; i++) {
+    const v = value(i);
+    if (v === null || v === undefined) continue;
+    const joined = (i > 0 && value(i - 1) !== null) || (i < data.length - 1 && value(i + 1) !== null);
+    if (!joined) continue;
+    if (v < min) min = v;
+    if (v > max) max = v;
+  }
+  return min <= max ? { min, max } : undefined;
+}
+
+/** A series' y axis as drawn: bottom and top values, and whether it is reversed (low values at the top) */
+export interface DrawnAxis {
+  min: number;
+  max: number;
+  reversed?: boolean;
+}
+
+/**
+ * Box of a line series' threshold gradient, or of an area series' when `area` is set.
+ * ApexCharts sizes the gradient to the drawn shape. For a line, that is the drawn range.
+ * An area is also filled down to 0, or to the bottom of the y axis when 0 is below it
+ * or when `plotOptions.area.fillTo` is `end` (with a reversed axis: to the edge the axis' top is drawn on).
+ * Without `axis` (not drawn yet), an area's box is the drawn range.
  * All values are plotted values (after `invert`).
  */
-export function areaGradientBox(
-  plottedMin: number,
-  plottedMax: number,
-  axisMin: number | undefined,
+export function gradientBox(
+  range: { min: number; max: number },
+  axis: DrawnAxis | undefined,
+  area = false,
   fillToEnd = false,
 ): { top: number; bottom: number } {
-  if (axisMin === undefined || !Number.isFinite(axisMin)) return { top: plottedMax, bottom: plottedMin };
-  const base = fillToEnd || axisMin > 0 ? axisMin : 0;
-  return { top: Math.max(plottedMax, base), bottom: Math.min(plottedMin, base) };
+  let { min, max } = range;
+  if (area && axis && Number.isFinite(axis.min) && Number.isFinite(axis.max)) {
+    // Value at the bottom edge of the plot area
+    const edge = axis.reversed ? axis.max : axis.min;
+    const pastEdge = axis.reversed ? edge < 0 : edge > 0;
+    const base = fillToEnd || pastEdge ? edge : 0;
+    min = Math.min(min, base);
+    max = Math.max(max, base);
+  }
+  return axis?.reversed ? { top: min, bottom: max } : { top: max, bottom: min };
 }
 
 type ThresholdSeries = Pick<ChartCardSeriesConfig, 'type' | 'invert' | 'opacity' | 'color_threshold'>;
@@ -131,25 +171,20 @@ export function usesStepColors(chartType: string | undefined, serieType: string 
 
 /**
  * Threshold gradient of a line or area series, or [] for a series without one.
- * `min` and `max` are the series' values (before `invert`), `axisMin` the bottom of its y axis
- * as drawn, if known, and `fillToEnd` whether `plotOptions.area.fillTo` is `end`.
+ * `data` is the series as sent to the chart (after `invert`), `axis` its y axis as last drawn,
+ * if known, and `fillToEnd` whether `plotOptions.area.fillTo` is `end`.
  */
 export function seriesGradientStops(
   serie: ThresholdSeries,
-  min: number | undefined,
-  max: number | undefined,
+  data: unknown,
   defColor: string,
-  axisMin?: number,
+  axis?: DrawnAxis,
   fillToEnd = false,
 ): GradientStop[] {
   if (!serie.color_threshold?.length || ![undefined, 'area', 'line'].includes(serie.type)) return [];
-  if (min === undefined || max === undefined) return [];
-  const plottedMin = serie.invert ? -max : min;
-  const plottedMax = serie.invert ? -min : max;
-  const box =
-    serie.type === 'area'
-      ? areaGradientBox(plottedMin, plottedMax, axisMin, fillToEnd)
-      : { top: plottedMax, bottom: plottedMin };
+  const range = drawnRange(data);
+  if (!range) return [];
+  const box = gradientBox(range, axis, serie.type === 'area', fillToEnd);
   const defOpacity = serie.opacity !== undefined ? serie.opacity : serie.type === 'area' ? DEFAULT_AREA_OPACITY : 1;
   return thresholdGradientStops(serie.color_threshold, { ...box, invert: serie.invert }, defColor, defOpacity);
 }

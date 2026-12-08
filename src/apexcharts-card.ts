@@ -85,6 +85,7 @@ import { TinyColor } from '@ctrl/tinycolor';
 import { actionHandler } from './action-handler-directive';
 import { OverrideFrontendLocaleData } from './types-ha';
 import {
+  DrawnAxis,
   headerThresholdColor,
   seriesGradientStops,
   thresholdStepColor,
@@ -131,10 +132,6 @@ class ChartsCard extends LitElement {
 
   private _apexChart?: ApexCharts;
 
-  // Bottom of each series' y axis, as last drawn (see _redrawThresholdFills)
-  private _graphAxisMins?: number[];
-
-  private _brushAxisMins?: number[];
 
   private _apexBrush?: ApexCharts;
 
@@ -316,8 +313,6 @@ class ChartsCard extends LitElement {
     if (this._apexChart) {
       this._apexChart.destroy();
       this._apexChart = undefined;
-      this._graphAxisMins = undefined;
-      this._brushAxisMins = undefined;
       this._loaded = false;
       this._dataLoaded = false;
       if (this._apexBrush) {
@@ -1000,8 +995,8 @@ class ChartsCard extends LitElement {
         // graphData.fill = { colors: graphData.colors };
         graphData.legend = { markers: { fillColors: computeColors(this._colors) } };
         graphData.tooltip = { marker: { fillColors: graphData.legend.markers.fillColors } };
-        graphData.fill = this._computeThresholdFill(false);
-        if (this._apexBrush) brushData.fill = this._computeThresholdFill(true);
+        graphData.fill = this._computeThresholdFill(false, graphData.series);
+        if (this._apexBrush) brushData.fill = this._computeThresholdFill(true, brushData.series);
       }
       // graphData.tooltip = { marker: { fillColors: ['#ff0000', '#00ff00'] } };
       const brushIsAtEnd =
@@ -1057,7 +1052,7 @@ class ChartsCard extends LitElement {
         chartUpdates.push(this._apexBrush?.updateOptions(brushData, false, false));
       }
       await Promise.all(chartUpdates);
-      if (this._apexChart === chart) await this._redrawThresholdFills(graphData.fill, brushData.fill);
+      if (this._apexChart === chart) await this._redrawThresholdFills(graphData, brushData);
     } catch (err) {
       log(err);
     } finally {
@@ -1374,49 +1369,51 @@ class ChartsCard extends LitElement {
     return defaultColors.slice(0, series?.length);
   }
 
-  // Gradients of line/area series with color_threshold: undefined when there are none
-  private _computeThresholdFill(brush: boolean): ApexCharts.ApexFill | undefined {
+  // Gradients of line/area series with color_threshold: undefined when there are none.
+  // `series` is the series data as sent to the chart.
+  private _computeThresholdFill(brush: boolean, series: { data?: unknown }[]): ApexCharts.ApexFill | undefined {
     if (!this._config?.experimental?.color_threshold || !this._config.series.some((serie) => serie.color_threshold))
       return undefined;
-    const series = brush ? this._config.series_in_brush : this._config.series_in_graph;
+    const configs = brush ? this._config.series_in_brush : this._config.series_in_graph;
     const colors = brush ? this._brushColors : this._colors;
-    const axisMins = brush ? this._brushAxisMins : this._graphAxisMins;
+    const axes = this._drawnAxes(brush ? this._apexBrush : this._apexChart);
+    const fillToEnd = this._config.apex_config?.plotOptions?.area?.fillTo === 'end';
     return {
       gradient: {
         type: 'vertical',
-        colorStops: series.map((serie, index) =>
-          seriesGradientStops(
-            serie,
-            this._graphs?.[serie.index]?.min,
-            this._graphs?.[serie.index]?.max,
-            computeColor(colors[index]),
-            axisMins?.[index],
-            this._config?.apex_config?.plotOptions?.area?.fillTo === 'end',
-          ),
+        colorStops: configs.map((serie, index) =>
+          seriesGradientStops(serie, series[index]?.data, computeColor(colors[index]), axes?.[index], fillToEnd),
         ),
       },
     };
   }
 
-  // An area's threshold gradient depends on the bottom of its y axis, which ApexCharts may only
-  // pick while drawing: once drawn, rebuild the gradients with the axis as drawn and redraw if they changed.
-  private async _redrawThresholdFills(graphFill?: ApexCharts.ApexFill, brushFill?: ApexCharts.ApexFill) {
-    if (!this._config?.series.some((serie) => serie.color_threshold && serie.type === 'area')) return;
+  // Each series' y axis, as last drawn by the chart
+  private _drawnAxes(chart?: ApexCharts): DrawnAxis[] | undefined {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const axisMins = (chart?: ApexCharts): number[] | undefined => (chart as any)?.w?.globals?.minYArr?.slice();
+    const w = (chart as any)?.w;
+    if (!w?.globals?.minYArr) return undefined;
+    return w.globals.minYArr.map((min: number, index: number) => ({
+      min,
+      max: w.globals.maxYArr?.[index],
+      reversed: !!w.config?.yaxis?.[w.globals.seriesYAxisReverseMap?.[index] ?? 0]?.reversed,
+    }));
+  }
+
+  // The threshold gradients depend on the y axes, which ApexCharts may only pick while drawing:
+  // once drawn, rebuild the gradients with the axes as drawn and redraw if they changed.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private async _redrawThresholdFills(graphData: any, brushData: any) {
     const redraws: Promise<unknown>[] = [];
-    this._graphAxisMins = axisMins(this._apexChart);
-    const newGraphFill = this._computeThresholdFill(false);
-    if (graphFill && newGraphFill && JSON.stringify(newGraphFill) !== JSON.stringify(graphFill)) {
-      redraws.push(this._apexChart!.updateOptions({ fill: newGraphFill }, false, false));
-    }
-    if (this._apexBrush) {
-      this._brushAxisMins = axisMins(this._apexBrush);
-      const newBrushFill = this._computeThresholdFill(true);
-      if (brushFill && newBrushFill && JSON.stringify(newBrushFill) !== JSON.stringify(brushFill)) {
-        redraws.push(this._apexBrush.updateOptions({ fill: newBrushFill }, false, false));
+    const redraw = (chart: ApexCharts | undefined, brush: boolean, data: { fill?: unknown; series: [] }) => {
+      if (!chart || !data.fill) return;
+      const fill = this._computeThresholdFill(brush, data.series);
+      if (fill && JSON.stringify(fill) !== JSON.stringify(data.fill)) {
+        redraws.push(chart.updateOptions({ fill }, false, false));
       }
-    }
+    };
+    redraw(this._apexChart, false, graphData);
+    redraw(this._apexBrush, true, brushData);
     await Promise.all(redraws);
   }
 

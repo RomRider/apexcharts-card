@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  areaGradientBox,
+  drawnRange,
   findThresholdIndex,
+  gradientBox,
   GradientStop,
   headerThresholdColor,
   seriesGradientStops,
@@ -232,32 +233,83 @@ describe('thresholdGradientStops', () => {
   });
 });
 
-describe('areaGradientBox', () => {
-  it('reaches down to 0 when 0 is on the axis', () => {
-    expect(areaGradientBox(50, 100, 0)).toEqual({ top: 100, bottom: 0 });
-    expect(areaGradientBox(50, 100, -20)).toEqual({ top: 100, bottom: 0 });
+describe('drawnRange', () => {
+  const series = (...values: (number | null)[]) => values.map((v, i) => [i, v]);
+
+  it('is the range of the series', () => {
+    expect(drawnRange(series(5, 1, 9, 3))).toEqual({ min: 1, max: 9 });
   });
 
-  it('reaches down to the bottom of the axis when it is above 0', () => {
-    expect(areaGradientBox(52, 97, 50)).toEqual({ top: 97, bottom: 50 });
+  it('skips gaps', () => {
+    expect(drawnRange(series(5, null, 1, 9, null, 3, 4))).toEqual({ min: 1, max: 9 });
   });
 
-  it('reaches up to 0 for a series below 0', () => {
-    // e.g. an inverted series, plotted from -100 to -50
-    expect(areaGradientBox(-100, -50, -100)).toEqual({ top: 0, bottom: -100 });
+  it('leaves out points between two gaps, or at an end next to a gap, which are not drawn', () => {
+    expect(drawnRange(series(60, null, 80, 82, 85, null, 120))).toEqual({ min: 80, max: 85 });
+    expect(drawnRange(series(null, 60, null, 80, 85, null))).toEqual({ min: 80, max: 85 });
   });
 
-  it('is the series range when it crosses 0', () => {
-    expect(areaGradientBox(-30, 70, -40)).toEqual({ top: 70, bottom: -30 });
+  it('is undefined when nothing is drawn', () => {
+    expect(drawnRange(series())).toBeUndefined();
+    expect(drawnRange(series(5))).toBeUndefined();
+    expect(drawnRange(series(5, null, 6))).toBeUndefined();
+    expect(drawnRange(series(null, null))).toBeUndefined();
   });
 
-  it('reaches down to the bottom of the axis with fillTo: end', () => {
-    expect(areaGradientBox(-30, 70, -40, true)).toEqual({ top: 70, bottom: -40 });
-    expect(areaGradientBox(-100, -50, -100, true)).toEqual({ top: -50, bottom: -100 });
+  it('is undefined for data that is not a time series (pie, donut, radialBar)', () => {
+    expect(drawnRange([42])).toBeUndefined();
+    expect(drawnRange(undefined)).toBeUndefined();
+  });
+});
+
+describe('gradientBox', () => {
+  const range = (min: number, max: number) => ({ min, max });
+  const axis = (min: number, max: number, reversed = false) => ({ min, max, reversed });
+
+  it('is the drawn range for a line, whatever the axis', () => {
+    expect(gradientBox(range(50, 100), axis(0, 120))).toEqual({ top: 100, bottom: 50 });
+    expect(gradientBox(range(50, 100), undefined)).toEqual({ top: 100, bottom: 50 });
   });
 
-  it('is the series range while the axis is not known', () => {
-    expect(areaGradientBox(50, 100, undefined)).toEqual({ top: 100, bottom: 50 });
+  it('is upside down on a reversed axis', () => {
+    expect(gradientBox(range(50, 100), axis(0, 120, true))).toEqual({ top: 50, bottom: 100 });
+  });
+
+  describe('for an area', () => {
+    it('reaches down to 0 when 0 is on the axis', () => {
+      expect(gradientBox(range(50, 100), axis(0, 100), true)).toEqual({ top: 100, bottom: 0 });
+      expect(gradientBox(range(50, 100), axis(-20, 100), true)).toEqual({ top: 100, bottom: 0 });
+    });
+
+    it('reaches down to the bottom of the axis when it is above 0', () => {
+      expect(gradientBox(range(52, 97), axis(50, 100), true)).toEqual({ top: 97, bottom: 50 });
+    });
+
+    it('reaches up to 0 for a series below 0', () => {
+      // e.g. an inverted series, plotted from -100 to -50
+      expect(gradientBox(range(-100, -50), axis(-100, -50), true)).toEqual({ top: 0, bottom: -100 });
+    });
+
+    it('is the series range when it crosses 0', () => {
+      expect(gradientBox(range(-30, 70), axis(-40, 80), true)).toEqual({ top: 70, bottom: -30 });
+    });
+
+    it('reaches down to the bottom of the axis with fillTo: end', () => {
+      expect(gradientBox(range(-30, 70), axis(-40, 80), true, true)).toEqual({ top: 70, bottom: -40 });
+      expect(gradientBox(range(-100, -50), axis(-100, -50), true, true)).toEqual({ top: -50, bottom: -100 });
+    });
+
+    it('on a reversed axis, reaches 0 or the edge the top of the axis is drawn on', () => {
+      // 0 at the top of the plot area: the fill goes up to it
+      expect(gradientBox(range(50, 100), axis(0, 120, true), true)).toEqual({ top: 0, bottom: 100 });
+      // Every value below 0: the fill ends at the bottom edge, where the axis' top (-10) is drawn
+      expect(gradientBox(range(-100, -50), axis(-120, -10, true), true)).toEqual({ top: -100, bottom: -10 });
+      expect(gradientBox(range(50, 100), axis(0, 120, true), true, true)).toEqual({ top: 50, bottom: 120 });
+    });
+
+    it('is the drawn range while the axis is not known', () => {
+      expect(gradientBox(range(50, 100), undefined, true)).toEqual({ top: 100, bottom: 50 });
+    });
   });
 });
 
@@ -284,43 +336,71 @@ describe('seriesGradientStops', () => {
     { value: 80, color: 'green' },
     { value: 80, color: 'red' },
   ];
+  const ramp = (from: number, to: number) => [
+    [0, from],
+    [1, to],
+  ];
+  const axis = (min: number, max: number, reversed = false) => ({ min, max, reversed });
+  const brief = (stops: GradientStop[]) => stops.map((s) => [s.offset, s.color]);
   const offsets = (stops: GradientStop[]) => stops.map((s) => s.offset);
 
-  it('has no gradient without thresholds, for a column series, or without data', () => {
-    expect(seriesGradientStops({ type: 'line' }, 50, 100, DEFAULT)).toEqual([]);
-    expect(seriesGradientStops({ type: 'line', color_threshold: [] }, 50, 100, DEFAULT)).toEqual([]);
-    expect(seriesGradientStops({ type: 'column', color_threshold: STEPS }, 50, 100, DEFAULT)).toEqual([]);
-    expect(seriesGradientStops({ type: 'line', color_threshold: STEPS }, undefined, undefined, DEFAULT)).toEqual([]);
+  it('has no gradient without thresholds, for a column series, or without anything drawn', () => {
+    expect(seriesGradientStops({ type: 'line' }, ramp(50, 100), DEFAULT)).toEqual([]);
+    expect(seriesGradientStops({ type: 'line', color_threshold: [] }, ramp(50, 100), DEFAULT)).toEqual([]);
+    expect(seriesGradientStops({ type: 'column', color_threshold: STEPS }, ramp(50, 100), DEFAULT)).toEqual([]);
+    expect(seriesGradientStops({ type: 'line', color_threshold: STEPS }, [], DEFAULT)).toEqual([]);
   });
 
-  it('spans the series range for a line, whatever the axis', () => {
+  it('spans the drawn range for a line, whatever the axis', () => {
     // 50 to 100: 80 is 40% down, 60 is 80% down
-    expect(offsets(seriesGradientStops({ type: 'line', color_threshold: STEPS }, 50, 100, DEFAULT, 0))).toEqual([
-      40, 40, 80, 80,
-    ]);
+    expect(
+      offsets(seriesGradientStops({ type: 'line', color_threshold: STEPS }, ramp(50, 100), DEFAULT, axis(0, 120))),
+    ).toEqual([40, 40, 80, 80]);
     // A series without a type is a line
-    expect(offsets(seriesGradientStops({ color_threshold: STEPS }, 50, 100, DEFAULT, 0))).toEqual([40, 40, 80, 80]);
+    expect(offsets(seriesGradientStops({ color_threshold: STEPS }, ramp(50, 100), DEFAULT))).toEqual([40, 40, 80, 80]);
+  });
+
+  it('ignores points between two gaps, which are not drawn (#1111)', () => {
+    // Only 60 to 100 is drawn: 80 is half way down, 60 at the bottom
+    const data = [
+      [0, 20],
+      [1, null],
+      [2, 60],
+      [3, 100],
+      [4, null],
+      [5, 140],
+    ];
+    expect(offsets(seriesGradientStops({ type: 'line', color_threshold: STEPS }, data, DEFAULT))).toEqual([
+      50, 50, 100, 100,
+    ]);
   });
 
   it('reaches down to where the fill ends for an area', () => {
     // 0 to 100: 80 is 20% down, 60 is 40% down
-    expect(offsets(seriesGradientStops({ type: 'area', color_threshold: STEPS }, 50, 100, DEFAULT, 0))).toEqual([
-      20, 20, 40, 40,
-    ]);
+    expect(
+      offsets(seriesGradientStops({ type: 'area', color_threshold: STEPS }, ramp(50, 100), DEFAULT, axis(0, 100))),
+    ).toEqual([20, 20, 40, 40]);
     // Axis drawn from 50: the fill ends there
-    expect(offsets(seriesGradientStops({ type: 'area', color_threshold: STEPS }, 52, 100, DEFAULT, 50))).toEqual([
-      40, 40, 80, 80,
-    ]);
+    expect(
+      offsets(seriesGradientStops({ type: 'area', color_threshold: STEPS }, ramp(52, 100), DEFAULT, axis(50, 100))),
+    ).toEqual([40, 40, 80, 80]);
     // fillTo: end on an axis from -100
     expect(
-      offsets(seriesGradientStops({ type: 'area', color_threshold: STEPS }, 50, 100, DEFAULT, -100, true)),
+      offsets(
+        seriesGradientStops({ type: 'area', color_threshold: STEPS }, ramp(50, 100), DEFAULT, axis(-100, 100), true),
+      ),
     ).toEqual([10, 10, 20, 20]);
   });
 
   it('reaches up to 0 for an inverted area', () => {
-    // Values 50 to 100, plotted -100 to -50, filled up to 0: 60 is 60% down, 80 is 80% down
-    const stops = seriesGradientStops({ type: 'area', invert: true, color_threshold: STEPS }, 50, 100, DEFAULT, -100);
-    expect(stops.map((s) => [s.offset, s.color])).toEqual([
+    // Values 50 to 100, sent to the chart as -50 to -100, filled up to 0: 60 is 60% down, 80 is 80% down
+    const stops = seriesGradientStops(
+      { type: 'area', invert: true, color_threshold: STEPS },
+      ramp(-50, -100),
+      DEFAULT,
+      axis(-100, -50),
+    );
+    expect(brief(stops)).toEqual([
       [60, BLUE],
       [60, GREEN],
       [80, GREEN],
@@ -328,18 +408,34 @@ describe('seriesGradientStops', () => {
     ]);
   });
 
+  it('puts the low values at the top on a reversed axis (#1124)', () => {
+    // 50 at the top, 100 at the bottom: 60 is 20% down, 80 is 60% down
+    const stops = seriesGradientStops(
+      { type: 'line', color_threshold: STEPS },
+      ramp(50, 100),
+      DEFAULT,
+      axis(0, 120, true),
+    );
+    expect(brief(stops)).toEqual([
+      [20, BLUE],
+      [20, GREEN],
+      [60, GREEN],
+      [60, RED],
+    ]);
+  });
+
   it('defaults the opacity to 0.7 for an area, 1 for a line, or the series opacity', () => {
     const opacity = (serie: Parameters<typeof seriesGradientStops>[0]) =>
-      seriesGradientStops({ ...serie, color_threshold: [{ value: 75 }] }, 50, 100, DEFAULT)[0].opacity;
+      seriesGradientStops({ ...serie, color_threshold: [{ value: 75 }] }, ramp(50, 100), DEFAULT)[0].opacity;
     expect(opacity({ type: 'area' })).toBe(0.7);
     expect(opacity({ type: 'line' })).toBe(1);
     expect(opacity({ type: 'area', opacity: 0.2 })).toBe(0.2);
   });
 
   it('uses the series color for thresholds without a color', () => {
-    expect(seriesGradientStops({ type: 'line', color_threshold: [{ value: 75 }] }, 50, 100, DEFAULT)[0].color).toBe(
-      DEFAULT,
-    );
+    expect(
+      seriesGradientStops({ type: 'line', color_threshold: [{ value: 75 }] }, ramp(50, 100), DEFAULT)[0].color,
+    ).toBe(DEFAULT);
   });
 });
 
