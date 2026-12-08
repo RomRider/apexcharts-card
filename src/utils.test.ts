@@ -5,6 +5,7 @@ import {
   mergeDeepConfig,
   myFormatNumber,
   seriesShowWithDefaults,
+  seriesUpdates,
   uniqueSeriesNames,
 } from './utils';
 import { evalApexConfig } from './apex-layouts';
@@ -165,5 +166,26 @@ describe('uniqueSeriesNames', () => {
   it('does not collide with a name that already ends with the suffix', () => {
     const names = uniqueSeriesNames(['a\u200B', 'a', 'a']);
     expect(new Set(names).size).toBe(3);
+  });
+});
+
+describe('seriesUpdates', () => {
+  const data: [number, number | null][] = [[1, 2]];
+
+  it('names each series', () => {
+    expect(seriesUpdates([{ data }, { data: [] }], ['A', 'B'], [])).toEqual([
+      { data, name: 'A', hidden: false },
+      { data: [], name: 'B', hidden: false },
+    ]);
+  });
+
+  it('keeps the series hidden in the chart hidden, and the others shown', () => {
+    // Without `hidden`, ApexCharts falls back to the series' first `hidden` (from `hidden_by_default`): a series
+    // shown again from the legend would be hidden at the next update
+    expect(seriesUpdates([{ data }, { data }, { data }], ['A', 'B', 'C'], [1]).map((serie) => serie.hidden)).toEqual([
+      false,
+      true,
+      false,
+    ]);
   });
 });

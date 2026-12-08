@@ -95,6 +95,17 @@ export function uniqueSeriesNames(names: string[]): string[] {
   });
 }
 
+// The series sent to the chart on each update, with their names and whether they are `hidden`: an update without
+// `hidden` makes ApexCharts go back to the series' first one, which `hidden_by_default` sets.
+// `hidden` lists the positions of the series hidden in the chart now (see `hiddenSeries`).
+export function seriesUpdates<T extends object>(
+  series: T[],
+  names: string[],
+  hidden: number[],
+): (T & { name: string; hidden: boolean })[] {
+  return series.map((serie, index) => ({ ...serie, name: names[index], hidden: hidden.includes(index) }));
+}
+
 export function computeUom(
   index: number,
   series: ChartCardSeriesExternalConfig[] | undefined,

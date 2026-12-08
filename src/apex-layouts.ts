@@ -222,6 +222,8 @@ function getSeries(config: ChartCardConfig, hass: HomeAssistant | undefined, bru
         name: names[index],
         group: config.stacked && serie.type === 'column' ? serie.stack_group : undefined,
         type: serie.type,
+        // Hidden from the first render, not once the data is drawn
+        hidden: !brush && !!config.experimental?.hidden_by_default && !!serie.show.hidden_by_default,
         data: [],
       };
     });

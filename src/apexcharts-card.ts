@@ -19,6 +19,7 @@ import { computeColor, computeColors } from './color';
 import {
   computeName,
   uniqueSeriesNames,
+  seriesUpdates,
   computeTextColor,
   computeUom,
   formatApexDate,
@@ -281,16 +282,8 @@ class ChartsCard extends LitElement {
     if (this._updating || this._dataLoaded || !this._apexChart || !this._config || !this._hass) return;
     this._dataLoaded = true;
     this._updating = true;
-    this._updateData().then(() => {
-      if (this._config?.experimental?.hidden_by_default) {
-        const names = this._seriesNames();
-        this._config.series_in_graph.forEach((serie, index) => {
-          if (serie.show.hidden_by_default) {
-            this._apexChart?.hideSeries(names[index]);
-          }
-        });
-      }
-    });
+    // `hidden_by_default` series are already hidden: the layout sets their `hidden`
+    this._updateData();
   }
 
   public set hass(hass: HomeAssistant) {
@@ -762,9 +755,9 @@ class ChartsCard extends LitElement {
     }
   }
 
-  // ApexCharts fires `updated` after every redraw, also when a series is hidden or shown (legend click,
-  // `hidden_by_default`). The y-axes' automatic range only counts the visible series: compute it again when they
-  // changed. The update this sends fires `updated` too, with nothing changed this time.
+  // ApexCharts fires `updated` after every redraw, also when a series is hidden or shown from the legend.
+  // The y-axes' automatic range only counts the visible series: compute it again when they changed.
+  // The update this sends fires `updated` too, with nothing changed this time.
   private _onChartUpdated(chart: ApexCharts) {
     if (chart !== this._apexChart || !this._config || !this._yAxisConfig) return;
     const names = this._seriesNames();
@@ -871,7 +864,7 @@ class ChartsCard extends LitElement {
           if (this._config?.series[index].show.in_brush) brushSeries.push(result);
           return;
         });
-        graphData.series = graphSeries.map((serie, index) => ({ ...serie, name: names[index] }));
+        graphData.series = seriesUpdates(graphSeries, names, this._chartHiddenSeries(names));
         brushData.series = brushSeries;
         graphData.annotations = this._computeAnnotations(start, end, new Date(this._chartTime(now.getTime())));
         if (this._yAxisConfig) {
