@@ -9,7 +9,7 @@ on:
       - '*'
 
 jobs:
-  lint:
+  lint-and-test:
     strategy:
       matrix:
         node-version: [24.x]
