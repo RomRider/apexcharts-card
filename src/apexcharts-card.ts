@@ -1009,7 +1009,8 @@ class ChartsCard extends LitElement {
                 const max = this._graphs?.[serie.index]?.max;
                 if (min === undefined || max === undefined) return [];
                 return (
-                  this._computeFillColorStops(serie, min, max, computeColor(this._colors[index]), serie.invert) || []
+                  this._computeFillColorStops(serie, min, max, computeColor(this._brushColors[index]), serie.invert) ||
+                  []
                 );
               }),
             },
@@ -1037,7 +1038,7 @@ class ChartsCard extends LitElement {
       );
       if (this._apexBrush) {
         const newMin = start.getTime() - this._serverTimeOffset;
-        const newMax = this._findEndOfChart(new Date(end.getTime() - this._serverTimeOffset), false);
+        const newMax = this._findEndOfChart(new Date(end.getTime() - this._serverTimeOffset), true);
         brushData.xaxis = {
           min: newMin,
           max: newMax,
@@ -1373,7 +1374,7 @@ class ChartsCard extends LitElement {
         serie.color_threshold &&
         serie.color_threshold.length > 0
       ) {
-        const colors = this._colors;
+        const colors = brush ? this._brushColors : this._colors;
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
         defaultColors[index] = function ({ value }, sortedL = serie.color_threshold!, defColor = colors[index]) {
           let returnValue = sortedL[0].color || defColor;
@@ -1384,7 +1385,7 @@ class ChartsCard extends LitElement {
         };
       }
     });
-    return defaultColors.slice(0, this._config?.series_in_graph.length);
+    return defaultColors.slice(0, series?.length);
   }
 
   private _computeFillColorStops(
