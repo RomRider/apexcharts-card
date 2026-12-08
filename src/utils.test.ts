@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mergeConfigTemplates, mergeDeep, mergeDeepConfig, myFormatNumber } from './utils';
+import { mergeConfigTemplates, mergeDeep, mergeDeepConfig, myFormatNumber, seriesShowWithDefaults } from './utils';
 import { evalApexConfig } from './apex-layouts';
 
 describe('mergeDeep', () => {
@@ -91,5 +91,54 @@ describe('myFormatNumber', () => {
     expect(myFormatNumber(1234.5, locale('language'), 1)).toBe('1.234,5');
     expect(myFormatNumber(1234.5, locale('comma_decimal'), 1)).toBe('1,234.5');
     expect(myFormatNumber(1234.5, locale('none'), 1)).toBe('1234.5');
+  });
+});
+
+describe('seriesShowWithDefaults', () => {
+  const DEFAULTS = {
+    in_legend: true,
+    legend_value: true,
+    in_chart: true,
+    in_header: true,
+    unit: true,
+    name_in_header: true,
+    null_in_header: true,
+    zero_in_header: true,
+    offset_in_name: true,
+  };
+
+  it('applies every default to a series without a show: block', () => {
+    expect(seriesShowWithDefaults(undefined)).toEqual(DEFAULTS);
+  });
+
+  it('applies the same defaults to a series with a show: block (#1157)', () => {
+    expect(seriesShowWithDefaults({ legend_value: true })).toEqual(DEFAULTS);
+    expect(seriesShowWithDefaults({ legend_value: false }).unit).toBe(true);
+  });
+
+  it('keeps the values the user set', () => {
+    expect(seriesShowWithDefaults({ unit: false }).unit).toBe(false);
+    expect(seriesShowWithDefaults({ unit: 'before_value' }).unit).toBe('before_value');
+    expect(seriesShowWithDefaults({ in_header: 'raw', in_legend: false })).toMatchObject({
+      in_header: 'raw',
+      in_legend: false,
+    });
+  });
+
+  it('keeps the options that have no default', () => {
+    const result = seriesShowWithDefaults({ as_duration: 'hour', in_brush: true, extremas: 'min' });
+    expect(result).toMatchObject({ as_duration: 'hour', in_brush: true, extremas: 'min' });
+  });
+
+  it('hides a series shown only in the brush from the header, unless asked for', () => {
+    expect(seriesShowWithDefaults({ in_chart: false, in_brush: true }).in_header).toBe(false);
+    expect(seriesShowWithDefaults({ in_chart: false, in_brush: true, in_header: true }).in_header).toBe(true);
+    expect(seriesShowWithDefaults({ in_chart: false }).in_header).toBe(true);
+  });
+
+  it('does not change the object it is given', () => {
+    const show = { legend_value: false };
+    seriesShowWithDefaults(show);
+    expect(show).toEqual({ legend_value: false });
   });
 });
