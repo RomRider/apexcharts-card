@@ -13,7 +13,9 @@
 #   scripts/test-worktree.sh --status        show which build is loaded
 #
 # Then reload the dashboard after each rebuild. The browser console shows which
-# build was loaded.
+# build was loaded. The "yaml (worktree)" dashboard (/lovelace-worktree) shows
+# the selected worktree's test/ui-lovelace.yaml; "yaml" always shows the main
+# checkout's.
 #
 # In VS Code: the "test: select a worktree" task runs this script with --pick,
 # and so does the "debug" launch, before it opens the browser.
@@ -161,6 +163,12 @@ fi
 printf '{ "name": "%s", "path": "%s" }\n' "$name" "$path" >"$target_file"
 echo "Selected $name: /local/workspace/$path"
 
+# The "yaml (worktree)" dashboard reads test/dev-dashboard.yaml: point it at this
+# worktree's test dashboard. Relative, so it resolves the same in Home Assistant
+# (/config/www/workspace/test) and here.
+ln -sfn "../${rel:+$rel/}test/ui-lovelace.yaml" "$root/test/dev-dashboard.yaml"
+echo "Dashboard: http://localhost:8123/lovelace-worktree (${rel:+$rel/}test/ui-lovelace.yaml)"
+
 cd "$dir"
 npm run --silent build:types-check
 if $watch; then
@@ -177,4 +185,4 @@ $(pgrep -af 'rollup -c --watch' || true)"
 fi
 npx rollup -c
 echo
-echo "Built. Reload the dashboard: http://localhost:8123/lovelace-yaml"
+echo "Built. Reload the dashboard: http://localhost:8123/lovelace-worktree"

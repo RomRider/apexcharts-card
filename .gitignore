@@ -2,3 +2,4 @@
 /dist/
 .DS_Store
 /test/dev-target.json
+/test/dev-dashboard.yaml

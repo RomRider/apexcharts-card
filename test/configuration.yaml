@@ -5,6 +5,11 @@ lovelace:
       mode: yaml
       title: yaml
       filename: test/ui-lovelace.yaml
+    # test/ui-lovelace.yaml of the worktree selected by scripts/test-worktree.sh
+    lovelace-worktree:
+      mode: yaml
+      title: yaml (worktree)
+      filename: www/workspace/test/dev-dashboard.yaml
 
 default_config:
 
