@@ -19,6 +19,7 @@ import { computeColor, computeColors } from './color';
 import {
   computeName,
   uniqueSeriesNames,
+  stackedMinMax,
   computeTextColor,
   computeUom,
   formatApexDate,
@@ -1223,6 +1224,14 @@ class ChartsCard extends LitElement {
             max = elt.max[1];
           }
         });
+        if (this._config?.stacked) {
+          // Stacked series are drawn on top of each other: make room for the whole stack
+          const stacked = this._stackedMinMax(yaxis.series_id || [], start, end);
+          if (stacked) {
+            min = min === null ? stacked.min : Math.min(min, stacked.min);
+            max = max === null ? stacked.max : Math.max(max, stacked.max);
+          }
+        }
         if (yaxis.align_to !== undefined) {
           if (min !== null && yaxis.min_type !== minmax_type.FIXED) {
             if (min % yaxis.align_to !== 0) {
@@ -1244,6 +1253,23 @@ class ChartsCard extends LitElement {
       }
     });
     return this._withSeriesNames(apexYAxes, names);
+  }
+
+  // `graphIndexes` are positions in `series_in_graph`. Points are compared at the time they are drawn at.
+  private _stackedMinMax(graphIndexes: number[], start: Date, end: Date): { min: number; max: number } | undefined {
+    const series = graphIndexes.flatMap((graphIndex) => {
+      const serie = this._config?.series_in_graph[graphIndex];
+      const history = serie ? this._graphs?.[serie.index]?.history : undefined;
+      if (!serie || !history) return [];
+      const offset = (this._seriesOffset[serie.index] || 0) - (this._seriesTimeDelta[serie.index] || 0);
+      const from = start.getTime() + (this._seriesOffset[serie.index] || 0);
+      const to = end.getTime() + (this._seriesOffset[serie.index] || 0);
+      const data: EntityCachePoints = history
+        .filter(([ts]) => ts >= from && ts <= to)
+        .map(([ts, value]) => [ts - offset, serie.invert && value !== null ? -value : value]);
+      return [{ group: serie.type === 'column' ? serie.stack_group : undefined, data }];
+    });
+    return stackedMinMax(series);
   }
 
   private _getMinMaxBasedOnType(isMin: boolean, value: number, configMinMax: number, type?: minmax_type): number {

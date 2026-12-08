@@ -95,6 +95,32 @@ export function uniqueSeriesNames(names: string[]): string[] {
   });
 }
 
+// The range a stacked y-axis needs. At each timestamp, the positive values of a stack add up above zero and the
+// negative ones below it. Series only stack with the series of the same `group` (a column's `stack_group`).
+export function stackedMinMax(
+  series: { group?: string; data: EntityCachePoints }[],
+): { min: number; max: number } | undefined {
+  const sums = new Map<string, { pos: number; neg: number }>();
+  series.forEach((serie) => {
+    serie.data.forEach(([ts, value]) => {
+      if (value === null) return;
+      const key = `${serie.group ?? ''}|${ts}`;
+      const sum = sums.get(key) || { pos: 0, neg: 0 };
+      if (value >= 0) sum.pos += value;
+      else sum.neg += value;
+      sums.set(key, sum);
+    });
+  });
+  if (sums.size === 0) return undefined;
+  let min = 0;
+  let max = 0;
+  sums.forEach(({ pos, neg }) => {
+    min = Math.min(min, neg);
+    max = Math.max(max, pos);
+  });
+  return { min, max };
+}
+
 export function computeUom(
   index: number,
   series: ChartCardSeriesExternalConfig[] | undefined,
