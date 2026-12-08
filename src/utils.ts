@@ -12,7 +12,6 @@ export function getMilli(hours: number): number {
 }
 
 export function log(message: unknown): void {
-  // eslint-disable-next-line no-console
   console.warn('apexcharts-card: ', message);
 }
 
@@ -24,9 +23,9 @@ export function log(message: unknown): void {
  *
  * @author inspired by [jhildenbiddle](https://stackoverflow.com/a/48218209).
  */
-// eslint-disable-next-line @typescript-eslint/explicit-module-boundary-types, @typescript-eslint/no-explicit-any
-export function mergeDeep(target: any, source: any): any {
-  const isObject = (obj) => obj && typeof obj === 'object' && !Array.isArray(obj);
+export function mergeDeep(target: unknown, source: unknown): unknown {
+  const isObject = (obj: unknown): obj is Record<string, unknown> =>
+    !!obj && typeof obj === 'object' && !Array.isArray(obj);
 
   if (!isObject(target) || !isObject(source)) {
     return source;
@@ -149,24 +148,23 @@ export function getPercentFromValue(value: number, min: number | undefined, max:
   return ((value - lMin) * 100) / (lMax - lMin);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function getLovelace(): any | null {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let root: any = document.querySelector('home-assistant');
-  root = root && root.shadowRoot;
-  root = root && root.querySelector('home-assistant-main');
-  root = root && root.shadowRoot;
-  root = root && root.querySelector('app-drawer-layout partial-panel-resolver, ha-drawer partial-panel-resolver');
-  root = (root && root.shadowRoot) || root;
-  root = root && root.querySelector('ha-panel-lovelace');
-  root = root && root.shadowRoot;
-  root = root && root.querySelector('hui-root');
-  if (root) {
-    const ll = root.lovelace;
-    ll.current_view = root.___curView;
-    return ll;
-  }
-  return null;
+// The parts of Home Assistant's dashboard object that the card reads
+export interface Lovelace {
+  config: { apexcharts_card_templates?: Record<string, unknown> };
+  editMode?: boolean;
+}
+
+export function getLovelace(): Lovelace | null {
+  let root: Element | ShadowRoot | null | undefined = document.querySelector('home-assistant');
+  root = root?.shadowRoot;
+  root = root?.querySelector('home-assistant-main');
+  root = root?.shadowRoot;
+  root = root?.querySelector('app-drawer-layout partial-panel-resolver, ha-drawer partial-panel-resolver');
+  root = (root instanceof Element && root.shadowRoot) || root;
+  root = root?.querySelector('ha-panel-lovelace');
+  root = root?.shadowRoot;
+  const huiRoot = root?.querySelector('hui-root') as (Element & { lovelace?: Lovelace }) | null | undefined;
+  return huiRoot?.lovelace || null;
 }
 
 export function interpolateColor(a: string, b: string, factor: number): string {
@@ -185,26 +183,25 @@ export function interpolateColor(a: string, b: string, factor: number): string {
   return `#${(((1 << 24) + (rr << 16) + (rg << 8) + rb) | 0).toString(16).slice(1)}`;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/explicit-module-boundary-types
-export function mergeConfigTemplates(ll: any, config: ChartCardExternalConfig): ChartCardExternalConfig {
+export function mergeConfigTemplates(ll: Lovelace | null, config: ChartCardExternalConfig): ChartCardExternalConfig {
   const tpl = config.config_templates;
   if (!tpl) return config;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let result: any = {};
+  let result: unknown = {};
   const tpls = tpl && Array.isArray(tpl) ? tpl : [tpl];
   tpls?.forEach((template) => {
-    if (!ll.config.apexcharts_card_templates?.[template])
-      throw new Error(`apexchart-card template '${template}' is missing from your config!`);
-    const res = mergeConfigTemplates(ll, JSON.parse(JSON.stringify(ll.config.apexcharts_card_templates[template])));
+    const templateConfig = ll?.config.apexcharts_card_templates?.[template];
+    if (!templateConfig) throw new Error(`apexchart-card template '${template}' is missing from your config!`);
+    const res = mergeConfigTemplates(ll, JSON.parse(JSON.stringify(templateConfig)));
     result = mergeDeepConfig(result, res);
   });
   result = mergeDeepConfig(result, config);
   return result as ChartCardExternalConfig;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/explicit-module-boundary-types
-export function mergeDeepConfig(target: any, source: any): any {
-  const isObject = (obj) => obj && typeof obj === 'object';
+// Unlike mergeDeep, arrays are merged item by item.
+export function mergeDeepConfig(target: unknown, source: unknown): unknown {
+  // Arrays included: their indexes are the keys
+  const isObject = (obj: unknown): obj is Record<string, unknown> => !!obj && typeof obj === 'object';
 
   if (!isObject(target) || !isObject(source)) {
     return source;
@@ -234,8 +231,7 @@ export function is12Hour(config: ChartCardConfig | undefined, hass: HomeAssistan
   if (config?.hours_12 !== undefined) {
     return config.hours_12;
   } else {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const hassLocale = (hass as any)?.locale;
+    const hassLocale = hass?.locale as OverrideFrontendLocaleData | undefined;
     if (hassLocale?.time_format) {
       if (hassLocale.time_format === 'language') {
         return is12HourFromLocale(hassLocale.language);
@@ -245,7 +241,6 @@ export function is12Hour(config: ChartCardConfig | undefined, hass: HomeAssistan
         return hassLocale.time_format === '12';
       }
     } else {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       return is12HourFromLocale(getLang(config, hass));
     }
   }
@@ -257,8 +252,7 @@ export function formatApexDate(
   value: Date,
   withDate = true,
 ): string {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const hours12 = is12Hour(config, hass) ? { hour12: true } : { hourCycle: 'h23' };
+  const hours12: Intl.DateTimeFormatOptions = is12Hour(config, hass) ? { hour12: true } : { hourCycle: 'h23' };
   const lang = getLang(config, hass);
   if (withDate) {
     return new Intl.DateTimeFormat(lang, {
@@ -269,16 +263,14 @@ export function formatApexDate(
       minute: 'numeric',
       second: 'numeric',
       ...hours12,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } as any).format(value);
+    }).format(value);
   } else {
     return new Intl.DateTimeFormat(lang, {
       hour: 'numeric',
       minute: 'numeric',
       second: 'numeric',
       ...hours12,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } as any).format(value);
+    }).format(value);
   }
 }
 

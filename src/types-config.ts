@@ -31,29 +31,21 @@ export interface ChartCardExternalConfig {
   cache?: boolean;
   stacked?: boolean;
   layout?: string;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  apex_config?: any;
+  apex_config?: unknown;
   header?: ChartCardHeaderExternalConfig;
   // Support to define style (card-mod/card-mod-v3.0 or picture-entity)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  style?: any;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  card_mod?: any;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  view_layout?: any;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  visibility?: any;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  grid_options?: any;
+  style?: unknown;
+  card_mod?: unknown;
+  view_layout?: unknown;
+  visibility?: unknown;
+  grid_options?: unknown;
   // Keys added to the card's config by Home Assistant or by other integrations/cards, which the
   // card doesn't use but must not reject
   disabled?: boolean;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  uix?: any;
+  uix?: unknown;
   // Linked Lovelace (https://github.com/daredoes/linked-lovelace-ui)
   ll_template?: string;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  ll_context?: any;
+  ll_context?: unknown;
   ll_key?: string;
   ll_priority?: number;
   index?: number;
@@ -66,8 +58,7 @@ export type ChartCardChartType = 'line' | 'scatter' | 'pie' | 'donut' | 'radialB
 
 export interface ChartCardBrushExtConfig {
   selection_span?: string;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  apex_config?: any;
+  apex_config?: unknown;
 }
 
 export interface ChartCardSpanExtConfig {
@@ -179,8 +170,7 @@ export interface ChartCardYAxisExternal {
   max?: 'auto' | number | string;
   align_to?: number;
   decimals?: number;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  apex_config?: any;
+  apex_config?: unknown;
 }
 
 export interface ToggleMenuActionConfig extends BaseActionConfig {
@@ -194,8 +184,7 @@ export interface ToggleActionConfig extends BaseActionConfig {
 export interface CallServiceActionConfig extends BaseActionConfig {
   action: 'call-service';
   service: string;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  service_data?: any;
+  service_data?: unknown;
   haptic?: HapticType;
 }
 export interface NavigateActionConfig extends BaseActionConfig {
@@ -220,8 +209,7 @@ export interface NoActionConfig extends BaseActionConfig {
 export interface CustomActionConfig extends BaseActionConfig {
   action: 'fire-dom-event';
   haptic?: HapticType;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  browser_mod?: any;
+  browser_mod?: unknown;
 }
 export interface BaseActionConfig {
   confirmation?: ConfirmationRestrictionConfig;

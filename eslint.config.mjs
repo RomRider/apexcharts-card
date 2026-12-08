@@ -7,7 +7,7 @@ export default tseslint.config(
   ...tseslint.configs.recommended,
   {
     linterOptions: {
-      reportUnusedDisableDirectives: 'off',
+      reportUnusedDisableDirectives: 'error',
     },
     languageOptions: {
       globals: {
@@ -30,6 +30,14 @@ export default tseslint.config(
       'preserve-caught-error': 0,
       '@typescript-eslint/no-unsafe-declaration-merging': 0,
       '@typescript-eslint/no-unused-expressions': 0,
+      '@typescript-eslint/no-non-null-assertion': 'error',
+    },
+  },
+  {
+    // Tests reach into private members and build partial configs
+    files: ['**/*.test.ts'],
+    rules: {
+      '@typescript-eslint/no-explicit-any': 0,
     },
   },
 );

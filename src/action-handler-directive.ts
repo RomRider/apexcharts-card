@@ -1,13 +1,10 @@
-/* eslint-disable @typescript-eslint/no-non-null-assertion */
-/* eslint-disable max-classes-per-file */
 import { noChange } from 'lit';
 import { AttributePart, directive, Directive, DirectiveParameters } from 'lit/directive.js';
 import { fireEvent } from './fire-event';
 import { deepEqual } from './deep-equal';
 import { ActionHandlerOptions } from './types';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0 || (navigator as any).msMaxTouchPoints > 0;
+const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 
 interface ActionHandler extends HTMLElement {
   holdTime: number;
@@ -76,14 +73,17 @@ class ActionHandler extends HTMLElement implements ActionHandler {
     }
 
     if (element.actionHandler) {
-      element.removeEventListener('touchstart', element.actionHandler.start!);
-      element.removeEventListener('touchend', element.actionHandler.end!);
-      element.removeEventListener('touchcancel', element.actionHandler.end!);
-
-      element.removeEventListener('mousedown', element.actionHandler.start!);
-      element.removeEventListener('click', element.actionHandler.end!);
-
-      element.removeEventListener('keyup', element.actionHandler.handleEnter!);
+      const { start, end, handleEnter } = element.actionHandler;
+      if (start) {
+        element.removeEventListener('touchstart', start);
+        element.removeEventListener('mousedown', start);
+      }
+      if (end) {
+        element.removeEventListener('touchend', end);
+        element.removeEventListener('touchcancel', end);
+        element.removeEventListener('click', end);
+      }
+      if (handleEnter) element.removeEventListener('keyup', handleEnter);
     } else {
       element.addEventListener('contextmenu', (ev: Event) => {
         const e = ev || window.event;
@@ -163,7 +163,7 @@ class ActionHandler extends HTMLElement implements ActionHandler {
       if (ev.keyCode !== 13) {
         return;
       }
-      (ev.currentTarget as ActionHandlerElement).actionHandler!.end!(ev);
+      (ev.currentTarget as ActionHandlerElement).actionHandler?.end?.(ev);
     };
 
     element.addEventListener('touchstart', element.actionHandler.start, {
@@ -211,7 +211,6 @@ const getActionHandler = (): ActionHandler => {
   return actionhandler as ActionHandler;
 };
 
-// eslint-disable-next-line @typescript-eslint/explicit-module-boundary-types
 export const actionHandlerBind = (element: ActionHandlerElement, options?: ActionHandlerOptions) => {
   const actionhandler: ActionHandler = getActionHandler();
   if (!actionhandler) {
@@ -227,7 +226,8 @@ export const actionHandler = directive(
       return noChange;
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars, @typescript-eslint/no-empty-function
+    // Never called: its parameters give the directive's (DirectiveParameters)
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     render(_options?: ActionHandlerOptions) {}
   },
 );

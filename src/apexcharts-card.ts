@@ -10,6 +10,7 @@ import {
   EntityEntryCache,
   HistoryPoint,
   minmax_type,
+  ActionHandlerDetail,
 } from './types';
 import { handleAction, HomeAssistant } from 'custom-card-helpers';
 import localForage from 'localforage';
@@ -45,6 +46,7 @@ import { evalApexConfig, getBrushLayoutConfig, getLayoutConfig } from './apex-la
 import GraphEntry from './graphEntry';
 import { createCheckers } from 'ts-interface-checker';
 import {
+  ActionConfig,
   ActionsConfig,
   ChartCardColorThreshold,
   ChartCardExternalConfig,
@@ -77,7 +79,6 @@ import {
   DEFAULT_SERIE_TYPE,
   HOUR_24,
 } from './const';
-import parse from 'parse-duration';
 import { TinyColor } from '@ctrl/tinycolor';
 import { actionHandler } from './action-handler-directive';
 import { OverrideFrontendLocaleData } from './types-ha';
@@ -96,8 +97,49 @@ console.info(
   'color: white; font-weight: bold; background: dimgray',
 );
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-(globalThis as any).ApexCharts = ApexCharts;
+declare global {
+  interface Window {
+    // Cards listed in the dashboard's card picker
+    customCards?: { type: string; name: string; preview?: boolean; description?: string }[];
+  }
+}
+
+Object.assign(globalThis, { ApexCharts });
+
+// A series as the card sends it to the chart
+type SeriesUpdate = { data: EntityCachePoints; name?: string };
+
+// What the card sends to ApexCharts on each update
+interface ChartUpdate extends Omit<ApexCharts.ApexOptions, 'series'> {
+  // number[]: one value per series, for pie, donut and radialBar charts
+  series: SeriesUpdate[] | number[];
+}
+
+// The points of a series: pie, donut and radialBar series have a single value instead
+function seriesData(serie: SeriesUpdate | number | undefined): EntityCachePoints | undefined {
+  return typeof serie === 'object' ? serie.data : undefined;
+}
+
+// The entity an action applies to, when the action sets one
+function actionEntity(action: ActionConfig | undefined): string | undefined {
+  return action && 'entity' in action ? action.entity : undefined;
+}
+
+// The parts of ApexCharts' internal state that the card reads: not in its typings
+interface ApexChartsState {
+  globals?: {
+    minX?: number;
+    maxX?: number;
+    minYArr?: number[];
+    maxYArr?: number[];
+    seriesYAxisReverseMap?: number[];
+  };
+  config?: { yaxis?: { reversed?: boolean }[] };
+}
+
+function apexState(chart: ApexCharts | undefined): { w?: ApexChartsState; axes?: { w?: ApexChartsState } } | undefined {
+  return chart as unknown as { w?: ApexChartsState; axes?: { w?: ApexChartsState } } | undefined;
+}
 
 localForage.config({
   name: 'apexchart-card',
@@ -272,10 +314,6 @@ class ChartsCard extends LitElement {
       } else if (entityState && this._entities[index] !== entityState) {
         this._entities[index] = entityState;
         updated = true;
-        if (this._graphs && this._graphs[index]) {
-          // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-          this._graphs[index]!.hass = this._hass!;
-        }
         if (serie.show.in_header === 'raw') {
           this._headerState[index] = truncateFloat(
             serie.attribute ? entityState.attributes[serie.attribute] : entityState.state,
@@ -334,15 +372,14 @@ class ChartsCard extends LitElement {
   }
 
   public setConfig(config: ChartCardExternalConfig) {
-    let configDup: ChartCardExternalConfig = JSON.parse(JSON.stringify(config));
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    if ((configDup as any).entities) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      configDup.series = (configDup as any).entities;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      delete (configDup as any).entities;
+    // `entities` is the old name of `series`
+    let configDup: ChartCardExternalConfig & { entities?: ChartCardSeriesExternalConfig[] } = JSON.parse(
+      JSON.stringify(config),
+    );
+    if (configDup.entities) {
+      configDup.series = configDup.entities;
+      delete configDup.entities;
     }
-    configDup = configDup as ChartCardExternalConfig;
     if (configDup.config_templates) {
       configDup.config_templates =
         configDup.config_templates && Array.isArray(configDup.config_templates)
@@ -358,7 +395,7 @@ class ChartsCard extends LitElement {
       if (configDup.all_series_config) {
         configDup.series.forEach((serie, index) => {
           const allDup = JSON.parse(JSON.stringify(configDup.all_series_config));
-          configDup.series[index] = mergeDeepConfig(allDup, serie);
+          configDup.series[index] = mergeDeepConfig(allDup, serie) as ChartCardSeriesExternalConfig;
         });
       }
       // setConfig can be called again on a card that is already displayed (dashboard editor,
@@ -394,14 +431,15 @@ class ChartsCard extends LitElement {
         ? validateInterval(configDup.update_delay, `update_delay`)
         : DEFAULT_UPDATE_DELAY;
 
-      this._config = mergeDeep(
+      const config = mergeDeep(
         {
           graph_span: DEFAULT_GRAPH_SPAN,
           cache: true,
           show: { loading: true },
         },
         configDup,
-      );
+      ) as ChartCardConfig;
+      this._config = config;
 
       const defColors = this._config?.color_list || DEFAULT_COLORS;
       if (this._config) {
@@ -468,17 +506,8 @@ class ChartsCard extends LitElement {
           if (serie.entity) {
             const editMode = getLovelace()?.editMode;
             // disable caching for editor
-            // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-            const caching = editMode === true ? false : this._config!.cache;
-            const graphEntry = new GraphEntry(
-              index,
-              // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-              this._graphSpan!,
-              // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-              caching,
-              serie,
-              this._config?.span,
-            );
+            const caching = editMode === true ? false : config.cache;
+            const graphEntry = new GraphEntry(index, this._graphSpan, caching, serie, this._config?.span);
             if (this._hass) graphEntry.hass = this._hass;
             return graphEntry;
           }
@@ -489,13 +518,11 @@ class ChartsCard extends LitElement {
         this._config.series.forEach((serie, index) => {
           if (serie.show.in_chart) {
             this._colors.push(this._headerColors[index]);
-            // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-            this._config!.series_in_graph.push(serie);
+            config.series_in_graph.push(serie);
           }
           if (this._config?.experimental?.brush && serie.show.in_brush) {
             this._brushColors.push(this._headerColors[index]);
-            // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-            this._config!.series_in_brush.push(serie);
+            config.series_in_brush.push(serie);
           }
         });
         if (this._config.yaxis && this._config.yaxis.length > 1) {
@@ -536,9 +563,8 @@ class ChartsCard extends LitElement {
           this._config.brush.apex_config = evalApexConfig(this._config.brush.apex_config);
         }
       }
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } catch (e: any) {
-      throw new Error(`/// apexcharts-card version ${pjson.version} /// ${e.message}`);
+    } catch (e) {
+      throw new Error(`/// apexcharts-card version ${pjson.version} /// ${e instanceof Error ? e.message : e}`);
     }
     // Rebuild the chart and reload the data with the new config
     this._reset();
@@ -547,16 +573,16 @@ class ChartsCard extends LitElement {
     if (this._hass) this.hass = this._hass;
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private _generateYAxisConfig(config: ChartCardConfig): ApexCharts.ApexYAxis[] | undefined {
-    if (!config.yaxis) return undefined;
+    const yaxes = config.yaxis;
+    if (!yaxes) return undefined;
     const burned: boolean[] = [];
-    this._yAxisConfig = JSON.parse(JSON.stringify(config.yaxis));
+    const yAxisConfig: ChartCardYAxis[] = JSON.parse(JSON.stringify(yaxes));
+    this._yAxisConfig = yAxisConfig;
     const yaxisConfig: ApexCharts.ApexYAxis[] = config.series_in_graph.map((serie, serieIndex) => {
       let idx = -1;
-      if (config.yaxis?.length !== 1) {
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        idx = config.yaxis!.findIndex((yaxis) => {
+      if (yaxes.length !== 1) {
+        idx = yaxes.findIndex((yaxis) => {
           return yaxis.id === serie.yaxis_id;
         });
       } else {
@@ -565,23 +591,19 @@ class ChartsCard extends LitElement {
       if (idx < 0) {
         throw new Error(`yaxis_id: ${serie.yaxis_id} doesn't exist.`);
       }
-      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion, @typescript-eslint/no-explicit-any
-      let yAxisDup: any = JSON.parse(JSON.stringify(config.yaxis![idx]));
+      const yaxis = yaxes[idx];
+      let yAxisDup: Record<string, unknown> = JSON.parse(JSON.stringify(yaxis));
       delete yAxisDup.apex_config;
       delete yAxisDup.decimals;
-      yAxisDup.decimalsInFloat =
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        config.yaxis![idx].decimals === undefined ? DEFAULT_FLOAT_PRECISION : config.yaxis![idx].decimals;
-      if (this._yAxisConfig?.[idx].series_id) {
-        this._yAxisConfig?.[idx].series_id?.push(serieIndex);
+      yAxisDup.decimalsInFloat = yaxis.decimals === undefined ? DEFAULT_FLOAT_PRECISION : yaxis.decimals;
+      const seriesId = yAxisConfig[idx].series_id;
+      if (seriesId) {
+        seriesId.push(serieIndex);
       } else {
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        this._yAxisConfig![idx].series_id! = [serieIndex];
+        yAxisConfig[idx].series_id = [serieIndex];
       }
-      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-      if (config.yaxis![idx].apex_config) {
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        yAxisDup = mergeDeep(yAxisDup, config.yaxis![idx].apex_config);
+      if (yaxis.apex_config) {
+        yAxisDup = mergeDeep(yAxisDup, yaxis.apex_config) as Record<string, unknown>;
         delete yAxisDup.apex_config;
       }
       if (typeof yAxisDup.min !== 'number') delete yAxisDup.min;
@@ -589,11 +611,10 @@ class ChartsCard extends LitElement {
       if (burned[idx]) {
         yAxisDup.show = false;
       } else {
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        yAxisDup.show = config.yaxis![idx].show === undefined ? true : config.yaxis![idx].show;
+        yAxisDup.show = yaxis.show === undefined ? true : yaxis.show;
         burned[idx] = true;
       }
-      return yAxisDup;
+      return yAxisDup as ApexCharts.ApexYAxis;
     });
     return yaxisConfig;
   }
@@ -787,19 +808,16 @@ class ChartsCard extends LitElement {
     if (!this._apexChart && graph && this._config) {
       this._loaded = true;
       const layout = getLayoutConfig(this._config, () => this._hass, this._graphs);
-      if (this._config.series_in_brush.length) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (layout as any).chart.id = Math.random().toString(36).substring(7);
+      // The brush finds the chart it controls by this id
+      const chartId = Math.random().toString(36).substring(7);
+      if (this._config.series_in_brush.length && layout.chart) {
+        layout.chart.id = chartId;
       }
-      this._apexChart = new ApexCharts(graph as HTMLElement, layout as ApexCharts.ApexOptions);
+      this._apexChart = new ApexCharts(graph as HTMLElement, layout);
       const promises: Promise<unknown>[] = [];
       promises.push(this._apexChart.render());
       if (this._config.series_in_brush.length && brush) {
-        this._apexBrush = new ApexCharts(
-          brush as HTMLElement,
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          getBrushLayoutConfig(this._config, this._hass, (layout as any).chart.id) as ApexCharts.ApexOptions,
-        );
+        this._apexBrush = new ApexCharts(brush as HTMLElement, getBrushLayoutConfig(this._config, this._hass, chartId));
         promises.push(this._apexBrush.render());
       }
       await Promise.all(promises);
@@ -827,8 +845,7 @@ class ChartsCard extends LitElement {
       const now = new Date();
       this._lastUpdated = now;
       const editMode = getLovelace()?.editMode;
-      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-      const caching = editMode === true ? false : this._config!.cache;
+      const caching = editMode === true ? false : this._config.cache;
       const promise = this._graphs.map((graph, index) => {
         if (graph) graph.cache = caching;
         return graph?._updateHistory(
@@ -840,11 +857,15 @@ class ChartsCard extends LitElement {
       // The chart was destroyed (card disconnected) while history loaded, and maybe already
       // rebuilt by a reconnect: don't draw this stale data into it.
       if (this._apexChart !== chart) return;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      let graphData: any = { series: [] };
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const brushData: any = { series: [] };
+      const graphData: ChartUpdate = { series: [] };
+      const brushData: ChartUpdate = { series: [] };
+      // Names come from the entities' friendly names, which may have changed since the chart was built.
+      const names = this._config.series_in_graph.map((serie, index) =>
+        computeName(index, this._config?.series_in_graph, undefined, this._hass?.states[serie.entity]),
+      );
       if (TIMESERIES_TYPES.includes(this._config.chart_type)) {
+        const graphSeries: SeriesUpdate[] = [];
+        const brushSeries: SeriesUpdate[] = [];
         this._graphs.forEach((graph, index) => {
           if (!graph) return [];
           const inHeader = this._config?.series[index].show.in_header;
@@ -864,8 +885,8 @@ class ChartsCard extends LitElement {
             return;
           }
           if (graph.history.length === 0) {
-            if (this._config?.series[index].show.in_chart) graphData.series.push({ data: [] });
-            if (this._config?.series[index].show.in_brush) brushData.series.push({ data: [] });
+            if (this._config?.series[index].show.in_chart) graphSeries.push({ data: [] });
+            if (this._config?.series[index].show.in_brush) brushSeries.push({ data: [] });
             return;
           }
           let data: EntityCachePoints = [];
@@ -876,27 +897,26 @@ class ChartsCard extends LitElement {
             data = [...graph.history];
           }
           if (this._config?.series[index].type !== 'column' && this._config?.series[index].extend_to) {
-            // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-            const lastPoint = data.slice(-1)[0]!;
+            const lastPoint = data[data.length - 1];
             if (
               this._config?.series[index].extend_to === 'end' &&
               lastPoint[0] < this._chartTime(end.getTime())
             ) {
-              // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
               data.push([this._chartTime(end.getTime()), lastPoint[1]]);
             } else if (
               this._config?.series[index].extend_to === 'now' &&
               lastPoint[0] < this._chartTime(now.getTime())
             ) {
-              // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
               data.push([this._chartTime(now.getTime()), lastPoint[1]]);
             }
           }
           const result = this._config?.series[index].invert ? { data: this._invertData(data) } : { data };
-          if (this._config?.series[index].show.in_chart) graphData.series.push(result);
-          if (this._config?.series[index].show.in_brush) brushData.series.push(result);
+          if (this._config?.series[index].show.in_chart) graphSeries.push(result);
+          if (this._config?.series[index].show.in_brush) brushSeries.push(result);
           return;
         });
+        graphData.series = graphSeries.map((serie, index) => ({ ...serie, name: names[index] }));
+        brushData.series = brushSeries;
         graphData.annotations = this._computeAnnotations(start, end, new Date(this._chartTime(now.getTime())));
         if (this._yAxisConfig) {
           graphData.yaxis = this._computeYAxisAutoMinMax(start, end);
@@ -909,42 +929,30 @@ class ChartsCard extends LitElement {
         }
       } else {
         // No timeline charts
-        graphData = {
-          series: this._graphs.flatMap((graph, index) => {
-            if (!graph) return [];
-            let data = 0;
-            if (graph.history.length === 0) {
-              if (this._config?.series[index].show.in_header !== 'raw') {
-                this._headerState[index] = null;
-              }
-              data = 0;
-            } else {
-              const lastState = graph.lastState;
-              data = lastState || 0;
-              if (this._config?.series[index].show.in_header !== 'raw') {
-                this._headerState[index] = lastState;
-              }
+        graphData.series = this._graphs.flatMap((graph, index) => {
+          if (!graph) return [];
+          let data = 0;
+          if (graph.history.length === 0) {
+            if (this._config?.series[index].show.in_header !== 'raw') {
+              this._headerState[index] = null;
             }
-            if (!this._config?.series[index].show.in_chart) {
-              return [];
+            data = 0;
+          } else {
+            const lastState = graph.lastState;
+            data = lastState || 0;
+            if (this._config?.series[index].show.in_header !== 'raw') {
+              this._headerState[index] = lastState;
             }
-            if (this._config?.chart_type === 'radialBar') {
-              // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-              return [getPercentFromValue(data, this._config.series[index].min, this._config.series[index].max)];
-            } else {
-              return [data];
-            }
-          }),
-        };
-      }
-      // Names come from the entities' friendly names, which may have changed since the chart was built.
-      const names = this._config.series_in_graph.map((serie, index) =>
-        computeName(index, this._config?.series_in_graph, undefined, this._hass?.states[serie.entity]),
-      );
-      if (TIMESERIES_TYPES.includes(this._config.chart_type)) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        graphData.series = graphData.series.map((serie: any, index: number) => ({ ...serie, name: names[index] }));
-      } else {
+          }
+          if (!this._config?.series[index].show.in_chart) {
+            return [];
+          }
+          if (this._config?.chart_type === 'radialBar') {
+            return [getPercentFromValue(data, this._config.series[index].min, this._config.series[index].max)];
+          } else {
+            return [data];
+          }
+        });
         graphData.labels = names;
       }
       graphData.colors = this._computeChartColors(false);
@@ -961,21 +969,18 @@ class ChartsCard extends LitElement {
           ),
         };
         // graphData.fill = { colors: graphData.colors };
-        graphData.legend = { markers: { fillColors: computeColors(this._colors) } };
-        graphData.tooltip = { marker: { fillColors: graphData.legend.markers.fillColors } };
+        const markerColors = computeColors(this._colors);
+        graphData.legend = { markers: { fillColors: markerColors } };
+        graphData.tooltip = { marker: { fillColors: markerColors } };
         graphData.fill = this._computeThresholdFill(false, graphData.series);
         if (this._apexBrush) brushData.fill = this._computeThresholdFill(true, brushData.series);
       }
       // graphData.tooltip = { marker: { fillColors: ['#ff0000', '#00ff00'] } };
+      const chartGlobals = apexState(this._apexChart)?.axes?.w?.globals;
       const brushIsAtEnd =
-        this._apexBrush &&
-        this._brushInit &&
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (this._apexChart as any).axes?.w?.globals?.maxX === (this._apexBrush as any).axes?.w?.globals?.maxX;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const currentMin = (this._apexChart as any).axes?.w?.globals?.minX;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const currentMax = (this._apexChart as any).axes?.w?.globals?.maxX;
+        this._apexBrush && this._brushInit && chartGlobals?.maxX === apexState(this._apexBrush)?.axes?.w?.globals?.maxX;
+      const currentMin = chartGlobals?.minX;
+      const currentMax = chartGlobals?.maxX;
       this._headerState = [...this._headerState];
       const chartUpdates: Promise<unknown>[] = [];
       chartUpdates.push(
@@ -992,30 +997,26 @@ class ChartsCard extends LitElement {
           min: newMin,
           max: newMax,
         };
-        if (brushIsAtEnd || !this._brushInit) {
-          brushData.chart = {
-            selection: {
-              enabled: true,
-              xaxis: {
-                min: brushData.xaxis.max - (this._brushSelectionSpan ? this._brushSelectionSpan : this._graphSpan / 4),
-                max: brushData.xaxis.max,
-              },
-            },
-          };
-        } else {
-          brushData.chart = {
-            selection: {
-              enabled: true,
-              xaxis: {
+        // Keep the selection where the user left it, unless it was at the end of the brush: then follow the end.
+        const selectionXAxis =
+          brushIsAtEnd || !this._brushInit || currentMin === undefined || currentMax === undefined
+            ? {
+                min: newMax - (this._brushSelectionSpan ? this._brushSelectionSpan : this._graphSpan / 4),
+                max: newMax,
+              }
+            : {
                 min: currentMin < newMin ? newMin : currentMin,
                 max: currentMin < newMin ? newMin + (currentMax - currentMin) : currentMax,
-              },
-            },
-          };
-        }
+              };
         const selectionColor = computeColor('var(--primary-text-color)');
-        brushData.chart.selection.stroke = { color: selectionColor };
-        brushData.chart.selection.fill = { color: selectionColor, opacity: 0.1 };
+        brushData.chart = {
+          selection: {
+            enabled: true,
+            xaxis: selectionXAxis,
+            stroke: { color: selectionColor },
+            fill: { color: selectionColor, opacity: 0.1 },
+          },
+        };
         this._brushInit = true;
         chartUpdates.push(this._apexBrush?.updateOptions(brushData, false, false));
       }
@@ -1060,8 +1061,7 @@ class ChartsCard extends LitElement {
         };
         const bgColor = computeColor(this._colors[index]);
         const txtColor = computeTextColor(bgColor);
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const extremas: any = [];
+        const extremas: ApexCharts.PointAnnotations[] = [];
         if (min[0] && ['min', 'min+time', true, 'time'].includes(serie.show.extremas)) {
           const withTime = serie.show.extremas === 'time' || serie.show.extremas === 'min+time';
           extremas.push(
@@ -1112,9 +1112,8 @@ class ChartsCard extends LitElement {
     invert = false,
     sameDay: boolean,
     withTime: boolean,
-  ) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const points: any = [];
+  ): ApexCharts.PointAnnotations[] {
+    const points: ApexCharts.PointAnnotations[] = [];
     const multiYAxis =
       this._config?.apex_config?.yaxis &&
       Array.isArray(this._config.apex_config.yaxis) &&
@@ -1129,7 +1128,7 @@ class ChartsCard extends LitElement {
         fillColor: 'var(--card-background-color)',
       },
       label: {
-        text: myFormatNumber(value[1], this._hass?.locale, serie.float_precision),
+        text: myFormatNumber(value[1], this._hass?.locale, serie.float_precision) ?? undefined,
         borderColor: 'var(--card-background-color)',
         borderWidth: 2,
         style: {
@@ -1143,12 +1142,14 @@ class ChartsCard extends LitElement {
       bgColorTime =
         bgColorTime.isValid && bgColorTime.getLuminance() > 0.5 ? bgColorTime.darken(20) : bgColorTime.lighten(20);
       const txtColorTime = computeTextColor(bgColorTime.toHexString());
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      let options: any = { timeStyle: 'medium' };
+      let options: Intl.DateTimeFormatOptions = { timeStyle: 'medium' };
       if (!sameDay) {
         options.dateStyle = 'medium';
       }
-      options = { ...options, ...(is12Hour(this._config, this._hass) ? { hour12: true } : { hourCycle: 'h23' }) };
+      const hours12: Intl.DateTimeFormatOptions = is12Hour(this._config, this._hass)
+        ? { hour12: true }
+        : { hourCycle: 'h23' };
+      options = { ...options, ...hours12 };
       const lang = getLang(this._config, this._hass);
       points.push({
         x: this._chartTime(offset ? value[0] - offset : value[0]),
@@ -1203,11 +1204,13 @@ class ChartsCard extends LitElement {
 
   private _computeYAxisAutoMinMax(start: Date, end: Date) {
     if (!this._config) return;
+    // One per series, generated in setConfig when `yaxis` is set, which is when this runs
+    const apexYAxes = this._config.apex_config?.yaxis;
+    if (!Array.isArray(apexYAxes)) return apexYAxes;
     this._yAxisConfig?.map((yaxis) => {
       if (yaxis.min_type !== minmax_type.FIXED || yaxis.max_type !== minmax_type.FIXED) {
         const minMax = yaxis.series_id?.map((id) => {
-          // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-          const lMinMax = this._graphs![id]?.minMaxWithTimestampForYAxis(
+          const lMinMax = this._graphs?.[id]?.minMaxWithTimestampForYAxis(
             this._seriesOffset[id] ? new Date(start.getTime() + this._seriesOffset[id]).getTime() : start.getTime(),
             this._seriesOffset[id] ? new Date(end.getTime() + this._seriesOffset[id]).getTime() : end.getTime(),
           );
@@ -1253,32 +1256,18 @@ class ChartsCard extends LitElement {
         }
         yaxis.series_id?.forEach((id) => {
           if (min !== null && yaxis.min_type !== minmax_type.FIXED) {
-            // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-            this._config!.apex_config!.yaxis![id].min = this._getMinMaxBasedOnType(
-              true,
-              min,
-              yaxis.min as number,
-              // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-              yaxis.min_type!,
-            );
+            apexYAxes[id].min = this._getMinMaxBasedOnType(true, min, yaxis.min as number, yaxis.min_type);
           }
           if (max !== null && yaxis.max_type !== minmax_type.FIXED) {
-            // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-            this._config!.apex_config!.yaxis![id].max = this._getMinMaxBasedOnType(
-              false,
-              max,
-              yaxis.max as number,
-              // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-              yaxis.max_type!,
-            );
+            apexYAxes[id].max = this._getMinMaxBasedOnType(false, max, yaxis.max as number, yaxis.max_type);
           }
         });
       }
     });
-    return this._config?.apex_config?.yaxis;
+    return apexYAxes;
   }
 
-  private _getMinMaxBasedOnType(isMin: boolean, value: number, configMinMax: number, type: minmax_type): number {
+  private _getMinMaxBasedOnType(isMin: boolean, value: number, configMinMax: number, type?: minmax_type): number {
     switch (type) {
       case minmax_type.AUTO:
         return value;
@@ -1328,8 +1317,8 @@ class ChartsCard extends LitElement {
         serie.color_threshold.length > 0
       ) {
         const colors = brush ? this._brushColors : this._colors;
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        defaultColors[index] = function ({ value }, sortedL = serie.color_threshold!, defColor = colors[index]) {
+        const thresholds = serie.color_threshold;
+        defaultColors[index] = function ({ value }, sortedL = thresholds, defColor = colors[index]) {
           return thresholdStepColor(sortedL, value, defColor);
         };
       }
@@ -1339,7 +1328,7 @@ class ChartsCard extends LitElement {
 
   // Gradients of line/area series with color_threshold: undefined when there are none.
   // `series` is the series data as sent to the chart.
-  private _computeThresholdFill(brush: boolean, series: { data?: unknown }[]): ApexCharts.ApexFill | undefined {
+  private _computeThresholdFill(brush: boolean, series: ChartUpdate['series']): ApexCharts.ApexFill | undefined {
     if (!this._config?.experimental?.color_threshold || !this._config.series.some((serie) => serie.color_threshold))
       return undefined;
     const configs = brush ? this._config.series_in_brush : this._config.series_in_graph;
@@ -1350,7 +1339,7 @@ class ChartsCard extends LitElement {
       gradient: {
         type: 'vertical',
         colorStops: configs.map((serie, index) =>
-          seriesGradientStops(serie, series[index]?.data, computeColor(colors[index]), axes?.[index], fillToEnd),
+          seriesGradientStops(serie, seriesData(series[index]), computeColor(colors[index]), axes?.[index], fillToEnd),
         ),
       },
     };
@@ -1358,22 +1347,22 @@ class ChartsCard extends LitElement {
 
   // Each series' y axis, as last drawn by the chart
   private _drawnAxes(chart?: ApexCharts): DrawnAxis[] | undefined {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const w = (chart as any)?.w;
-    if (!w?.globals?.minYArr) return undefined;
-    return w.globals.minYArr.map((min: number, index: number) => ({
+    const w = apexState(chart)?.w;
+    const globals = w?.globals;
+    const maxYArr = globals?.maxYArr;
+    if (!globals?.minYArr || !maxYArr) return undefined;
+    return globals.minYArr.map((min, index) => ({
       min,
-      max: w.globals.maxYArr?.[index],
-      reversed: !!w.config?.yaxis?.[w.globals.seriesYAxisReverseMap?.[index] ?? 0]?.reversed,
+      max: maxYArr[index],
+      reversed: !!w?.config?.yaxis?.[globals.seriesYAxisReverseMap?.[index] ?? 0]?.reversed,
     }));
   }
 
   // The threshold gradients depend on the y axes, which ApexCharts may only pick while drawing:
   // once drawn, rebuild the gradients with the axes as drawn and redraw if they changed.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  private async _redrawThresholdFills(graphData: any, brushData: any) {
+  private async _redrawThresholdFills(graphData: ChartUpdate, brushData: ChartUpdate) {
     const redraws: Promise<unknown>[] = [];
-    const redraw = (chart: ApexCharts | undefined, brush: boolean, data: { fill?: unknown; series: [] }) => {
+    const redraw = (chart: ApexCharts | undefined, brush: boolean, data: ChartUpdate) => {
       if (!chart || !data.fill) return;
       const fill = this._computeThresholdFill(brush, data.series);
       if (fill && JSON.stringify(fill) !== JSON.stringify(data.fill)) {
@@ -1421,8 +1410,7 @@ class ChartsCard extends LitElement {
     }, series?.length > 0);
     if (onlyGroupBy) {
       offsetEnd = series?.reduce((acc, serie) => {
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        const dur = parse(serie.group_by.duration)!;
+        const dur = validateInterval(serie.group_by.duration, 'group_by.duration');
         if (acc === -1 || dur < acc) {
           return dur;
         }
@@ -1443,9 +1431,9 @@ class ChartsCard extends LitElement {
     let end = new Date();
     let start = new Date(end.getTime() - this._graphSpan + 1);
     const curMoment = moment();
-    if ((this._hass?.locale as OverrideFrontendLocaleData).time_zone === 'server') {
-      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-      curMoment.tz(this._hass!.config.time_zone);
+    const hass = this._hass;
+    if (hass && (hass.locale as OverrideFrontendLocaleData).time_zone === 'server') {
+      curMoment.tz(hass.config.time_zone);
     }
     if (this._config?.span?.start) {
       // Just Span
@@ -1464,9 +1452,9 @@ class ChartsCard extends LitElement {
     return { start, end };
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  private _handleAction(ev: any, serieConfig: ChartCardSeriesConfig) {
-    if (ev.detail?.action) {
+  private _handleAction(ev: CustomEvent<ActionHandlerDetail | undefined>, serieConfig: ChartCardSeriesConfig) {
+    const hass = this._hass;
+    if (ev.detail?.action && hass) {
       const configDup: ActionsConfig = serieConfig.header_actions
         ? JSON.parse(JSON.stringify(serieConfig.header_actions))
         : {};
@@ -1475,9 +1463,8 @@ class ChartsCard extends LitElement {
         case 'tap':
         case 'hold':
         case 'double_tap':
-          configDup.entity = configDup[`${ev.detail.action}_action`]?.entity || serieConfig.entity;
-          // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-          handleAction(this, this._hass!, configDup, ev.detail.action);
+          configDup.entity = actionEntity(configDup[`${ev.detail.action}_action`]) || serieConfig.entity;
+          handleAction(this, hass, configDup, ev.detail.action);
           break;
         default:
           break;
@@ -1486,9 +1473,9 @@ class ChartsCard extends LitElement {
     return;
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  private _handleTitleAction(ev: any) {
-    if (ev.detail?.action) {
+  private _handleTitleAction(ev: CustomEvent<ActionHandlerDetail | undefined>) {
+    const hass = this._hass;
+    if (ev.detail?.action && hass) {
       const configDup: ActionsConfig = this._config?.header?.title_actions
         ? JSON.parse(JSON.stringify(this._config?.header?.title_actions))
         : {};
@@ -1497,9 +1484,8 @@ class ChartsCard extends LitElement {
         case 'tap':
         case 'hold':
         case 'double_tap':
-          configDup.entity = configDup[`${ev.detail.action}_action`]?.entity;
-          // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-          handleAction(this, this._hass!, configDup, ev.detail.action);
+          configDup.entity = actionEntity(configDup[`${ev.detail.action}_action`]);
+          handleAction(this, hass, configDup, ev.detail.action);
           break;
         default:
           break;
@@ -1529,14 +1515,12 @@ class ChartsCard extends LitElement {
     const entityFilter = (stateObj: HassEntity): boolean => {
       return !isNaN(Number(stateObj.state));
     };
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const _arrayFilter = (array: any[], conditions: Array<(value: any) => boolean>, maxSize: number) => {
+    const _arrayFilter = <T>(array: T[], conditions: Array<(value: T) => boolean>, maxSize: number): T[] => {
       if (!maxSize || maxSize > array.length) {
         maxSize = array.length;
       }
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const filteredArray: any[] = [];
+      const filteredArray: T[] = [];
 
       for (let i = 0; i < array.length && filteredArray.length < maxSize; i++) {
         let meetsConditions = true;
@@ -1566,8 +1550,7 @@ class ChartsCard extends LitElement {
       const conditions: Array<(value: string) => boolean> = [];
 
       if (includeDomains?.length) {
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        conditions.push((eid) => includeDomains!.includes(eid.split('.')[0]));
+        conditions.push((eid) => includeDomains.includes(eid.split('.')[0]));
       }
 
       if (entityFilter) {
@@ -1631,10 +1614,8 @@ return data.reverse();
 }
 
 // Configure the preview in the Lovelace card picker
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-(window as any).customCards = (window as any).customCards || [];
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-(window as any).customCards.push({
+window.customCards = window.customCards || [];
+window.customCards.push({
   type: 'apexcharts-card',
   name: 'ApexCharts Card',
   preview: true,
