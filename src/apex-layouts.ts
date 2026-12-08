@@ -16,11 +16,14 @@ import { layoutMinimal } from './layouts/minimal';
 import { getLocales, getDefaultLocale, resolveLocaleName } from './locales';
 import GraphEntry from './graphEntry';
 
+// `getHass` returns the card's current `hass`: formatters run long after the chart is built,
+// and must use today's names, units and number format, not those of when the chart was created.
 export function getLayoutConfig(
   config: ChartCardConfig,
-  hass: HomeAssistant | undefined = undefined,
+  getHass: () => HomeAssistant | undefined,
   graphs: (GraphEntry | undefined)[] | undefined,
 ): unknown {
+  const hass = getHass();
   const locales = getLocales();
   const localeName = resolveLocaleName(config.locale) || resolveLocaleName(hass?.language) || 'en';
   const def = {
@@ -54,24 +57,24 @@ export function getLayoutConfig(
     yaxis: getYAxis(config),
     tooltip: {
       x: {
-        formatter: getXTooltipFormatter(config, hass),
+        formatter: getXTooltipFormatter(config, getHass),
       },
       y: {
-        formatter: getYTooltipFormatter(config, hass),
+        formatter: getYTooltipFormatter(config, getHass),
       },
     },
     dataLabels: {
       enabled: getDataLabelsEnabled(config),
       enabledOnSeries: getDataLabels_enabledOnSeries(config),
-      formatter: getDataLabelsFormatter(config, graphs, hass),
+      formatter: getDataLabelsFormatter(config, graphs, getHass),
     },
     plotOptions: {
-      radialBar: getPlotOptions_radialBar(config, hass),
+      radialBar: getPlotOptions_radialBar(config, getHass),
     },
     legend: {
       position: 'bottom',
       show: true,
-      formatter: getLegendFormatter(config, hass),
+      formatter: getLegendFormatter(config, getHass),
       markers: getLegendMarkers(config),
     },
     stroke: {
@@ -269,42 +272,32 @@ function getDateTimeFormatter(hours12: boolean | undefined): unknown {
 
 function getXTooltipFormatter(
   config: ChartCardConfig,
-  hass: HomeAssistant | undefined,
+  getHass: () => HomeAssistant | undefined,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ): ((val: number, _a: any, _b: any) => string) | undefined {
   if (config.apex_config?.tooltip?.x?.format) return undefined;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let hours12: any = undefined;
-  const lang = config.locale || hass?.language || 'en';
-  hours12 = is12Hour(config, hass) ? { hour12: true } : { hourCycle: 'h23' };
   // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-  return parse(config.graph_span)! < HOUR_24 && !config.span?.offset
-    ? function (val, _a, _b, hours_12 = hours12) {
-        return new Intl.DateTimeFormat(lang, {
-          hour: 'numeric',
-          minute: 'numeric',
-          second: 'numeric',
-          ...hours_12,
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        } as any).format(val);
-      }
-    : function (val, _a, _b, hours_12 = hours12) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return new Intl.DateTimeFormat(lang, {
-          year: 'numeric',
-          month: 'short',
-          day: 'numeric',
-          hour: 'numeric',
-          minute: 'numeric',
-          second: 'numeric',
-          ...hours_12,
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        } as any).format(val);
-      };
+  const dateOptions = parse(config.graph_span)! < HOUR_24 && !config.span?.offset ? {} : DATE_OPTIONS;
+  return function (val) {
+    const hass = getHass();
+    const lang = config.locale || hass?.language || 'en';
+    const hours12 = is12Hour(config, hass) ? { hour12: true } : { hourCycle: 'h23' };
+    return new Intl.DateTimeFormat(lang, {
+      ...dateOptions,
+      hour: 'numeric',
+      minute: 'numeric',
+      second: 'numeric',
+      ...hours12,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    } as any).format(val);
+  };
 }
 
-function getYTooltipFormatter(config: ChartCardConfig, hass: HomeAssistant | undefined) {
-  return function (value, opts, conf = config, hass2 = hass) {
+const DATE_OPTIONS: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'short', day: 'numeric' };
+
+function getYTooltipFormatter(config: ChartCardConfig, getHass: () => HomeAssistant | undefined) {
+  return function (value, opts, conf = config) {
+    const hass = getHass();
     let lValue = value;
     if (conf.series_in_graph[opts.seriesIndex]?.invert && lValue) {
       lValue = -lValue;
@@ -316,7 +309,7 @@ function getYTooltipFormatter(config: ChartCardConfig, hass: HomeAssistant | und
       opts.seriesIndex,
       conf.series_in_graph,
       undefined,
-      hass2?.states[conf.series_in_graph[opts.seriesIndex].entity],
+      hass?.states[conf.series_in_graph[opts.seriesIndex].entity],
     );
     let tooltipValue = '';
     if (conf.series_in_graph[opts.seriesIndex]?.show.as_duration) {
@@ -348,10 +341,11 @@ function getDataLabelsEnabled(config: ChartCardConfig): boolean {
 function getDataLabelsFormatter(
   config: ChartCardConfig,
   graphs: (GraphEntry | undefined)[] | undefined,
-  hass: HomeAssistant | undefined,
+  getHass: () => HomeAssistant | undefined,
 ) {
   if (config.chart_type === 'pie' || config.chart_type === 'donut') {
-    return function (value, opts, lgraphs = graphs, conf = config, lHass = hass) {
+    return function (value, opts, lgraphs = graphs, conf = config) {
+      const lHass = getHass();
       if (conf.series_in_graph[opts.seriesIndex].show.datalabels !== false) {
         if (conf.series_in_graph[opts.seriesIndex].show.datalabels === 'percent') {
           return myFormatNumber(value, lHass?.locale, conf.series_in_graph[opts.seriesIndex].float_precision);
@@ -365,7 +359,8 @@ function getDataLabelsFormatter(
       return '';
     };
   }
-  return function (value, opts, conf = config, lHass = hass) {
+  return function (value, opts, conf = config) {
+    const lHass = getHass();
     if (conf.series_in_graph[opts.seriesIndex].show.datalabels === 'total') {
       return myFormatNumber(
         opts.w.globals.stackedSeriesTotals[opts.dataPointIndex],
@@ -382,7 +377,7 @@ function getDataLabelsFormatter(
   };
 }
 
-function getPlotOptions_radialBar(config: ChartCardConfig, hass: HomeAssistant | undefined) {
+function getPlotOptions_radialBar(config: ChartCardConfig, getHass: () => HomeAssistant | undefined) {
   if (config.chart_type === 'radialBar') {
     return {
       track: {
@@ -390,7 +385,8 @@ function getPlotOptions_radialBar(config: ChartCardConfig, hass: HomeAssistant |
       },
       dataLabels: {
         value: {
-          formatter: function (value, opts, conf = config, lHass = hass) {
+          formatter: function (value, opts, conf = config) {
+            const lHass = getHass();
             const index = opts?.config?.series?.findIndex((x) => {
               return parseFloat(value) === x;
             });
@@ -407,8 +403,9 @@ function getPlotOptions_radialBar(config: ChartCardConfig, hass: HomeAssistant |
   }
 }
 
-function getLegendFormatter(config: ChartCardConfig, hass: HomeAssistant | undefined) {
-  return function (_, opts, conf = config, hass2 = hass) {
+function getLegendFormatter(config: ChartCardConfig, getHass: () => HomeAssistant | undefined) {
+  return function (_, opts, conf = config) {
+    const hass2 = getHass();
     const name = computeName(
       opts.seriesIndex,
       conf.series_in_graph,
