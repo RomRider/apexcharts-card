@@ -486,6 +486,7 @@ class ChartsCard extends LitElement {
                   ? false
                   : DEFAULT_SHOW_IN_HEADER
                 : serie.show.in_header;
+            serie.show.unit = serie.show.unit === undefined ? DEFAULT_SHOW_UNIT : serie.show.unit;
             serie.show.name_in_header =
               serie.show.name_in_header === undefined ? DEFAULT_SHOW_NAME_IN_HEADER : serie.show.name_in_header;
             serie.show.null_in_header =
