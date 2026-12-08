@@ -15,24 +15,29 @@ default_config:
 
 demo:
 
-sensor:
-  - platform: template
-    sensors:
-      pressure:
-        friendly_name: 'Pressure'
+template:
+  - sensor:
+      - name: 'Pressure'
+        default_entity_id: sensor.pressure
         unit_of_measurement: 'hPa'
-        value_template: "{{ state_attr('weather.home', 'pressure') }}"
+        state: "{{ state_attr('weather.home', 'pressure') }}"
         device_class: pressure
-      temperature:
-        friendly_name: 'Temperature'
+      - name: 'Temperature'
+        default_entity_id: sensor.temperature
         unit_of_measurement: '°C'
-        value_template: "{{ state_attr('weather.home', 'temperature') }}"
+        state: "{{ state_attr('weather.home', 'temperature') }}"
         device_class: temperature
-      humidity:
-        friendly_name: 'Humidity'
+      - name: 'Humidity'
+        default_entity_id: sensor.humidity
         unit_of_measurement: '%'
-        value_template: "{{ state_attr('weather.home', 'humidity') }}"
+        state: "{{ state_attr('weather.home', 'humidity') }}"
         device_class: humidity
+      - name: 'Counter'
+        default_entity_id: sensor.counter
+        unit_of_measurement: 's'
+        state: '{{ as_timestamp(now()) }}'
+
+sensor:
   - platform: random
     name: random0_100
     minimum: 0
@@ -45,13 +50,6 @@ sensor:
     name: random_0_1000
     minimum: 0
     maximum: 1000
-  - platform: template
-    sensors:
-      counter:
-        friendly_name: 'Counter'
-        unit_of_measurement: 's'
-        value_template: '{{ as_timestamp(now()) }}'
-
   - platform: rest
     name: counter_no_significant_update
     resource: https://jsonplaceholder.typicode.com/posts/1
