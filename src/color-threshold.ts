@@ -101,3 +101,21 @@ export function thresholdGradientStops(
   // Thresholds are sorted by value: highest value first unless inverted
   return box.invert ? stops : stops.reverse();
 }
+
+/**
+ * Box of an area series' threshold gradient. ApexCharts sizes the gradient to the filled shape,
+ * which goes from the series down (or up) to 0, or to the bottom of the y axis when 0 is below it
+ * or when `plotOptions.area.fillTo` is `end`.
+ * `axisMin` is the bottom of the series' y axis as drawn; when not known yet, the box is the series' range.
+ * All values are plotted values (after `invert`).
+ */
+export function areaGradientBox(
+  plottedMin: number,
+  plottedMax: number,
+  axisMin: number | undefined,
+  fillToEnd = false,
+): { top: number; bottom: number } {
+  if (axisMin === undefined || !Number.isFinite(axisMin)) return { top: plottedMax, bottom: plottedMin };
+  const base = fillToEnd || axisMin > 0 ? axisMin : 0;
+  return { top: Math.max(plottedMax, base), bottom: Math.min(plottedMin, base) };
+}

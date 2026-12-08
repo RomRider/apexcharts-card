@@ -87,7 +87,7 @@ import { TinyColor } from '@ctrl/tinycolor';
 import { actionHandler } from './action-handler-directive';
 import { OverrideFrontendLocaleData } from './types-ha';
 import {
-  GradientStop,
+  areaGradientBox,
   thresholdBlendedColor,
   thresholdGradientStops,
   thresholdStepColor,
@@ -132,6 +132,11 @@ class ChartsCard extends LitElement {
   private _hass?: HomeAssistant;
 
   private _apexChart?: ApexCharts;
+
+  // Bottom of each series' y axis, as last drawn (see _redrawThresholdFills)
+  private _graphAxisMins?: number[];
+
+  private _brushAxisMins?: number[];
 
   private _apexBrush?: ApexCharts;
 
@@ -313,6 +318,8 @@ class ChartsCard extends LitElement {
     if (this._apexChart) {
       this._apexChart.destroy();
       this._apexChart = undefined;
+      this._graphAxisMins = undefined;
+      this._brushAxisMins = undefined;
       this._loaded = false;
       this._dataLoaded = false;
       if (this._apexBrush) {
@@ -995,37 +1002,8 @@ class ChartsCard extends LitElement {
         // graphData.fill = { colors: graphData.colors };
         graphData.legend = { markers: { fillColors: computeColors(this._colors) } };
         graphData.tooltip = { marker: { fillColors: graphData.legend.markers.fillColors } };
-        graphData.fill = {
-          gradient: {
-            type: 'vertical',
-            colorStops: this._config.series_in_graph.map((serie, index) => {
-              if (!serie.color_threshold || ![undefined, 'area', 'line'].includes(serie.type)) return [];
-              const min = this._graphs?.[serie.index]?.min;
-              const max = this._graphs?.[serie.index]?.max;
-              if (min === undefined || max === undefined) return [];
-              return (
-                this._computeFillColorStops(serie, min, max, computeColor(this._colors[index]), serie.invert) || []
-              );
-            }),
-          },
-        };
-        if (this._apexBrush) {
-          brushData.fill = {
-            gradient: {
-              type: 'vertical',
-              colorStops: this._config.series_in_brush.map((serie, index) => {
-                if (!serie.color_threshold || ![undefined, 'area', 'line'].includes(serie.type)) return [];
-                const min = this._graphs?.[serie.index]?.min;
-                const max = this._graphs?.[serie.index]?.max;
-                if (min === undefined || max === undefined) return [];
-                return (
-                  this._computeFillColorStops(serie, min, max, computeColor(this._brushColors[index]), serie.invert) ||
-                  []
-                );
-              }),
-            },
-          };
-        }
+        graphData.fill = this._computeThresholdFill(false);
+        if (this._apexBrush) brushData.fill = this._computeThresholdFill(true);
       }
       // graphData.tooltip = { marker: { fillColors: ['#ff0000', '#00ff00'] } };
       const brushIsAtEnd =
@@ -1081,6 +1059,7 @@ class ChartsCard extends LitElement {
         chartUpdates.push(this._apexBrush?.updateOptions(brushData, false, false));
       }
       await Promise.all(chartUpdates);
+      if (this._apexChart === chart) await this._redrawThresholdFills(graphData.fill, brushData.fill);
     } catch (err) {
       log(err);
     } finally {
@@ -1398,17 +1377,65 @@ class ChartsCard extends LitElement {
     return defaultColors.slice(0, series?.length);
   }
 
-  private _computeFillColorStops(
-    serie: ChartCardSeriesConfig,
-    min: number,
-    max: number,
-    defColor: string,
-    invert = false,
-  ): GradientStop[] | undefined {
-    if (!serie.color_threshold) return undefined;
-    const defOpacity = serie.opacity !== undefined ? serie.opacity : serie.type === 'area' ? DEFAULT_AREA_OPACITY : 1;
-    const box = invert ? { top: -min, bottom: -max, invert } : { top: max, bottom: min };
-    return thresholdGradientStops(serie.color_threshold, box, defColor, defOpacity);
+  // Gradients of line/area series with color_threshold: undefined when there are none
+  private _computeThresholdFill(brush: boolean): ApexCharts.ApexFill | undefined {
+    if (!this._config?.experimental?.color_threshold || !this._config.series.some((serie) => serie.color_threshold))
+      return undefined;
+    const series = brush ? this._config.series_in_brush : this._config.series_in_graph;
+    const colors = brush ? this._brushColors : this._colors;
+    const axisMins = brush ? this._brushAxisMins : this._graphAxisMins;
+    return {
+      gradient: {
+        type: 'vertical',
+        colorStops: series.map((serie, index) => {
+          if (!serie.color_threshold || ![undefined, 'area', 'line'].includes(serie.type)) return [];
+          const min = this._graphs?.[serie.index]?.min;
+          const max = this._graphs?.[serie.index]?.max;
+          if (min === undefined || max === undefined) return [];
+          const plottedMin = serie.invert ? -max : min;
+          const plottedMax = serie.invert ? -min : max;
+          const box =
+            serie.type === 'area'
+              ? areaGradientBox(
+                  plottedMin,
+                  plottedMax,
+                  axisMins?.[index],
+                  this._config?.apex_config?.plotOptions?.area?.fillTo === 'end',
+                )
+              : { top: plottedMax, bottom: plottedMin };
+          const defOpacity =
+            serie.opacity !== undefined ? serie.opacity : serie.type === 'area' ? DEFAULT_AREA_OPACITY : 1;
+          return thresholdGradientStops(
+            serie.color_threshold,
+            { ...box, invert: serie.invert },
+            computeColor(colors[index]),
+            defOpacity,
+          );
+        }),
+      },
+    };
+  }
+
+  // An area's threshold gradient depends on the bottom of its y axis, which ApexCharts may only
+  // pick while drawing: once drawn, rebuild the gradients with the axis as drawn and redraw if they changed.
+  private async _redrawThresholdFills(graphFill?: ApexCharts.ApexFill, brushFill?: ApexCharts.ApexFill) {
+    if (!this._config?.series.some((serie) => serie.color_threshold && serie.type === 'area')) return;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const axisMins = (chart?: ApexCharts): number[] | undefined => (chart as any)?.w?.globals?.minYArr?.slice();
+    const redraws: Promise<unknown>[] = [];
+    this._graphAxisMins = axisMins(this._apexChart);
+    const newGraphFill = this._computeThresholdFill(false);
+    if (graphFill && newGraphFill && JSON.stringify(newGraphFill) !== JSON.stringify(graphFill)) {
+      redraws.push(this._apexChart!.updateOptions({ fill: newGraphFill }, false, false));
+    }
+    if (this._apexBrush) {
+      this._brushAxisMins = axisMins(this._apexBrush);
+      const newBrushFill = this._computeThresholdFill(true);
+      if (brushFill && newBrushFill && JSON.stringify(newBrushFill) !== JSON.stringify(brushFill)) {
+        redraws.push(this._apexBrush.updateOptions({ fill: newBrushFill }, false, false));
+      }
+    }
+    await Promise.all(redraws);
   }
 
   private _computeHeaderStateColor(serie: ChartCardSeriesConfig, value: number | null): string {

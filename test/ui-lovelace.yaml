@@ -1574,3 +1574,160 @@ views:
           - entity: sensor.random0_100
             show:
               in_brush: true
+  - title: Color thresholds
+    path: thresholds
+    cards:
+      - type: vertical-stack
+        cards:
+          - type: custom:apexcharts-card
+            graph_span: 1h
+            header: { show: true, title: 'area ramp 50→100, steps at 60 / 80' }
+            experimental: { color_threshold: true }
+            yaxis: [{ min: 0, max: 100, apex_config: { tickAmount: 10 } }]
+            series:
+              - entity: sensor.random0_100
+                type: area
+                stroke_width: 1
+                color_threshold:
+                  - { value: 60, color: blue }
+                  - { value: 60, color: green }
+                  - { value: 80, color: green }
+                  - { value: 80, color: red }
+                data_generator: |
+                  const n = 60;
+                  return Array.from(Array(n + 1).keys()).map((i) => [start.getTime() + i * (end.getTime() - start.getTime()) / n, 50 + 50 * i / n]);
+          - type: custom:apexcharts-card
+            graph_span: 1h
+            header: { show: true, title: 'line ramp 50→100, steps at 60 / 80' }
+            experimental: { color_threshold: true }
+            yaxis: [{ min: 0, max: 100, apex_config: { tickAmount: 10 } }]
+            series:
+              - entity: sensor.random0_100
+                type: line
+                stroke_width: 1
+                color_threshold:
+                  - { value: 60, color: blue }
+                  - { value: 60, color: green }
+                  - { value: 80, color: green }
+                  - { value: 80, color: red }
+                data_generator: |
+                  const n = 60;
+                  return Array.from(Array(n + 1).keys()).map((i) => [start.getTime() + i * (end.getTime() - start.getTime()) / n, 50 + 50 * i / n]);
+          - type: custom:apexcharts-card
+            graph_span: 1h
+            header: { show: true, title: 'area, auto y axis' }
+            experimental: { color_threshold: true }
+
+            series:
+              - entity: sensor.random0_100
+                type: area
+                stroke_width: 4
+
+                color_threshold:
+                  - { value: 60, color: blue }
+                  - { value: 60, color: green }
+                  - { value: 80, color: green }
+                  - { value: 80, color: red }
+                data_generator: |
+                  const n = 60;
+                  return Array.from(Array(n + 1).keys()).map((i) => [start.getTime() + i * (end.getTime() - start.getTime()) / n, 50 + 50 * i / n]);
+          - type: custom:apexcharts-card
+            graph_span: 1h
+            header: { show: true, title: 'area, invert' }
+            experimental: { color_threshold: true }
+
+            series:
+              - entity: sensor.random0_100
+                type: area
+                stroke_width: 4
+                invert: true
+                color_threshold:
+                  - { value: 60, color: blue }
+                  - { value: 60, color: green }
+                  - { value: 80, color: green }
+                  - { value: 80, color: red }
+                data_generator: |
+                  const n = 60;
+                  return Array.from(Array(n + 1).keys()).map((i) => [start.getTime() + i * (end.getTime() - start.getTime()) / n, 50 + 50 * i / n]);
+          - type: custom:apexcharts-card
+            graph_span: 1h
+            header: { show: true, title: 'line, opacity 0.5' }
+            experimental: { color_threshold: true }
+            yaxis: [{ min: 0, max: 100, apex_config: { tickAmount: 10 } }]
+            series:
+              - entity: sensor.random0_100
+                type: line
+                stroke_width: 4
+                opacity: 0.5
+                color_threshold:
+                  - { value: 60, color: blue }
+                  - { value: 60, color: green }
+                  - { value: 80, color: green }
+                  - { value: 80, color: red }
+                data_generator: |
+                  const n = 60;
+                  return Array.from(Array(n + 1).keys()).map((i) => [start.getTime() + i * (end.getTime() - start.getTime()) / n, 50 + 50 * i / n]);
+          - type: custom:apexcharts-card
+            graph_span: 1h
+            header: { show: true, title: 'line, var() colors (blend 60→80)' }
+            experimental: { color_threshold: true }
+            yaxis: [{ min: 0, max: 100, apex_config: { tickAmount: 10 } }]
+            series:
+              - entity: sensor.random0_100
+                type: line
+                stroke_width: 4
+
+                color_threshold:
+                  - { value: 60, color: "var(--primary-color)" }
+                  - { value: 80, color: "var(--error-color)" }
+                data_generator: |
+                  const n = 60;
+                  return Array.from(Array(n + 1).keys()).map((i) => [start.getTime() + i * (end.getTime() - start.getTime()) / n, 50 + 50 * i / n]);
+          - type: custom:apexcharts-card
+            graph_span: 1h
+            header: { show: true, title: 'line with a gap (nulls)' }
+            experimental: { color_threshold: true }
+            yaxis: [{ min: 0, max: 100, apex_config: { tickAmount: 10 } }]
+            series:
+              - entity: sensor.random0_100
+                type: line
+                stroke_width: 4
+
+                color_threshold:
+                  - { value: 60, color: blue }
+                  - { value: 60, color: green }
+                  - { value: 80, color: green }
+                  - { value: 80, color: red }
+                data_generator: |
+                  const n = 60;
+                  return Array.from(Array(n + 1).keys()).map((i) => [start.getTime() + i * (end.getTime() - start.getTime()) / n, (i > 20 && i < 30) ? null : 50 + 50 * i / n]);
+          - type: custom:apexcharts-card
+            graph_span: 1h
+            header: { show: true, title: 'area 52→97, auto axis, steps at 60 / 80' }
+            experimental: { color_threshold: true }
+            series:
+              - entity: sensor.random0_100
+                type: area
+                color_threshold:
+                  - { value: 60, color: blue }
+                  - { value: 60, color: green }
+                  - { value: 80, color: green }
+                  - { value: 80, color: red }
+                data_generator: |
+                  const n = 60;
+                  return Array.from(Array(n + 1).keys()).map((i) => [start.getTime() + i * (end.getTime() - start.getTime()) / n, 52 + 45 * i / n]);
+          - type: custom:apexcharts-card
+            graph_span: 1h
+            header: { show: true, title: 'area -30→70, steps at 0 / 40' }
+            experimental: { color_threshold: true }
+            series:
+              - entity: sensor.random0_100
+                type: area
+                color_threshold:
+                  - { value: 0, color: blue }
+                  - { value: 0, color: green }
+                  - { value: 40, color: green }
+                  - { value: 40, color: red }
+                data_generator: |
+                  const n = 60;
+                  return Array.from(Array(n + 1).keys()).map((i) => [start.getTime() + i * (end.getTime() - start.getTime()) / n, -30 + 100 * i / n]);

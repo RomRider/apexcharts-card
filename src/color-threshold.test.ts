@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  areaGradientBox,
   findThresholdIndex,
   GradientStop,
   thresholdBlendedColor,
@@ -225,5 +226,34 @@ describe('thresholdGradientStops', () => {
     const offsets = thresholdGradientStops(thresholds, box, DEFAULT, 1).map((s) => s.offset);
     expect(offsets).toEqual([...offsets].sort((a, b) => a - b));
     offsets.forEach((o) => expect(o >= 0 && o <= 100).toBe(true));
+  });
+});
+
+describe('areaGradientBox', () => {
+  it('reaches down to 0 when 0 is on the axis', () => {
+    expect(areaGradientBox(50, 100, 0)).toEqual({ top: 100, bottom: 0 });
+    expect(areaGradientBox(50, 100, -20)).toEqual({ top: 100, bottom: 0 });
+  });
+
+  it('reaches down to the bottom of the axis when it is above 0', () => {
+    expect(areaGradientBox(52, 97, 50)).toEqual({ top: 97, bottom: 50 });
+  });
+
+  it('reaches up to 0 for a series below 0', () => {
+    // e.g. an inverted series, plotted from -100 to -50
+    expect(areaGradientBox(-100, -50, -100)).toEqual({ top: 0, bottom: -100 });
+  });
+
+  it('is the series range when it crosses 0', () => {
+    expect(areaGradientBox(-30, 70, -40)).toEqual({ top: 70, bottom: -30 });
+  });
+
+  it('reaches down to the bottom of the axis with fillTo: end', () => {
+    expect(areaGradientBox(-30, 70, -40, true)).toEqual({ top: 70, bottom: -40 });
+    expect(areaGradientBox(-100, -50, -100, true)).toEqual({ top: -50, bottom: -100 });
+  });
+
+  it('is the series range while the axis is not known', () => {
+    expect(areaGradientBox(50, 100, undefined)).toEqual({ top: 100, bottom: 50 });
   });
 });
