@@ -85,10 +85,19 @@ export const stylesApex: CSSResultGroup = css`
     position: relative;
   }
 
+  /* The hover/press ripple fills its element: grow it by a few pixels around the content (padding),
+     and take them back with a negative margin so the layout doesn't move */
   #header__title.actions,
   #states__state.actions {
     cursor: pointer;
     border-radius: 8px;
+    padding: 4px;
+  }
+  #header__title.actions {
+    margin: -4px -4px 1px;
+  }
+  #states__state.actions {
+    margin: 1px;
   }
 
   #header__title.disabled,
