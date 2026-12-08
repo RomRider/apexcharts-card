@@ -697,6 +697,7 @@ class ChartsCard extends LitElement {
       })}
     >
       <span>${this._config?.header?.title}</span>
+      ${classes === 'actions' ? html`<ha-ripple></ha-ripple>` : ''}
     </div>`;
   }
 
@@ -709,17 +710,16 @@ class ChartsCard extends LitElement {
             (serie.show.null_in_header || this._headerState?.[index] !== null) &&
             (serie.show.zero_in_header || this._headerState?.[index] !== 0)
           ) {
+            const disabled =
+              this._config?.header?.disable_actions ||
+              (serie.header_actions?.tap_action?.action === 'none' &&
+                (!serie.header_actions?.hold_action?.action || serie.header_actions?.hold_action?.action === 'none') &&
+                (!serie.header_actions?.double_tap_action?.action ||
+                  serie.header_actions?.double_tap_action?.action === 'none'));
             return html`
               <div
                 id="states__state"
-                class="${this._config?.header?.disable_actions ||
-                (serie.header_actions?.tap_action?.action === 'none' &&
-                  (!serie.header_actions?.hold_action?.action ||
-                    serie.header_actions?.hold_action?.action === 'none') &&
-                  (!serie.header_actions?.double_tap_action?.action ||
-                    serie.header_actions?.double_tap_action?.action === 'none'))
-                  ? 'disabled'
-                  : 'actions'}"
+                class="${disabled ? 'disabled' : 'actions'}"
                 @action=${(ev) => {
                   this._handleAction(ev, serie);
                 }}
@@ -749,6 +749,7 @@ class ChartsCard extends LitElement {
                 ${serie.show.name_in_header
                   ? html`<div id="state__name">${computeName(index, this._config?.series, this._entities)}</div>`
                   : ''}
+                ${disabled ? '' : html`<ha-ripple></ha-ripple>`}
               </div>
             `;
           } else {

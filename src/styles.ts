@@ -88,6 +88,7 @@ export const stylesApex: CSSResultGroup = css`
   #header__title.actions,
   #states__state.actions {
     cursor: pointer;
+    border-radius: 8px;
   }
 
   #header__title.disabled,

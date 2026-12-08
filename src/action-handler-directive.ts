@@ -6,6 +6,9 @@ import { fireEvent } from './fire-event';
 import { deepEqual } from './deep-equal';
 import { ActionHandlerOptions } from './types';
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0 || (navigator as any).msMaxTouchPoints > 0;
+
 interface ActionHandler extends HTMLElement {
   holdTime: number;
   bind(element: Element, options?: ActionHandlerOptions): void;
@@ -37,7 +40,19 @@ class ActionHandler extends HTMLElement implements ActionHandler {
   private dblClickTimeout?: number;
 
   public connectedCallback() {
-    this.style.display = 'none';
+    // Same hold indicator as Home Assistant's own action handler: a circle that grows under the pointer
+    Object.assign(this.style, {
+      position: 'fixed',
+      width: isTouch ? '100px' : '50px',
+      height: isTouch ? '100px' : '50px',
+      transform: 'translate(-50%, -50%) scale(0)',
+      pointerEvents: 'none',
+      zIndex: '999',
+      background: 'var(--primary-color)',
+      opacity: '0.2',
+      borderRadius: '50%',
+      transition: 'transform 180ms ease-in-out',
+    });
 
     ['touchcancel', 'mouseout', 'mouseup', 'touchmove', 'mousewheel', 'wheel', 'scroll'].forEach((ev) => {
       document.addEventListener(
@@ -45,6 +60,7 @@ class ActionHandler extends HTMLElement implements ActionHandler {
         () => {
           this.cancelled = true;
           if (this.timer) {
+            this.stopAnimation();
             clearTimeout(this.timer);
             this.timer = undefined;
           }
@@ -89,11 +105,22 @@ class ActionHandler extends HTMLElement implements ActionHandler {
       return;
     }
 
-    element.actionHandler.start = () => {
+    element.actionHandler.start = (ev: Event) => {
       this.cancelled = false;
+      let x;
+      let y;
+      if ((ev as TouchEvent).touches) {
+        x = (ev as TouchEvent).touches[0].clientX;
+        y = (ev as TouchEvent).touches[0].clientY;
+      } else {
+        x = (ev as MouseEvent).clientX;
+        y = (ev as MouseEvent).clientY;
+      }
+
       if (options.hasHold) {
         this.held = false;
         this.timer = window.setTimeout(() => {
+          this.startAnimation(x, y);
           this.held = true;
         }, this.holdTime);
       }
@@ -111,6 +138,7 @@ class ActionHandler extends HTMLElement implements ActionHandler {
       }
       if (options.hasHold) {
         clearTimeout(this.timer);
+        this.stopAnimation();
         this.timer = undefined;
       }
       if (options.hasHold && this.held) {
@@ -150,6 +178,22 @@ class ActionHandler extends HTMLElement implements ActionHandler {
     element.addEventListener('click', element.actionHandler.end);
 
     element.addEventListener('keyup', element.actionHandler.handleEnter);
+  }
+
+  private startAnimation(x: number, y: number) {
+    Object.assign(this.style, {
+      left: `${x}px`,
+      top: `${y}px`,
+      transform: 'translate(-50%, -50%) scale(1)',
+    });
+  }
+
+  private stopAnimation() {
+    Object.assign(this.style, {
+      left: null,
+      top: null,
+      transform: 'translate(-50%, -50%) scale(0)',
+    });
   }
 }
 
