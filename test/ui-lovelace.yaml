@@ -1543,3 +1543,34 @@ views:
             curve: straight
             data_generator: |
               return [...Array(7).keys()].map((i) => [moment(start).add(i * 10, 'minutes').valueOf(), 15]);
+      # `null` in apex_config (a key with nothing under it) is ignored instead of breaking the card.
+      # The y axis labels end with " u" (EVAL in yaxis apex_config, reused on every update) and the
+      # tooltip shows "[value]" (EVAL returning an object with a null in it, left as it is).
+      - type: custom:apexcharts-card
+        header:
+          show: true
+          title: 'apex_config with nulls: y labels end with " u", tooltip shows [value]'
+        graph_span: 1h
+        update_interval: 10s
+        experimental:
+          brush: true
+        brush:
+          selection_span: 20min
+          apex_config:
+            legend:
+        apex_config:
+          legend:
+            # show: false
+          grid:
+            borderColor:
+          tooltip:
+            y: 'EVAL:{ formatter: (v) => "[" + v + "]", extra: null }'
+        yaxis:
+          - apex_config:
+              tickAmount:
+              labels:
+                formatter: 'EVAL:(v) => v.toFixed(0) + " u"'
+        series:
+          - entity: sensor.random0_100
+            show:
+              in_brush: true

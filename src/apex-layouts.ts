@@ -102,7 +102,7 @@ export function getLayoutConfig(
 
   const defaultLocales = def.chart.locales;
   return config.apex_config
-    ? keepDefaultLocale(mergeDeep(mergeDeep(def, conf), evalApexConfig(config.apex_config)), defaultLocales)
+    ? keepDefaultLocale(mergeDeep(mergeDeep(def, conf), config.apex_config), defaultLocales)
     : mergeDeep(def, conf);
 }
 
@@ -186,7 +186,7 @@ export function getBrushLayoutConfig(
   };
   const defaultLocales = def.chart.locales;
   return config.brush?.apex_config
-    ? keepDefaultLocale(mergeDeep(def, evalApexConfig(config.brush.apex_config)), defaultLocales)
+    ? keepDefaultLocale(mergeDeep(def, config.brush.apex_config), defaultLocales)
     : def;
 }
 
@@ -526,16 +526,26 @@ function getFillType(config: ChartCardConfig, brush: boolean) {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function evalApexConfig(apexConfig: any): any {
-  const eval2 = eval;
+// Returns a copy of an `apex_config` with its `EVAL:` strings replaced by their result. The card calls it
+// once per config, in `setConfig`: the results of `EVAL:` (functions, or any object the code returns) are
+// taken as they are and never walked into.
+// A `null` value (in YAML, a key with nothing under it) counts as not set: it would otherwise replace the
+// card's or ApexCharts' defaults and break the chart. `EVAL:null` still sets `null`. In arrays, `null` is
+// kept, so that the other values keep their position.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/explicit-module-boundary-types
+export function evalApexConfig(apexConfig: any): any {
+  if (typeof apexConfig === 'string') {
+    const value = apexConfig.trim();
+    if (!value.startsWith('EVAL:')) return apexConfig;
+    const eval2 = eval;
+    return eval2(`(${value.slice(5)})`);
+  }
+  if (Array.isArray(apexConfig)) return apexConfig.map((value) => evalApexConfig(value));
+  if (apexConfig === null || typeof apexConfig !== 'object') return apexConfig;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const result: any = {};
   Object.keys(apexConfig).forEach((key) => {
-    if (typeof apexConfig[key] === 'string' && apexConfig[key].trim().startsWith('EVAL:')) {
-      apexConfig[key] = eval2(`(${apexConfig[key].trim().slice(5)})`);
-    }
-    if (typeof apexConfig[key] === 'object') {
-      apexConfig[key] = evalApexConfig(apexConfig[key]);
-    }
+    if (apexConfig[key] !== null) result[key] = evalApexConfig(apexConfig[key]);
   });
-  return apexConfig;
+  return result;
 }
