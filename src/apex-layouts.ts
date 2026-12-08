@@ -311,6 +311,8 @@ const DATE_OPTIONS: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'shor
 
 function getYTooltipFormatter(config: ChartCardConfig, getHass: () => HomeAssistant | undefined) {
   return function (value, opts, conf = config) {
+    // An empty bucket, such as the ones that fill the rest of a column chart (#1130): no value to show
+    if (value === null || value === undefined) return [''];
     const hass = getHass();
     let lValue = value;
     if (conf.series_in_graph[opts.seriesIndex]?.invert && lValue) {

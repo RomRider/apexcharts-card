@@ -47,6 +47,7 @@ import { HassEntity } from 'home-assistant-js-websocket';
 import { evalApexConfig, getBrushLayoutConfig, getLayoutConfig } from './apex-layouts';
 import GraphEntry from './graphEntry';
 import { axisSeries, generateYAxes, hiddenSeries, stackedMinMax, stackedPoints, withSeriesNames } from './yaxis';
+import { columnBucketMs, padColumnBuckets } from './column-buckets';
 import { createCheckers } from 'ts-interface-checker';
 import {
   ActionConfig,
@@ -857,6 +858,17 @@ class ChartsCard extends LitElement {
               lastPoint[0] < this._chartTime(now.getTime())
             ) {
               data.push([this._chartTime(now.getTime()), lastPoint[1]]);
+            }
+          }
+          if (this._config?.series[index].type === 'column') {
+            const bucketMs = columnBucketMs(this._config.series[index]);
+            if (bucketMs) {
+              data = padColumnBuckets(
+                data,
+                bucketMs,
+                this._chartTime(start.getTime()),
+                this._findEndOfChart(new Date(this._chartTime(end.getTime())), false),
+              );
             }
           }
           const result = this._config?.series[index].invert ? { data: this._invertData(data) } : { data };
