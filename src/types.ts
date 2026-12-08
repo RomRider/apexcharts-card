@@ -14,7 +14,6 @@ export interface ChartCardConfig extends ChartCardExternalConfig {
   series_in_brush: ChartCardSeriesConfig[];
   graph_span: string;
   cache: boolean;
-  useCompress: boolean;
   apex_config?: ApexOptions;
   yaxis?: ChartCardYAxis[];
 }

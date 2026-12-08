@@ -10,7 +10,7 @@ import {
   Statistics,
   StatisticValue,
 } from './types';
-import { compress, decompress, log } from './utils';
+import { log } from './utils';
 import localForage from 'localforage';
 import { HassEntity } from 'home-assistant-js-websocket';
 import { DateRange } from 'moment-range';
@@ -36,8 +36,6 @@ export default class GraphEntry {
   // private _hoursToShow: number;
 
   private _graphSpan: number;
-
-  private _useCompress = false;
 
   private _index: number;
 
@@ -181,21 +179,13 @@ export default class GraphEntry {
     return this.minMaxWithTimestamp(lastTimestampBeforeStart, end, 0);
   }
 
-  private async _getCache(key: string, compressed: boolean): Promise<EntityEntryCache | undefined> {
-    const data: EntityEntryCache | undefined | null = await localForage.getItem(
-      `${key}_${this._md5Config}${compressed ? '' : '-raw'}`,
-    );
-    return data ? (compressed ? decompress(data) : data) : undefined;
+  private async _getCache(key: string): Promise<EntityEntryCache | undefined> {
+    const data: EntityEntryCache | undefined | null = await localForage.getItem(`${key}_${this._md5Config}-raw`);
+    return data ?? undefined;
   }
 
-  private async _setCache(
-    key: string,
-    data: EntityEntryCache,
-    compressed: boolean,
-  ): Promise<string | EntityEntryCache> {
-    return compressed
-      ? localForage.setItem(`${key}_${this._md5Config}`, compress(data))
-      : localForage.setItem(`${key}_${this._md5Config}-raw`, data);
+  private async _setCache(key: string, data: EntityEntryCache): Promise<EntityEntryCache> {
+    return localForage.setItem(`${key}_${this._md5Config}-raw`, data);
   }
 
   public async _updateHistory(start: Date, end: Date): Promise<boolean> {
@@ -247,7 +237,7 @@ export default class GraphEntry {
 
       let skipInitialState = false;
 
-      history = this._cache ? await this._getCache(this._entityID, this._useCompress) : undefined;
+      history = this._cache ? await this._getCache(this._entityID) : undefined;
 
       if (history && history.span === this._graphSpan) {
         const currDataIndex = history.data.findIndex(
@@ -381,7 +371,7 @@ export default class GraphEntry {
         }
 
         if (this._cache) {
-          await this._setCache(this._entityID, history, this._useCompress).catch((err) => {
+          await this._setCache(this._entityID, history).catch((err) => {
             log(err);
             localForage.clear();
           });

@@ -36,7 +36,6 @@
     "custom-card-helpers": "^2.2.1",
     "lit": "^3.3.3",
     "localforage": "^1.10.0",
-    "lz-string": "^1.5.0",
     "moment": "^2.31.0",
     "moment-duration-format": "^2.3.2",
     "moment-range": "^4.0.2",
