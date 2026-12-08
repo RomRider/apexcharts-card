@@ -87,6 +87,7 @@ import parse from 'parse-duration';
 import { TinyColor } from '@ctrl/tinycolor';
 import { actionHandler } from './action-handler-directive';
 import { OverrideFrontendLocaleData } from './types-ha';
+import { thresholdBlendedColor, thresholdStepColor } from './color-threshold';
 
 /* eslint no-console: 0 */
 console.info(
@@ -1386,11 +1387,7 @@ class ChartsCard extends LitElement {
         const colors = brush ? this._brushColors : this._colors;
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
         defaultColors[index] = function ({ value }, sortedL = serie.color_threshold!, defColor = colors[index]) {
-          let returnValue = sortedL[0].color || defColor;
-          sortedL.forEach((color) => {
-            if (value >= color.value) returnValue = color.color || defColor;
-          });
-          return computeColor(returnValue);
+          return thresholdStepColor(sortedL, value, defColor);
         };
       }
     });
@@ -1477,29 +1474,11 @@ class ChartsCard extends LitElement {
         serie.color_threshold.length > 0 &&
         value !== null
       ) {
-        const index = serie.color_threshold.findIndex((thres) => {
-          return thres.value > value;
-        });
-        if (index < 0) {
-          color = computeColor(
-            serie.color_threshold[serie.color_threshold.length - 1].color || this._headerColors[serie.index],
-          );
-        } else if (index === 0) {
-          color = computeColor(serie.color_threshold[0].color || this._headerColors[serie.index]);
-        } else {
-          const prev = serie.color_threshold[index - 1];
-          const next = serie.color_threshold[index];
-          if (serie.type === 'column') {
-            color = computeColor(prev.color || this._headerColors[serie.index]);
-          } else {
-            const factor = (value - prev.value) / (next.value - prev.value);
-            color = interpolateColor(
-              computeColor(prev.color || this._headerColors[serie.index]),
-              computeColor(next.color || this._headerColors[serie.index]),
-              factor,
-            );
-          }
-        }
+        const defColor = this._headerColors[serie.index];
+        color =
+          serie.type === 'column'
+            ? thresholdStepColor(serie.color_threshold, value, defColor)
+            : thresholdBlendedColor(serie.color_threshold, value, defColor);
       } else {
         return this._headerColors && this._headerColors.length > 0 ? `color: ${this._headerColors[serie.index]};` : '';
       }
