@@ -9,6 +9,7 @@ import {
   thresholdBlendedColor,
   thresholdGradientStops,
   thresholdStepColor,
+  thresholdStrokeColors,
   usesStepColors,
 } from './color-threshold';
 import { ChartCardColorThreshold } from './types-config';
@@ -455,5 +456,37 @@ describe('headerThresholdColor', () => {
   it('has no color without thresholds', () => {
     expect(headerThresholdColor({ type: 'line' }, 15, DEFAULT)).toBeUndefined();
     expect(headerThresholdColor({ type: 'line', color_threshold: [] }, 15, DEFAULT)).toBeUndefined();
+  });
+});
+
+describe('thresholdStrokeColors', () => {
+  // A column series with color_threshold, as _computeChartColors builds it
+  const stepColor = ({ value }: { value: number }) => thresholdStepColor(THRESHOLDS, value, DEFAULT);
+
+  it('gives the columns their threshold colours as border colours (#729)', () => {
+    const colors = [stepColor, '#ff9800'];
+    const strokeColors = thresholdStrokeColors(undefined, colors, undefined);
+    expect(strokeColors).toEqual(colors);
+    // The function ApexCharts calls for each column, and the line keeps its own colour
+    expect((strokeColors?.[0] as typeof stepColor)({ value: 15 })).toBe(GREEN);
+    expect(strokeColors?.[1]).toBe('#ff9800');
+  });
+
+  it("works with chart_type 'line'", () => {
+    expect(thresholdStrokeColors('line', [stepColor], undefined)).toEqual([stepColor]);
+  });
+
+  it('sets nothing without a column using color_threshold', () => {
+    expect(thresholdStrokeColors(undefined, ['#ff9800', '#123456'], undefined)).toBeUndefined();
+    expect(thresholdStrokeColors(undefined, [], undefined)).toBeUndefined();
+    expect(thresholdStrokeColors(undefined, undefined, undefined)).toBeUndefined();
+  });
+
+  it('keeps the stroke.colors of apex_config', () => {
+    expect(thresholdStrokeColors(undefined, [stepColor], ['#000000'])).toBeUndefined();
+  });
+
+  it.each(['pie', 'donut', 'radialBar', 'scatter'])('keeps the strokes of a %s chart', (chartType) => {
+    expect(thresholdStrokeColors(chartType, [stepColor], undefined)).toBeUndefined();
   });
 });

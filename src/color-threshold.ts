@@ -182,6 +182,24 @@ export function usesStepColors(chartType: string | undefined, serieType: string 
 }
 
 /**
+ * Border colours for a chart where columns use color_threshold (#729), or undefined when there is nothing to set.
+ * `colors` are the series colours as sent to the chart: a column with thresholds has a function there.
+ * ApexCharts copies `colors` into the stroke colours, but for a function it calls the one in `stroke.colors`
+ * instead: without it, the columns get a grey (#a8a8a8) border which hides their colour. The other series keep
+ * their colour, which is also what ApexCharts uses for their stroke by default. `userStrokeColors`, the
+ * `stroke.colors` of the card's `apex_config`, wins. Pie, donut, radialBar and scatter charts keep their own strokes.
+ */
+export function thresholdStrokeColors<T>(
+  chartType: string | undefined,
+  colors: (string | T)[] | undefined,
+  userStrokeColors: unknown,
+): (string | T)[] | undefined {
+  if (userStrokeColors !== undefined || !colors?.some((color) => typeof color === 'function')) return undefined;
+  if (chartType !== undefined && PLAIN_COLOR_TYPES.includes(chartType)) return undefined;
+  return colors;
+}
+
+/**
  * Threshold gradient of a line or area series, or [] for a series without one.
  * `data` is the series as sent to the chart (after `invert`), `axis` its y axis as last drawn,
  * if known, and `fillToEnd` whether `plotOptions.area.fillTo` is `end`.
