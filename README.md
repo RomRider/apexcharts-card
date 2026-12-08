@@ -1,10 +1,3 @@
-> [!CAUTION]
-> ## ⚠️ This project is archived and no longer maintained
->
-> ApexCharts.js, the charting library this card is built on, changed its licence. [The ApexCharts licence](https://apexcharts.com/license/) now requires a paid **OEM / Redistribution licence** to ship ApexCharts inside a product that is distributed to others, or inside a tool where users build and configure their own charts. That is exactly what this card does.
->
-> This is a free, community-driven project and buying an OEM licence for it isn't an option, so the repository has been archived. Existing releases stay available, but there will be no new features, bug fixes or support.
-
 [![License](https://img.shields.io/github/license/RomRider/apexcharts-card.svg)](LICENSE)
 [![HACS Supported](https://img.shields.io/badge/HACS-Supported-green.svg)](https://github.com/custom-components/hacs)
 ![Downloads](https://img.shields.io/github/downloads/RomRider/apexcharts-card/total)
@@ -75,6 +68,7 @@ However, some things might be broken :grin:
   - [Change the line thickness](#change-the-line-thickness)
   - [Use apexcharts-card with auto-entities](#use-apexcharts-card-with-auto-entities)
   - [Change the height of the graph](#change-the-height-of-the-graph)
+- [Licence](#licence)
 
 ## Installation
 
@@ -1096,3 +1090,14 @@ apex_config:
 series:
   - entity: sensor.temperature
 ```
+
+## Licence
+
+This card is free and open source, released under the [MIT licence](LICENSE).
+
+It includes [ApexCharts.js](https://github.com/apexcharts/apexcharts.js), which is **not** covered by the MIT licence: it has its own licence, [the ApexCharts licence](https://apexcharts.com/license/). Free open-source projects like this card are allowed to include ApexCharts and let you configure your own charts at no cost.
+
+For your own use of the card:
+
+- Using it at home, as an individual, or in an organization with less than $2M USD in annual revenue (or budget or funding) is free.
+- Larger organizations, or anyone selling or hosting the card as part of a commercial product or service, need a licence from ApexCharts. See [the ApexCharts licence](https://apexcharts.com/license/) for the details.
