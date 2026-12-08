@@ -39,7 +39,7 @@ import {
   validateOffset,
   getLovelace,
   isUsingServerTimezone,
-  computeTimezoneDiffWithLocal,
+  serverTimeToChartTime,
 } from './utils';
 import ApexCharts from 'apexcharts';
 import { Ripple } from '@material/mwc-ripple';
@@ -170,7 +170,8 @@ class ChartsCard extends LitElement {
 
   private _yAxisConfig?: ChartCardYAxis[];
 
-  private _serverTimeOffset = 0;
+  // Set when the user shows times in the server's time zone: see serverTimeToChartTime.
+  private _toChartTime?: (ts: number) => number;
 
   @property({ attribute: false }) _lastUpdated: Date = new Date();
 
@@ -309,7 +310,6 @@ class ChartsCard extends LitElement {
       this._apexChart = undefined;
       this._loaded = false;
       this._dataLoaded = false;
-      this._serverTimeOffset = 0;
       if (this._apexBrush) {
         this._apexBrush.destroy();
         this._apexBrush = undefined;
@@ -817,9 +817,6 @@ class ChartsCard extends LitElement {
   private async _initialLoad() {
     await new Promise((resolve) => requestAnimationFrame(resolve));
     await this.updateComplete;
-    if (isUsingServerTimezone(this._hass)) {
-      this._serverTimeOffset = computeTimezoneDiffWithLocal(this._hass?.config.time_zone);
-    }
     // Disconnected while waiting: building the chart now would leak it.
     if (!this.isConnected) return;
     const graph = this.shadowRoot?.querySelector('#graph');
@@ -857,6 +854,10 @@ class ChartsCard extends LitElement {
     // If the chart is destroyed or replaced while this update runs, whoever did it has
     // already reset _updating, and a new load may own it now: leave it alone then.
     const chart = this._apexChart;
+    // Set on every update, so that a change of the user's time zone setting is picked up.
+    this._toChartTime = isUsingServerTimezone(this._hass)
+      ? serverTimeToChartTime(this._hass?.config.time_zone)
+      : undefined;
 
     try {
       const { start, end } = this._getSpanDates();
@@ -905,10 +906,9 @@ class ChartsCard extends LitElement {
             return;
           }
           let data: EntityCachePoints = [];
-          const offset =
-            this._serverTimeOffset + (this._seriesOffset[index] || 0) - (this._seriesTimeDelta[index] || 0);
-          if (offset) {
-            data = offsetData(graph.history, offset);
+          const offset = (this._seriesOffset[index] || 0) - (this._seriesTimeDelta[index] || 0);
+          if (offset || this._toChartTime) {
+            data = offsetData(graph.history, offset, this._toChartTime);
           } else {
             data = [...graph.history];
           }
@@ -917,16 +917,16 @@ class ChartsCard extends LitElement {
             const lastPoint = data.slice(-1)[0]!;
             if (
               this._config?.series[index].extend_to === 'end' &&
-              lastPoint[0] < end.getTime() - this._serverTimeOffset
+              lastPoint[0] < this._chartTime(end.getTime())
             ) {
               // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-              data.push([end.getTime() - this._serverTimeOffset, lastPoint[1]]);
+              data.push([this._chartTime(end.getTime()), lastPoint[1]]);
             } else if (
               this._config?.series[index].extend_to === 'now' &&
-              lastPoint[0] < now.getTime() - this._serverTimeOffset
+              lastPoint[0] < this._chartTime(now.getTime())
             ) {
               // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-              data.push([now.getTime() - this._serverTimeOffset, lastPoint[1]]);
+              data.push([this._chartTime(now.getTime()), lastPoint[1]]);
             }
           }
           const result = this._config?.series[index].invert ? { data: this._invertData(data) } : { data };
@@ -934,14 +934,14 @@ class ChartsCard extends LitElement {
           if (this._config?.series[index].show.in_brush) brushData.series.push(result);
           return;
         });
-        graphData.annotations = this._computeAnnotations(start, end, new Date(now.getTime() - this._serverTimeOffset));
+        graphData.annotations = this._computeAnnotations(start, end, new Date(this._chartTime(now.getTime())));
         if (this._yAxisConfig) {
           graphData.yaxis = this._computeYAxisAutoMinMax(start, end);
         }
         if (!this._apexBrush) {
           graphData.xaxis = {
-            min: start.getTime() - this._serverTimeOffset,
-            max: this._findEndOfChart(new Date(end.getTime() - this._serverTimeOffset), false),
+            min: this._chartTime(start.getTime()),
+            max: this._findEndOfChart(new Date(this._chartTime(end.getTime())), false),
           };
         }
       } else {
@@ -1042,8 +1042,8 @@ class ChartsCard extends LitElement {
         ),
       );
       if (this._apexBrush) {
-        const newMin = start.getTime() - this._serverTimeOffset;
-        const newMax = this._findEndOfChart(new Date(end.getTime() - this._serverTimeOffset), true);
+        const newMin = this._chartTime(start.getTime());
+        const newMax = this._findEndOfChart(new Date(this._chartTime(end.getTime())), true);
         brushData.xaxis = {
           min: newMin,
           max: newMax,
@@ -1083,6 +1083,10 @@ class ChartsCard extends LitElement {
     }
   }
 
+  private _chartTime(ts: number): number {
+    return this._toChartTime ? this._toChartTime(ts) : ts;
+  }
+
   private _computeAnnotations(start: Date, end: Date, now: Date) {
     return {
       ...this._computeMinMaxPointsAnnotations(start, end),
@@ -1104,7 +1108,7 @@ class ChartsCard extends LitElement {
           this._seriesOffset[serie.index]
             ? new Date(end.getTime() + this._seriesOffset[serie.index]).getTime()
             : end.getTime(),
-          this._serverTimeOffset - (this._seriesTimeDelta[serie.index] || 0),
+          -(this._seriesTimeDelta[serie.index] || 0),
         ) || {
           min: [0, null],
           max: [0, null],
@@ -1171,7 +1175,7 @@ class ChartsCard extends LitElement {
       Array.isArray(this._config.apex_config.yaxis) &&
       this._config.apex_config.yaxis.length > 1;
     points.push({
-      x: offset ? value[0] - offset : value[0],
+      x: this._chartTime(offset ? value[0] - offset : value[0]),
       y: invert && value[1] ? -value[1] : value[1],
       seriesIndex: index,
       yAxisIndex: multiYAxis ? index : 0,
@@ -1202,7 +1206,7 @@ class ChartsCard extends LitElement {
       options = { ...options, ...(is12Hour(this._config, this._hass) ? { hour12: true } : { hourCycle: 'h23' }) };
       const lang = getLang(this._config, this._hass);
       points.push({
-        x: offset ? value[0] - offset : value[0],
+        x: this._chartTime(offset ? value[0] - offset : value[0]),
         y: invert && value[1] ? -value[1] : value[1],
         seriesIndex: index,
         yAxisIndex: multiYAxis ? index : 0,
@@ -1210,7 +1214,7 @@ class ChartsCard extends LitElement {
           size: 0,
         },
         label: {
-          text: `${Intl.DateTimeFormat(lang, options).format(value[0])}`,
+          text: `${Intl.DateTimeFormat(lang, options).format(this._chartTime(value[0]))}`,
           borderColor: 'var(--card-background-color)',
           offsetY: -22,
           borderWidth: 0,
