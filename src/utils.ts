@@ -136,7 +136,14 @@ export function validateOffset(interval: string, prefix: string): number {
   return validateInterval(interval, prefix);
 }
 
-export function offsetData(data: EntityCachePoints, offset: number | undefined): EntityCachePoints {
+export function offsetData(
+  data: EntityCachePoints,
+  offset: number | undefined,
+  toChartTime?: (ts: number) => number,
+): EntityCachePoints {
+  if (toChartTime) {
+    return data.map((entry) => [toChartTime(entry[0] - (offset || 0)), entry[1]]);
+  }
   if (offset) {
     return data.map((entry) => {
       return [entry[0] - offset, entry[1]];
@@ -329,9 +336,24 @@ export function myFormatNumber(
   });
 }
 
-export function computeTimezoneDiffWithLocal(timezone: string | undefined): number {
-  if (!timezone) return 0;
-  return (moment().utcOffset() - moment().tz(timezone).utcOffset()) * 60 * 1000;
+/**
+ * Returns a function moving a timestamp so that the chart, which draws in the browser's
+ * time zone, shows the wall-clock time `timezone` had at that instant. Both zones' offsets
+ * are taken at each timestamp, so points on either side of a DST change (of either zone)
+ * are placed right. Returns undefined when there is nothing to convert.
+ */
+export function serverTimeToChartTime(timezone: string | undefined): ((ts: number) => number) | undefined {
+  const zone = timezone ? moment.tz.zone(timezone) : null;
+  if (!zone) return undefined;
+  // zone.utcOffset() and Date.getTimezoneOffset() are both in minutes west of UTC.
+  return (ts: number): number => {
+    // The server's wall-clock time, written as if it were UTC.
+    const serverWall = ts - zone.utcOffset(ts) * 60000;
+    // The instant showing that wall-clock time locally: try the local offset at ts, then
+    // correct it once in case a local DST change lies in between.
+    const guess = serverWall + new Date(ts).getTimezoneOffset() * 60000;
+    return serverWall + new Date(guess).getTimezoneOffset() * 60000;
+  };
 }
 
 export function isUsingServerTimezone(/*config: ChartCardConfig, */ hass: HomeAssistant | undefined): boolean {
