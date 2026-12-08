@@ -904,6 +904,60 @@ views:
                   in_brush: true
                   in_chart: false
           - type: custom:apexcharts-card
+            experimental:
+              color_threshold: true
+              brush: true
+            graph_span: 2h
+            brush:
+              selection_span: 30min
+            header:
+              show: true
+              title: brush-only series keep their colours
+            series:
+              # in both: blue in the chart and in the brush
+              - entity: sensor.random0_100
+                name: both (blue)
+                color: blue
+                group_by:
+                  func: avg
+                  duration: 10min
+                show:
+                  in_brush: true
+              # brush only, raw: the brush's x axis ends now, not 10min earlier
+              - entity: sensor.random0_100
+                name: brush only (green)
+                color: green
+                show:
+                  in_chart: false
+                  in_brush: true
+              # brush only, threshold without a colour below 50: orange, red above
+              - entity: sensor.random0_100
+                name: brush only threshold (orange)
+                color: orange
+                type: area
+                color_threshold:
+                  - value: 0
+                  - value: 50
+                    color: red
+                show:
+                  in_chart: false
+                  in_brush: true
+              # brush only column, threshold without a colour below 50: purple, red above
+              - entity: sensor.random0_100
+                name: brush only column (purple)
+                color: purple
+                type: column
+                group_by:
+                  func: avg
+                  duration: 10min
+                color_threshold:
+                  - value: 0
+                  - value: 50
+                    color: red
+                show:
+                  in_chart: false
+                  in_brush: true
+          - type: custom:apexcharts-card
             graph_span: 1h
             all_series_config:
               type: column
