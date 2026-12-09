@@ -74,6 +74,16 @@ import {
 } from './types-config';
 import exportedTypeSuite from './types-config-ti';
 import {
+  stateLabel,
+  StateColors,
+  timelineAxisRange,
+  timelineConfigError,
+  timelineRowEnd,
+  timelineSeries,
+  TimelineRow,
+  toSegments,
+} from './timeline';
+import {
   DEFAULT_FILL_RAW,
   DEFAULT_UPDATE_DELAY,
   NO_VALUE,
@@ -118,15 +128,19 @@ Object.assign(globalThis, { ApexCharts });
 // A series as the card sends it to the chart
 type SeriesUpdate = { data: EntityCachePoints; name?: string };
 
+type TimelineSeries = ReturnType<typeof timelineSeries>;
+
 // What the card sends to ApexCharts on each update
 interface ChartUpdate extends Omit<ApexCharts.ApexOptions, 'series'> {
-  // number[]: one value per series, for pie, donut and radialBar charts
-  series: SeriesUpdate[] | number[];
+  // number[]: one value per series, for pie, donut and radialBar charts; rows of bars for a timeline
+  series: SeriesUpdate[] | number[] | TimelineSeries;
 }
 
-// The points of a series: pie, donut and radialBar series have a single value instead
-function seriesData(serie: SeriesUpdate | number | undefined): EntityCachePoints | undefined {
-  return typeof serie === 'object' ? serie.data : undefined;
+// The points of a series: pie, donut and radialBar series have a single value instead, timeline rows have bars
+function seriesData(serie: SeriesUpdate | TimelineSeries[number] | number | undefined): EntityCachePoints | undefined {
+  if (typeof serie !== 'object') return undefined;
+  const data: unknown[] = serie.data;
+  return data.every((point) => Array.isArray(point)) ? (data as EntityCachePoints) : undefined;
 }
 
 // The entity an action applies to, when the action sets one
@@ -229,6 +243,9 @@ class ChartsCard extends LitElement {
   private _offset: Duration | undefined = undefined;
 
   @property({ attribute: false }) private _headerState: (number | null)[] = [];
+
+  // chart_type: timeline: the current state of each series shown in the header, with its color
+  @property({ attribute: false }) private _headerText: ({ label: string; color: string } | null)[] = [];
 
   private _dataLoaded = false;
 
@@ -451,6 +468,8 @@ class ChartsCard extends LitElement {
           configDup.series[index] = mergeDeepConfig(allDup, serie) as ChartCardSeriesExternalConfig;
         });
       }
+      const timelineError = timelineConfigError(configDup);
+      if (timelineError) throw new Error(timelineError);
       // setConfig can be called again on a card that is already displayed (dashboard editor,
       // card wrappers updating a template): start from the defaults so that nothing set by the
       // previous config survives in the new one.
@@ -474,6 +493,7 @@ class ChartsCard extends LitElement {
       this._brushColors = [];
       this._headerColors = [];
       this._headerState = [];
+      this._headerText = [];
       this._entities = [];
       configDup.series.forEach((serie, index) => {
         if (serie.offset) {
@@ -512,7 +532,9 @@ class ChartsCard extends LitElement {
           );
           this._headerColors[index] = serie.color || defColors[index % defColors.length];
           serie.fill_raw = serie.fill_raw || DEFAULT_FILL_RAW;
-          serie.extend_to = serie.extend_to !== undefined ? serie.extend_to : 'end';
+          serie.timeline = this._config?.chart_type === 'timeline';
+          // A timeline shows the current state until now, like Home Assistant's history graph
+          serie.extend_to = serie.extend_to !== undefined ? serie.extend_to : serie.timeline ? 'now' : 'end';
           serie.type = this._config?.chart_type ? undefined : serie.type || DEFAULT_SERIE_TYPE;
           if (!serie.group_by) {
             serie.group_by = { duration: DEFAULT_DURATION, func: DEFAULT_FUNC, fill: DEFAULT_GROUP_BY_FILL };
@@ -729,10 +751,14 @@ class ChartsCard extends LitElement {
     return html`
       <div id="header__states">
         ${this._config?.series.map((serie, index) => {
+          const timeline = this._config?.chart_type === 'timeline';
+          const text = this._headerText[index];
           if (
             serie.show.in_header &&
-            (serie.show.null_in_header || this._headerState?.[index] !== null) &&
-            (serie.show.zero_in_header || this._headerState?.[index] !== 0)
+            (timeline
+              ? serie.show.null_in_header || !!text
+              : (serie.show.null_in_header || this._headerState?.[index] !== null) &&
+                (serie.show.zero_in_header || this._headerState?.[index] !== 0))
           ) {
             const disabled =
               this._config?.header?.disable_actions ||
@@ -755,7 +781,13 @@ class ChartsCard extends LitElement {
                     serie.header_actions?.hold_action?.action && serie.header_actions?.hold_action.action !== 'none',
                 })}
               >
-                <div id="state__value">
+                ${timeline
+                  ? html`<div id="state__value">
+                      <span id="state" style="${text && this._config?.header?.colorize_states ? `color: ${text.color};` : ''}"
+                        >${text?.label ?? NO_VALUE}</span
+                      >
+                    </div>`
+                  : html`<div id="state__value">
                   ${!serie.show.as_duration && serie.show.unit === 'before_value'
                     ? html`<span id="uom">${computeUom(index, this._config?.series, this._entities)}</span>`
                     : ''}
@@ -769,7 +801,7 @@ class ChartsCard extends LitElement {
                   ${!serie.show.as_duration && serie.show.unit === true
                     ? html`<span id="uom">${computeUom(index, this._config?.series, this._entities)}</span>`
                     : ''}
-                </div>
+                </div>`}
                 ${serie.show.name_in_header
                   ? html`<div id="state__name">${computeName(index, this._config?.series, this._entities)}</div>`
                   : ''}
@@ -890,7 +922,11 @@ class ChartsCard extends LitElement {
       const brushData: ChartUpdate = { series: [] };
       // Names come from the entities' friendly names, which may have changed since the chart was built.
       const names = this._seriesNames();
-      if (TIMESERIES_TYPES.includes(this._config.chart_type)) {
+      if (this._config.chart_type === 'timeline') {
+        graphData.series = this._timelineSeries(start, end, now, names);
+        graphData.xaxis = timelineAxisRange(this._chartTime(start.getTime()), this._chartTime(end.getTime()));
+        graphData.annotations = this._computeAnnotations(start, end, new Date(this._chartTime(now.getTime())));
+      } else if (TIMESERIES_TYPES.includes(this._config.chart_type)) {
         const graphSeries: SeriesUpdate[] = [];
         const brushSeries: SeriesUpdate[] = [];
         this._graphs.forEach((graph, index) => {
@@ -1066,7 +1102,7 @@ class ChartsCard extends LitElement {
         this._apexChart?.updateOptions(
           graphData,
           false,
-          TIMESERIES_TYPES.includes(this._config.chart_type) ? false : true,
+          TIMESERIES_TYPES.includes(this._config.chart_type) || this._config.chart_type === 'timeline' ? false : true,
         ),
       );
       if (this._apexBrush) {
@@ -1454,6 +1490,72 @@ class ChartsCard extends LitElement {
     redraw(this._apexChart, false, graphData);
     redraw(this._apexBrush, true, brushData);
     await Promise.all(redraws);
+  }
+
+  /*
+    chart_type: timeline: one row per series shown in the chart, one bar per state, and the
+    current state of each series for the header.
+  */
+  private _timelineSeries(start: Date, end: Date, now: Date, names: string[]): TimelineSeries {
+    const config = this._config;
+    if (!config) return [];
+    const colors = new StateColors(
+      config.color_list || DEFAULT_COLORS,
+      config.series.map((serie) => serie.state_map),
+    );
+    const chartStart = this._chartTime(start.getTime());
+    const chartEnd = this._chartTime(end.getTime());
+    const chartNow = this._chartTime(now.getTime());
+    const rows: TimelineRow[] = [];
+    const headerText: ({ label: string; color: string } | null)[] = [];
+    this._graphs?.forEach((graph, index) => {
+      const serie = config.series[index];
+      if (!graph) return;
+      const offset = (this._seriesOffset[index] || 0) - (this._seriesTimeDelta[index] || 0);
+      const states = offsetData(graph.states, offset, this._toChartTime);
+      const format = this._stateFormatter(serie);
+      const row: TimelineRow = { name: '', segments: [], stateMap: serie.state_map, format };
+      if (states.length > 0) {
+        const rowEnd = timelineRowEnd(serie.extend_to, states[states.length - 1][0], chartNow, chartEnd);
+        row.segments = toSegments(states, chartStart, rowEnd);
+      }
+      const current = graph.lastStateText;
+      // Colors are given in row order, so that a state gets the same color in the header and the chart
+      const colorOf = (state: string) => computeColor(colors.color(state, serie.state_map), this);
+      if (serie.show.in_chart) {
+        row.name = names[rows.length] ?? '';
+        rows.push(row);
+      }
+      headerText[index] =
+        current === null ? null : { label: stateLabel(current, serie.state_map, format), color: colorOf(current) };
+    });
+    this._headerText = headerText;
+    return timelineSeries(
+      rows,
+      colors,
+      (color) => computeColor(color, this),
+      computeColor('var(--primary-text-color)', this),
+    );
+  }
+
+  // Home Assistant's own text for a state of the series' entity or attribute ("Open" for a door's "on")
+  private _stateFormatter(serie: ChartCardSeriesConfig): ((state: string) => string) | undefined {
+    const hass = this._hass as
+      | (HomeAssistant & {
+          formatEntityState?: (stateObj: HassEntity, state?: string) => string;
+          formatEntityAttributeValue?: (stateObj: HassEntity, attribute: string, value?: unknown) => string;
+        })
+      | undefined;
+    const stateObj = hass?.states[serie.entity];
+    // With a transform, the states are the transform's results, not the entity's: shown as they are
+    if (!hass || !stateObj || serie.transform) return undefined;
+    const attribute = serie.attribute;
+    if (attribute) {
+      if (!hass.formatEntityAttributeValue) return undefined;
+      return (state) => hass.formatEntityAttributeValue?.(stateObj, attribute, state) ?? state;
+    }
+    if (!hass.formatEntityState) return undefined;
+    return (state) => hass.formatEntityState?.(stateObj, state) ?? state;
   }
 
   private _computeHeaderStateColor(serie: ChartCardSeriesConfig, value: number | null): string {

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { HomeAssistant } from 'custom-card-helpers';
 import { evalApexConfig, getLayoutConfig } from './apex-layouts';
 import { liveHass } from './eval-hass';
+import { TIMELINE_ROW_HEIGHT } from './timeline';
 import { ChartCardConfig, ChartCardSeriesConfig } from './types';
 
 function makeConfig(show: Partial<ChartCardSeriesConfig['show']> = {}): ChartCardConfig {
@@ -80,5 +81,90 @@ describe('evalApexConfig and hass', () => {
     const result: any = evalApexConfig({ f: 'EVAL:function () { undeclared615 = 4; return undeclared615; }' });
     expect(result.f()).toBe(4);
     delete (globalThis as any).undeclared615;
+  });
+});
+
+describe('timeline layout', () => {
+  function timelineConfig(extra: Record<string, unknown> = {}): ChartCardConfig {
+    return { ...makeConfig(), chart_type: 'timeline', ...extra } as unknown as ChartCardConfig;
+  }
+
+  it('draws horizontal bars on a time axis, one row per series', () => {
+    const layout = getLayoutConfig(timelineConfig(), () => hass, undefined);
+    expect(layout.chart?.type).toBe('rangeBar');
+    expect(layout.plotOptions?.bar?.horizontal).toBe(true);
+    expect(layout.plotOptions?.bar?.rangeBarGroupRows).toBe(true);
+    expect(layout.xaxis?.type).toBe('datetime');
+    expect(layout.legend?.show).toBe(false);
+    expect(layout.series).toEqual([{ name: 'Energy', data: [] }]);
+  });
+
+  it('is as tall as its rows', () => {
+    const two = [
+      { entity: 'sensor.s0', index: 0, show: { in_chart: true } },
+      { entity: 'sensor.s1', index: 1, show: { in_chart: true } },
+    ];
+    const one = getLayoutConfig(timelineConfig(), () => hass, undefined).chart?.height as number;
+    const twoRows = getLayoutConfig(timelineConfig({ series: two, series_in_graph: two }), () => hass, undefined).chart
+      ?.height as number;
+    expect(typeof one).toBe('number');
+    expect(twoRows - one).toBe(TIMELINE_ROW_HEIGHT);
+  });
+
+  it('fills its cell in sections mode', () => {
+    expect(getLayoutConfig(timelineConfig({ section_mode: true }), () => hass, undefined).chart?.height).toBe('100%');
+  });
+
+  it('shows the state in a custom tooltip', () => {
+    const layout = getLayoutConfig(timelineConfig(), () => hass, undefined);
+    const custom = layout.tooltip?.custom as (opts: unknown) => string;
+    const html = custom({
+      seriesIndex: 0,
+      dataPointIndex: 0,
+      w: {
+        config: {
+          series: [{ data: [{ x: 'Energy', y: [0, 3600e3], fillColor: '#ff0000', state: 'on', label: 'Open' }] }],
+        },
+      },
+    });
+    expect(html).toContain('<strong>Open</strong>');
+    expect(html).toContain('1h');
+  });
+
+  it('writes no state on the bars by default', () => {
+    expect(getLayoutConfig(timelineConfig(), () => hass, undefined).dataLabels?.enabled).toBe(false);
+  });
+
+  it('writes the state on the bars of the series with show.datalabels, in a readable color', () => {
+    const series = [
+      { entity: 'sensor.s0', index: 0, show: { in_chart: true } },
+      { entity: 'sensor.s1', index: 1, show: { in_chart: true, datalabels: true } },
+    ];
+    const layout = getLayoutConfig(timelineConfig({ series, series_in_graph: series }), () => hass, undefined);
+    const dataLabels = layout.dataLabels as unknown as {
+      enabled: boolean;
+      enabledOnSeries: number[];
+      formatter: (value: unknown, opts: unknown) => string;
+      style: { colors: ((opts: unknown) => string)[] };
+    };
+    expect(dataLabels.enabled).toBe(true);
+    expect(dataLabels.enabledOnSeries).toEqual([1]);
+    const point = { x: 'S1', y: [0, 3600e3], fillColor: '#123456', state: 'on', label: 'Open', textColor: '#fff' };
+    const opts = { seriesIndex: 1, dataPointIndex: 0, w: { config: { series: [{ data: [] }, { data: [point] }] } } };
+    expect(dataLabels.formatter(undefined, opts)).toBe('Open');
+    expect(dataLabels.style.colors[0](opts)).toBe('#fff');
+    // Labels too wide for their bar are hidden
+    expect(layout.plotOptions?.bar?.dataLabels?.hideOverflowingLabels).toBe(true);
+  });
+
+  it('lets apex_config override the layout', () => {
+    const layout = getLayoutConfig(
+      timelineConfig({ apex_config: { plotOptions: { bar: { barHeight: '30%' } }, legend: { show: true } } }),
+      () => hass,
+      undefined,
+    );
+    expect(layout.plotOptions?.bar?.barHeight).toBe('30%');
+    expect(layout.plotOptions?.bar?.horizontal).toBe(true);
+    expect(layout.legend?.show).toBe(true);
   });
 });

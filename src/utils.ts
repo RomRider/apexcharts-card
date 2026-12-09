@@ -1,5 +1,5 @@
 import { HassEntities, HassEntity } from 'home-assistant-js-websocket';
-import { ChartCardConfig, ChartCardSeriesShowConfig, EntityCachePoints } from './types';
+import { ChartCardConfig, ChartCardSeriesShowConfig } from './types';
 import { TinyColor } from '@ctrl/tinycolor';
 import parse from 'parse-duration';
 import {
@@ -145,11 +145,11 @@ export function validateOffset(interval: string, prefix: string): number {
   return validateInterval(interval, prefix);
 }
 
-export function offsetData(
-  data: EntityCachePoints,
+export function offsetData<T = number | null>(
+  data: [number, T][],
   offset: number | undefined,
   toChartTime?: (ts: number) => number,
-): EntityCachePoints {
+): [number, T][] {
   if (toChartTime) {
     return data.map((entry) => [toChartTime(entry[0] - (offset || 0)), entry[1]]);
   }

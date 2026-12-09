@@ -26,6 +26,7 @@ import { getLocales, getDefaultLocale, resolveLocaleName } from './locales';
 import GraphEntry from './graphEntry';
 import { legendClusterGroupedSeries } from './yaxis';
 import { evalString, liveHass } from './eval-hass';
+import { TIMELINE_AXIS_HEIGHT, TIMELINE_ROW_HEIGHT, TimelinePoint, timelineTooltip } from './timeline';
 
 // `getHass` returns the card's current `hass`: formatters run long after the chart is built,
 // and must use today's names, units and number format, not those of when the chart was created.
@@ -37,6 +38,9 @@ export function getLayoutConfig(
   const hass = getHass();
   const locales = getLocales();
   const localeName = resolveLocaleName(config.locale) || resolveLocaleName(hass?.language) || 'en';
+  if (config.chart_type === 'timeline') {
+    return withLayoutAndApexConfig(config, getTimelineLayout(config, getHass, [locales[localeName] || getDefaultLocale()], localeName));
+  }
   const def = {
     chart: {
       height: config.section_mode ? '100%' : undefined,
@@ -105,6 +109,11 @@ export function getLayoutConfig(
     },
   };
 
+  return withLayoutAndApexConfig(config, def as unknown as ApexOptions);
+}
+
+// The card's options, then the `layout`'s, then the user's `apex_config`.
+function withLayoutAndApexConfig(config: ChartCardConfig, def: ApexOptions): ApexOptions {
   let conf = {};
   switch (config.layout) {
     case 'minimal':
@@ -115,11 +124,76 @@ export function getLayoutConfig(
       break;
   }
 
-  const defaultLocales = def.chart.locales;
+  const defaultLocales = def.chart?.locales || [];
   const merged = mergeDeep(def, conf) as ApexOptions;
   return config.apex_config
     ? keepDefaultLocale(mergeDeep(merged, config.apex_config) as ApexOptions, defaultLocales)
     : merged;
+}
+
+interface TimelineTooltipOptions {
+  seriesIndex: number;
+  dataPointIndex: number;
+  w: { config: { series: { data?: TimelinePoint[] }[] } };
+}
+
+// chart_type: timeline: one row of horizontal bars per series, one bar per state.
+function getTimelineLayout(
+  config: ChartCardConfig,
+  getHass: () => HomeAssistant | undefined,
+  locales: ApexLocale[],
+  localeName: string,
+): ApexOptions {
+  const hass = getHass();
+  const series = config.series_in_graph;
+  const names = uniqueSeriesNames(
+    series.map((serie, index) => computeName(index, series, undefined, hass?.states[serie.entity])),
+  );
+  const formatTime = getXTooltipFormatter({ ...config, apex_config: undefined }, getHass) as (val: number) => string;
+  return {
+    chart: {
+      height: config.section_mode ? '100%' : Math.max(names.length, 1) * TIMELINE_ROW_HEIGHT + TIMELINE_AXIS_HEIGHT,
+      locales,
+      defaultLocale: localeName,
+      type: 'rangeBar',
+      foreColor: 'var(--primary-text-color)',
+      width: '100%',
+      zoom: { enabled: false },
+      toolbar: { show: false },
+    },
+    grid: { strokeDashArray: 3 },
+    plotOptions: {
+      bar: { horizontal: true, rangeBarGroupRows: true, barHeight: '70%', dataLabels: { hideOverflowingLabels: true } },
+    },
+    fill: { type: 'solid', opacity: 1 },
+    series: names.map((name) => ({ name, data: [] })),
+    xaxis: {
+      type: 'datetime',
+      labels: { datetimeUTC: false, datetimeFormatter: getDateTimeFormatter(is12Hour(config, hass)) },
+    },
+    // show.datalabels: the state written on its bars, hidden when it doesn't fit
+    dataLabels: {
+      enabled: series.some((serie) => serie.show.datalabels),
+      enabledOnSeries: series.flatMap((serie, index) => (serie.show.datalabels ? [index] : [])),
+      formatter: (_value: unknown, { seriesIndex, dataPointIndex, w }: TimelineTooltipOptions) =>
+        w.config.series[seriesIndex]?.data?.[dataPointIndex]?.label ?? '',
+      style: {
+        colors: [
+          ({ seriesIndex, dataPointIndex, w }: TimelineTooltipOptions) =>
+            w.config.series[seriesIndex]?.data?.[dataPointIndex]?.textColor ?? '#000',
+        ],
+      },
+      dropShadow: { enabled: false },
+    },
+    legend: { show: false },
+    tooltip: {
+      custom: ({ seriesIndex, dataPointIndex, w }: TimelineTooltipOptions) => {
+        const point = w.config.series[seriesIndex]?.data?.[dataPointIndex];
+        return point ? timelineTooltip(point, formatTime) : '';
+      },
+    },
+    noData: { text: 'Loading...' },
+  } as ApexOptions;
 }
 
 // `apex_config` arrays replace the card's defaults. For `chart.locales`, keep the locale the card selected

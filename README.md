@@ -41,6 +41,7 @@ However, some things might be broken :grin:
   - [`group_by` Options](#group_by-options)
   - [`func` Options](#func-options)
   - [`chart_type` Options](#chart_type-options)
+  - [Timeline chart](#timeline-chart)
   - [`span` Options](#span-options)
   - [`transform` Option](#transform-option)
   - [`data_generator` Option](#data_generator-option)
@@ -175,7 +176,7 @@ The card strictly validates all the options available (but not for the `apex_con
 | `type` | string | `line` | v1.0.0 | `line`, `area` or `column` are supported for now |
 | `curve` | string | `smooth` | v1.0.0 | `smooth` (nice curve),  `straight` (direct line between points) or `stepline` (flat line until next point then straight up or down), `monotoneCubic` (create a monotone cubic spline) |
 | ~~`extend_to_end`~~ | ~~boolean~~ | ~~`true`~~ | ~~v1.0.0~~ | **DEPRECATED since v2.0.0** ~~If the last data is older than the end time displayed on the graph, setting to true will extend the value until the end of the timeline. Only works for `line` and `area` types.~~ |
-| `extend_to` | boolean or string | `end` | v2.0.0 | If the value is `end`, it will extend the line/area to the end of the chart. With `now`, it will extend it to the current time (usefull for chart showing current and future data). If `false` it will not do anything. Only available for `line` and `area` types. |
+| `extend_to` | boolean or string | `end` | v2.0.0 | If the value is `end`, it will extend the line/area to the end of the chart. With `now`, it will extend it to the current time (usefull for chart showing current and future data). If `false` it will not do anything. Only available for `line` and `area` types, and for [timeline](#timeline-chart) charts, where the default is `now`. |
 | `unit` | string | | v1.0.0 | Override the unit of the sensor |
 | `float_precision` | number | `1` | v1.2.0 | The number of decimals used to display data in the legend and the tooltip. It doesn't impact how the data is displayed on the graph |
 | `fill_raw` | string | `'null'` | v1.5.0 | If there is any missing value in the history, `last` will replace them with the last non-empty state, `zero` will fill missing values with `0`, `'null'` will fill missing values with `null`. This is applied before `group_by` options |
@@ -189,6 +190,7 @@ The card strictly validates all the options available (but not for the `apex_con
 | `min` | number | `0` | v1.4.0 | Only used when `chart_type = radialBar`, see [chart_type](#chart_type-options). Used to convert the value into a percentage. Minimum value of the sensor |
 | `max` | number | `100` | v1.4.0 | Only used when `chart_type = radialBar`, see [chart_type](#chart_type-options). Used to convert the value into a percentage. Maximum value of the sensor |
 | `color_threshold` | object | | v1.6.0 | See [experimental](#experimental-features) |
+| `state_map` | object | | v2.4.0 | With `chart_type: timeline`, the color and text of each state. See [timeline](#timeline-chart) |
 | `yaxis_id` | string | | v1.9.0 | The identification name of the y-axis to which this series should be associated. See [yaxis](#yaxis-options-multi-y-axis) |
 | `show` | object | | v1.3.0 | See [serie's show options](#series-show-options) |
 | `header_actions` | object | | v1.10.0 | See [header_actions](#header_actions-or-title_actions-options) |
@@ -205,7 +207,7 @@ The card strictly validates all the options available (but not for the `apex_con
 | `zero_in_header` | boolean | `true` | v2.2.0 | Only valid if `in_header: true`. If `false`, it will hide the name of the series in the header if the value is zero |
 | `header_color_threshold` | boolean | `false` | v1.7.0 | If `true` and `color_threshold` experimental mode is enabled, it will colorize the header's state based on the threshold (ignoring opacity). |
 | `in_chart` | boolean | `true` | v1.4.0 | If `false`, hides the series from the chart |
-| `datalabels` | boolean or string | `false` | v1.5.0 | If `true` will show the value of each point for this series directly in the chart. Don't use it if you have a lot of points displayed, it will be a mess. If you set it to `total` (introduced in v1.7.0), it will display the stacked total value (only works when `stacked: true`). If you set it to `percent`, it will display the percentage of the series instead of the value in the case of a `pie` or `donut` chart. |
+| `datalabels` | boolean or string | `false` | v1.5.0 | If `true` will show the value of each point for this series directly in the chart. Don't use it if you have a lot of points displayed, it will be a mess. If you set it to `total` (introduced in v1.7.0), it will display the stacked total value (only works when `stacked: true`). If you set it to `percent`, it will display the percentage of the series instead of the value in the case of a `pie` or `donut` chart. With `chart_type: timeline`, it writes the state on each bar that is wide enough (see [timeline](#timeline-chart)). |
 | `hidden_by_default` | boolean | `false` | v1.6.0 | See [experimental](#hidden_by_default-experimental-feature) |
 | `extremas` | boolean or string | `false` | v1.7.0 | If `true`, will show the min and the max of the series in the chart.  If the value is `time`, it will display also the time of the min/max value on top of the value. From v2.0.0, `min` or `max` will display the min or the max only and `min+time` or `max+time` will display the time of the min or the max. Displaying the time doesn't work with `stacked: true`. |
 | `in_brush` | boolean | `false` | v1.8.0 | See [brush](#brush-experimental-feature) |
@@ -343,13 +345,72 @@ The position of the marker will only update when the card updates (state change 
 
 | Name | Since | Description |
 | ---- | :---: | ----------- |
-| `line` | v1.0.0 | This is the default and will show a timeline. It is compatible with `series.type` = `column`, `line` and `area` |
+| `line` | v1.0.0 | This is the default and will show the values over time. It is compatible with `series.type` = `column`, `line` and `area` |
 | `scatter` | v1.4.0 | Displays a cloud of points without a line between the values |
 | `pie` | v1.4.0 | This will display a pie chart with the last value computed for each sensor |
 | `donut` | v1.4.0 | This will display a donut chart with the last value computed of each sensor, the same as pie but with a hole in the center |
 | `radialBar` | v1.4.0 | This will display a radial bar chart with the last value computed for each sensor. The value is represented in percentage only. It is required to provide `min` and `max` for each series displayed as it requires converting the value into a percentage. The default value for `min` is `0` and for `max` it is `100`. This graph works well if you want to display sensors natively in percentages |
+| `timeline` | v2.4.0 | Shows the states of each entity over time, one row per entity, like Home Assistant's history graph does for `binary_sensor`s, `light`s, `cover`s, `climate` modes... It works with any entity, even when its states are not numbers. See [timeline](#timeline-chart) |
 
 ![Charts Type](docs/charts_type.png)
+
+### Timeline chart
+
+With `chart_type: timeline`, each series is a row, and each state is a bar that lasts until the next change. The state names are the ones Home Assistant shows (`Open`/`Closed` for a door, `Heating` for a thermostat's `hvac_action`...). Hover a bar to see when the state started and ended, and for how long.
+
+![Timeline](docs/timeline.png)
+
+```yaml
+type: custom:apexcharts-card
+chart_type: timeline
+graph_span: 24h
+header:
+  show: true
+  show_states: true
+  colorize_states: true
+all_series_config:
+  show:
+    # Writes the state on each bar that is wide enough
+    datalabels: true
+series:
+  - entity: binary_sensor.front_door
+    state_map:
+      on:
+        color: '#e74c3c'
+        label: Open for too long
+      off:
+        color: '#2ecc71'
+  - entity: climate.living_room
+    attribute: hvac_action
+  - entity: binary_sensor.window
+    # Inverted: on is shown as off, and the other way around
+    transform: "return x === 'on' ? 'off' : x === 'off' ? 'on' : x;"
+```
+
+Each state gets a color from `color_list` (or the default colors), and keeps it on every row. Use `state_map` to choose the color and the text of a state:
+
+| Name | Type | Description |
+| ---- | :--: | ----------- |
+| `color` | string | The color of the state's bars, and of the state in the header with `colorize_states`. Any CSS color, including theme variables like `var(--state-active-color)` |
+| `label` | string | The text shown for the state, instead of Home Assistant's |
+
+Unquoted `on`, `off`, `yes` and `no` keys work too: Home Assistant's YAML reads them as `true` and `false`, which the card matches to `on`/`yes` and `off`/`no`.
+
+`unavailable` and `unknown` use the same colors as Home Assistant's history graph (`--history-unavailable-color`, which is transparent by default, and `--history-unknown-color`), so they follow your theme. Their bars still show a tooltip. To see them, give them a color in `state_map`:
+
+```yaml
+    state_map:
+      unavailable:
+        color: grey
+```
+
+Other things to know:
+* The header shows the current state of each series.
+* With `show: { datalabels: true }` on a series, its state is written on each bar that is wide enough, in black or white depending on the bar's color.
+* The last state lasts until now, not until the end of the chart: with `span: end: day`, the rest of the day stays empty. Use `extend_to: end` to change that, or `extend_to: false` to stop at the last change.
+* `transform` can return any value (it becomes the state's text) or `null` to hide that period.
+* The chart is as tall as its rows. Change it with `apex_config: { chart: { height: 300 } }`, and the bar thickness with `apex_config: { plotOptions: { bar: { barHeight: '50%' } } }`.
+* `group_by` (other than `raw`), `statistics`, `data_generator`, `color_threshold`, `invert`, `series.type`, `stacked`, `yaxis` and the brush are not available with `timeline`.
 
 ### `span` Options
 
@@ -420,7 +481,7 @@ Your javascript code will receive:
 * `hass`: the full `hass` object (`hass.states['other.entity']` to get the state object of another entity for eg.)
 * `entity`: the full state object of the entity from the history entry currently being transformed
 
-And should return a `number`, a `float` or `null`.
+And should return a `number`, a `float` or `null`. With `chart_type: timeline`, it can return any value: it becomes the state's text (see [timeline](#timeline-chart)).
 
 Some examples:
 * Convert `binary_sensor` to numbers (`1` is `on`, `0` is `off`)
@@ -954,7 +1015,6 @@ series:
 ## Known issues
 
 * Sometimes, if `smoothing` is used alongside `area` and there is missing data in the chart, the background will be glitchy. See [apexcharts.js/#2180](https://github.com/apexcharts/apexcharts.js/issues/2180)
-* `binary_sensor` is not yet supported.
 * Bars will span left and right of the data point. Not so great if you use `func` to aggregate your data. See [apexcharts.js/#1688](https://github.com/apexcharts/apexcharts.js/issues/1688)
 
 ## Roadmap

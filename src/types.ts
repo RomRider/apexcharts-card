@@ -32,6 +32,8 @@ export interface ChartCardSeriesConfig extends ChartCardSeriesExternalConfig {
   };
   show: ChartCardSeriesShowConfig;
   ignore_history: boolean;
+  // chart_type: timeline: the series keeps its raw states as text (see states in GraphEntry)
+  timeline?: boolean;
 }
 
 export interface ChartCardSeriesShowConfig extends ChartCardSeriesShowConfigExt {

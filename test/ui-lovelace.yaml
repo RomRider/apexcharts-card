@@ -2450,3 +2450,132 @@ views:
                   let n = 0;
                   while (d.valueOf() < end.getTime()) { res.push([d.valueOf(), n++]); d.add(1, 'day'); }
                   return res;
+  - title: Timeline
+    path: timeline
+    panel: true
+    cards:
+      - type: grid
+        columns: 2
+        square: false
+        cards:
+          # #109: one row per entity, one bar per state, HA's state names, colors kept across rows
+          - type: custom:apexcharts-card
+            chart_type: timeline
+            graph_span: 1h
+            header: { show: true, title: '#109 timeline: states, attributes, header colors', show_states: true, colorize_states: true }
+            series:
+              - entity: input_boolean.test_boolean
+                name: Pump
+                state_map:
+                  'on': { color: '#e74c3c', label: Running }
+                  'off': { color: '#2ecc71', label: Stopped }
+              - entity: binary_sensor.movement_backyard
+              - entity: cover.garage_door
+              - entity: lock.front_door
+              - entity: climate.hvac
+                attribute: hvac_action
+          # YAML mode reads unquoted on/off keys as true/false: Running should be red, Stopped green
+          - type: custom:apexcharts-card
+            chart_type: timeline
+            graph_span: 1h
+            header: { show: true, title: 'unquoted on/off keys: red Running, green Stopped', show_states: true, colorize_states: true }
+            series:
+              - entity: input_boolean.test_boolean
+                state_map:
+                  on: { color: '#e74c3c', label: Running }
+                  off: { color: '#2ecc71', label: Stopped }
+          # transform: inverted row, a hidden state (gap), a fake unavailable shown transparent then grey
+          - type: custom:apexcharts-card
+            chart_type: timeline
+            graph_span: 1h
+            header: { show: true, title: 'transform: inverted, off hidden, off as unavailable (transparent / grey)' }
+            series:
+              - entity: input_boolean.test_boolean
+                name: as is
+              - entity: input_boolean.test_boolean
+                name: inverted
+                transform: "return x === 'on' ? 'off' : x === 'off' ? 'on' : x;"
+              - entity: input_boolean.test_boolean
+                name: off hidden
+                transform: "return x === 'off' ? null : x;"
+              - entity: input_boolean.test_boolean
+                name: off unavailable
+                transform: "return x === 'off' ? 'unavailable' : x;"
+              - entity: input_boolean.test_boolean
+                name: off unavailable, grey
+                transform: "return x === 'off' ? 'unavailable' : x;"
+                state_map:
+                  unavailable: { color: grey }
+          # The last state lasts until now; extend_to: end paints it to the end of the day, false stops at the change
+          - type: custom:apexcharts-card
+            chart_type: timeline
+            graph_span: 1d
+            span: { end: day }
+            now: { show: true, label: Now }
+            header: { show: true, title: 'span end: day: default (now), extend_to: end, extend_to: false' }
+            series:
+              - entity: input_boolean.test_boolean
+                name: default
+              - entity: input_boolean.test_boolean
+                name: 'extend_to: end'
+                extend_to: end
+              - entity: input_boolean.test_boolean
+                name: 'extend_to: false'
+                extend_to: false
+          # offset: the second row shows what happened 30 minutes earlier, lined up with the first
+          - type: custom:apexcharts-card
+            chart_type: timeline
+            graph_span: 1h
+            header: { show: true, title: 'offset: -30min: the second row is what happened 30 min earlier' }
+            series:
+              - entity: input_boolean.test_boolean
+                name: now
+              - entity: input_boolean.test_boolean
+                name: 30 min earlier
+                offset: -30min
+          # Long spans: the sun's states over 2 days (as much history as the recorder has)
+          - type: custom:apexcharts-card
+            chart_type: timeline
+            graph_span: 2d
+            header: { show: true, title: 'sun over 2 days', show_states: true }
+            series:
+              - entity: sun.sun
+          # show.datalabels: the state is written on its bars when it fits, black or white depending on the bar,
+          # in the card's text color on the transparent unavailable bars
+          - type: custom:apexcharts-card
+            chart_type: timeline
+            graph_span: 1h
+            header: { show: true, title: 'show.datalabels: states written on the bars that are wide enough' }
+            all_series_config:
+              show: { datalabels: true }
+            series:
+              - entity: input_boolean.test_boolean
+                name: Pump
+                state_map:
+                  'on': { color: '#e74c3c', label: Running }
+                  'off': { color: '#f1c40f', label: Stopped }
+              - entity: cover.garage_door
+              - entity: lock.front_door
+              - entity: input_boolean.test_boolean
+                name: off unavailable
+                transform: "return x === 'off' ? 'unavailable' : x;"
+              - entity: binary_sensor.movement_backyard
+                show: { datalabels: false }
+          # apex_config overrides the height and the bar thickness
+          - type: custom:apexcharts-card
+            chart_type: timeline
+            graph_span: 1h
+            header: { show: true, title: 'apex_config: height 250, thin bars' }
+            apex_config:
+              chart: { height: 250 }
+              plotOptions: { bar: { barHeight: '30%' } }
+            series:
+              - entity: cover.garage_door
+              - entity: lock.front_door
+          # Options a timeline can't use show an error
+          - type: custom:apexcharts-card
+            chart_type: timeline
+            header: { show: true, title: 'should show an error: group_by avg' }
+            series:
+              - entity: input_boolean.test_boolean
+                group_by: { func: avg, duration: 1h }
