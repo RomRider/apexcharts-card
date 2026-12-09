@@ -1,4 +1,5 @@
 import { ApexOptions } from 'apexcharts';
+import type { ColorThreshold } from './color-threshold';
 import {
   ChartCardBrushExtConfig,
   ChartCardExternalConfig,
@@ -34,6 +35,8 @@ export interface ChartCardSeriesConfig extends ChartCardSeriesExternalConfig {
   ignore_history: boolean;
   // chart_type: timeline: the series keeps its raw states as text (see states in GraphEntry)
   timeline?: boolean;
+  // color_threshold with the values of the last draw, sorted (see resolveThresholds)
+  thresholds?: ColorThreshold[];
 }
 
 export interface ChartCardSeriesShowConfig extends ChartCardSeriesShowConfigExt {

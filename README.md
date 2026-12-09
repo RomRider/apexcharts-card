@@ -189,7 +189,7 @@ The card strictly validates all the options available (but not for the `apex_con
 | `time_delta` | string | | v2.0.0 | This applies a time delta to all the data points of your chart **after** fetching them. You can cumulate it with `offset`. Valid values are any time strings starting with `+` or `-`, eg: `-30min`, `+2h`, `-2d`, ... |
 | `min` | number | `0` | v1.4.0 | Only used when `chart_type = radialBar`, see [chart_type](#chart_type-options). Used to convert the value into a percentage. Minimum value of the sensor |
 | `max` | number | `100` | v1.4.0 | Only used when `chart_type = radialBar`, see [chart_type](#chart_type-options). Used to convert the value into a percentage. Maximum value of the sensor |
-| `color_threshold` | object | | v1.6.0 | See [experimental](#experimental-features) |
+| `color_threshold` | object | | v1.6.0 | See [experimental](#experimental-features). Since NEXT_VERSION, a `value` can be a percentage of the series range, an entity or `EVAL:` code, see [color_threshold](#color_threshold-experimental-feature) |
 | `state_map` | object | | v2.4.0 | With `chart_type: timeline`, the color and text of each state. See [timeline](#timeline-chart) |
 | `yaxis_id` | string | | v1.9.0 | The identification name of the y-axis to which this series should be associated. See [yaxis](#yaxis-options-multi-y-axis) |
 | `show` | object | | v1.3.0 | See [serie's show options](#series-show-options) |
@@ -915,6 +915,32 @@ Some notes:
   * It works better with `stroke_width: 1` or `stroke_width: 0`
 * If using `invert: true`, the values in `color_threshold` should stay the same as with `invert: false`.
 
+`value` can be:
+* a number: `value: 25`
+* a percentage, `value: 80%`: 0% is the lowest value of the series over the graph span, 100% its highest (after `transform` and `group_by`). Useful for prices that change every day: green for the cheapest hours, red for the most expensive ones, whatever the prices are today. Below 0% and above 100% are allowed.
+* an entity id, `value: sensor.average_price`: the state of the entity, followed live. Use an `EVAL:` function to read an attribute.
+* `EVAL:` followed by JavaScript code, as in [`apex_config`](#apex-charts-options-example):
+  * code that gives a number: that number, e.g. `value: 'EVAL:20 * 1.8 + 32'`
+  * code that gives a function: the function is called every time the chart is drawn, and the number it returns is the threshold. It gets two arguments:
+    * `min`: the lowest value of this series over the graph span, the same value as `0%`
+    * `max`: the highest value of this series over the graph span, the same value as `100%`
+
+    Both are `undefined` while the series has no data. The function can also read the state of any entity with `hass`, and the chart is drawn again when one of the entities it reads changes.
+  ```yaml
+  color_threshold:
+    # halfway between the lowest and the highest value of the series (the same as 50%)
+    - value: 'EVAL:function (min, max) { return (min + max) / 2; }'
+      color: orange
+    # 10% above the value of another entity (min and max are not needed)
+    - value: 'EVAL:function () { return Number(hass.states["sensor.price_30d_average"].state) * 1.1; }'
+      color: red
+    # an attribute of an entity
+    - value: 'EVAL:function () { return hass.states["sensor.nordpool"].attributes.average; }'
+      color: yellow
+  ```
+
+A threshold whose value can't be found (no data yet, an entity that isn't a number, a function that throws or gives no number) is left out until it has a value again.
+
 
 And this is how to use it:
 ```yaml
@@ -938,6 +964,17 @@ series:
         color: green
       - value: 25
         color: orange
+  - entity: sensor.electricity_price
+    type: column
+    color_threshold:
+      # the cheapest prices of the graph span
+      - value: 0%
+        color: green
+      - value: 50%
+        color: orange
+      # from the price set in an input_number
+      - value: input_number.expensive_price
+        color: red
 ```
 
 ![color_threshold](docs/color_threshold.png)

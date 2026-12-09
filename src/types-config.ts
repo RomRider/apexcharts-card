@@ -170,7 +170,7 @@ export interface ChartCardStateMap {
 }
 
 export interface ChartCardColorThreshold {
-  value: number;
+  value: number | string;
   color?: string;
   opacity?: number;
 }

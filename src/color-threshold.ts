@@ -3,13 +3,126 @@ import { ChartCardSeriesConfig } from './types';
 import { ChartCardColorThreshold } from './types-config';
 import { computeColor } from './color';
 import { interpolateColor } from './utils';
+import { HomeAssistant } from 'custom-card-helpers';
+import { evalString } from './eval-hass';
+
+/** A threshold with its value as a number, as the chart uses it */
+export interface ColorThreshold {
+  value: number;
+  color?: string;
+  opacity?: number;
+}
+
+/** The lowest and highest value of a series over the graph span */
+export interface SeriesRange {
+  min: number;
+  max: number;
+}
+
+/** A threshold of the config, with its value read into a function that gives the number for the current draw */
+export interface ParsedThreshold {
+  color?: string;
+  opacity?: number;
+  /** The value can change with the states of Home Assistant (an entity, or an `EVAL:` function) */
+  dynamic: boolean;
+  /** The value for the series' current range, or undefined when there is none (no data, no number in the state...) */
+  resolve: (range?: SeriesRange) => number | undefined;
+}
+
+const ENTITY = /^[a-z_][a-z0-9_]*\.[a-z0-9_]+$/;
+const NUMBER = /^[+-]?(\d+(\.\d*)?|\.\d+)$/;
+const PERCENT = /^([+-]?(\d+(\.\d*)?|\.\d+))\s*%$/;
+
+// A number, from a number or a string of one. `Number()` alone would make 0 of `null` and `''`.
+function toNumber(value: unknown): number | undefined {
+  if (value === null || value === undefined || value === '') return undefined;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : undefined;
+}
+
+/**
+ * Reads the `value` of a series' `color_threshold` entries (`where` is the series, for the error messages):
+ * - a number, or a string of one: that number,
+ * - `80%`: that far between the series' min (0%) and max (100%) over the graph span,
+ * - an entity id: the entity's state, read from `hass` each time,
+ * - `EVAL:` code: a number is a fixed value; a function is called on each draw with the series' min and max
+ *   (undefined without data). Its code can use `hass` (see `liveHass`).
+ * Throws for any other value.
+ */
+export function parseThresholds(
+  thresholds: ChartCardColorThreshold[],
+  hass: HomeAssistant,
+  where: string,
+): ParsedThreshold[] {
+  return thresholds.map((thres, index) => {
+    const { value, ...rest } = thres;
+    const parsed = parseThresholdValue(value, hass, `${where}.color_threshold[${index}].value`);
+    return { ...rest, ...parsed };
+  });
+}
+
+function parseThresholdValue(
+  value: number | string,
+  hass: HomeAssistant,
+  where: string,
+): Pick<ParsedThreshold, 'dynamic' | 'resolve'> {
+  const bad = () => new Error(`Bad color_threshold value '${value}' in ${where}`);
+  if (typeof value === 'number') return { dynamic: false, resolve: () => value };
+  if (typeof value !== 'string') throw bad();
+  const text = value.trim();
+  if (NUMBER.test(text)) {
+    const number = Number(text);
+    return { dynamic: false, resolve: () => number };
+  }
+  const percent = text.match(PERCENT);
+  if (percent) {
+    const factor = Number(percent[1]) / 100;
+    return { dynamic: false, resolve: (range) => range && range.min + (range.max - range.min) * factor };
+  }
+  if (ENTITY.test(text)) {
+    return { dynamic: true, resolve: () => toNumber(hass.states?.[text]?.state) };
+  }
+  if (text.startsWith('EVAL:')) {
+    const result = evalString(text, hass);
+    if (typeof result === 'number' && Number.isFinite(result)) return { dynamic: false, resolve: () => result };
+    if (typeof result === 'function') {
+      return {
+        dynamic: true,
+        resolve: (range) => {
+          try {
+            return toNumber(result(range?.min, range?.max));
+          } catch (e) {
+            console.error(`apexcharts-card: ${where}:`, e);
+            return undefined;
+          }
+        },
+      };
+    }
+  }
+  throw bad();
+}
+
+/**
+ * The thresholds with their values for this draw, sorted by ascending value.
+ * `range` is the series' min and max over the graph span, undefined without data.
+ * A threshold without a value now (see `ParsedThreshold.resolve`) is left out.
+ */
+export function resolveThresholds(parsed: ParsedThreshold[], range?: SeriesRange): ColorThreshold[] {
+  return parsed
+    .flatMap(({ resolve, color, opacity }): ColorThreshold[] => {
+      const value = resolve(range);
+      if (value === undefined) return [];
+      return [{ value, ...(color !== undefined && { color }), ...(opacity !== undefined && { opacity }) }];
+    })
+    .sort((a, b) => a.value - b.value);
+}
 
 /**
  * Index of the threshold that applies to `value`: the last one whose `value` is
  * lower than or equal to it (a threshold applies from its value upward).
  * -1 if `value` is below every threshold. `sorted` must be sorted by ascending value.
  */
-export function findThresholdIndex(sorted: ChartCardColorThreshold[], value: number): number {
+export function findThresholdIndex(sorted: ColorThreshold[], value: number): number {
   let index = -1;
   sorted.forEach((thres, i) => {
     if (value >= thres.value) index = i;
@@ -22,7 +135,7 @@ export function findThresholdIndex(sorted: ChartCardColorThreshold[], value: num
  * Below the first threshold, the first threshold's color is used.
  */
 export function thresholdStepColor(
-  sorted: ChartCardColorThreshold[],
+  sorted: ColorThreshold[],
   value: number,
   defColor: string,
   host?: HTMLElement,
@@ -37,7 +150,7 @@ export function thresholdStepColor(
  * that threshold's color is used.
  */
 export function thresholdBlendedColor(
-  sorted: ChartCardColorThreshold[],
+  sorted: ColorThreshold[],
   value: number,
   defColor: string,
   host?: HTMLElement,
@@ -75,7 +188,7 @@ export interface GradientBox {
  * Thresholds outside the box are replaced by the color and opacity the gradient has at the box's edge.
  */
 export function thresholdGradientStops(
-  sorted: ChartCardColorThreshold[],
+  sorted: ColorThreshold[],
   box: GradientBox,
   defColor: string,
   defOpacity: number,
@@ -87,10 +200,10 @@ export function thresholdGradientStops(
   const span = box.top - box.bottom;
   const offsetOf = (value: number) =>
     span === 0 ? 0 : Math.min(100, Math.max(0, ((box.top - (box.invert ? -value : value)) / span) * 100));
-  const colorOf = (thres: ChartCardColorThreshold) => computeColor(thres.color || defColor, host);
-  const opacityOf = (thres: ChartCardColorThreshold) => (thres.opacity === undefined ? defOpacity : thres.opacity);
+  const colorOf = (thres: ColorThreshold) => computeColor(thres.color || defColor, host);
+  const opacityOf = (thres: ColorThreshold) => (thres.opacity === undefined ? defOpacity : thres.opacity);
   // Color and opacity at `value`, between thresholds `a` and `b`
-  const blend = (a: ChartCardColorThreshold, b: ChartCardColorThreshold, value: number): GradientStop => {
+  const blend = (a: ColorThreshold, b: ColorThreshold, value: number): GradientStop => {
     const factor = (value - a.value) / (b.value - a.value);
     return {
       offset: offsetOf(value),
@@ -174,7 +287,7 @@ export function gradientBox(
   return axis?.reversed ? { top: min, bottom: max } : { top: max, bottom: min };
 }
 
-type ThresholdSeries = Pick<ChartCardSeriesConfig, 'type' | 'invert' | 'opacity' | 'color_threshold'>;
+type ThresholdSeries = Pick<ChartCardSeriesConfig, 'type' | 'invert' | 'opacity' | 'thresholds'>;
 
 /** Whether the chart colors a series with plain threshold colors, one per data point, rather than a gradient */
 export function usesStepColors(chartType: string | undefined, serieType: string | undefined): boolean {
@@ -212,23 +325,23 @@ export function seriesGradientStops(
   fillToEnd = false,
   host?: HTMLElement,
 ): GradientStop[] {
-  if (!serie.color_threshold?.length || ![undefined, 'area', 'line'].includes(serie.type)) return [];
+  if (!serie.thresholds?.length || ![undefined, 'area', 'line'].includes(serie.type)) return [];
   const range = drawnRange(data);
   if (!range) return [];
   const box = gradientBox(range, axis, serie.type === 'area', fillToEnd);
   const defOpacity = serie.opacity !== undefined ? serie.opacity : serie.type === 'area' ? DEFAULT_AREA_OPACITY : 1;
-  return thresholdGradientStops(serie.color_threshold, { ...box, invert: serie.invert }, defColor, defOpacity, host);
+  return thresholdGradientStops(serie.thresholds, { ...box, invert: serie.invert }, defColor, defOpacity, host);
 }
 
 /** Header color of a series' state: plain for columns, blended between thresholds otherwise */
 export function headerThresholdColor(
-  serie: Pick<ChartCardSeriesConfig, 'type' | 'color_threshold'>,
+  serie: Pick<ChartCardSeriesConfig, 'type' | 'thresholds'>,
   value: number,
   defColor: string,
   host?: HTMLElement,
 ): string | undefined {
-  if (!serie.color_threshold?.length) return undefined;
+  if (!serie.thresholds?.length) return undefined;
   return serie.type === 'column'
-    ? thresholdStepColor(serie.color_threshold, value, defColor, host)
-    : thresholdBlendedColor(serie.color_threshold, value, defColor, host);
+    ? thresholdStepColor(serie.thresholds, value, defColor, host)
+    : thresholdBlendedColor(serie.thresholds, value, defColor, host);
 }
