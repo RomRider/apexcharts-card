@@ -145,7 +145,7 @@ class ActionHandler extends HTMLElement implements ActionHandler {
     };
 
     element.actionHandler.handleEnter = (ev: KeyboardEvent) => {
-      if (ev.keyCode !== 13) {
+      if (ev.key !== 'Enter') {
         return;
       }
       (ev.currentTarget as ActionHandlerElement).actionHandler?.end?.(ev);

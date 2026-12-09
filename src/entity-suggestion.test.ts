@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { HomeAssistant } from 'custom-card-helpers';
-import { HassEntity } from 'home-assistant-js-websocket';
+import { HassEntityState } from 'home-assistant-js-websocket';
 import { getEntitySuggestion } from './entity-suggestion';
 
 const entity = (id: string, attributes: Record<string, unknown> = {}, state = '12') =>
-  ({ entity_id: id, state, attributes }) as unknown as HassEntity;
+  ({ entity_id: id, state, attributes }) as unknown as HassEntityState;
 
-const hassWith = (...entities: HassEntity[]) =>
+const hassWith = (...entities: HassEntityState[]) =>
   ({ states: Object.fromEntries(entities.map((e) => [e.entity_id, e])) }) as unknown as HomeAssistant;
 
 describe('getEntitySuggestion', () => {

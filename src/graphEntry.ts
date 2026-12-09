@@ -14,7 +14,7 @@ import {
 import { isUsingServerTimezone, log } from './utils';
 import { bucketStarts, Duration, historyStart, parseDuration } from './duration';
 import localForage from 'localforage';
-import { HassEntity } from 'home-assistant-js-websocket';
+import { HassEntityState } from 'home-assistant-js-websocket';
 import { DateRange } from 'moment-range';
 import { DEFAULT_STATISTICS_PERIOD, DEFAULT_STATISTICS_TYPE, moment } from './const';
 import SparkMD5 from 'spark-md5';
@@ -74,7 +74,7 @@ export default class GraphEntry {
 
   private _entityID: string;
 
-  private _entityState?: HassEntity;
+  private _entityState?: HassEntityState;
 
   private _updating = false;
 
@@ -214,7 +214,7 @@ export default class GraphEntry {
   }
 
   // The state, or the attribute when the series has one, of a history entry or of the entity
-  private _rawState(item: HassHistoryEntry | HassEntity): unknown {
+  private _rawState(item: HassHistoryEntry | HassEntityState): unknown {
     return this._config.attribute ? item.attributes?.[this._config.attribute] : item.state;
   }
 

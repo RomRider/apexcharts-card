@@ -1,4 +1,4 @@
-import { HassEntity } from 'home-assistant-js-websocket';
+import { HassEntityState } from 'home-assistant-js-websocket';
 import { truncateFloat } from './utils';
 
 // Which value of a series the header (`in_header`) or the legend (`legend_value`) shows
@@ -22,7 +22,7 @@ export function historyState(
 
 // The entity's own state (or attribute), as `raw` shows it, bypassing the card's grouping and transforms
 export function rawState(
-  entity: HassEntity | undefined,
+  entity: HassEntityState | undefined,
   attribute: string | undefined,
   precision: number | undefined,
 ): number | null {
@@ -46,7 +46,7 @@ export function legendStates(
     show: { legend_value: StateSource };
   }[],
   nowStates: (number | null | undefined)[],
-  states: Record<string, HassEntity | undefined>,
+  states: Record<string, HassEntityState | undefined>,
 ): (number | null | undefined)[] {
   return series.map((serie) => {
     const source = serie.show.legend_value;
