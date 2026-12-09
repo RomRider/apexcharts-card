@@ -25,6 +25,7 @@ import { layoutMinimal } from './layouts/minimal';
 import { getLocales, getDefaultLocale, resolveLocaleName } from './locales';
 import GraphEntry from './graphEntry';
 import { legendClusterGroupedSeries } from './yaxis';
+import { liveHass } from './eval-hass';
 
 // `getHass` returns the card's current `hass`: formatters run long after the chart is built,
 // and must use today's names, units and number format, not those of when the chart was created.
@@ -535,26 +536,27 @@ function getFillType(config: ChartCardConfig, brush: boolean) {
 // Returns a copy of an `apex_config` with its `EVAL:` strings replaced by their result. The card calls it
 // once per config, in `setConfig`: the results of `EVAL:` (functions, or any object the code returns) are
 // taken as they are and never walked into.
+// The code of `EVAL:` can use `hass`: the one given, see `liveHass`.
 // A `null` value (in YAML, a key with nothing under it) counts as not set: it would otherwise replace the
 // card's or ApexCharts' defaults and break the chart. `EVAL:null` still sets `null`. In arrays, `null` is
 // kept, so that the other values keep their position.
 // The copy is typed like the original: `EVAL:` is how functions get into the options that ApexCharts types as such.
-export function evalApexConfig<T>(apexConfig: T): T {
-  return evalApexValue(apexConfig) as T;
+export function evalApexConfig<T>(apexConfig: T, hass: HomeAssistant = liveHass(() => undefined).hass): T {
+  return evalApexValue(apexConfig, hass) as T;
 }
 
-function evalApexValue(apexConfig: unknown): unknown {
+function evalApexValue(apexConfig: unknown, hass: HomeAssistant): unknown {
   if (typeof apexConfig === 'string') {
     const value = apexConfig.trim();
     if (!value.startsWith('EVAL:')) return apexConfig;
-    const eval2 = eval;
-    return eval2(`(${value.slice(5)})`);
+    // Not strict, like the indirect `eval` this used to be: the code sees the globals, and `hass`.
+    return new Function('hass', `return (${value.slice(5)});`)(hass);
   }
-  if (Array.isArray(apexConfig)) return apexConfig.map((value) => evalApexValue(value));
+  if (Array.isArray(apexConfig)) return apexConfig.map((value) => evalApexValue(value, hass));
   if (apexConfig === null || typeof apexConfig !== 'object') return apexConfig;
   const result: Record<string, unknown> = {};
   Object.entries(apexConfig).forEach(([key, value]) => {
-    if (value !== null) result[key] = evalApexValue(value);
+    if (value !== null) result[key] = evalApexValue(value, hass);
   });
   return result;
 }

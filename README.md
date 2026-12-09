@@ -640,6 +640,27 @@ apex_config:
         }
 ```
 
+The code after `EVAL:` can use `hass` to read the state of any entity, like in `transform`. In a function, `hass` always holds the current states, each time ApexCharts calls the function.
+
+For example, to show a percentage of the day length as a duration in a `radialBar`:
+
+```yaml
+apex_config:
+  plotOptions:
+    radialBar:
+      dataLabels:
+        value:
+          formatter: |
+            EVAL:function(percentage) {
+              const daylight = parseFloat(hass.states['sensor.daylight'].state);
+              const hours = percentage / 100 * daylight;
+              return `${Math.floor(hours)}h${Math.round((hours % 1) * 60)}m`;
+            }
+```
+
+- The card follows the entities your functions read with `hass.states['...']`: when one of them changes, it draws the chart again, so that the text shows its new state.
+- `EVAL:` code that isn't a function runs once, when the card loads, and Home Assistant may not have passed the states to the card yet: there, `hass.states` is `undefined`. Use `hass` inside a function.
+
 ### Sections Views
 
 When the card is used in a Home Assistant sections view, `section_mode: true` should be set to align with the grid provided by the sections view. If not, then the card will not align with the grid.
