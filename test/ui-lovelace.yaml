@@ -2100,3 +2100,97 @@ views:
                   const d = moment(start).subtract(2, 'month').startOf('day').add(12, 'hours');
                   while (d.valueOf() < end.getTime()) { res.push([d.valueOf(), d.date()]); d.add(1, 'day'); }
                   return res;
+          # graph_span and offsets in calendar units.
+          # graph_span: 1month with span end: month covers exactly this month: one column per day of the month.
+          - type: custom:apexcharts-card
+            graph_span: 1month
+            span: { end: month }
+            header: { show: true, title: 'graph_span 1month, span end: month: this month, 1 column per day' }
+            series:
+              - entity: sun.sun
+                name: day of month
+                type: column
+                group_by: { func: last, duration: 1d }
+                data_generator: |
+                  const res = [];
+                  const d = moment(start).subtract(2, 'day').startOf('day').add(12, 'hours');
+                  while (d.valueOf() < end.getTime()) { res.push([d.valueOf(), d.date()]); d.add(1, 'day'); }
+                  return res;
+          # The same moved by span offset -1month: exactly last month.
+          - type: custom:apexcharts-card
+            graph_span: 1month
+            span: { end: month, offset: -1month }
+            header: { show: true, title: 'span offset -1month: exactly last month' }
+            series:
+              - entity: sun.sun
+                name: day of month
+                type: column
+                group_by: { func: last, duration: 1d }
+                data_generator: |
+                  const res = [];
+                  const d = moment(start).subtract(2, 'day').startOf('day').add(12, 'hours');
+                  while (d.valueOf() < end.getTime()) { res.push([d.valueOf(), d.date()]); d.add(1, 'day'); }
+                  return res;
+          # graph_span 1y with span end: year: exactly 12 months, nothing from the year before.
+          - type: custom:apexcharts-card
+            graph_span: 1y
+            span: { end: year }
+            header: { show: true, title: 'graph_span 1y, span end: year: 12 columns, Jan to Dec' }
+            series:
+              - entity: sun.sun
+                name: days
+                type: column
+                group_by: { func: sum, duration: 1month }
+                data_generator: |
+                  const res = [];
+                  const d = moment(start).subtract(2, 'month').startOf('day').add(12, 'hours');
+                  while (d.valueOf() < end.getTime()) { res.push([d.valueOf(), 1]); d.add(1, 'day'); }
+                  return res;
+          # Series offset -1month: last month's day of month drawn over this month's, both start on the 1st.
+          - type: custom:apexcharts-card
+            graph_span: 1month
+            span: { end: month }
+            header: { show: true, title: 'series offset -1month: both lines start at 1 on the 1st' }
+            series:
+              - entity: sun.sun
+                name: this month
+                group_by: { func: last, duration: 1d }
+                data_generator: |
+                  const res = [];
+                  const d = moment(start).subtract(2, 'day').startOf('day').add(12, 'hours');
+                  while (d.valueOf() < end.getTime()) { res.push([d.valueOf(), d.date()]); d.add(1, 'day'); }
+                  return res;
+              - entity: sun.sun
+                name: last month
+                offset: -1month
+                group_by: { func: last, duration: 1d }
+                data_generator: |
+                  const res = [];
+                  const d = moment(start).subtract(2, 'day').startOf('day').add(12, 'hours');
+                  while (d.valueOf() < end.getTime()) { res.push([d.valueOf(), d.date()]); d.add(1, 'day'); }
+                  return res;
+          # Series offset -1y: monthly sums of this year next to last year's (1 per day this year, 2 per day last year).
+          - type: custom:apexcharts-card
+            graph_span: 1y
+            span: { end: year }
+            header: { show: true, title: 'series offset -1y: last year (x2) next to this year, month by month' }
+            series:
+              - entity: sun.sun
+                name: this year
+                type: column
+                group_by: { func: sum, duration: 1month }
+                data_generator: |
+                  const res = [];
+                  const d = moment(start).subtract(2, 'month').startOf('day').add(12, 'hours');
+                  while (d.valueOf() < end.getTime()) { res.push([d.valueOf(), 1]); d.add(1, 'day'); }
+                  return res;
+              - entity: sun.sun
+                name: last year
+                type: column
+                offset: -1y
+                group_by: { func: sum, duration: 1month }
+                data_generator: |
+                  const res = [];
+                  const d = moment(start).subtract(2, 'month').startOf('day').add(12, 'hours');
+                  while (d.valueOf() < end.getTime()) { res.push([d.valueOf(), 2]); d.add(1, 'day'); }
+                  return res;
