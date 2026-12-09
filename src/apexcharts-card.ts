@@ -45,6 +45,7 @@ import ApexCharts from 'apexcharts';
 import { stylesApex } from './styles';
 import { HassEntity } from 'home-assistant-js-websocket';
 import { evalApexConfig, getBrushLayoutConfig, getLayoutConfig } from './apex-layouts';
+import { liveHass, TrackedHass, trackedEntityChanged } from './eval-hass';
 import GraphEntry from './graphEntry';
 import {
   axisSeries,
@@ -141,6 +142,12 @@ interface ApexChartsState {
   config?: { yaxis?: { reversed?: boolean }[] };
 }
 
+// Draws the chart again from its current options. `updateOptions` skips an update whose options are the same as
+// the last one's, and keeps the axes when only the data changed: neither calls the formatters again.
+function redrawChart(chart: ApexCharts): Promise<unknown> {
+  return (chart as unknown as { update(): Promise<unknown> }).update();
+}
+
 function apexState(chart: ApexCharts | undefined): { w?: ApexChartsState; axes?: { w?: ApexChartsState } } | undefined {
   return chart as unknown as { w?: ApexChartsState; axes?: { w?: ApexChartsState } } | undefined;
 }
@@ -186,6 +193,12 @@ class ChartsCard extends LitElement {
   private _loaded = false;
 
   @property({ type: Boolean }) private _updating = false;
+
+  // The `hass` of the `EVAL:` code, and the entities it read
+  private _evalHass?: TrackedHass;
+
+  // One of those entities changed during an update: redraw the chart after it
+  private _evalRedrawPending = false;
 
   private _graphs: (GraphEntry | undefined)[] | undefined;
 
@@ -306,6 +319,7 @@ class ChartsCard extends LitElement {
   }
 
   public set hass(hass: HomeAssistant) {
+    const previousStates = this._hass?.states;
     this._hass = hass;
     if (!this._config || !this._graphs || !hass) return;
 
@@ -355,9 +369,26 @@ class ChartsCard extends LitElement {
         }
       }
     }
+    if (this._evalHass && trackedEntityChanged(this._evalHass.entities, previousStates, hass.states)) {
+      this._redrawForEval();
+    }
+  }
+
+  // The `EVAL:` code read an entity that changed: draw the chart again, so that its formatters run again.
+  // Not during an update, which draws it too: after it.
+  private _redrawForEval() {
+    if (!this._apexChart) return;
+    if (this._updating) {
+      this._evalRedrawPending = true;
+      return;
+    }
+    this._evalRedrawPending = false;
+    redrawChart(this._apexChart).catch(log);
+    if (this._apexBrush) redrawChart(this._apexBrush).catch(log);
   }
 
   private _destroyCharts() {
+    this._evalRedrawPending = false;
     if (this._apexChart) {
       this._apexChart.destroy();
       this._apexChart = undefined;
@@ -541,9 +572,12 @@ class ChartsCard extends LitElement {
           this._yAxisConfig = undefined;
         }
         // Evaluate the `EVAL:` values once. The chart reuses `apex_config.yaxis` on every update.
-        if (this._config.apex_config) this._config.apex_config = evalApexConfig(this._config.apex_config);
+        // Their code reads the card's hass of the moment it runs, even if the card has none yet.
+        const evalHass = liveHass(() => this._hass);
+        this._evalHass = evalHass;
+        if (this._config.apex_config) this._config.apex_config = evalApexConfig(this._config.apex_config, evalHass.hass);
         if (this._config.brush?.apex_config) {
-          this._config.brush.apex_config = evalApexConfig(this._config.brush.apex_config);
+          this._config.brush.apex_config = evalApexConfig(this._config.brush.apex_config, evalHass.hass);
         }
       }
     } catch (e) {
@@ -1024,7 +1058,10 @@ class ChartsCard extends LitElement {
     } catch (err) {
       log(err);
     } finally {
-      if (this._apexChart === chart) this._updating = false;
+      if (this._apexChart === chart) {
+        this._updating = false;
+        if (this._evalRedrawPending) this._redrawForEval();
+      }
     }
   }
 
