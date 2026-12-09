@@ -6,6 +6,7 @@ import {
   ChartCardSeriesShowConfigExt,
   ChartCardYAxisExternal,
   GroupByFill,
+  GroupByAlign,
   GroupByFunc,
 } from './types-config';
 
@@ -27,6 +28,7 @@ export interface ChartCardSeriesConfig extends ChartCardSeriesExternalConfig {
     func: GroupByFunc;
     fill: GroupByFill;
     start_with_last?: boolean;
+    align?: GroupByAlign;
   };
   show: ChartCardSeriesShowConfig;
   ignore_history: boolean;
