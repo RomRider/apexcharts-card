@@ -84,6 +84,7 @@ import {
   ChartCardSeriesExternalConfig,
 } from './types-config';
 import exportedTypeSuite from './types-config-ti';
+import { entityNameFormatterChanged, withSeriesName } from './entity-name';
 import { invertRange, rangeAreaConfigError } from './range-area';
 import {
   stateLabel,
@@ -398,6 +399,8 @@ class ChartsCard extends LitElement {
 
   public set hass(hass: HomeAssistant) {
     const previousStates = this._hass?.states;
+    // A rename of an entity, device or area changes the names, not the states
+    const namesChanged = entityNameFormatterChanged(this._sourceHass, hass);
     this._sourceHass = hass;
     this._hass = hass;
     if (!this._config || !this._graphs || !hass) return;
@@ -409,7 +412,7 @@ class ChartsCard extends LitElement {
       if (graph) graph.hass = hass;
     });
 
-    let updated = false;
+    let updated = namesChanged;
     let rawHeaderStatesUpdated = false;
     this._config.series.forEach((serie, index) => {
       const entityState = hass.states[serie.entity];
@@ -578,7 +581,10 @@ class ChartsCard extends LitElement {
     if (configDup.all_series_config) {
       configDup.series.forEach((serie, index) => {
         const allDup = JSON.parse(JSON.stringify(configDup.all_series_config));
-        configDup.series[index] = mergeDeepConfig(allDup, serie) as ChartCardSeriesExternalConfig;
+        configDup.series[index] = withSeriesName(
+          mergeDeepConfig(allDup, serie) as ChartCardSeriesExternalConfig,
+          serie,
+        );
       });
     }
     const timelineError = timelineConfigError(configDup);
@@ -988,7 +994,7 @@ class ChartsCard extends LitElement {
                     : ''}
                 </div>`}
                 ${serie.show.name_in_header
-                  ? html`<div id="state__name">${computeName(index, this._config?.series, this._entities)}</div>`
+                  ? html`<div id="state__name">${computeName(index, this._config?.series, this._hass, this._entities[index])}</div>`
                   : ''}
                 ${disabled ? '' : html`<ha-ripple></ha-ripple>`}
               </div>

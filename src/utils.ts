@@ -1,4 +1,4 @@
-import { HassEntities, HassEntity } from 'home-assistant-js-websocket';
+import { HassEntity } from 'home-assistant-js-websocket';
 import { ChartCardConfig, ChartCardSeriesShowConfig } from './types';
 import { TinyColor } from '@ctrl/tinycolor';
 import parse from 'parse-duration';
@@ -26,6 +26,7 @@ import {
 } from './const';
 import { formatNumber, FrontendLocaleData, HomeAssistant } from 'custom-card-helpers';
 import { QUOTE_DECIMAL } from './types-ha';
+import { formatEntityName } from './entity-name';
 
 export function log(message: unknown): void {
   console.warn('apexcharts-card: ', message);
@@ -63,20 +64,20 @@ export function mergeDeep(target: unknown, source: unknown): unknown {
   return target;
 }
 
+// The name of a series: its `name` text as is, else built by Home Assistant from the parts in `name`, or the way the
+// Home Assistant cards name the entity when there's no `name`
 export function computeName(
   index: number,
   series: ChartCardSeriesExternalConfig[] | undefined,
-  entities: (HassEntity | undefined)[] | HassEntities | undefined = undefined,
-  entity: HassEntity | undefined = undefined,
+  hass: HomeAssistant | undefined,
+  entity: HassEntity | undefined,
 ): string {
-  if (!series || (!entities && !entity)) return '';
-  let name = '';
-  if (entity) {
-    name = series[index].name || entity.attributes?.friendly_name || entity.entity_id || '';
-  } else if (entities) {
-    name = series[index].name || entities[index]?.attributes?.friendly_name || entities[index]?.entity_id || '';
-  }
-  return name + (series[index].show?.offset_in_name && series[index].offset ? ` (${series[index].offset})` : '');
+  const serie = series?.[index];
+  if (!serie) return '';
+  const name =
+    typeof serie.name === 'string' ? serie.name || formatEntityName(hass, entity, undefined) : formatEntityName(hass, entity, serie.name);
+  if (!name) return '';
+  return name + (serie.show?.offset_in_name && serie.offset ? ` (${serie.offset})` : '');
 }
 
 // ApexCharts finds series by name (y-axis `seriesName`, `hideSeries`), so the names it gets must be unique.
@@ -91,9 +92,9 @@ export function uniqueSeriesNames(names: string[]): string[] {
   });
 }
 
-// The names ApexCharts knows the series by: the entities' friendly names, made unique
+// The names ApexCharts knows the series by, made unique
 export function seriesNames(series: ChartCardSeriesExternalConfig[], hass: HomeAssistant | undefined): string[] {
-  return uniqueSeriesNames(series.map((serie, index) => computeName(index, series, undefined, hass?.states[serie.entity])));
+  return uniqueSeriesNames(series.map((serie, index) => computeName(index, series, hass, hass?.states[serie.entity])));
 }
 
 // The series sent to the chart on each update, with their names and whether they are `hidden`: an update without

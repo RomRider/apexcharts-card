@@ -172,7 +172,7 @@ The card strictly validates all the options available (but not for the `apex_con
 | ---- | :--: | :-----: | :---: | ----------- |
 | :white_check_mark: `entity` | string | | v1.0.0 | The `entity_id` of the sensor to display. With [`statistics`](#statistics-options), it can also be the id of a statistic that has no entity (since NEXT_VERSION) |
 | `attribute` | string | | v1.4.0 | Instead of retrieving the state, it will retrieve an `attribute` of the entity. Make sure you increase `update_delay` if the chart doesn't reflect the last value of the attribute |
-| `name` | string | | v1.0.0 | Override the name of the entity |
+| `name` | string or list | | v1.0.0 | Override the name of the entity. Since NEXT_VERSION, it defaults to the name the Home Assistant cards show, and it can be built from the entity, device, area or floor names, see [Series names](#series-names) |
 | `stack_group` | string | | v2.1.0 | When `stacked` is `true`, groups the different series with the name `stack_group` together. Only works for `type: column`. |
 | `color` | string | | v1.1.0 | Color of the serie. Supported formats: `yellow`, `#aabbcc`, `rgb(128, 128, 128)` or `var(--css-color-variable)` |
 | `opacity` | number | `0.7` for `area` and `rangeArea`<br/>else `1` | v1.6.0 | The opacity of the line or filled area, between `0` and `1` |
@@ -199,6 +199,57 @@ The card strictly validates all the options available (but not for the `apex_con
 | `yaxis_id` | string | | v1.9.0 | The identification name of the y-axis to which this series should be associated. See [yaxis](#yaxis-options-multi-y-axis) |
 | `show` | object | | v1.3.0 | See [serie's show options](#series-show-options) |
 | `header_actions` | object | | v1.10.0 | See [header_actions](#header_actions-or-title_actions-options) |
+
+#### Series names
+
+Since NEXT_VERSION, when you don't set a `name`, a series is named the same way as in the Home Assistant cards (tile card, history graph, ...): from your entity, device and area names. The name follows them when you rename any of them. This shows in the header, the legend and the tooltip.
+
+> [!NOTE]
+> This requires Home Assistant 2025.11 or later. On older versions, the card uses the entity's `friendly_name`.
+
+Instead of a fixed text, `name` can be a list of parts. Each part is replaced by the matching name from Home Assistant, and the parts are joined with a space. Parts that don't exist for this entity are skipped.
+
+| Part | Shows |
+| ---- | ----- |
+| `entity` | The name of the entity |
+| `device` | The name of the device the entity belongs to |
+| `parent_device` | The name of the parent device, for entities of a sub-device (for example the power strip of an outlet) |
+| `area` | The name of the area |
+| `floor` | The name of the floor |
+| `text` | Your own text, set with `text:` |
+
+```yaml
+type: custom:apexcharts-card
+series:
+  - entity: sensor.living_room_temperature
+    name:
+      - type: area
+      - type: entity
+  - entity: sensor.bedroom_temperature
+    name:
+      - type: text
+        text: Temperature in
+      - type: area
+  - entity: sensor.outside_temperature
+    name:
+      type: device
+```
+
+This is the same format the Home Assistant card editor uses for names, so you can copy a `name` from the YAML of another card. In `all_series_config`, it gives every series a name built the same way, from its own entity:
+
+```yaml
+type: custom:apexcharts-card
+all_series_config:
+  name:
+    - type: area
+series:
+  - entity: sensor.living_room_temperature
+  - entity: sensor.bedroom_temperature
+  - entity: sensor.outside_temperature
+    name: Outside
+```
+
+A `name` in a series replaces the one from `all_series_config`.
 
 ### series' `show` Options
 

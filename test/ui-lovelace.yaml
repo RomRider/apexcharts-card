@@ -3045,3 +3045,55 @@ views:
                 show: { extremas: true }
                 data_generator: |
                   return [...Array(60).keys()].map((i) => [end.getTime() - (59 - i) * 60000, Math.cos(i / 9) * 30 + 10]);
+  - title: Series names
+    path: series-names
+    cards:
+      - type: vertical-stack
+        cards:
+          # No name: the same name as the tile card below, from the entity and device names
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'Default name (same as the tile card)', show_states: true }
+            graph_span: 6h
+            series:
+              - entity: sensor.outside_temperature
+              - entity: sensor.outside_humidity
+          - type: tile
+            entity: sensor.outside_temperature
+          # Parts: device only, entity only, text + device, offset_in_name still added
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'Parts', show_states: true }
+            graph_span: 6h
+            series:
+              - entity: sensor.outside_temperature
+                name: { type: device }
+              - entity: sensor.outside_humidity
+                name:
+                  - type: entity
+              - entity: sensor.outside_temperature
+                offset: -1d
+                name:
+                  - type: text
+                    text: Yesterday
+                  - type: device
+                  - type: entity
+          # all_series_config name: each series' own entity; a series' name replaces it, parts are not merged
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'all_series_config: entity part, last series overrides', show_states: true }
+            graph_span: 6h
+            all_series_config:
+              name:
+                - type: entity
+            series:
+              - entity: sensor.outside_temperature
+              - entity: sensor.outside_humidity
+              - entity: sensor.carbon_dioxide
+                name: { type: device }
+          # Pie: labels from parts
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'Pie labels from parts' }
+            chart_type: pie
+            series:
+              - entity: sensor.outside_humidity
+                name: [{ type: entity }]
+              - entity: sensor.carbon_dioxide
+                name: [{ type: text, text: CO2 of }, { type: device }]
