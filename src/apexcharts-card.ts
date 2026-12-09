@@ -173,26 +173,10 @@ function actionHandlerOptions(actions: ActionsConfig | undefined) {
   return { hasDoubleClick: hasAction(actions?.double_tap_action), hasHold: hasAction(actions?.hold_action) };
 }
 
-// The parts of ApexCharts' internal state that the card reads: not in its typings
-interface ApexChartsState {
-  globals?: {
-    minX?: number;
-    maxX?: number;
-    minYArr?: number[];
-    maxYArr?: number[];
-    seriesYAxisReverseMap?: number[];
-  };
-  config?: { yaxis?: { reversed?: boolean }[] };
-}
-
 // Draws the chart again from its current options. `updateOptions` skips an update whose options are the same as
 // the last one's, and keeps the axes when only the data changed: neither calls the formatters again.
 function redrawChart(chart: ApexCharts): Promise<unknown> {
   return (chart as unknown as { update(): Promise<unknown> }).update();
-}
-
-function apexState(chart: ApexCharts | undefined): { w?: ApexChartsState; axes?: { w?: ApexChartsState } } | undefined {
-  return chart as unknown as { w?: ApexChartsState; axes?: { w?: ApexChartsState } } | undefined;
 }
 
 localForage.config({
@@ -1205,11 +1189,11 @@ class ChartsCard extends LitElement {
         graphData.stroke = this._computeThresholdStroke(false, graphData.colors);
         if (this._apexBrush) brushData.stroke = this._computeThresholdStroke(true, brushData.colors);
       }
-      const chartGlobals = apexState(this._apexChart)?.axes?.w?.globals;
-      const brushIsAtEnd =
-        this._apexBrush && this._brushInit && chartGlobals?.maxX === apexState(this._apexBrush)?.axes?.w?.globals?.maxX;
-      const currentMin = chartGlobals?.minX;
-      const currentMax = chartGlobals?.maxX;
+      // `getState()`: the chart's current axes, from ApexCharts' public API
+      const chartState = this._apexChart?.getState();
+      const brushIsAtEnd = this._apexBrush && this._brushInit && chartState?.maxX === this._apexBrush.getState().maxX;
+      const currentMin = chartState?.minX;
+      const currentMax = chartState?.maxX;
       this._headerState = [...this._headerState];
       if (this._apexBrush) {
         const newMin = this._chartTime(start.getTime());
@@ -1573,14 +1557,14 @@ class ChartsCard extends LitElement {
 
   // Each series' y axis, as last drawn by the chart
   private _drawnAxes(chart?: ApexCharts): DrawnAxis[] | undefined {
-    const w = apexState(chart)?.w;
-    const globals = w?.globals;
-    const maxYArr = globals?.maxYArr;
-    if (!globals?.minYArr || !maxYArr) return undefined;
-    return globals.minYArr.map((min, index) => ({
+    const state = chart?.getState();
+    const maxYArr = state?.maxYArr;
+    if (!state?.minYArr || !maxYArr) return undefined;
+    const yaxis = state.config.yaxis;
+    return state.minYArr.map((min, index) => ({
       min,
       max: maxYArr[index],
-      reversed: !!w?.config?.yaxis?.[globals.seriesYAxisReverseMap?.[index] ?? 0]?.reversed,
+      reversed: !!(Array.isArray(yaxis) ? yaxis[state.seriesYAxisReverseMap?.[index] ?? 0] : yaxis)?.reversed,
     }));
   }
 
