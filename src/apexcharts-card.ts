@@ -50,6 +50,14 @@ import { deepEqual } from './deep-equal';
 import { liveHass, TrackedHass, trackedEntityChanged } from './eval-hass';
 import GraphEntry from './graphEntry';
 import {
+  headerActions,
+  lookUpStatistics,
+  refreshInterval,
+  StatisticEntities,
+  statisticIdsToLookUp,
+  withStatisticEntities,
+} from './statistic-entity';
+import {
   axisSeries,
   generateYAxes,
   applyYAxisBound,
@@ -252,6 +260,14 @@ class ChartsCard extends LitElement {
 
   private _entities: HassEntity[] = [];
 
+  // The hass Home Assistant gave the card. `_hass` is the same, with the statistic entities added.
+  private _sourceHass?: HomeAssistant;
+
+  // Statistics read without an entity (see statistic-entity.ts), and those being looked up
+  private _statisticEntities: StatisticEntities = {};
+
+  private _statisticLookups = new Set<string>();
+
   private _interval?: number;
 
   private _intervalTimeout?: ReturnType<typeof setTimeout>;
@@ -339,8 +355,10 @@ class ChartsCard extends LitElement {
 
   private _restartInterval(): void {
     this._stopInterval();
-    if (this._config?.update_interval && this._interval) {
-      this._intervalTimeout = setInterval(() => this._updateOnInterval(), this._interval);
+    const hasStatisticEntity = !!this._config?.series.some((serie) => this._statisticEntities[serie.entity]);
+    const interval = refreshInterval(this._config?.update_interval ? this._interval : undefined, hasStatisticEntity);
+    if (interval) {
+      this._intervalTimeout = setInterval(() => this._updateOnInterval(), interval);
     }
   }
 
@@ -368,8 +386,12 @@ class ChartsCard extends LitElement {
 
   public set hass(hass: HomeAssistant) {
     const previousStates = this._hass?.states;
+    this._sourceHass = hass;
     this._hass = hass;
     if (!this._config || !this._graphs || !hass) return;
+    this._lookUpStatistics(hass);
+    hass = withStatisticEntities(hass, this._statisticEntities);
+    this._hass = hass;
 
     this._graphs.forEach((graph) => {
       if (graph) graph.hass = hass;
@@ -456,6 +478,23 @@ class ChartsCard extends LitElement {
         this._brushInit = false;
       }
     }
+  }
+
+  // Looks up the statistics that series read without an entity, then shows them like entities
+  private _lookUpStatistics(hass: HomeAssistant): void {
+    if (!this._config) return;
+    const ids = statisticIdsToLookUp(this._config.series, hass.states, this._statisticEntities).filter(
+      (id) => !this._statisticLookups.has(id),
+    );
+    if (ids.length === 0) return;
+    ids.forEach((id) => this._statisticLookups.add(id));
+    lookUpStatistics(hass, ids).then((found) => {
+      ids.forEach((id) => this._statisticLookups.delete(id));
+      this._statisticEntities = { ...this._statisticEntities, ...found };
+      if (this.isConnected) this._restartInterval();
+      if (this._sourceHass) this.hass = this._sourceHass;
+      this.requestUpdate();
+    });
   }
 
   private _reset() {
@@ -614,11 +653,14 @@ class ChartsCard extends LitElement {
     } catch (e) {
       throw new Error(`/// apexcharts-card version ${pjson.version} /// ${e instanceof Error ? e.message : e}`);
     }
+    // Statistics without an entity are looked up again: one may have been imported since
+    this._statisticEntities = {};
+    this._statisticLookups.clear();
     // Rebuild the chart and reload the data with the new config
     this._reset();
     if (this.isConnected) this._restartInterval();
     // Read the entities of the new config now instead of waiting for the next state change
-    if (this._hass) this.hass = this._hass;
+    if (this._sourceHass) this.hass = this._sourceHass;
   }
 
   // The names ApexCharts knows the series in the chart by. They come from the entities' friendly names,
@@ -633,6 +675,8 @@ class ChartsCard extends LitElement {
 
   protected render(): TemplateResult {
     if (!this._config || !this._hass) return html``;
+    // Until the recorder says whether the statistics without an entity exist
+    if (this._statisticLookups.size > 0) return html``;
     if (this._warning || this._config.series.some((_, index) => this._entities[index] === undefined)) {
       return this._renderWarnings();
     }
@@ -721,14 +765,15 @@ class ChartsCard extends LitElement {
               : (serie.show.null_in_header || this._headerState?.[index] !== null) &&
                 (serie.show.zero_in_header || this._headerState?.[index] !== 0))
           ) {
-            const disabled = this._config?.header?.disable_actions || noActions(serie.header_actions);
+            const actions = headerActions(serie.header_actions, !!this._statisticEntities[serie.entity]);
+            const disabled = this._config?.header?.disable_actions || noActions(actions);
             return html`
               <div
                 id="states__state"
                 class="${disabled ? 'disabled' : 'actions'}"
                 @action=${(ev: CustomEvent<ActionHandlerDetail | undefined>) =>
-                  this._handleAction(ev, serie.header_actions, serie.entity)}
-                .actionHandler=${actionHandler(actionHandlerOptions(serie.header_actions))}
+                  this._handleAction(ev, actions, serie.entity)}
+                .actionHandler=${actionHandler(actionHandlerOptions(actions))}
               >
                 ${timeline
                   ? html`<div id="state__value">
