@@ -31,6 +31,9 @@ interface StateEntryCache {
   data: StatePoint[];
 }
 
+// A series' `transform` code: the state, hass and the history entry give the value
+type Transform = (x: unknown, hass: HomeAssistant | undefined, entity: HassHistoryEntry | StatisticValue | HassEntityState) => number | null;
+
 // Where a statistic is drawn with `align: middle` (the default): the middle of its period, in ms
 const STATISTICS_MIDDLE: Partial<Record<StatisticsPeriod, number>> = {
   '5minute': 150000, // 2min30s
@@ -89,6 +92,9 @@ export default class GraphEntry {
   private _groupByDuration: Duration;
 
   private _md5Config: string;
+
+  // The series' `transform`, compiled once: it runs for every point of the history
+  private _transform?: Transform;
 
   constructor(
     index: number,
@@ -462,12 +468,9 @@ export default class GraphEntry {
   }
 
   private _applyTransform(value: unknown, historyItem: HassHistoryEntry | StatisticValue): number | null {
-    return new Function('x', 'hass', 'entity', `'use strict'; ${this._config.transform}`).call(
-      this,
-      value,
-      this._hass,
-      historyItem,
-    );
+    // Compiled on first use, not in the constructor: a mistake in the code shows when the data loads, as it always did
+    this._transform ??= new Function('x', 'hass', 'entity', `'use strict'; ${this._config.transform}`) as Transform;
+    return this._transform.call(this, value, this._hass, historyItem);
   }
 
   private async _fetchRecent(
