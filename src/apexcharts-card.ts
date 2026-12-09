@@ -48,7 +48,8 @@ import { evalApexConfig, getBrushLayoutConfig, getLayoutConfig } from './apex-la
 import GraphEntry from './graphEntry';
 import { axisSeries, generateYAxes, hiddenSeries, stackedMinMax, stackedPoints, withSeriesNames } from './yaxis';
 import { columnBucketDuration, padColumnBuckets } from './column-buckets';
-import { parseGroupByDuration, shortestDuration, subtractDuration } from './group-by-duration';
+import { Duration, offsetWindow, parseDuration, parseOffset, shortestDuration, subtractDuration } from './duration';
+import { spanDates } from './span';
 import { createCheckers } from 'ts-interface-checker';
 import {
   ActionConfig,
@@ -61,7 +62,6 @@ import exportedTypeSuite from './types-config-ti';
 import {
   DEFAULT_FILL_RAW,
   DEFAULT_UPDATE_DELAY,
-  moment,
   NO_VALUE,
   TIMESERIES_TYPES,
 } from './const';
@@ -76,7 +76,6 @@ import {
 } from './const';
 import { TinyColor } from '@ctrl/tinycolor';
 import { actionHandler } from './action-handler-directive';
-import { OverrideFrontendLocaleData } from './types-ha';
 import {
   DrawnAxis,
   headerThresholdColor,
@@ -197,13 +196,22 @@ class ChartsCard extends LitElement {
 
   private _graphSpan: number = HOUR_24;
 
-  private _offset = 0;
+  // graph_span, which can follow the calendar (`1month`); _graphSpan is its fixed length
+  private _graphSpanDuration: Duration = { ms: HOUR_24 };
+
+  private _offset: Duration | undefined = undefined;
 
   @property({ attribute: false }) private _headerState: (number | null)[] = [];
 
   private _dataLoaded = false;
 
+  // Series `offset`s from the config, and how far each one moves the current span, in ms (set by _getSpanDates)
+  private _seriesOffsetDuration: (Duration | undefined)[] = [];
+
   private _seriesOffset: number[] = [];
+
+  // Where each series with a calendar `offset` stops fetching (set by _getSpanDates), see offsetWindow
+  private _seriesOffsetEnd: (number | undefined)[] = [];
 
   private _seriesTimeDelta: number[] = [];
 
@@ -395,15 +403,18 @@ class ChartsCard extends LitElement {
       this._interval = configDup.update_interval
         ? validateInterval(configDup.update_interval, 'update_interval')
         : undefined;
-      this._graphSpan = validateInterval(configDup.graph_span || DEFAULT_GRAPH_SPAN, 'graph_span');
-      this._offset = configDup.span?.offset ? validateOffset(configDup.span.offset, 'span.offset') : 0;
+      this._graphSpanDuration = parseDuration(configDup.graph_span || DEFAULT_GRAPH_SPAN, 'graph_span');
+      this._graphSpan = this._graphSpanDuration.ms;
+      this._offset = configDup.span?.offset ? parseOffset(configDup.span.offset, 'span.offset') : undefined;
       if (configDup.span?.end && configDup.span?.start) {
         throw new Error(`span: Only one of 'start' or 'end' is allowed.`);
       }
       this._brushSelectionSpan = configDup.brush?.selection_span
         ? validateInterval(configDup.brush.selection_span, 'brush.selection_span')
         : 0;
+      this._seriesOffsetDuration = [];
       this._seriesOffset = [];
+      this._seriesOffsetEnd = [];
       this._seriesTimeDelta = [];
       this._colors = [];
       this._brushColors = [];
@@ -412,7 +423,8 @@ class ChartsCard extends LitElement {
       this._entities = [];
       configDup.series.forEach((serie, index) => {
         if (serie.offset) {
-          this._seriesOffset[index] = validateOffset(serie.offset, `series[${index}].offset`);
+          this._seriesOffsetDuration[index] = parseOffset(serie.offset, `series[${index}].offset`);
+          this._seriesOffset[index] = this._seriesOffsetDuration[index]?.ms || 0;
         }
         if (serie.time_delta) {
           this._seriesTimeDelta[index] = validateOffset(serie.time_delta, `series[${index}].time_delta`);
@@ -803,7 +815,9 @@ class ChartsCard extends LitElement {
         if (graph) graph.cache = caching;
         return graph?._updateHistory(
           this._seriesOffset[index] ? new Date(start.getTime() + this._seriesOffset[index]) : start,
-          this._seriesOffset[index] ? new Date(end.getTime() + this._seriesOffset[index]) : end,
+          this._seriesOffset[index]
+            ? new Date(this._seriesOffsetEnd[index] ?? end.getTime() + this._seriesOffset[index])
+            : end,
         );
       });
       await Promise.all(promise);
@@ -1412,7 +1426,7 @@ class ChartsCard extends LitElement {
     const series = (brush ? this._config?.series_in_brush : this._config?.series_in_graph) || [];
     const onlyGroupBy = series.length > 0 && series.every((serie) => serie.group_by.func !== 'raw');
     const shortest = onlyGroupBy
-      ? shortestDuration(series.map((serie) => parseGroupByDuration(serie.group_by.duration, 'group_by.duration')))
+      ? shortestDuration(series.map((serie) => parseDuration(serie.group_by.duration, 'group_by.duration')))
       : undefined;
     // `end` is in chart time, which the browser's time zone shows: calendar durations are counted there.
     return shortest ? subtractDuration(end.getTime(), shortest, 1) : end.getTime();
@@ -1430,28 +1444,20 @@ class ChartsCard extends LitElement {
     return chart ? hiddenSeries(names, (name) => chart.isSeriesHidden(name)) : [];
   }
 
+  /**
+   * The time range the chart shows now. Also sets how far each series `offset` moves it (_seriesOffset) and
+   * where that series stops (_seriesOffsetEnd): a calendar offset (`-1month`) moves it by the length of the
+   * months before its start, and stops at the end of that month.
+   */
   private _getSpanDates(): { start: Date; end: Date } {
-    let end = new Date();
-    let start = new Date(end.getTime() - this._graphSpan + 1);
-    const curMoment = moment();
-    const hass = this._hass;
-    if (hass && (hass.locale as OverrideFrontendLocaleData).time_zone === 'server') {
-      curMoment.tz(hass.config.time_zone);
-    }
-    if (this._config?.span?.start) {
-      // Just Span
-      const startM = curMoment.startOf(this._config.span.start);
-      start = startM.toDate();
-      end = new Date(start.getTime() + this._graphSpan);
-    } else if (this._config?.span?.end) {
-      const endM = curMoment.endOf(this._config.span.end);
-      end = new Date(endM.toDate().getTime() + 1);
-      start = new Date(end.getTime() - this._graphSpan + 1);
-    }
-    if (this._offset) {
-      end.setTime(end.getTime() + this._offset);
-      start.setTime(start.getTime() + this._offset);
-    }
+    const timezone = isUsingServerTimezone(this._hass) ? this._hass?.config.time_zone : undefined;
+    const { start, end } = spanDates(Date.now(), this._graphSpanDuration, this._config?.span, this._offset, timezone);
+    this._seriesOffsetDuration.forEach((offset, index) => {
+      if (!offset) return;
+      const window = offsetWindow(start.getTime(), end.getTime(), offset, timezone);
+      this._seriesOffset[index] = window.shift;
+      this._seriesOffsetEnd[index] = window.end;
+    });
     return { start, end };
   }
 
