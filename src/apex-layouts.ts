@@ -31,10 +31,13 @@ import { TIMELINE_AXIS_HEIGHT, TIMELINE_ROW_HEIGHT, TimelinePoint, timelineToolt
 
 // `getHass` returns the card's current `hass`: formatters run long after the chart is built,
 // and must use today's names, units and number format, not those of when the chart was created.
+// `getLegendState` returns the value the card computed for a series' `legend_value: raw|before_now|after_now`
+// at its last update (see `legendStates`), `undefined` if it computed none.
 export function getLayoutConfig(
   config: ChartCardConfig,
   getHass: () => HomeAssistant | undefined,
   graphs: (GraphEntry | undefined)[] | undefined,
+  getLegendState?: (index: number) => number | null | undefined,
 ): ApexOptions {
   const hass = getHass();
   if (config.chart_type === 'timeline') {
@@ -79,7 +82,7 @@ export function getLayoutConfig(
     legend: {
       position: 'bottom',
       show: true,
-      formatter: getLegendFormatter(config, getHass),
+      formatter: getLegendFormatter(config, getHass, getLegendState),
       markers: getLegendMarkers(config),
       clusterGroupedSeries: legendClusterGroupedSeries(config),
     },
@@ -347,9 +350,18 @@ function formatValue(
   hass: HomeAssistant | undefined,
   uom = computeUom(0, [serie], undefined, hass?.states[serie.entity]),
 ): string {
-  const shown = serie.invert && value ? -value : value;
-  if (serie.show.as_duration) return `<strong>${prettyPrintTime(shown, serie.show.as_duration)}</strong>`;
-  return valueHtml(myFormatNumber(shown, hass?.locale, serie.float_precision), uom, serie.show.unit);
+  return formatState(serie.invert && value ? -value : value, serie, hass, uom);
+}
+
+// Same as `formatValue`, for a value that doesn't come from the chart, so was never inverted
+function formatState(
+  value: number,
+  serie: ChartCardSeriesConfig,
+  hass: HomeAssistant | undefined,
+  uom = computeUom(0, [serie], undefined, hass?.states[serie.entity]),
+): string {
+  if (serie.show.as_duration) return `<strong>${prettyPrintTime(value, serie.show.as_duration)}</strong>`;
+  return valueHtml(myFormatNumber(value, hass?.locale, serie.float_precision), uom, serie.show.unit);
 }
 
 function getYTooltipFormatter(config: ChartCardConfig, getHass: () => HomeAssistant | undefined) {
@@ -419,17 +431,28 @@ function getPlotOptions_radialBar(config: ChartCardConfig, getHass: () => HomeAs
   }
 }
 
-function getLegendFormatter(config: ChartCardConfig, getHass: () => HomeAssistant | undefined) {
+function getLegendFormatter(
+  config: ChartCardConfig,
+  getHass: () => HomeAssistant | undefined,
+  getLegendState?: (index: number) => number | null | undefined,
+) {
   return function (_: string, opts: FormatterOptions) {
     const hass = getHass();
     const serie = config.series_in_graph[opts.seriesIndex];
     if (!serie.show.in_legend) return [];
-    const name = computeName(opts.seriesIndex, config.series_in_graph, undefined, hass?.states[serie.entity]);
-    if (!serie.show.legend_value) return [name];
+    const entity = hass?.states[serie.entity];
+    const name = computeName(opts.seriesIndex, config.series_in_graph, undefined, entity);
+    const source = serie.show.legend_value;
+    if (!source) return [name];
+    // `raw`, `before_now` and `after_now` show the series' own value, the way `in_header` does
+    const state = source === true ? undefined : getLegendState?.(serie.index);
+    if (state !== undefined) {
+      const uom = computeUom(0, [serie], undefined, entity);
+      return [name + ':', state === null ? valueHtml(NO_VALUE, uom, serie.show.unit) : formatState(state, serie, hass, uom)];
+    }
     const series = opts.w.globals.series[opts.seriesIndex];
     const value = Array.isArray(series) ? series[series.length - 1] : series;
-    const uom =
-      config.chart_type === 'radialBar' ? '%' : computeUom(0, [serie], undefined, hass?.states[serie.entity]);
+    const uom = config.chart_type === 'radialBar' ? '%' : computeUom(0, [serie], undefined, entity);
     return [
       name + ':',
       value === undefined || value === null

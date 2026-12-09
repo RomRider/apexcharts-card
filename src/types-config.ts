@@ -122,7 +122,7 @@ export interface ActionsConfig {
 export interface ChartCardSeriesShowConfigExt {
   as_duration?: ChartCardPrettyTime;
   in_legend?: boolean;
-  legend_value?: boolean;
+  legend_value?: boolean | 'raw' | 'before_now' | 'after_now';
   in_header?: boolean | 'raw' | 'before_now' | 'after_now';
   unit?: boolean | 'before_value';
   name_in_header?: boolean;

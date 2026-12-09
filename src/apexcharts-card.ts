@@ -34,7 +34,6 @@ import {
   myFormatNumber,
   offsetData,
   prettyPrintTime,
-  truncateFloat,
   validateInterval,
   validateOffset,
   getLovelace,
@@ -46,6 +45,8 @@ import ApexCharts from 'apexcharts';
 import { stylesApex } from './styles';
 import { HassEntity } from 'home-assistant-js-websocket';
 import { evalApexConfig, getBrushLayoutConfig, getLayoutConfig } from './apex-layouts';
+import { historyState, legendStates, rawState } from './series-state';
+import { deepEqual } from './deep-equal';
 import { liveHass, TrackedHass, trackedEntityChanged } from './eval-hass';
 import GraphEntry from './graphEntry';
 import {
@@ -264,6 +265,12 @@ class ChartsCard extends LitElement {
 
   @property({ attribute: false }) private _headerState: (number | null)[] = [];
 
+  // The value of each series just before or after now, for `legend_value: before_now|after_now`
+  private _legendNow: (number | null | undefined)[] = [];
+
+  // The values the legend shows, computed at each update (see `legendStates`)
+  private _legendState: (number | null | undefined)[] = [];
+
   // chart_type: timeline: the current state of each series shown in the header, with its color
   @property({ attribute: false }) private _headerText: ({ label: string; color: string } | null)[] = [];
 
@@ -372,10 +379,7 @@ class ChartsCard extends LitElement {
         this._entities[index] = entityState;
         updated = true;
         if (serie.show.in_header === 'raw') {
-          this._headerState[index] = truncateFloat(
-            serie.attribute ? entityState.attributes[serie.attribute] : entityState.state,
-            serie.float_precision,
-          ) as number;
+          this._headerState[index] = rawState(entityState, serie.attribute, serie.float_precision);
           rawHeaderStatesUpdated = true;
         }
       }
@@ -501,6 +505,8 @@ class ChartsCard extends LitElement {
       this._seriesTimeDelta = [];
       this._headerColors = [];
       this._headerState = [];
+      this._legendNow = [];
+      this._legendState = [];
       this._headerText = [];
       this._entities = [];
       configDup.series.forEach((serie, index) => {
@@ -772,7 +778,12 @@ class ChartsCard extends LitElement {
     const brush = this.shadowRoot?.querySelector('#brush');
     if (!this._apexChart && graph && this._config) {
       this._loaded = true;
-      const layout = getLayoutConfig(this._config, () => this._hass, this._graphs);
+      const layout = getLayoutConfig(
+        this._config,
+        () => this._hass,
+        this._graphs,
+        (index) => this._legendState[index],
+      );
       if (this._yAxisConfig && Array.isArray(layout.yaxis)) {
         layout.yaxis = withSeriesNames(layout.yaxis, this._yAxisConfig, this._seriesNames());
       }
@@ -868,15 +879,10 @@ class ChartsCard extends LitElement {
         this._graphs.forEach((graph, index) => {
           const serie = this._config?.series[index];
           if (!graph || !serie) return;
-          const inHeader = serie.show.in_header;
-          if (inHeader === 'after_now' || inHeader === 'before_now') {
-            this._headerState[index] = graph.nowValue(
-              now.getTime() + (this._seriesOffset[index] || 0),
-              inHeader === 'before_now',
-            );
-          } else if (inHeader && inHeader !== 'raw') {
-            this._headerState[index] = graph.lastState;
-          }
+          const seriesNow = now.getTime() + (this._seriesOffset[index] || 0);
+          const headerState = historyState(serie.show.in_header, graph, seriesNow);
+          if (headerState !== undefined) this._headerState[index] = headerState;
+          this._legendNow[index] = historyState(serie.show.legend_value, graph, seriesNow);
           if (!serie.show.in_chart && !serie.show.in_brush) return;
           let data: EntityCachePoints = [];
           if (graph.history.length > 0) {
@@ -983,11 +989,16 @@ class ChartsCard extends LitElement {
         graphData.xaxis = { ...selectionXAxis };
         this._brushInit = true;
       }
+      const legendState = legendStates(this._config.series, this._legendNow, this._hass?.states || {});
+      const legendChanged = legendState.some((v) => v !== undefined) && !deepEqual(legendState, this._legendState);
+      this._legendState = legendState;
       const animate = !TIMESERIES_TYPES.includes(this._config.chart_type) && this._config.chart_type !== 'timeline';
       await Promise.all([
         chart.updateOptions(graphData, false, animate),
         this._apexBrush?.updateOptions(brushData, false, false),
       ]);
+      // The legend only changes with the chart's options: draw it again when its values don't come from them (#828)
+      if (legendChanged && this._apexChart === chart) await redrawChart(chart);
       if (this._apexChart === chart) await this._redrawThresholdFills(graphData, brushData);
     } catch (err) {
       log(err);
