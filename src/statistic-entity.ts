@@ -1,5 +1,5 @@
 import { HomeAssistant } from 'custom-card-helpers';
-import { HassEntities, HassEntity } from 'home-assistant-js-websocket';
+import { HassEntityStates, HassEntityState } from 'home-assistant-js-websocket';
 import { ActionsConfig } from './types-config';
 
 /**
@@ -18,7 +18,7 @@ export interface StatisticMetadata {
 }
 
 // The statistics looked up: a stand-in entity, or null when the recorder doesn't know the id
-export type StatisticEntities = Record<string, HassEntity | null>;
+export type StatisticEntities = Record<string, HassEntityState | null>;
 
 // How often a card refreshes when it has statistics without an entity and no `update_interval`
 export const STATISTICS_REFRESH_INTERVAL = 5 * 60 * 1000;
@@ -26,7 +26,7 @@ export const STATISTICS_REFRESH_INTERVAL = 5 * 60 * 1000;
 // The statistic ids of the series that read statistics without an entity and weren't looked up yet
 export function statisticIdsToLookUp(
   series: { entity: string; statistics?: unknown }[],
-  states: HassEntities,
+  states: HassEntityStates,
   known: StatisticEntities,
 ): string[] {
   const ids = series
@@ -36,7 +36,7 @@ export function statisticIdsToLookUp(
 }
 
 // The entity a statistic without one shows as: its name and unit, no state
-export function statisticEntity(meta: StatisticMetadata): HassEntity {
+export function statisticEntity(meta: StatisticMetadata): HassEntityState {
   // The card fetches statistics without `units`, so they come in the statistic's own unit
   const unit = meta.statistics_unit_of_measurement ?? undefined;
   const now = new Date().toISOString();
@@ -70,7 +70,7 @@ export async function lookUpStatistics(hass: HomeAssistant, ids: string[]): Prom
 // hass, with the statistic entities among its states. A real entity always wins over a stand-in.
 export function withStatisticEntities(hass: HomeAssistant, entities: StatisticEntities): HomeAssistant {
   const added = Object.entries(entities).filter(
-    (entry): entry is [string, HassEntity] => entry[1] !== null && !hass.states[entry[0]],
+    (entry): entry is [string, HassEntityState] => entry[1] !== null && !hass.states[entry[0]],
   );
   if (added.length === 0) return hass;
   return { ...hass, states: { ...hass.states, ...Object.fromEntries(added) } };

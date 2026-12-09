@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { HomeAssistant } from 'custom-card-helpers';
-import { HassEntity } from 'home-assistant-js-websocket';
+import { HassEntityState } from 'home-assistant-js-websocket';
 import {
   STATISTICS_REFRESH_INTERVAL,
   headerActions,
@@ -11,9 +11,9 @@ import {
   withStatisticEntities,
 } from './statistic-entity';
 
-const entity = (id: string, state = '1') => ({ entity_id: id, state, attributes: {} }) as unknown as HassEntity;
+const entity = (id: string, state = '1') => ({ entity_id: id, state, attributes: {} }) as unknown as HassEntityState;
 
-const hassWith = (states: Record<string, HassEntity>, callWS?: (msg: unknown) => Promise<unknown>) =>
+const hassWith = (states: Record<string, HassEntityState>, callWS?: (msg: unknown) => Promise<unknown>) =>
   ({ states, language: 'en', callWS }) as unknown as HomeAssistant;
 
 describe('statisticIdsToLookUp', () => {

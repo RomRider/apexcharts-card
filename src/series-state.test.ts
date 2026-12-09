@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HassEntity } from 'home-assistant-js-websocket';
+import { HassEntityState } from 'home-assistant-js-websocket';
 import { historyState, legendStates, rawState } from './series-state';
 
 // A forecast: a point before now (10) and one after (20), the series ends at 30
@@ -31,7 +31,7 @@ describe('historyState', () => {
 });
 
 describe('rawState', () => {
-  const entity = { state: '12.3456', attributes: { power: 7.891 } } as unknown as HassEntity;
+  const entity = { state: '12.3456', attributes: { power: 7.891 } } as unknown as HassEntityState;
 
   it("reads the entity's state, rounded to the series' precision", () => {
     expect(rawState(entity, undefined, 2)).toBe(12.35);
@@ -43,7 +43,7 @@ describe('rawState', () => {
 
   it('has no value for a missing entity or a non-numeric state', () => {
     expect(rawState(undefined, undefined, 2)).toBeNull();
-    expect(rawState({ state: 'unavailable', attributes: {} } as unknown as HassEntity, undefined, 2)).toBeNull();
+    expect(rawState({ state: 'unavailable', attributes: {} } as unknown as HassEntityState, undefined, 2)).toBeNull();
   });
 });
 
@@ -54,7 +54,7 @@ describe('legendStates', () => {
     { entity: 'sensor.c', index: 2, show: { legend_value: 'after_now' } },
     { entity: 'sensor.d', index: 3, show: { legend_value: false } },
   ] as Parameters<typeof legendStates>[0];
-  const states = { 'sensor.b': { state: '4.26', attributes: {} } as unknown as HassEntity };
+  const states = { 'sensor.b': { state: '4.26', attributes: {} } as unknown as HassEntityState };
 
   it("lists the values the card gives the legend: raw states and the values for now (#828)", () => {
     expect(legendStates(series, [undefined, undefined, 20], states)).toEqual([undefined, 4.3, 20, undefined]);

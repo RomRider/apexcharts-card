@@ -44,7 +44,7 @@ import {
 } from './utils';
 import ApexCharts from 'apexcharts';
 import { stylesApex } from './styles';
-import { HassEntity } from 'home-assistant-js-websocket';
+import { HassEntityState } from 'home-assistant-js-websocket';
 import { evalApexConfig, getBrushLayoutConfig, getLayoutConfig } from './apex-layouts';
 import { historyState, legendStates, rawState } from './series-state';
 import { deepEqual } from './deep-equal';
@@ -255,7 +255,7 @@ class ChartsCard extends LitElement {
 
   @property({ attribute: false }) private _config?: ChartCardConfig;
 
-  private _entities: HassEntity[] = [];
+  private _entities: HassEntityState[] = [];
 
   // The hass Home Assistant gave the card. `_hass` is the same, with the statistic entities added.
   private _sourceHass?: HomeAssistant;
@@ -1683,8 +1683,8 @@ class ChartsCard extends LitElement {
   private _stateFormatter(serie: ChartCardSeriesConfig): ((state: string) => string) | undefined {
     const hass = this._hass as
       | (HomeAssistant & {
-          formatEntityState?: (stateObj: HassEntity, state?: string) => string;
-          formatEntityAttributeValue?: (stateObj: HassEntity, attribute: string, value?: unknown) => string;
+          formatEntityState?: (stateObj: HassEntityState, state?: string) => string;
+          formatEntityAttributeValue?: (stateObj: HassEntityState, attribute: string, value?: unknown) => string;
         })
       | undefined;
     const stateObj = hass?.states[serie.entity];

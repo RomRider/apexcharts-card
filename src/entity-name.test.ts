@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { HassEntity } from 'home-assistant-js-websocket';
+import { HassEntityState } from 'home-assistant-js-websocket';
 import { HomeAssistant } from 'custom-card-helpers';
 import { entityNameFormatterChanged, withSeriesName } from './entity-name';
 import { computeName, formatEntityName, seriesNames } from './utils';
@@ -10,11 +10,11 @@ import exportedTypeSuite from './types-config-ti';
 const entity = {
   entity_id: 'sensor.living_room_temperature',
   attributes: { friendly_name: 'Living room Thermostat Temperature' },
-} as unknown as HassEntity;
+} as unknown as HassEntityState;
 
 // HA's formatter, simplified: the parts it knows for the entity above
 const PARTS: Record<string, string> = { entity: 'Temperature', device: 'Thermostat', area: 'Living room' };
-const formatter = vi.fn((_: HassEntity, name?: unknown) => {
+const formatter = vi.fn((_: HassEntityState, name?: unknown) => {
   if (!name) return 'Temperature';
   const items = (Array.isArray(name) ? name : [name]) as { type: string; text?: string }[];
   return items
@@ -73,7 +73,7 @@ describe('formatEntityName', () => {
   });
 
   it('uses the entity id without a friendly name', () => {
-    const bare = { entity_id: 'sensor.bare', attributes: {} } as unknown as HassEntity;
+    const bare = { entity_id: 'sensor.bare', attributes: {} } as unknown as HassEntityState;
     expect(formatEntityName(makeHass('2025.10.0'), bare, undefined)).toBe('sensor.bare');
   });
 

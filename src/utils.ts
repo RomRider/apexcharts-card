@@ -1,4 +1,4 @@
-import { HassEntity } from 'home-assistant-js-websocket';
+import { HassEntityState } from 'home-assistant-js-websocket';
 import { ChartCardConfig, ChartCardSeriesShowConfig } from './types';
 import { TinyColor } from '@ctrl/tinycolor';
 import parse from 'parse-duration';
@@ -75,7 +75,7 @@ export function atLeastVersion(version: string, major: number, minor: number): b
 // that, the friendly name. Parts that are all text need no entity.
 export function formatEntityName(
   hass: HomeAssistant | undefined,
-  entity: HassEntity | undefined,
+  entity: HassEntityState | undefined,
   name: EntityNameItem | EntityNameItem[] | undefined,
 ): string {
   const items = name === undefined ? undefined : Array.isArray(name) ? name : [name];
@@ -96,7 +96,7 @@ export function computeName(
   index: number,
   series: ChartCardSeriesExternalConfig[] | undefined,
   hass: HomeAssistant | undefined,
-  entity: HassEntity | undefined,
+  entity: HassEntityState | undefined,
 ): string {
   const serie = series?.[index];
   if (!serie) return '';
@@ -137,8 +137,8 @@ export function seriesUpdates<T extends object>(
 export function computeUom(
   index: number,
   series: ChartCardSeriesExternalConfig[] | undefined,
-  entities: HassEntity[] | undefined[] | undefined = undefined,
-  entity: HassEntity | undefined = undefined,
+  entities: HassEntityState[] | undefined[] | undefined = undefined,
+  entity: HassEntityState | undefined = undefined,
 ): string {
   if (!series || (!entities && !entity)) return '';
   if (entity) {
