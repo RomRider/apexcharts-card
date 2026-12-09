@@ -19,9 +19,20 @@ import { DEFAULT_STATISTICS_PERIOD, DEFAULT_STATISTICS_TYPE, moment } from './co
 import SparkMD5 from 'spark-md5';
 import { ChartCardSpanExtConfig, StatisticsPeriod } from './types-config';
 import * as pjson from '../package.json';
+import { resumeStateCache, StatePoint, timelineState } from './timeline';
+
+// The cached states of a timeline series
+interface StateEntryCache {
+  span: number;
+  card_version: string;
+  last_fetched: Date;
+  data: StatePoint[];
+}
 
 export default class GraphEntry {
   private _computedHistory?: EntityCachePoints;
+
+  private _states?: StatePoint[];
 
   private _hass?: HomeAssistant;
 
@@ -93,6 +104,16 @@ export default class GraphEntry {
 
   get history(): EntityCachePoints {
     return this._computedHistory || [];
+  }
+
+  // The raw states of a timeline series, as text (null for a gap)
+  get states(): StatePoint[] {
+    return this._states || [];
+  }
+
+  get lastStateText(): string | null {
+    const states = this.states;
+    return states.length > 0 ? states[states.length - 1][1] : null;
   }
 
   get index(): number {
@@ -182,12 +203,12 @@ export default class GraphEntry {
     return this.minMaxWithTimestamp(lastTimestampBeforeStart, end, 0);
   }
 
-  private async _getCache(key: string): Promise<EntityEntryCache | undefined> {
-    const data: EntityEntryCache | undefined | null = await localForage.getItem(`${key}_${this._md5Config}-raw`);
+  private async _getCache<T = EntityEntryCache>(key: string): Promise<T | undefined> {
+    const data: T | undefined | null = await localForage.getItem(`${key}_${this._md5Config}-raw`);
     return data ?? undefined;
   }
 
-  private async _setCache(key: string, data: EntityEntryCache): Promise<EntityEntryCache> {
+  private async _setCache<T = EntityEntryCache>(key: string, data: T): Promise<T> {
     return localForage.setItem(`${key}_${this._md5Config}-raw`, data);
   }
 
@@ -195,6 +216,7 @@ export default class GraphEntry {
     if (!this._entityState || this._updating) return false;
     this._updating = true;
     try {
+      if (this._config.timeline) return await this._fetchStates(start, end);
       return await this._fetchAndComputeHistory(start, end);
     } finally {
       // Always clear the flag, even if a fetch failed (network drop, HA
@@ -390,6 +412,44 @@ export default class GraphEntry {
       this._computedHistory = history.data;
     }
     return true;
+  }
+
+  // Timeline series: the raw states as text, cached like the numeric history.
+  private async _fetchStates(start: Date, end: Date): Promise<boolean> {
+    this._realStart = new Date(start);
+    this._realEnd = new Date(end);
+    const cached = this._cache ? await this._getCache<StateEntryCache>(this._entityID) : undefined;
+    const resumed = resumeStateCache(cached?.span === this._graphSpan ? cached.data : undefined, start.getTime());
+    const readsMore = !!(this._config.attribute || this._config.transform);
+    const fetched = await this._fetchRecent(
+      new Date(resumed.fetchStart),
+      end,
+      readsMore ? false : resumed.skipInitialState,
+    );
+    const entries = fetched?.[0] ? [...fetched[0]] : [];
+    // HA returns nothing for attributes with skip_initial_state, so it is fetched and removed here.
+    if (readsMore && resumed.skipInitialState) entries.shift();
+    const newPoints: StatePoint[] = entries.map((item) => {
+      let value: unknown = this._config.attribute ? item.attributes?.[this._config.attribute] : item.state;
+      if (this._config.transform) value = this._applyTransform(value, item);
+      const time = this._config.attribute ? item.last_updated : item.last_changed;
+      return [new Date(time).getTime(), timelineState(value)];
+    });
+    const points = [...resumed.points, ...newPoints];
+    if (this._cache && newPoints.length > 0) {
+      const toCache: StateEntryCache = {
+        span: this._graphSpan,
+        card_version: pjson.version,
+        last_fetched: new Date(),
+        data: points,
+      };
+      await this._setCache(this._entityID, toCache).catch((err) => {
+        log(err);
+        localForage.clear();
+      });
+    }
+    this._states = points.length > 0 ? points : undefined;
+    return points.length > 0;
   }
 
   private _transformAndFill(

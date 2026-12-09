@@ -54,7 +54,7 @@ export interface ChartCardExternalConfig {
   yaxis?: ChartCardYAxisExternal[];
 }
 
-export type ChartCardChartType = 'line' | 'scatter' | 'pie' | 'donut' | 'radialBar';
+export type ChartCardChartType = 'line' | 'scatter' | 'pie' | 'donut' | 'radialBar' | 'timeline';
 
 export interface ChartCardBrushExtConfig {
   selection_span?: string;
@@ -107,6 +107,7 @@ export interface ChartCardAllSeriesExternalConfig {
   };
   transform?: string;
   color_threshold?: ChartCardColorThreshold[];
+  state_map?: ChartCardStateMap;
   yaxis_id?: string;
   header_actions?: ActionsConfig;
 }
@@ -157,6 +158,15 @@ export interface ChartCardHeaderExternalConfig {
   standard_format?: boolean;
   disable_actions?: boolean;
   title_actions?: ActionsConfig;
+}
+
+export interface ChartCardStateMapEntry {
+  color?: string;
+  label?: string;
+}
+
+export interface ChartCardStateMap {
+  [state: string]: ChartCardStateMapEntry;
 }
 
 export interface ChartCardColorThreshold {
