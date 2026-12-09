@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import GraphEntry from './graphEntry';
 import { moment } from './const';
 import { EntityCachePoints, EntityEntryCache, HistoryBuckets } from './types';
@@ -552,5 +552,46 @@ describe('GraphEntry.nowValue', () => {
   it('after now: the first point after now, null when there is none', () => {
     expect(withHistory(points).nowValue(T0 + 1.5 * HOUR, false)).toBe(3);
     expect(withHistory(points).nowValue(T0 + 5 * HOUR, false)).toBeNull();
+  });
+});
+
+describe('GraphEntry transform', () => {
+  const iso = (t: number) => new Date(t).toISOString();
+  const states = [1, 2, 3].map((value, i) => ({
+    state: `${value}`,
+    attributes: { scale: 10 },
+    last_changed: iso(T0 + i * HOUR),
+    last_updated: iso(T0 + i * HOUR),
+  }));
+
+  function transformEntry(transform: string) {
+    const entry = makeEntry({ func: 'raw' }, { transform });
+    entry.hass = {
+      states: { 'sensor.test': { state: '3', attributes: {}, last_updated: iso(T0), last_changed: iso(T0) } },
+      config: { time_zone: 'UTC' },
+      locale: {},
+      offset: 1,
+      callApi: async () => [states],
+    };
+    return entry;
+  }
+
+  it('gets the state, hass and the history entry', async () => {
+    const entry = transformEntry('return x * entity.attributes.scale + hass.offset;');
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    expect(entry.history.map((point: [number, number]) => point[1])).toEqual([11, 21, 31]);
+  });
+
+  it('is compiled once, not for every point', async () => {
+    const spy = vi.spyOn(globalThis, 'Function');
+    try {
+      const entry = transformEntry('return x * 2;');
+      await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+      await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+      expect(entry.history.map((point: [number, number]) => point[1])).toEqual([2, 4, 6]);
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
