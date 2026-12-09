@@ -13,7 +13,9 @@ export const stylesApex: CSSResultGroup = css`
   .wrapper {
     display: grid;
     grid-template-areas: 'header' 'range' 'graph';
-    grid-template-columns: 1fr;
+    /* minmax(0, …): a plain 1fr can't get narrower than its widest item, so a range selector wider than
+       the card would make the column, and the chart in it, wider than the card */
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: min-content min-content 1fr;
   }
   .wrapper.range-bottom {
@@ -29,9 +31,11 @@ export const stylesApex: CSSResultGroup = css`
   #graph-wrapper {
     height: 100%;
     grid-area: graph;
+    /* A grid item doesn't shrink below its content by default: without this, a chart drawn wider once
+       keeps that width and the card cuts off its right side */
+    min-width: 0;
   }
   ha-card.section #graph-wrapper {
-    min-width: 0;
     min-height: 0;
   }
 
