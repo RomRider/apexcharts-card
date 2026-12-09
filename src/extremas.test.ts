@@ -126,11 +126,6 @@ describe('extremaPlot', () => {
     expect(extremaPlot([first, second], 1, 300)).toEqual({ ...second, height: 300 });
   });
 
-  it('gives every series the only y axis of the chart', () => {
-    expect(extremaPlot([first], 0, 300)).toEqual({ ...first, height: 300 });
-    expect(extremaPlot([first], 2, 300)).toEqual({ ...first, height: 300 });
-  });
-
   it('keeps the space above the plot area', () => {
     expect(extremaPlot([first], 0, 300, 30)).toEqual({ ...first, height: 300, spaceAbove: 30 });
   });

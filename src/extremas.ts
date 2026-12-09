@@ -64,8 +64,7 @@ export function extremaLabelOffsets(
 }
 
 /**
- * The drawn y axis of the series at `index`, with the plot's height. ApexCharts keeps one range per series
- * on a chart with several y axes, and a single one shared by all series otherwise.
+ * The drawn y axis of the series at `index` (one per series, see drawnAxes), with the plot's height.
  * Undefined before the chart is drawn.
  */
 export function extremaPlot(
@@ -74,6 +73,6 @@ export function extremaPlot(
   height: number | undefined,
   spaceAbove?: number,
 ): ExtremaPlot | undefined {
-  const axis = axes?.length === 1 ? axes[0] : axes?.[index];
+  const axis = axes?.[index];
   return axis && height ? { ...axis, height, ...(spaceAbove ? { spaceAbove } : {}) } : undefined;
 }

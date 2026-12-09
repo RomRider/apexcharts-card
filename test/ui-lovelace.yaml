@@ -1616,6 +1616,33 @@ views:
     cards:
       - type: vertical-stack
         cards:
+          # Two areas on one y axis: the second one's colours change at the same values as the first's
+          # (they were placed against its own data range, as if its fill stopped at its lowest value)
+          - type: custom:apexcharts-card
+            graph_span: 1h
+            header: { show: true, title: '2 areas, one y axis: both change colour at 60 / 80' }
+            experimental: { color_threshold: true }
+            yaxis: [{ min: 0, max: 100, apex_config: { tickAmount: 10 } }]
+            all_series_config:
+              type: area
+              stroke_width: 1
+              opacity: 0.5
+              color_threshold:
+                - { value: 60, color: blue }
+                - { value: 60, color: green }
+                - { value: 80, color: green }
+                - { value: 80, color: red }
+            series:
+              - entity: sensor.random0_100
+                name: Ramp 50→100
+                data_generator: |
+                  const n = 60;
+                  return Array.from(Array(n + 1).keys()).map((i) => [start.getTime() + i * (end.getTime() - start.getTime()) / n, 50 + 50 * i / n]);
+              - entity: sensor.random0_100
+                name: Ramp 100→70
+                data_generator: |
+                  const n = 60;
+                  return Array.from(Array(n + 1).keys()).map((i) => [start.getTime() + i * (end.getTime() - start.getTime()) / n, 100 - 30 * i / n]);
           - type: custom:apexcharts-card
             graph_span: 1h
             header: { show: true, title: 'area ramp 50→100, steps at 60 / 80' }
