@@ -484,6 +484,10 @@ export default class GraphEntry {
     if (end) url += `&end_time=${end.toISOString()}`;
     if (skipInitialState) url += '&skip_initial_state';
     url += '&significant_changes_only=0';
+    // The attributes are only read for an attribute or by the transform (which gets the whole entry): they can be
+    // large (lists of prices, forecasts) and come with every state. Not `minimal_response`: it drops the entries
+    // that repeat the same state, which the lines and `group_by` count.
+    if (!this._config.attribute && !this._config.transform) url += '&no_attributes';
     return this._hass?.callApi('GET', url);
   }
 
