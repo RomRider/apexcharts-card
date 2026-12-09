@@ -27,10 +27,6 @@ import {
 import { formatNumber, FrontendLocaleData, HomeAssistant } from 'custom-card-helpers';
 import { NumberFormat, OverrideFrontendLocaleData } from './types-ha';
 
-export function getMilli(hours: number): number {
-  return hours * 60 ** 2 * 10 ** 3;
-}
-
 export function log(message: unknown): void {
   console.warn('apexcharts-card: ', message);
 }
@@ -93,6 +89,11 @@ export function uniqueSeriesNames(names: string[]): string[] {
     seen.add(unique);
     return unique;
   });
+}
+
+// The names ApexCharts knows the series by: the entities' friendly names, made unique
+export function seriesNames(series: ChartCardSeriesExternalConfig[], hass: HomeAssistant | undefined): string[] {
+  return uniqueSeriesNames(series.map((serie, index) => computeName(index, series, undefined, hass?.states[serie.entity])));
 }
 
 // The series sent to the chart on each update, with their names and whether they are `hidden`: an update without

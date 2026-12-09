@@ -85,17 +85,10 @@ class ActionHandler extends HTMLElement implements ActionHandler {
       }
       if (handleEnter) element.removeEventListener('keyup', handleEnter);
     } else {
+      // A long press opens no context menu
       element.addEventListener('contextmenu', (ev: Event) => {
-        const e = ev || window.event;
-        if (e.preventDefault) {
-          e.preventDefault();
-        }
-        if (e.stopPropagation) {
-          e.stopPropagation();
-        }
-        e.cancelBubble = true;
-        e.returnValue = false;
-        return false;
+        ev.preventDefault();
+        ev.stopPropagation();
       });
     }
 
@@ -107,15 +100,7 @@ class ActionHandler extends HTMLElement implements ActionHandler {
 
     element.actionHandler.start = (ev: Event) => {
       this.cancelled = false;
-      let x;
-      let y;
-      if ((ev as TouchEvent).touches) {
-        x = (ev as TouchEvent).touches[0].clientX;
-        y = (ev as TouchEvent).touches[0].clientY;
-      } else {
-        x = (ev as MouseEvent).clientX;
-        y = (ev as MouseEvent).clientY;
-      }
+      const { clientX: x, clientY: y } = (ev as TouchEvent).touches?.[0] ?? (ev as MouseEvent);
 
       if (options.hasHold) {
         this.held = false;
@@ -199,30 +184,15 @@ class ActionHandler extends HTMLElement implements ActionHandler {
 
 customElements.define('apexcharts-card-action-handler', ActionHandler);
 
-const getActionHandler = (): ActionHandler => {
-  const body = document.body;
-  if (body.querySelector('apexcharts-card-action-handler')) {
-    return body.querySelector('apexcharts-card-action-handler') as ActionHandler;
-  }
-
-  const actionhandler = document.createElement('apexcharts-card-action-handler');
-  body.appendChild(actionhandler);
-
-  return actionhandler as ActionHandler;
-};
-
-export const actionHandlerBind = (element: ActionHandlerElement, options?: ActionHandlerOptions) => {
-  const actionhandler: ActionHandler = getActionHandler();
-  if (!actionhandler) {
-    return;
-  }
-  actionhandler.bind(element, options);
-};
+// The one hold indicator of the page, shared by every card
+const getActionHandler = (): ActionHandler =>
+  document.body.querySelector('apexcharts-card-action-handler') ??
+  document.body.appendChild(document.createElement('apexcharts-card-action-handler'));
 
 export const actionHandler = directive(
   class extends Directive {
     update(part: AttributePart, [options]: DirectiveParameters<this>) {
-      actionHandlerBind(part.element as ActionHandlerElement, options);
+      getActionHandler().bind(part.element as ActionHandlerElement, options);
       return noChange;
     }
 

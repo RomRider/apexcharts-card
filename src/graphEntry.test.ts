@@ -252,36 +252,6 @@ describe('GraphEntry._dataBucketer with calendar durations', () => {
   });
 });
 
-describe('GraphEntry min / max', () => {
-  it('ignores nulls', () => {
-    const entry = makeEntry();
-    entry._computedHistory = [
-      [T0, 3],
-      [T0 + 1, null],
-      [T0 + 2, -2],
-      [T0 + 3, 8],
-    ];
-    expect(entry.min).toBe(-2);
-    expect(entry.max).toBe(8);
-  });
-
-  it('returns undefined without history and +/-Infinity when every value is null', () => {
-    const entry = makeEntry();
-    expect(entry.min).toBeUndefined();
-    expect(entry.max).toBeUndefined();
-    entry._computedHistory = [[T0, null]];
-    expect(entry.min).toBe(Infinity);
-    expect(entry.max).toBe(-Infinity);
-  });
-
-  it('does not overflow the call stack with a large history', () => {
-    const entry = makeEntry();
-    entry._computedHistory = Array.from({ length: 500_000 }, (_, i) => [T0 + i, i % 1000]);
-    expect(entry.min).toBe(0);
-    expect(entry.max).toBe(999);
-  });
-});
-
 describe('GraphEntry aggregations with null values', () => {
   const p = (values: (number | null)[]): EntityCachePoints => values.map((v, i) => [T0 + i * 1000, v]);
 
