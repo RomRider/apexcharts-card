@@ -1,21 +1,12 @@
-export interface ChartCardExternalConfig {
-  type: 'custom:apexcharts-card';
-  config_templates?: string[] | string;
+// The options of the card that a `range_selector` preset can change too
+export interface ChartCardOptionsExternalConfig {
   color_list?: string[];
-  section_mode?: boolean;
   locale?: string;
-  experimental?: {
-    color_threshold?: boolean;
-    disable_config_validation?: boolean;
-    hidden_by_default?: boolean;
-    brush?: boolean;
-  };
   hours_12?: boolean;
   chart_type?: ChartCardChartType;
   update_interval?: string;
   update_delay?: string;
   all_series_config?: ChartCardAllSeriesExternalConfig;
-  series: ChartCardSeriesExternalConfig[];
   graph_span?: string;
   span?: ChartCardSpanExtConfig;
   now?: {
@@ -33,6 +24,22 @@ export interface ChartCardExternalConfig {
   layout?: string;
   apex_config?: unknown;
   header?: ChartCardHeaderExternalConfig;
+  brush?: ChartCardBrushExtConfig;
+  yaxis?: ChartCardYAxisExternal[];
+}
+
+export interface ChartCardExternalConfig extends ChartCardOptionsExternalConfig {
+  type: 'custom:apexcharts-card';
+  config_templates?: string[] | string;
+  section_mode?: boolean;
+  experimental?: {
+    color_threshold?: boolean;
+    disable_config_validation?: boolean;
+    hidden_by_default?: boolean;
+    brush?: boolean;
+  };
+  series: ChartCardSeriesExternalConfig[];
+  range_selector?: ChartCardRangeSelectorExtConfig;
   // Support to define style (card-mod/card-mod-v3.0 or picture-entity)
   style?: unknown;
   card_mod?: unknown;
@@ -50,8 +57,44 @@ export interface ChartCardExternalConfig {
   ll_priority?: number;
   index?: number;
   view_index?: number;
-  brush?: ChartCardBrushExtConfig;
-  yaxis?: ChartCardYAxisExternal[];
+}
+
+// Buttons or a dropdown that switch the chart between presets, and arrows that move it back and forth in time
+export interface ChartCardRangeSelectorExtConfig {
+  type?: 'buttons' | 'dropdown';
+  position?: 'top' | 'header' | 'bottom';
+  align?: 'start' | 'center' | 'end';
+  // The name of the preset the card shows first
+  default?: string;
+  // The built-in presets set the bucket size of the series that group their data
+  adapt_period?: boolean;
+  navigation?: boolean | ChartCardRangeNavigationExtConfig;
+  // A string is a built-in preset
+  presets: (string | ChartCardRangePresetExtConfig)[];
+}
+
+export interface ChartCardRangeNavigationExtConfig {
+  step?: string;
+  show_range?: boolean;
+  // How many steps the arrows can go past now, into the future
+  max?: number;
+}
+
+export interface ChartCardRangePresetExtConfig {
+  name: string;
+  label?: string;
+  icon?: string;
+  range_label?: string;
+  config?: ChartCardRangePresetConfig;
+}
+
+export interface ChartCardRangePresetConfig extends ChartCardOptionsExternalConfig {
+  // Changes to the card's series, each picked by `index` or by `entity` (and `attribute`)
+  series?: ChartCardRangePresetSeriesConfig[];
+}
+
+export interface ChartCardRangePresetSeriesConfig extends ChartCardAllSeriesExternalConfig {
+  index?: number;
 }
 
 export type ChartCardChartType = 'line' | 'scatter' | 'pie' | 'donut' | 'radialBar' | 'timeline';

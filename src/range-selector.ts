@@ -1,0 +1,321 @@
+import { HomeAssistant } from 'custom-card-helpers';
+import { moment } from './const';
+import { Duration, parseDuration, subtractDuration } from './duration';
+import { evalString } from './eval-hass';
+import {
+  ChartCardExternalConfig,
+  ChartCardRangePresetConfig,
+  ChartCardRangeSelectorExtConfig,
+  ChartCardSeriesExternalConfig,
+  ChartCardSpanExtConfig,
+  StatisticsPeriod,
+} from './types-config';
+import { mergeDeep, mergeDeepConfig } from './utils';
+
+/** The window of a built-in preset, and the label of its button */
+export interface BuiltInRange {
+  label: string;
+  graph_span: string;
+  span?: ChartCardSpanExtConfig;
+}
+
+export interface RangePreset {
+  name: string;
+  label: string;
+  icon?: string;
+  range_label?: string;
+  config?: ChartCardRangePresetConfig;
+  // Set when the preset is a built-in one, or extends one
+  builtIn?: BuiltInRange;
+}
+
+export interface RangeNavigation {
+  // How far the arrows move the chart: its graph_span when unset
+  step?: Duration;
+  show_range: boolean;
+  max: number;
+}
+
+export interface RangeSelector {
+  type: 'buttons' | 'dropdown';
+  position: 'top' | 'header' | 'bottom';
+  align: 'start' | 'center' | 'end';
+  default: string;
+  adapt_period: boolean;
+  navigation?: RangeNavigation;
+  presets: RangePreset[];
+}
+
+const CALENDAR_PRESETS: Record<string, BuiltInRange> = {
+  today: { label: 'Today', graph_span: '1d', span: { start: 'day' } },
+  yesterday: { label: 'Yesterday', graph_span: '1d', span: { start: 'day', offset: '-1d' } },
+  this_week: { label: 'Week', graph_span: '1w', span: { start: 'isoWeek' } },
+  last_week: { label: 'Last week', graph_span: '1w', span: { start: 'isoWeek', offset: '-1w' } },
+  this_month: { label: 'Month', graph_span: '1month', span: { start: 'month' } },
+  last_month: { label: 'Last month', graph_span: '1month', span: { start: 'month', offset: '-1month' } },
+  this_year: { label: 'Year', graph_span: '1year', span: { start: 'year' } },
+  last_year: { label: 'Last year', graph_span: '1year', span: { start: 'year', offset: '-1year' } },
+};
+
+const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
+
+/**
+ * The built-in preset of that name: a calendar period (`today`, `this_week`, `last_month`...), or `last_`
+ * followed by a duration for the window of that length ending now (`last_24h`, `last_7d`).
+ */
+export function builtInRange(name: string): BuiltInRange | undefined {
+  const calendar = CALENDAR_PRESETS[name];
+  if (calendar) return clone(calendar);
+  const match = /^last_(\d.*)$/.exec(name);
+  if (!match) return undefined;
+  try {
+    if (parseDuration(match[1], name).ms <= 0) return undefined;
+  } catch {
+    return undefined;
+  }
+  return { label: match[1], graph_span: match[1] };
+}
+
+/** The `range_selector` of the config with its defaults, its presets resolved. Throws on a mistake. */
+export function parseRangeSelector(conf: ChartCardRangeSelectorExtConfig): RangeSelector {
+  if (!conf.presets?.length) throw new Error('range_selector.presets: at least one preset is needed');
+  const presets: RangePreset[] = conf.presets.map((entry, index) => {
+    if (typeof entry === 'string') {
+      const builtIn = builtInRange(entry);
+      if (!builtIn) {
+        throw new Error(
+          `range_selector.presets[${index}]: '${entry}' is not a built-in preset (${Object.keys(CALENDAR_PRESETS).join(
+            ', ',
+          )}, or last_ followed by a duration, like last_24h). Your own presets need a name and a config.`,
+        );
+      }
+      return { name: entry, label: builtIn.label, builtIn };
+    }
+    const builtIn = builtInRange(entry.name);
+    const preset: RangePreset = { ...clone(entry), label: entry.label ?? builtIn?.label ?? entry.name };
+    if (builtIn) preset.builtIn = builtIn;
+    return preset;
+  });
+  const names = new Set<string>();
+  presets.forEach((preset) => {
+    if (names.has(preset.name)) throw new Error(`range_selector.presets: '${preset.name}' is there twice`);
+    names.add(preset.name);
+  });
+  if (conf.default !== undefined && !names.has(conf.default)) {
+    throw new Error(`range_selector.default: no preset is named '${conf.default}'`);
+  }
+  return {
+    type: conf.type ?? 'buttons',
+    position: conf.position ?? 'top',
+    align: conf.align ?? 'end',
+    default: conf.default ?? presets[0].name,
+    adapt_period: conf.adapt_period ?? true,
+    navigation: parseNavigation(conf.navigation),
+    presets,
+  };
+}
+
+function parseNavigation(conf: ChartCardRangeSelectorExtConfig['navigation']): RangeNavigation | undefined {
+  if (!conf) return undefined;
+  const options = conf === true ? {} : conf;
+  const navigation: RangeNavigation = { show_range: options.show_range ?? true, max: options.max ?? 0 };
+  if (options.step !== undefined) {
+    const step = parseDuration(options.step, 'range_selector.navigation.step');
+    if (step.ms <= 0) throw new Error(`range_selector.navigation.step: '${options.step}' must be a positive duration`);
+    navigation.step = step;
+  }
+  if (!Number.isInteger(navigation.max) || navigation.max < 0) {
+    throw new Error(`range_selector.navigation.max: '${navigation.max}' must be a whole number, 0 or more`);
+  }
+  return navigation;
+}
+
+/** The bucket size that suits a window of that length, for `statistics.period` and for `group_by.duration` */
+export function bucketSize(windowMs: number): { statistics: StatisticsPeriod; group_by: string } {
+  const HOUR = 3600 * 1000;
+  if (windowMs <= 6 * HOUR) return { statistics: '5minute', group_by: '5min' };
+  if (windowMs <= 48 * HOUR) return { statistics: 'hour', group_by: '1h' };
+  if (windowMs <= 62 * 24 * HOUR) return { statistics: 'day', group_by: '1d' };
+  return { statistics: 'month', group_by: '1month' };
+}
+
+/**
+ * The card's config with a preset applied. The series get, from weakest to strongest: their own values, the
+ * card's `all_series_config` (a default, merged into them here), the bucket size of a built-in preset (with
+ * `adaptPeriod`, only for series that group their data), the preset's `all_series_config`, then the preset's
+ * changes to that series. The preset's options are merged into the card's, except `span` and arrays, which
+ * replace them. Throws when a change to a series doesn't pick exactly one series.
+ */
+export function presetConfig(
+  card: ChartCardExternalConfig,
+  preset: RangePreset,
+  adaptPeriod: boolean,
+): ChartCardExternalConfig {
+  const config = clone(card);
+  const allSeries = config.all_series_config;
+  delete config.all_series_config;
+  if (allSeries) {
+    config.series = config.series.map(
+      (serie) => mergeDeepConfig(clone(allSeries), serie) as ChartCardSeriesExternalConfig,
+    );
+  }
+  if (preset.builtIn) {
+    config.graph_span = preset.builtIn.graph_span;
+    if (preset.builtIn.span) config.span = clone(preset.builtIn.span);
+    else delete config.span;
+    if (adaptPeriod) {
+      const size = bucketSize(parseDuration(preset.builtIn.graph_span, 'graph_span').ms);
+      config.series.forEach((serie) => {
+        if (serie.statistics) serie.statistics = { ...serie.statistics, period: size.statistics };
+        else if (serie.group_by?.func && serie.group_by.func !== 'raw') {
+          serie.group_by = { ...serie.group_by, duration: size.group_by };
+        }
+      });
+    }
+  }
+  if (!preset.config) return config;
+  const { series: changes, all_series_config: presetAllSeries, span, ...options } = clone(preset.config);
+  mergeDeep(config, options);
+  if ('span' in preset.config) {
+    if (span) config.span = span;
+    else delete config.span;
+  }
+  if (presetAllSeries) {
+    config.series = config.series.map(
+      (serie) => mergeDeep(serie, clone(presetAllSeries)) as ChartCardSeriesExternalConfig,
+    );
+  }
+  changes?.forEach((change, index) => {
+    const prefix = `range_selector.presets['${preset.name}'].config.series[${index}]`;
+    const { index: seriesIndex, entity, attribute, ...values } = change;
+    let target: ChartCardSeriesExternalConfig | undefined;
+    if (seriesIndex !== undefined) {
+      target = config.series[seriesIndex];
+      if (!target) throw new Error(`${prefix}: no series at index ${seriesIndex}`);
+    } else if (entity !== undefined) {
+      const matches = config.series.filter(
+        (serie) => serie.entity === entity && (attribute === undefined || serie.attribute === attribute),
+      );
+      const what = `entity '${entity}'${attribute !== undefined ? ` and attribute '${attribute}'` : ''}`;
+      if (matches.length === 0) throw new Error(`${prefix}: no series has ${what}`);
+      if (matches.length > 1) {
+        throw new Error(`${prefix}: ${matches.length} series have ${what}, pick one with \`index\` (0 is the first)`);
+      }
+      target = matches[0];
+    } else {
+      throw new Error(`${prefix}: set \`index\` or \`entity\` to say which series to change`);
+    }
+    mergeDeep(target, values);
+  });
+  return config;
+}
+
+/** The "now" of the chart moved by `shift` steps (back when negative), following the calendar for calendar steps */
+export function rangeNow(now: number, step: Duration, shift: number, timezone?: string): number {
+  return shift === 0 ? now : subtractDuration(now, step, -shift, timezone);
+}
+
+export interface RangeLabelOptions {
+  // The window shown: its end is not part of it
+  start: number;
+  end: number;
+  // The real now, and how many steps the arrows moved the chart from it
+  now: number;
+  shift: number;
+  graphSpan: Duration;
+  span?: ChartCardSpanExtConfig;
+  lang: string;
+  timezone?: string;
+  hour12?: boolean;
+  // The preset's `range_label`
+  rangeLabel?: string;
+  hass: HomeAssistant;
+}
+
+const capitalize = (text: string, lang: string) => text.charAt(0).toLocaleUpperCase(lang) + text.slice(1);
+
+// A date range, shortened where both ends share a month or a year when the browser knows how
+function formatRange(format: Intl.DateTimeFormat, start: number, end: number): string {
+  const withRange = format as Intl.DateTimeFormat & { formatRange?: (a: number, b: number) => string };
+  if (typeof withRange.formatRange === 'function') return withRange.formatRange(start, end);
+  return `${format.format(start)} – ${format.format(end)}`;
+}
+
+// "Last 24 hours", for a window of that length ending now. English only: the card has no translations.
+function lastDurationLabel(graphSpan: Duration): string {
+  let count: number;
+  let unit: string;
+  if (graphSpan.calendar) {
+    ({ count, unit } = graphSpan.calendar);
+  } else {
+    const units: [string, number][] = [
+      ['hour', 3600 * 1000],
+      ['minute', 60 * 1000],
+      ['second', 1000],
+    ];
+    const [name, ms] = units.find(([, length]) => graphSpan.ms % length === 0) ?? ['millisecond', 1];
+    count = graphSpan.ms / ms;
+    unit = name;
+  }
+  return count === 1 ? `Last ${unit}` : `Last ${count} ${unit}s`;
+}
+
+/**
+ * The text between the arrows: what the window shows. A whole day is "Today", "Yesterday" or "Tomorrow", else
+ * its date; a whole week its days; a whole month or year its name; a window ending now its length; anything
+ * else its dates and times. A preset's `range_label` replaces it: a moment format of the start, or `EVAL:`
+ * code giving a function of the start, the last moment of the window and `hass`.
+ */
+export function rangeLabel(o: RangeLabelOptions): string {
+  const last = o.end - 1;
+  if (o.rangeLabel !== undefined) {
+    if (o.rangeLabel.trim().startsWith('EVAL:')) {
+      const fn = evalString(o.rangeLabel, o.hass) as (start: Date, end: Date, hass: HomeAssistant) => unknown;
+      return String(fn(new Date(o.start), new Date(last), o.hass));
+    }
+    return (o.timezone ? moment.tz(o.start, o.timezone) : moment(o.start)).format(o.rangeLabel);
+  }
+  const timeZone = o.timezone;
+  const spanUnit = o.span?.start ?? o.span?.end;
+  const unit = spanUnit === 'isoWeek' ? 'week' : spanUnit;
+  const whole = o.graphSpan.calendar?.count === 1 && o.graphSpan.calendar.unit === unit;
+  const at = (ts: number) => (timeZone ? moment.tz(ts, timeZone) : moment(ts));
+  if (whole && unit === 'day') {
+    const days = Math.round(at(o.start).startOf('day').diff(at(o.now).startOf('day'), 'days', true));
+    if (Math.abs(days) <= 1 && typeof Intl.RelativeTimeFormat === 'function') {
+      return capitalize(new Intl.RelativeTimeFormat(o.lang, { numeric: 'auto' }).format(days, 'day'), o.lang);
+    }
+    const sameYear = at(o.start).year() === at(o.now).year();
+    return new Intl.DateTimeFormat(o.lang, {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      ...(sameYear ? {} : { year: 'numeric' }),
+      timeZone,
+    }).format(o.start);
+  }
+  if (whole && unit === 'week') {
+    return formatRange(
+      new Intl.DateTimeFormat(o.lang, { day: 'numeric', month: 'short', year: 'numeric', timeZone }),
+      o.start,
+      last,
+    );
+  }
+  if (whole && unit === 'month') {
+    return new Intl.DateTimeFormat(o.lang, { month: 'long', year: 'numeric', timeZone }).format(o.start);
+  }
+  if (whole && unit === 'year') return new Intl.DateTimeFormat(o.lang, { year: 'numeric', timeZone }).format(o.start);
+  if (o.shift === 0 && !o.span?.start && !o.span?.end && !o.span?.offset) return lastDurationLabel(o.graphSpan);
+  return formatRange(
+    new Intl.DateTimeFormat(o.lang, {
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      ...(o.hour12 === undefined ? {} : o.hour12 ? { hour12: true } : { hourCycle: 'h23' }),
+      timeZone,
+    }),
+    o.start,
+    o.end,
+  );
+}

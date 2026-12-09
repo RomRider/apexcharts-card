@@ -2699,3 +2699,95 @@ views:
                 show: { legend_value: raw, in_header: raw }
               - entity: sensor.humidity
                 show: { legend_value: after_now }
+  - title: Range selector
+    path: range-selector
+    cards:
+      - type: vertical-stack
+        cards:
+          # Built-in presets, buttons on top. The generator makes hourly values over the window (up to now) that
+          # change from day to day (a factor of the date). this_year: orange, months,
+          # title "Energy this year", range "2026"; last_7d: hourly buckets (its own all_series_config).
+          - type: custom:apexcharts-card
+            header: { show: true, title: Energy, show_states: true }
+            now: { show: true }
+            all_series_config:
+              type: column
+              float_precision: 1
+            series:
+              - entity: sensor.temperature
+                name: Consumption
+                unit: kWh
+                group_by: { func: sum, duration: 1h, fill: 'null' }
+                data_generator: |
+                  const points = [];
+                  const last = Math.min(end.getTime(), Date.now());
+                  for (let t = moment(start).startOf('hour').valueOf(); t < last; t += 3600 * 1000) {
+                    const d = new Date(t);
+                    const day = 0.7 + 0.6 * Math.abs(Math.sin(d.getDate() * 1.7 + d.getMonth()));
+                    points.push([t, day * (1.5 + Math.sin((d.getHours() / 24) * 2 * Math.PI))]);
+                  }
+                  return points;
+            range_selector:
+              default: this_week
+              navigation: true
+              presets:
+                - today
+                - this_week
+                - name: this_month
+                  icon: mdi:calendar-month
+                - name: this_year
+                  range_label: 'YYYY'
+                  config:
+                    header: { title: Energy this year }
+                    series:
+                      - entity: sensor.temperature
+                        color: '#ff9800'
+                - name: last_7d
+                  config:
+                    all_series_config: { group_by: { duration: 1h } }
+          # Dropdown in the header, real long-term statistics.
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'Statistics, dropdown in header', show_states: true }
+            series:
+              - entity: sensor.outside_temperature
+                statistics: { type: mean, period: hour }
+            range_selector:
+              type: dropdown
+              position: header
+              navigation: { show_range: true }
+              presets: [last_24h, yesterday, last_7d, this_month]
+          # Bottom, centred, no labels between the arrows; one step into the future allowed. Custom presets keep
+          # the card's span; `adapt_period: false`.
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'Bottom, centred, custom presets, max: 1', show_states: true }
+            graph_span: 12h
+            now: { show: true }
+            series:
+              - entity: sensor.random0_100
+                group_by: { func: avg, duration: 10min }
+            range_selector:
+              position: bottom
+              align: center
+              adapt_period: false
+              navigation: { show_range: false, max: 1 }
+              presets:
+                - name: 12 hours
+                - name: 2 hours
+                  config: { graph_span: 2h }
+                - last_1h
+          # Raw history (no grouping) with a label on the arrows: last_12h / today; series entry by index.
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'Raw, align start', show_states: true }
+            series:
+              - entity: sensor.random0_100
+              - entity: sensor.random_0_1000
+            range_selector:
+              align: start
+              navigation: true
+              presets:
+                - last_12h
+                - name: today
+                  config:
+                    series:
+                      - index: 1
+                        show: { in_chart: false }
