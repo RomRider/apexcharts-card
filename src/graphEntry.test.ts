@@ -595,3 +595,47 @@ describe('GraphEntry transform', () => {
     }
   });
 });
+
+describe('GraphEntry history request', () => {
+  const iso = (t: number) => new Date(t).toISOString();
+
+  async function requestOf(extra: Record<string, unknown>): Promise<string> {
+    const entry = makeEntry({ func: 'raw' }, extra);
+    const calls: string[] = [];
+    entry.hass = {
+      states: { 'sensor.test': { state: '1', attributes: { a: 1 }, last_updated: iso(T0), last_changed: iso(T0) } },
+      config: { time_zone: 'UTC' },
+      locale: {},
+      callApi: async (_method: string, url: string) => {
+        calls.push(url);
+        return [[{ state: '1', attributes: { a: 1 }, last_changed: iso(T0), last_updated: iso(T0) }]];
+      },
+    };
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    return calls[0];
+  }
+  const lean = /[?&]no_attributes(&|$)/;
+  const minimal = /[?&]minimal_response(&|$)/;
+
+  it('leaves the attributes out when it only reads the state', async () => {
+    expect(await requestOf({})).toMatch(lean);
+  });
+
+  it('the same for a timeline', async () => {
+    expect(await requestOf({ timeline: true })).toMatch(lean);
+  });
+
+  it('asks for the attributes for an attribute', async () => {
+    expect(await requestOf({ attribute: 'a' })).not.toMatch(lean);
+  });
+
+  it('asks for the attributes for a transform, which gets the whole entry', async () => {
+    expect(await requestOf({ transform: 'return x;' })).not.toMatch(lean);
+  });
+
+  it('never asks for a minimal response, which drops the entries repeating the same state', async () => {
+    for (const extra of [{}, { timeline: true }, { attribute: 'a' }, { transform: 'return x;' }]) {
+      expect(await requestOf(extra)).not.toMatch(minimal);
+    }
+  });
+});
