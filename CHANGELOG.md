@@ -1,3 +1,15 @@
+## [2.4.0-dev.2](https://github.com/RomRider/apexcharts-card/compare/v2.4.0-dev.1...v2.4.0-dev.2) (2026-12-09)
+
+### Features
+
+* **apex_config:** `EVAL:` code can read the states of any entity with `hass` ([#1167](https://github.com/RomRider/apexcharts-card/issues/1167)) ([31ed6e7](https://github.com/RomRider/apexcharts-card/commit/31ed6e7464a7cacc24e5a7caa10e1785aa6deab4)), closes [#615](https://github.com/RomRider/apexcharts-card/issues/615) [#338](https://github.com/RomRider/apexcharts-card/issues/338)
+* **chart_type:** `timeline` shows the states of any entity over time, one row per entity ([#1170](https://github.com/RomRider/apexcharts-card/issues/1170)) ([bd0fd91](https://github.com/RomRider/apexcharts-card/commit/bd0fd9134ac89974d425c69bff68c6ddc71e96e9)), closes [#109](https://github.com/RomRider/apexcharts-card/issues/109)
+* **yaxis:** `min` and `max` can follow an entity or be a function, with `hass` ([#1168](https://github.com/RomRider/apexcharts-card/issues/1168)) ([969d22e](https://github.com/RomRider/apexcharts-card/commit/969d22e0c1c260a45b74dd13d0a922386337a063)), closes [#27](https://github.com/RomRider/apexcharts-card/issues/27) [#1052](https://github.com/RomRider/apexcharts-card/issues/1052)
+
+### Bug Fixes
+
+* **colors:** transparent and semi-transparent colors keep their transparency ([#1169](https://github.com/RomRider/apexcharts-card/issues/1169)) ([50e75ba](https://github.com/RomRider/apexcharts-card/commit/50e75bae2a0b13db76991d60b808d0f62668f936))
+
 ## [2.4.0-dev.1](https://github.com/RomRider/apexcharts-card/compare/v2.3.0...v2.4.0-dev.1) (2026-12-09)
 
 ### Features
