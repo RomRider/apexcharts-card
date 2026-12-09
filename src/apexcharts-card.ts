@@ -115,6 +115,7 @@ import { actionConfig } from './actions';
 import { extremaLabelOffsets, extremaOnLowSide, extremaPlot, ExtremaPlot } from './extremas';
 import {
   DrawnAxis,
+  drawnAxes,
   headerThresholdColor,
   ParsedThreshold,
   parseThresholds,
@@ -1590,14 +1591,14 @@ class ChartsCard extends LitElement {
   // Each series' y axis, as last drawn by the chart
   private _drawnAxes(chart?: ApexCharts): DrawnAxis[] | undefined {
     const state = chart?.getState();
-    const maxYArr = state?.maxYArr;
-    if (!state?.minYArr || !maxYArr) return undefined;
-    const yaxis = state.config.yaxis;
-    return state.minYArr.map((min, index) => ({
-      min,
-      max: maxYArr[index],
-      reversed: !!(Array.isArray(yaxis) ? yaxis[state.seriesYAxisReverseMap?.[index] ?? 0] : yaxis)?.reversed,
-    }));
+    if (!state) return undefined;
+    return drawnAxes({
+      minYArr: state.minYArr,
+      maxYArr: state.maxYArr,
+      seriesCount: state.series.length,
+      yaxis: state.config.yaxis,
+      seriesYAxisReverseMap: state.seriesYAxisReverseMap,
+    });
   }
 
   // The extrema labels go below the line only if they fit above the x axis, which depends on the y axes

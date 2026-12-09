@@ -270,6 +270,28 @@ export interface DrawnAxis {
 }
 
 /**
+ * Each series' y axis as last drawn, from ApexCharts' `getState()`. ApexCharts keeps one range per series
+ * on a chart with several y axes, and a single one shared by all series otherwise.
+ * Undefined before the chart is drawn.
+ */
+export function drawnAxes(state: {
+  minYArr: number[] | undefined;
+  maxYArr: number[] | undefined;
+  seriesCount: number;
+  yaxis?: { reversed?: boolean } | { reversed?: boolean }[];
+  seriesYAxisReverseMap?: (number | null)[];
+}): DrawnAxis[] | undefined {
+  const { minYArr, maxYArr, yaxis } = state;
+  if (!minYArr?.length || !maxYArr?.length) return undefined;
+  const shared = minYArr.length === 1;
+  return Array.from({ length: Math.max(state.seriesCount, minYArr.length) }, (_, index) => {
+    const range = shared ? 0 : index;
+    const axis = Array.isArray(yaxis) ? yaxis[state.seriesYAxisReverseMap?.[index] ?? 0] : yaxis;
+    return { min: minYArr[range], max: maxYArr[range], reversed: !!axis?.reversed };
+  });
+}
+
+/**
  * Box of a line series' threshold gradient, or of an area series' when `area` is set.
  * ApexCharts sizes the gradient to the drawn shape. For a line, that is the drawn range.
  * An area is also filled down to 0, or to the bottom of the y axis when 0 is below it

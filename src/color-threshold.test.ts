@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  drawnAxes,
   drawnRange,
   findThresholdIndex,
   gradientBox,
@@ -276,6 +277,42 @@ describe('drawnRange', () => {
   it('is undefined for data that is not a time series (pie, donut, radialBar)', () => {
     expect(drawnRange([42])).toBeUndefined();
     expect(drawnRange(undefined)).toBeUndefined();
+  });
+});
+
+describe('drawnAxes', () => {
+  it('gives every series the only range ApexCharts keeps with a single y axis', () => {
+    const state = { minYArr: [10], maxYArr: [30], seriesCount: 3, yaxis: [{}] };
+    expect(drawnAxes(state)).toEqual([
+      { min: 10, max: 30, reversed: false },
+      { min: 10, max: 30, reversed: false },
+      { min: 10, max: 30, reversed: false },
+    ]);
+  });
+
+  it('gives each series its own range with several y axes', () => {
+    const state = {
+      minYArr: [-8, -8, -25],
+      maxYArr: [3, 3, 45],
+      seriesCount: 3,
+      yaxis: [{}, { reversed: true }],
+      seriesYAxisReverseMap: [0, 0, 1],
+    };
+    expect(drawnAxes(state)).toEqual([
+      { min: -8, max: 3, reversed: false },
+      { min: -8, max: 3, reversed: false },
+      { min: -25, max: 45, reversed: true },
+    ]);
+  });
+
+  it('reads reversed from a single y axis object', () => {
+    const state = { minYArr: [0], maxYArr: [5], seriesCount: 2, yaxis: { reversed: true } };
+    expect(drawnAxes(state)?.[1]).toEqual({ min: 0, max: 5, reversed: true });
+  });
+
+  it('gives nothing before the chart is drawn', () => {
+    expect(drawnAxes({ minYArr: undefined, maxYArr: undefined, seriesCount: 1 })).toBeUndefined();
+    expect(drawnAxes({ minYArr: [], maxYArr: [], seriesCount: 1 })).toBeUndefined();
   });
 });
 
