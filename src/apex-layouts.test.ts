@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HomeAssistant } from 'custom-card-helpers';
-import { evalApexConfig, getBrushLayoutConfig, getLayoutConfig } from './apex-layouts';
+import { evalApexConfig, EXTREMA_TIME_PADDING, getBrushLayoutConfig, getLayoutConfig } from './apex-layouts';
 import { liveHass } from './eval-hass';
 import { TIMELINE_ROW_HEIGHT } from './timeline';
 import { DEFAULT_AREA_OPACITY } from './const';
@@ -296,5 +296,27 @@ describe('rangeArea series', () => {
     const layout = getLayoutConfig(rangeConfig(), () => hass, undefined);
     expect(layout.series?.map((s) => (s as { type?: string }).type)).toEqual(['rangeArea', undefined]);
     expect(layout.chart?.type).toBe('line');
+  });
+});
+
+describe('room for the extremas time', () => {
+  const layout = (config: ChartCardConfig) => getLayoutConfig(config, () => hass, undefined);
+
+  it('adds room above the plot when a series shows the time of its extremas', () => {
+    expect(EXTREMA_TIME_PADDING).toBeGreaterThan(0);
+    for (const extremas of ['time', 'max+time', 'min+time'] as const) {
+      expect(layout(makeConfig({ extremas })).grid?.padding?.top).toBe(EXTREMA_TIME_PADDING);
+    }
+  });
+
+  it("doesn't change the plot without the time", () => {
+    for (const extremas of [true, false, 'min', 'max'] as const) {
+      expect(layout(makeConfig({ extremas })).grid?.padding?.top).toBeUndefined();
+    }
+  });
+
+  it('lets apex_config set the padding', () => {
+    const config = { ...makeConfig({ extremas: 'time' }), apex_config: { grid: { padding: { top: 2 } } } };
+    expect(layout(config).grid?.padding?.top).toBe(2);
   });
 });

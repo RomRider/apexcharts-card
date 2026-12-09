@@ -61,6 +61,7 @@ import {
 import {
   axisSeries,
   generateYAxes,
+  seriesYAxisIndex,
   applyYAxisBound,
   hiddenSeries,
   niceMinMax,
@@ -111,6 +112,7 @@ import { TinyColor } from '@ctrl/tinycolor';
 import { actionHandler } from './action-handler-directive';
 import { getEntitySuggestion } from './entity-suggestion';
 import { actionConfig } from './actions';
+import { extremaLabelOffsets, extremaOnLowSide, extremaPlot, ExtremaPlot } from './extremas';
 import {
   DrawnAxis,
   headerThresholdColor,
@@ -1111,11 +1113,13 @@ class ChartsCard extends LitElement {
       const brushData: ChartUpdate = { series: [] };
       // Names come from the entities' friendly names, which may have changed since the chart was built.
       const names = this._seriesNames();
+      let annotationsNow: Date | undefined;
       this._resolveThresholds(start, end);
       if (this._config.chart_type === 'timeline') {
         graphData.series = this._timelineSeries(start, end, now, names);
         graphData.xaxis = timelineAxisRange(this._chartTime(start.getTime()), this._chartTime(end.getTime()));
-        graphData.annotations = this._computeAnnotations(start, end, new Date(this._chartTime(now.getTime())));
+        annotationsNow = new Date(this._chartTime(now.getTime()));
+        graphData.annotations = this._computeAnnotations(start, end, annotationsNow);
       } else if (TIMESERIES_TYPES.includes(this._config.chart_type)) {
         const graphSeries: SeriesUpdate[] = [];
         const brushSeries: SeriesUpdate[] = [];
@@ -1159,7 +1163,8 @@ class ChartsCard extends LitElement {
         });
         graphData.series = seriesUpdates(graphSeries, names, this._chartHiddenSeries(names));
         brushData.series = brushSeries;
-        graphData.annotations = this._computeAnnotations(start, end, new Date(chartNow));
+        annotationsNow = new Date(chartNow);
+        graphData.annotations = this._computeAnnotations(start, end, annotationsNow);
         if (this._yAxisConfig) {
           graphData.yaxis = this._computeYAxisAutoMinMax(start, end, names);
         }
@@ -1249,6 +1254,7 @@ class ChartsCard extends LitElement {
       // The legend only changes with the chart's options: draw it again when its values don't come from them (#828)
       if (legendChanged && this._apexChart === chart) await redrawChart(chart);
       if (this._apexChart === chart) await this._redrawThresholdFills(graphData, brushData);
+      if (this._apexChart === chart && annotationsNow) await this._redrawExtremaLabels(graphData, start, end, annotationsNow);
     } catch (err) {
       log(err);
     } finally {
@@ -1283,9 +1289,16 @@ class ChartsCard extends LitElement {
       start.getFullYear() === end.getFullYear() &&
       start.getMonth() === end.getMonth() &&
       start.getDate() === end.getDate();
+    // The y axes and plot height as last drawn, to keep the labels clear of the x axis
+    const axes = this._drawnAxes(this._apexChart);
+    const plotHeight = this._apexChart?.getState().gridHeight;
+    // Free space between the top of the chart and its plot area: the plot area's offset in the SVG
+    const inner = this.shadowRoot?.querySelector<SVGGraphicsElement>('#graph .apexcharts-inner');
+    const spaceAbove = inner?.transform.baseVal.consolidate()?.matrix.f;
     const minMaxPoints = this._config?.series_in_graph.flatMap((serie, index) => {
       const extremas = serie.show.extremas;
       if (!extremas) return [];
+      const plot = extremaPlot(axes, index, plotHeight, spaceAbove);
       const offset = this._seriesOffset[serie.index] || 0;
       const { min, max } = this._graphs?.[serie.index]?.minMaxWithTimestamp(
         start.getTime() + offset,
@@ -1310,6 +1323,8 @@ class ChartsCard extends LitElement {
               index,
               sameDay,
               extremas === 'time' || extremas === `${which}+time`,
+              which,
+              plot,
             )
           : [],
       );
@@ -1326,14 +1341,17 @@ class ChartsCard extends LitElement {
     index: number,
     sameDay: boolean,
     withTime: boolean,
+    which: 'min' | 'max',
+    plot?: ExtremaPlot,
   ): ApexCharts.PointAnnotations[] {
-    const multiYAxis = Array.isArray(this._config?.apex_config?.yaxis) && this._config.apex_config.yaxis.length > 1;
     const position = {
       x: this._chartTime(value[0] - offset),
       y: serie.invert && value[1] ? -value[1] : value[1],
       seriesIndex: index,
-      yAxisIndex: multiYAxis ? index : 0,
+      yAxisIndex: seriesYAxisIndex(this._yAxisConfig, this._config?.apex_config?.yaxis, index),
     };
+    const onLowSide = extremaOnLowSide(which, serie, position.y);
+    const labelOffsets = extremaLabelOffsets(position.y, onLowSide, withTime, plot);
     const points: ApexCharts.PointAnnotations[] = [
       {
         ...position,
@@ -1344,6 +1362,7 @@ class ChartsCard extends LitElement {
         label: {
           text: myFormatNumber(value[1], this._hass?.locale, serie.float_precision) ?? undefined,
           borderColor: 'var(--card-background-color)',
+          offsetY: labelOffsets.value,
           borderWidth: 2,
           style: {
             background: bgColor,
@@ -1369,7 +1388,7 @@ class ChartsCard extends LitElement {
         label: {
           text: Intl.DateTimeFormat(getLang(this._config, this._hass), options).format(this._chartTime(value[0])),
           borderColor: 'var(--card-background-color)',
-          offsetY: -22,
+          offsetY: labelOffsets.time,
           borderWidth: 0,
           style: {
             background: bgColorTime.toHexString(),
@@ -1579,6 +1598,16 @@ class ChartsCard extends LitElement {
       max: maxYArr[index],
       reversed: !!(Array.isArray(yaxis) ? yaxis[state.seriesYAxisReverseMap?.[index] ?? 0] : yaxis)?.reversed,
     }));
+  }
+
+  // The extrema labels go below the line only if they fit above the x axis, which depends on the y axes
+  // ApexCharts picks while drawing: once drawn, place them again and redraw them if they moved.
+  private async _redrawExtremaLabels(graphData: ChartUpdate, start: Date, end: Date, now: Date) {
+    if (!this._apexChart || !this._config?.series_in_graph.some((serie) => serie.show.extremas)) return;
+    const annotations = this._computeAnnotations(start, end, now);
+    if (JSON.stringify(annotations) !== JSON.stringify(graphData.annotations)) {
+      await this._apexChart.updateOptions({ annotations }, false, false);
+    }
   }
 
   // The threshold gradients depend on the y axes, which ApexCharts may only pick while drawing:

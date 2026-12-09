@@ -5,6 +5,7 @@ import { ChartCardConfig, ChartCardSeriesConfig, ChartCardYAxis, minmax_type } f
 import { liveHass } from './eval-hass';
 import {
   axisSeries,
+  seriesYAxisIndex,
   generateYAxes,
   hiddenSeries,
   legendClusterGroupedSeries,
@@ -111,6 +112,30 @@ describe('generateYAxes', () => {
 
   it('uses the default precision without `decimals`', () => {
     expect(generateYAxes(makeConfig([{}], { yaxis: [{}] }))?.apexYAxes[0].decimalsInFloat).toBe(1);
+  });
+});
+
+describe('seriesYAxisIndex', () => {
+  const axes = [{ series_id: [0, 1] }, { series_id: [2] }] as ChartCardYAxis[];
+
+  it('gives the y axis a series is drawn on with the yaxis option', () => {
+    expect(seriesYAxisIndex(axes, undefined, 0)).toBe(0);
+    expect(seriesYAxisIndex(axes, undefined, 1)).toBe(0);
+    expect(seriesYAxisIndex(axes, undefined, 2)).toBe(1);
+  });
+
+  it('gives the first y axis to a series on none', () => {
+    expect(seriesYAxisIndex(axes, undefined, 3)).toBe(0);
+  });
+
+  it('gives each series the y axis of the same index with several in apex_config', () => {
+    expect(seriesYAxisIndex(undefined, [{}, {}], 1)).toBe(1);
+  });
+
+  it('gives the only y axis otherwise', () => {
+    expect(seriesYAxisIndex(undefined, undefined, 2)).toBe(0);
+    expect(seriesYAxisIndex(undefined, {}, 2)).toBe(0);
+    expect(seriesYAxisIndex(undefined, [{}], 2)).toBe(0);
   });
 });
 
