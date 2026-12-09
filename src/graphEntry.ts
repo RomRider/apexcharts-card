@@ -114,6 +114,7 @@ export default class GraphEntry {
       median: this._median,
       delta: this._delta,
       diff: this._diff,
+      increase: this._increase,
     };
     this._cache = config.statistics ? false : cache;
     this._entityID = config.entity;
@@ -665,6 +666,17 @@ export default class GraphEntry {
     const first = this._first(noNulls);
     const last = this._last(noNulls);
     return first === null || last === null ? null : last - first;
+  }
+
+  // Like Home Assistant's `total_increasing` sensors: a drop of more than 10% is a reset, counted from 0
+  private _increase(items: EntityCachePoints): number | null {
+    const values = this._filterNulls(items).map(([, value]) => value);
+    if (values.length === 0) return null;
+    let increase = 0;
+    for (let i = 1; i < values.length; i++) {
+      increase += values[i] < 0.9 * values[i - 1] ? values[i] : values[i] - values[i - 1];
+    }
+    return increase;
   }
 
   private _filterNulls(items: EntityCachePoints): [number, number][] {
