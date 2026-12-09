@@ -10,11 +10,11 @@ import {
   Statistics,
   StatisticValue,
 } from './types';
-import { log, validateInterval } from './utils';
+import { log, validateInterval, validateOffset } from './utils';
 import localForage from 'localforage';
 import { HassEntity } from 'home-assistant-js-websocket';
 import { DateRange } from 'moment-range';
-import { DEFAULT_STATISTICS_PERIOD, DEFAULT_STATISTICS_TYPE, moment } from './const';
+import { DEFAULT_OFFSET, DEFAULT_STATISTICS_PERIOD, DEFAULT_STATISTICS_TYPE, moment } from './const';
 import SparkMD5 from 'spark-md5';
 import { ChartCardSpanExtConfig, StatisticsPeriod } from './types-config';
 import * as pjson from '../package.json';
@@ -48,6 +48,8 @@ export default class GraphEntry {
 
   private _groupByDurationMs: number;
 
+  private _groupByOffsetMs: number;
+
   private _md5Config: string;
 
   constructor(
@@ -77,6 +79,7 @@ export default class GraphEntry {
     this._realEnd = new Date();
     this._realStart = new Date();
     this._groupByDurationMs = validateInterval(config.group_by.duration, `series[${index}].group_by.duration`);
+    this._groupByOffsetMs = ((validateOffset(config.group_by.offset || DEFAULT_OFFSET, `series[${index}].group_by.offset`) % this._groupByDurationMs) + this._groupByDurationMs) % this._groupByDurationMs; // Any possible offset is identiacal to one within [0, duration)
     this._md5Config = SparkMD5.hash(`${this._graphSpan}${JSON.stringify(this._config)}${JSON.stringify(span)}`);
   }
 
@@ -203,9 +206,9 @@ export default class GraphEntry {
     if (!this._entityState) return false;
     let startHistory = new Date(start);
     if (this._config.group_by.func !== 'raw') {
-      const range = end.getTime() - start.getTime();
-      const nbBuckets = Math.floor(range / this._groupByDurationMs) + (range % this._groupByDurationMs > 0 ? 1 : 0);
-      startHistory = new Date(end.getTime() - (nbBuckets + 1) * this._groupByDurationMs);
+      const range = end.getTime() - start.getTime() + this._groupByOffsetMs;
+      const nbBuckets = Math.ceil(range / this._groupByDurationMs);
+      startHistory = new Date(end.getTime() + this._groupByOffsetMs - nbBuckets * this._groupByDurationMs);
     }
 
     if (this._config.ignore_history) {
@@ -481,6 +484,7 @@ export default class GraphEntry {
   }
 
   private _dataBucketer(history: EntityEntryCache, timeRange: DateRange): HistoryBuckets {
+    timeRange.end.add(this._groupByOffsetMs, 'ms');
     const ranges = Array.from(timeRange.reverseBy('milliseconds', { step: this._groupByDurationMs })).reverse();
     // const res: EntityCachePoints[] = [[]];
     const buckets: HistoryBuckets = [];

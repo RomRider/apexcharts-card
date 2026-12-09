@@ -72,6 +72,7 @@ import {
 import {
   DEFAULT_COLORS,
   DEFAULT_DURATION,
+  DEFAULT_OFFSET,
   DEFAULT_FUNC,
   DEFAULT_GROUP_BY_FILL,
   DEFAULT_GRAPH_SPAN,
@@ -457,9 +458,10 @@ class ChartsCard extends LitElement {
           serie.extend_to = serie.extend_to !== undefined ? serie.extend_to : 'end';
           serie.type = this._config?.chart_type ? undefined : serie.type || DEFAULT_SERIE_TYPE;
           if (!serie.group_by) {
-            serie.group_by = { duration: DEFAULT_DURATION, func: DEFAULT_FUNC, fill: DEFAULT_GROUP_BY_FILL };
+            serie.group_by = { duration: DEFAULT_DURATION, offset: DEFAULT_OFFSET, func: DEFAULT_FUNC, fill: DEFAULT_GROUP_BY_FILL };
           } else {
             serie.group_by.duration = serie.group_by.duration || DEFAULT_DURATION;
+            serie.group_by.offset = serie.group_by.offset || DEFAULT_OFFSET;
             serie.group_by.func = serie.group_by.func || DEFAULT_FUNC;
             serie.group_by.fill = serie.group_by.fill || DEFAULT_GROUP_BY_FILL;
           }
@@ -496,6 +498,7 @@ class ChartsCard extends LitElement {
               serie.show.offset_in_name === undefined ? DEFAULT_SHOW_OFFSET_IN_NAME : serie.show.offset_in_name;
           }
           validateInterval(serie.group_by.duration, `series[${index}].group_by.duration`);
+          validateOffset(serie.group_by.offset, `series[${index}].group_by.offset`);
           if (serie.color_threshold && serie.color_threshold.length > 0) {
             const sorted: ChartCardColorThreshold[] = JSON.parse(JSON.stringify(serie.color_threshold));
             sorted.sort((a, b) => (a.value < b.value ? -1 : 1));
@@ -921,9 +924,10 @@ class ChartsCard extends LitElement {
           graphData.yaxis = this._computeYAxisAutoMinMax(start, end);
         }
         if (!this._apexBrush) {
+          const newMinMax = this._findStartAndEndOfChart(new Date(this._chartTime(start.getTime())), new Date(this._chartTime(end.getTime())), false);
           graphData.xaxis = {
-            min: this._chartTime(start.getTime()),
-            max: this._findEndOfChart(new Date(this._chartTime(end.getTime())), false),
+            min: newMinMax.start,
+            max: newMinMax.end,
           };
         }
       } else {
@@ -983,22 +987,21 @@ class ChartsCard extends LitElement {
       const currentMax = chartGlobals?.maxX;
       this._headerState = [...this._headerState];
       if (this._apexBrush) {
-        const newMin = this._chartTime(start.getTime());
-        const newMax = this._findEndOfChart(new Date(this._chartTime(end.getTime())), true);
+        const newMinMax = this._findStartAndEndOfChart(new Date(this._chartTime(start.getTime())), new Date(this._chartTime(end.getTime())), true);
         brushData.xaxis = {
-          min: newMin,
-          max: newMax,
+          min: newMinMax.start,
+          max: newMinMax.end,
         };
         // Keep the selection where the user left it, unless it was at the end of the brush: then follow the end.
         const selectionXAxis =
           brushIsAtEnd || !this._brushInit || currentMin === undefined || currentMax === undefined
             ? {
-                min: newMax - (this._brushSelectionSpan ? this._brushSelectionSpan : this._graphSpan / 4),
-                max: newMax,
+                min: newMinMax.end - (this._brushSelectionSpan ? this._brushSelectionSpan : this._graphSpan / 4),
+                max: newMinMax.end,
               }
             : {
-                min: currentMin < newMin ? newMin : currentMin,
-                max: currentMin < newMin ? newMin + (currentMax - currentMin) : currentMax,
+                min: currentMin < newMinMax.start ? newMinMax.start : currentMin,
+                max: currentMin < newMinMax.end ? newMinMax.end + (currentMax - currentMin) : currentMax,
               };
         const selectionColor = computeColor('var(--primary-text-color)', this);
         brushData.chart = {
@@ -1410,26 +1413,36 @@ class ChartsCard extends LitElement {
   }
 
   /*
-    Makes the chart end at the last timestamp of the data when everything displayed is a
+    Makes the chart start and end at the first / last timestamp of the data when everything displayed is a
     column and group_by is enabled for every serie
   */
-  private _findEndOfChart(end: Date, brush: boolean): number {
-    const localEnd = new Date(end);
+  private _findStartAndEndOfChart(start: Date, end: Date, brush: boolean): {start: number, end: number} {
+    let offsetStart: number | undefined = 0;
     let offsetEnd: number | undefined = 0;
     const series = brush ? this._config?.series_in_brush : this._config?.series_in_graph;
     const onlyGroupBy = series?.reduce((acc, serie) => {
       return acc && serie.group_by.func !== 'raw';
     }, series?.length > 0);
     if (onlyGroupBy) {
+      const range = end.getTime() - start.getTime();
+      offsetStart = series?.reduce((acc, serie) => {
+        const dur = validateInterval(serie.group_by.duration, 'group_by.duration');
+        const off = ((validateOffset(serie.group_by.offset, 'group_by.offset') % dur) + dur) % dur; // Any possible offset is identiacal to one within [0, duration)
+        if (acc === -1 || (range + off) % dur < acc) {
+          return (range + off) % dur;
+        }
+        return acc;
+      }, -1);
       offsetEnd = series?.reduce((acc, serie) => {
         const dur = validateInterval(serie.group_by.duration, 'group_by.duration');
-        if (acc === -1 || dur < acc) {
-          return dur;
+        const off = ((validateOffset(serie.group_by.offset, 'group_by.offset') % dur) + dur) % dur; // Any possible offset is identiacal to one within [0, duration)
+        if (acc === -1 || (dur - off) < acc) {
+          return dur - off;
         }
         return acc;
       }, -1);
     }
-    return new Date(localEnd.getTime() - (offsetEnd ? offsetEnd : 0)).getTime();
+    return {start: new Date(start.getTime() + (offsetStart ?? 0)).getTime(), end: new Date(end.getTime() - (offsetEnd ?? 0)).getTime()};
   }
 
   private _invertData(data: EntityCachePoints): EntityCachePoints {
