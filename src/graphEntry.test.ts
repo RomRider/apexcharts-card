@@ -367,3 +367,156 @@ describe('GraphEntry timeline states', () => {
     expect(entry.lastStateText).toBe('on');
   });
 });
+
+describe('GraphEntry rangeArea from statistics', () => {
+  // One hourly statistic per [mean, min, max], starting at T0
+  function rangeEntry(rows: [number | null, number | null, number | null][], extra: Record<string, unknown> = {}) {
+    const { group_by: groupBy, ...rest } = extra;
+    const entry = makeEntry(
+      { func: 'raw', ...(groupBy as Record<string, unknown>) },
+      { type: 'rangeArea', statistics: { type: 'mean', period: 'hour', align: 'start' }, ...rest },
+    );
+    entry.hass = {
+      states: { 'sensor.test': { state: '1', attributes: {}, last_updated: '', last_changed: '' } },
+      config: { time_zone: 'UTC' },
+      locale: {},
+      callWS: async () => ({
+        'sensor.test': rows.map(([mean, min, max], i) => ({
+          statistic_id: 'sensor.test',
+          start: new Date(T0 + i * HOUR).toISOString(),
+          end: new Date(T0 + (i + 1) * HOUR).toISOString(),
+          last_reset: null,
+          mean,
+          min,
+          max,
+          sum: null,
+          state: null,
+          change: null,
+        })),
+      }),
+    };
+    return entry;
+  }
+
+  it('gives each period a band from its min to its max', async () => {
+    const entry = rangeEntry([
+      [15, 10, 20],
+      [18, 12, 25],
+    ]);
+    expect(await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR))).toBe(true);
+    expect(entry.range).toEqual([
+      [T0, [10, 20]],
+      [T0 + HOUR, [12, 25]],
+    ]);
+  });
+
+  it('keeps statistics.type as the value of the series, for the header, legend and extremas', async () => {
+    const entry = rangeEntry([
+      [15, 10, 20],
+      [18, 12, 25],
+    ]);
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    expect(entry.history).toEqual([
+      [T0, 15],
+      [T0 + HOUR, 18],
+    ]);
+    expect(entry.lastState).toBe(18);
+  });
+
+  it('has no band for other series', async () => {
+    const entry = rangeEntry([[15, 10, 20]], { type: 'line' });
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    expect(entry.range).toEqual([]);
+  });
+
+  it('applies the transform to both edges', async () => {
+    const entry = rangeEntry([[15, 10, 20]], { transform: 'return x * 2;' });
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    expect(entry.range).toEqual([[T0, [20, 40]]]);
+    expect(entry.history).toEqual([[T0, 30]]);
+  });
+
+  it('fills each edge with its own last value', async () => {
+    const entry = rangeEntry(
+      [
+        [15, 10, 20],
+        [null, null, null],
+      ],
+      { fill_raw: 'last' },
+    );
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    expect(entry.range).toEqual([
+      [T0, [10, 20]],
+      [T0 + HOUR, [10, 20]],
+    ]);
+  });
+
+  it('is a gap where the statistics have no min or max', async () => {
+    const entry = rangeEntry([
+      [15, 10, 20],
+      [null, null, null],
+      [18, 12, 25],
+    ]);
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    expect(entry.range).toEqual([
+      [T0, [10, 20]],
+      [T0 + HOUR, [null, null]],
+      [T0 + 2 * HOUR, [12, 25]],
+    ]);
+  });
+
+  it('with group_by, a bucket spans from its lowest min to its highest max', async () => {
+    const entry = rangeEntry(
+      [
+        [15, 10, 20],
+        [18, 12, 25],
+        [14, 8, 19],
+        [16, 11, 22],
+      ],
+      { group_by: { func: 'avg', duration: '2h', fill: 'null' } },
+    );
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    const range = entry.range as [number, [number | null, number | null]][];
+    expect(range.find(([x]) => x === T0)).toEqual([T0, [10, 25]]);
+    expect(range.find(([x]) => x === T0 + 2 * HOUR)).toEqual([T0 + 2 * HOUR, [8, 22]]);
+    // The value of the series is still group_by.func over statistics.type
+    expect(entry.history.find(([x]: [number]) => x === T0)).toEqual([T0, 16.5]);
+    // Both are bucketed alike
+    expect(range.map(([x]) => x)).toEqual(entry.history.map(([x]: [number]) => x));
+  });
+
+  it('has its extremas on the band: the lowest low and the highest high', async () => {
+    const entry = rangeEntry([
+      [15, 10, 20],
+      [18, 12, 25],
+      [14, 3, 19],
+    ]);
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    expect(entry.minMaxWithTimestamp(T0, T0 + 4 * HOUR, 0)).toEqual({
+      min: [T0 + 2 * HOUR, 3],
+      max: [T0 + HOUR, 25],
+    });
+    expect(entry.minMaxWithTimestamp(T0, T0 + 4 * HOUR, 60)).toEqual({
+      min: [T0 + 2 * HOUR - 60, 3],
+      max: [T0 + HOUR - 60, 25],
+    });
+  });
+
+  it('scales the y axis to the band, not to the value of the series', async () => {
+    const entry = rangeEntry([
+      [15, 10, 20],
+      [18, 12, 25],
+      [14, 3, 19],
+    ]);
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    expect(entry.minMaxWithTimestampForYAxis(T0, T0 + 4 * HOUR)).toEqual({
+      min: [T0 + 2 * HOUR, 3],
+      max: [T0 + HOUR, 25],
+    });
+    // Only the part shown counts, with the point before it
+    expect(entry.minMaxWithTimestampForYAxis(T0 + HOUR + 1, T0 + HOUR + 2)).toEqual({
+      min: [T0 + HOUR, 12],
+      max: [T0 + HOUR, 25],
+    });
+  });
+});

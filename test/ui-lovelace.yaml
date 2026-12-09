@@ -2791,3 +2791,79 @@ views:
                     series:
                       - index: 1
                         show: { in_chart: false }
+  - title: Range area
+    path: range-area
+    cards:
+      - type: vertical-stack
+        cards:
+          # apexcharts:outside_temperature: test statistics with a min, mean and max, imported with
+          # recorder/import_statistics. A band from the min to the max of each hour, with the mean drawn through it
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'Band + mean, hourly', show_states: true }
+            graph_span: 2d
+            series:
+              - entity: apexcharts:outside_temperature
+                name: Range
+                type: rangeArea
+                statistics: { period: hour }
+              - entity: apexcharts:outside_temperature
+                name: Mean
+                statistics: { type: mean, period: hour }
+          # One series only: the header shows statistics.type (max), the band min..max. Extremas on the max.
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'Band alone, header = max, extremas', show_states: true }
+            graph_span: 2d
+            series:
+              - entity: apexcharts:outside_temperature
+                type: rangeArea
+                opacity: 0.4
+                stroke_width: 1
+                show: { extremas: true }
+                statistics: { type: max, period: hour }
+          # group_by: each 6h bucket spans from its lowest min to its highest max
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'group_by 6h, align middle' }
+            graph_span: 3d
+            series:
+              - entity: apexcharts:outside_temperature
+                type: rangeArea
+                statistics: { period: hour }
+                group_by: { func: avg, duration: 6h, align: middle }
+              - entity: apexcharts:outside_temperature
+                statistics: { period: hour }
+                group_by: { func: avg, duration: 6h, align: middle }
+      - type: vertical-stack
+        cards:
+          # invert + color_threshold on the band
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'invert + color_threshold' }
+            graph_span: 2d
+            experimental: { color_threshold: true }
+            series:
+              - entity: apexcharts:outside_temperature
+                type: rangeArea
+                invert: true
+                statistics: { period: hour }
+                color_threshold:
+                  - { value: -10, color: red }
+                  - { value: 0, color: blue }
+          # brush
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'Brush' }
+            graph_span: 2d
+            experimental: { brush: true }
+            brush: { selection_span: 12h }
+            series:
+              - entity: apexcharts:outside_temperature
+                type: rangeArea
+                statistics: { period: hour }
+                show: { in_brush: true }
+              - entity: apexcharts:outside_temperature
+                statistics: { period: hour }
+                show: { in_brush: true }
+          # Not supported: no statistics
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'Error: no statistics' }
+            series:
+              - entity: sensor.outside_temperature
+                type: rangeArea

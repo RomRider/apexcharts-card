@@ -61,6 +61,9 @@ export type EntityCachePoints = Array<HistoryPoint>;
 
 export type HistoryPoint = [number, number | null];
 
+/** A point of a rangeArea series: its timestamp and the low and high edges of the band, both null in a gap */
+export type RangePoint = [number, [number | null, number | null]];
+
 export interface Statistics {
   [statisticId: string]: StatisticValue[];
 }

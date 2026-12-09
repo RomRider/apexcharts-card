@@ -10,6 +10,7 @@ import {
   EntityEntryCache,
   HistoryPoint,
   minmax_type,
+  RangePoint,
   YAxisBound,
   ActionHandlerDetail,
 } from './types';
@@ -82,6 +83,7 @@ import {
   ChartCardSeriesExternalConfig,
 } from './types-config';
 import exportedTypeSuite from './types-config-ti';
+import { invertRange, rangeAreaConfigError } from './range-area';
 import {
   stateLabel,
   StateColors,
@@ -136,7 +138,10 @@ declare global {
 Object.assign(globalThis, { ApexCharts });
 
 // A series as the card sends it to the chart
-type SeriesUpdate = { data: EntityCachePoints; name?: string };
+// The points of a time series: a value per timestamp, or a band for a rangeArea series
+type ChartPoints = [number, number | null | RangePoint[1]][];
+
+type SeriesUpdate = { data: ChartPoints; name?: string };
 
 type TimelineSeries = ReturnType<typeof timelineSeries>;
 
@@ -147,10 +152,10 @@ interface ChartUpdate extends Omit<ApexCharts.ApexOptions, 'series'> {
 }
 
 // The points of a series: pie, donut and radialBar series have a single value instead, timeline rows have bars
-function seriesData(serie: SeriesUpdate | TimelineSeries[number] | number | undefined): EntityCachePoints | undefined {
+function seriesData(serie: SeriesUpdate | TimelineSeries[number] | number | undefined): ChartPoints | undefined {
   if (typeof serie !== 'object') return undefined;
   const data: unknown[] = serie.data;
-  return data.every((point) => Array.isArray(point)) ? (data as EntityCachePoints) : undefined;
+  return data.every((point) => Array.isArray(point)) ? (data as ChartPoints) : undefined;
 }
 
 // The entity an action applies to, when the action sets one
@@ -588,6 +593,8 @@ class ChartsCard extends LitElement {
     }
     const timelineError = timelineConfigError(configDup);
     if (timelineError) throw new Error(timelineError);
+    const rangeAreaError = rangeAreaConfigError(configDup);
+    if (rangeAreaError) throw new Error(rangeAreaError);
     // setConfig can be called again on a card that is already displayed (dashboard editor,
     // card wrappers updating a template): start from the defaults so that nothing set by the
     // previous config survives in the new one.
@@ -1136,10 +1143,13 @@ class ChartsCard extends LitElement {
           if (headerState !== undefined) this._headerState[index] = headerState;
           this._legendNow[index] = historyState(serie.show.legend_value, graph, seriesNow);
           if (!serie.show.in_chart && !serie.show.in_brush) return;
-          let data: EntityCachePoints = [];
-          if (graph.history.length > 0) {
+          const range = serie.type === 'rangeArea';
+          // A rangeArea series draws its band, its history is the value shown in the header and legend
+          const points: ChartPoints = range ? graph.range : graph.history;
+          let data: ChartPoints = [];
+          if (points.length > 0) {
             const offset = (this._seriesOffset[index] || 0) - (this._seriesTimeDelta[index] || 0);
-            data = offset || this._toChartTime ? offsetData(graph.history, offset, this._toChartTime) : [...graph.history];
+            data = offset || this._toChartTime ? offsetData<ChartPoints[number][1]>(points, offset, this._toChartTime) : [...points];
             const lastPoint = data[data.length - 1];
             if (serie.type !== 'column') {
               const extendTo = serie.extend_to === 'end' ? chartEnd : serie.extend_to === 'now' ? chartNow : undefined;
@@ -1147,7 +1157,7 @@ class ChartsCard extends LitElement {
             } else {
               const bucket = columnBucketDuration(serie);
               if (bucket) {
-                data = padColumnBuckets(data, bucket, chartStart, this._findEndOfChart(new Date(chartEnd), false, false));
+                data = padColumnBuckets(data as EntityCachePoints, bucket, chartStart, this._findEndOfChart(new Date(chartEnd), false, false));
               }
             }
             const groupBy = serie.group_by;
@@ -1155,7 +1165,7 @@ class ChartsCard extends LitElement {
               const bucket = parseDuration(groupBy.duration, `series[${index}].group_by.duration`);
               data = alignBuckets(data, bucket, groupBy.align);
             }
-            if (serie.invert) data = this._invertData(data);
+            if (serie.invert) data = range ? invertRange(data as RangePoint[]) : this._invertData(data as EntityCachePoints);
           }
           if (serie.show.in_chart) graphSeries.push({ data });
           if (serie.show.in_brush) brushSeries.push({ data });
