@@ -292,6 +292,8 @@ series:
 
 Since NEXT_VERSION, a series with `type: rangeArea` draws a band from the minimum to the maximum of each period of its statistics, like Home Assistant's own statistics graph. Draw the mean through it with a second series:
 
+![rangeArea](docs/range_area.png)
+
 ```yaml
 type: custom:apexcharts-card
 graph_span: 14d
@@ -305,6 +307,10 @@ series:
     opacity: 0.3
     statistics:
       period: day
+    # The mean below already shows the value
+    show:
+      in_header: false
+      legend_value: false
   - entity: sensor.outside_temperature
     name: Mean
     statistics:
