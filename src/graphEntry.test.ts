@@ -271,6 +271,54 @@ describe('GraphEntry aggregations with null values', () => {
   });
 });
 
+describe('GraphEntry increase (counters that reset)', () => {
+  const p = (values: (number | null)[]): EntityCachePoints => values.map((v, i) => [T0 + i * 1000, v]);
+  const entry = makeEntry();
+
+  it('is last - first when the counter does not reset', () => {
+    expect(entry._increase(p([10, 12, 15]))).toBe(5);
+  });
+
+  it('adds the new value after each reset', () => {
+    expect(entry._increase(p([10, 20, 0, 5]))).toBe(15);
+    expect(entry._increase(p([10, 20, 0, 5, 0, 3]))).toBe(18);
+    // the counter restarted and already counted 2 before its first state
+    expect(entry._increase(p([90, 100, 2, 4]))).toBe(14);
+  });
+
+  it('is not fooled by a small dip, like Home Assistant (a drop of less than 10%)', () => {
+    expect(entry._increase(p([100, 99.5, 101]))).toBe(1);
+  });
+
+  it('skips nulls, and is null without values', () => {
+    expect(entry._increase(p([null, 10, null, 0, 4]))).toBe(4);
+    expect(entry._increase(p([null]))).toBeNull();
+    expect(entry._increase(p([]))).toBeNull();
+    expect(entry._increase(p([7]))).toBe(0);
+  });
+
+  it('counts a reset at the start of a bucket with start_with_last', () => {
+    const e = makeEntry({ func: 'increase', start_with_last: true });
+    const buckets = bucketize(e, [
+      [T0 + HOUR, 50],
+      [T0 + 1.5 * HOUR, 60],
+      // the counter resets between the buckets
+      [T0 + 2.25 * HOUR, 3],
+      [T0 + 2.5 * HOUR, 8],
+    ]);
+    expect(buckets.slice(0, 2).map((b) => e._increase(b.data))).toEqual([10, 8]);
+    // without start_with_last, the 3 counted before the second bucket's first state is lost
+    const plain = makeEntry({ func: 'increase' });
+    const plainBuckets = bucketize(plain, [
+      [T0 + HOUR, 50],
+      [T0 + 1.5 * HOUR, 60],
+      [T0 + 2.25 * HOUR, 3],
+      [T0 + 2.5 * HOUR, 8],
+    ]);
+    expect(plainBuckets.slice(0, 2).map((b) => plain._increase(b.data))).toEqual([10, 5]);
+  });
+});
+
 describe('GraphEntry data_generator errors', () => {
   it('names the generator in the error', async () => {
     const entry = makeEntry({}, { data_generator: 'throw new TypeError("boom");' });
