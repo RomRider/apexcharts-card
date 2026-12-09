@@ -2690,6 +2690,24 @@ views:
               - entity: sensor.random0_100
                 name: raw (= header)
                 show: { legend_value: raw, in_header: raw, in_chart: false }
+          # sum / average of the same forecast up to now: the 8 points before now are -8 … -1, so sum = -36 and
+          # average = -4.5; the points after now (0 … 8) don't count
+          - type: custom:apexcharts-card
+            graph_span: 4h
+            span: { offset: +2h }
+            header: { show: true, title: 'legend_value / in_header: sum (-36) / average (-4.5)', show_states: true }
+            now: { show: true }
+            series:
+              - entity: sensor.temperature
+                name: sum
+                unit: ' '
+                show: { legend_value: sum, in_header: sum }
+                data_generator: *forecast
+              - entity: sensor.temperature
+                name: average
+                unit: ' '
+                show: { legend_value: average, in_header: average }
+                data_generator: *forecast
           # Pie: raw shows the entity's state, after_now falls back to the last value
           - type: custom:apexcharts-card
             chart_type: donut

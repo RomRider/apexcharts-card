@@ -288,7 +288,7 @@ class ChartsCard extends LitElement {
 
   @property({ attribute: false }) private _headerState: (number | null)[] = [];
 
-  // The value of each series just before or after now, for `legend_value: before_now|after_now`
+  // The value of each series computed from its history, for `legend_value: before_now|after_now|sum|average`
   private _legendNow: (number | null | undefined)[] = [];
 
   // The values the legend shows, computed at each update (see `legendStates`)

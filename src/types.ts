@@ -40,8 +40,8 @@ export interface ChartCardSeriesConfig extends ChartCardSeriesExternalConfig {
 }
 
 export interface ChartCardSeriesShowConfig extends ChartCardSeriesShowConfigExt {
-  legend_value: boolean | 'raw' | 'before_now' | 'after_now';
-  in_header: boolean | 'raw' | 'before_now' | 'after_now';
+  legend_value: boolean | 'raw' | 'before_now' | 'after_now' | 'sum' | 'average';
+  in_header: boolean | 'raw' | 'before_now' | 'after_now' | 'sum' | 'average';
   unit: boolean | 'before_value';
   name_in_header: boolean;
   null_in_header: boolean;
