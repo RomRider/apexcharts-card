@@ -1,7 +1,7 @@
 import { ChartCardSeriesConfig, EntityCachePoints } from './types';
 import { StatisticsPeriod } from './types-config';
 import { DEFAULT_STATISTICS_PERIOD } from './const';
-import { GroupByDuration, parseGroupByDuration, subtractDuration } from './group-by-duration';
+import { Duration, parseDuration, subtractDuration } from './duration';
 
 // Above this many buckets in the chart, the columns are thin anyway and padding would only cost time.
 export const MAX_PADDED_BUCKETS = 10000;
@@ -18,12 +18,12 @@ const STATISTICS_PERIOD_DURATION: Record<StatisticsPeriod, string> = {
  * How long one bucket of a series lasts: its `group_by` duration, or else its statistics period.
  * Undefined for raw data.
  */
-export function columnBucketDuration(serie: ChartCardSeriesConfig): GroupByDuration | undefined {
+export function columnBucketDuration(serie: ChartCardSeriesConfig): Duration | undefined {
   if (serie.group_by && serie.group_by.func !== 'raw') {
-    return parseGroupByDuration(serie.group_by.duration, `series[${serie.index}].group_by.duration`);
+    return parseDuration(serie.group_by.duration, `series[${serie.index}].group_by.duration`);
   }
   if (serie.statistics) {
-    return parseGroupByDuration(STATISTICS_PERIOD_DURATION[serie.statistics.period || DEFAULT_STATISTICS_PERIOD], '');
+    return parseDuration(STATISTICS_PERIOD_DURATION[serie.statistics.period || DEFAULT_STATISTICS_PERIOD], '');
   }
   return undefined;
 }
@@ -42,7 +42,7 @@ export function columnBucketDuration(serie: ChartCardSeriesConfig): GroupByDurat
  */
 export function padColumnBuckets(
   data: EntityCachePoints,
-  bucket: GroupByDuration,
+  bucket: Duration,
   min: number,
   max: number,
   timezone?: string,

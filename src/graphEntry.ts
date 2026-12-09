@@ -11,7 +11,7 @@ import {
   StatisticValue,
 } from './types';
 import { isUsingServerTimezone, log } from './utils';
-import { bucketStarts, GroupByDuration, historyStart, parseGroupByDuration } from './group-by-duration';
+import { bucketStarts, Duration, historyStart, parseDuration } from './duration';
 import localForage from 'localforage';
 import { HassEntity } from 'home-assistant-js-websocket';
 import { DateRange } from 'moment-range';
@@ -47,7 +47,7 @@ export default class GraphEntry {
 
   private _realEnd: Date;
 
-  private _groupByDuration: GroupByDuration;
+  private _groupByDuration: Duration;
 
   private _md5Config: string;
 
@@ -77,7 +77,7 @@ export default class GraphEntry {
     this._func = aggregateFuncMap[config.group_by.func];
     this._realEnd = new Date();
     this._realStart = new Date();
-    this._groupByDuration = parseGroupByDuration(config.group_by.duration, `series[${index}].group_by.duration`);
+    this._groupByDuration = parseDuration(config.group_by.duration, `series[${index}].group_by.duration`);
     this._md5Config = SparkMD5.hash(`${this._graphSpan}${JSON.stringify(this._config)}${JSON.stringify(span)}`);
   }
 

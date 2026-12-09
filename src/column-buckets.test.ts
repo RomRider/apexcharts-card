@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { columnBucketDuration, padColumnBuckets, MAX_PADDED_BUCKETS } from './column-buckets';
 import { ChartCardSeriesConfig } from './types';
 import { EntityCachePoints } from './types';
-import { GroupByDuration, parseGroupByDuration } from './group-by-duration';
+import { Duration, parseDuration } from './duration';
 import { moment } from './const';
 
 const HOUR = 3600 * 1000;
@@ -11,7 +11,7 @@ const DEC_1 = Date.UTC(2026, 11, 1);
 // With every series grouped, the card ends the chart at the start of the last bucket
 const DEC_31 = Date.UTC(2026, 11, 31);
 
-const fixed = (ms: number): GroupByDuration => ({ ms });
+const fixed = (ms: number): Duration => ({ ms });
 const TZ = 'Europe/Paris';
 const paris = (iso: string): number => moment.tz(iso, TZ).valueOf();
 const isoParis = (ts: number): string => moment.tz(ts, TZ).format('YYYY-MM-DD');
@@ -140,7 +140,7 @@ describe('padColumnBuckets', () => {
   });
 
   it('pads with one bucket per calendar month', () => {
-    const month = parseGroupByDuration('1month', 'p');
+    const month = parseDuration('1month', 'p');
     // A year of monthly buckets, with data in March only; the chart ends at the start of the last bucket
     const padded = padColumnBuckets(
       [[paris('2026-03-01'), 5]],
@@ -167,7 +167,7 @@ describe('padColumnBuckets', () => {
   });
 
   it('pads days at midnight across DST changes', () => {
-    const day = parseGroupByDuration('1d', 'p');
+    const day = parseDuration('1d', 'p');
     const padded = padColumnBuckets([[paris('2026-03-28'), 5]], day, paris('2026-03-27'), paris('2026-03-31'), TZ);
     expect(padded.map((p) => moment.tz(p[0], TZ).format('YYYY-MM-DD HH:mm'))).toEqual([
       '2026-03-27 00:00',
