@@ -639,3 +639,58 @@ describe('GraphEntry history request', () => {
     }
   });
 });
+
+describe('GraphEntry updates that overlap', () => {
+  const iso = (t: number) => new Date(t).toISOString();
+
+  // A series whose history requests only answer when the test says so
+  function slowEntry() {
+    const entry = makeEntry({ func: 'raw' });
+    const pending: { url: string; answer: (value: unknown) => void; fail: (error: Error) => void }[] = [];
+    entry.hass = {
+      states: { 'sensor.test': { state: '1', attributes: {}, last_updated: iso(T0), last_changed: iso(T0) } },
+      config: { time_zone: 'UTC' },
+      locale: {},
+      callApi: (_method: string, url: string) =>
+        new Promise((answer, fail) => pending.push({ url, answer, fail })),
+    };
+    const answer = async (index: number, value: number) => {
+      // Let the request be made first
+      for (let i = 0; i < 10 && !pending[index]; i++) await Promise.resolve();
+      pending[index].answer([[{ state: `${value}`, attributes: {}, last_changed: iso(T0), last_updated: iso(T0) }]]);
+    };
+    return { entry, pending, answer };
+  }
+  const flush = () => new Promise((resolve) => setTimeout(resolve));
+
+  it('an update asked for while another runs loads its data after it, instead of being skipped', async () => {
+    const { entry, pending, answer } = slowEntry();
+    const first = entry._updateHistory(new Date(T0), new Date(T0 + HOUR));
+    const second = entry._updateHistory(new Date(T0), new Date(T0 + 2 * HOUR));
+    await flush();
+    // One request at a time
+    expect(pending).toHaveLength(1);
+    await answer(0, 1);
+    expect(await first).toBe(true);
+    await flush();
+    expect(pending).toHaveLength(2);
+    // The second one with its own dates
+    expect(pending[1].url).toContain(`end_time=${iso(T0 + 2 * HOUR)}`);
+    await answer(1, 2);
+    expect(await second).toBe(true);
+    expect(entry.history).toEqual([[T0, 2]]);
+  });
+
+  it('a failed update doesn\'t stop the next ones', async () => {
+    const { entry, pending, answer } = slowEntry();
+    const first = entry._updateHistory(new Date(T0), new Date(T0 + HOUR));
+    const second = entry._updateHistory(new Date(T0), new Date(T0 + HOUR));
+    await flush();
+    pending[0].fail(new Error('connection lost'));
+    await expect(first).rejects.toThrow('connection lost');
+    await flush();
+    await answer(1, 3);
+    expect(await second).toBe(true);
+    expect(entry.history).toEqual([[T0, 3]]);
+  });
+});
