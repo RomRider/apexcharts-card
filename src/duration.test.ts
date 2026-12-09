@@ -4,6 +4,7 @@ import {
   bucketStarts,
   historyStart,
   offsetMs,
+  offsetWindow,
   parseDuration,
   parseOffset,
   shortestDuration,
@@ -216,5 +217,35 @@ describe('parseOffset', () => {
   it('parses calendar and fixed offsets', () => {
     expect(parseOffset('-1month', 'p').calendar).toEqual({ count: -1, unit: 'month' });
     expect(parseOffset('+2h', 'p')).toEqual({ ms: 2 * HOUR });
+  });
+});
+
+describe('offsetWindow', () => {
+  const window = (start: string, end: string, offset: string) => {
+    const res = offsetWindow(paris(start) + 1, paris(end), parseDuration(offset, 'p'), TZ);
+    return [isoParis(res.start), isoParis(res.end)];
+  };
+
+  it('moves fixed offsets as they are', () => {
+    expect(window('2026-03-10 00:00', '2026-03-11 00:00', '-1d')).toEqual(['2026-03-09 00:00', '2026-03-10 00:00']);
+    expect(window('2026-03-10 00:00', '2026-03-11 00:00', '-12h')).toEqual(['2026-03-09 12:00', '2026-03-10 12:00']);
+  });
+
+  it('stops at the end of a shorter previous month', () => {
+    // December drawn with November's data: nothing from December itself
+    expect(window('2026-12-01 00:00', '2027-01-01 00:00', '-1month')).toEqual(['2026-11-01 00:00', '2026-12-01 00:00']);
+    expect(window('2026-03-01 00:00', '2026-04-01 00:00', '-1month')).toEqual(['2026-02-01 00:00', '2026-03-01 00:00']);
+  });
+
+  it('cuts a longer previous month at the end of the chart', () => {
+    // November drawn with October's data: 31 October falls after the end of the chart.
+    // October is 31 days and 1 hour long (end of DST), November 30 days: the window ends 31 days + 1h before 1 December.
+    expect(window('2026-11-01 00:00', '2026-12-01 00:00', '-1month')).toEqual(['2026-10-01 00:00', '2026-10-30 23:00']);
+  });
+
+  it('stops at the end of a shorter previous year', () => {
+    // 2028 is a leap year, 2027 is not
+    expect(window('2028-01-01 00:00', '2029-01-01 00:00', '-1y')).toEqual(['2027-01-01 00:00', '2028-01-01 00:00']);
+    expect(window('2025-01-01 00:00', '2026-01-01 00:00', '-1y')).toEqual(['2024-01-01 00:00', '2024-12-31 00:00']);
   });
 });

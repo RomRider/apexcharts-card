@@ -74,6 +74,26 @@ export function offsetMs(start: number, offset: Duration, timezone?: string): nu
 }
 
 /**
+ * The window a series with `offset` shows over the chart's `start`..`end`: moved by offsetMs. With a calendar
+ * offset, it also stops where the period it shows ends, so that a shorter period (`-1month` from December shows
+ * November, 30 days) doesn't run into the next one: the chart's last day then shows nothing rather than
+ * 1 December. A longer period is cut at the end of the chart, as it moves by a single shift.
+ */
+export function offsetWindow(
+  start: number,
+  end: number,
+  offset: Duration,
+  timezone?: string,
+): { start: number; end: number; shift: number } {
+  const shift = offsetMs(start, offset, timezone);
+  return {
+    start: start + shift,
+    end: offset.calendar ? Math.min(end + shift, addDuration(end, offset, timezone)) : end + shift,
+    shift,
+  };
+}
+
+/**
  * Bucket start times from `end` back to `start`, oldest first: `end`, `end` minus one duration, ... down to
  * the last one at or after `start`.
  */

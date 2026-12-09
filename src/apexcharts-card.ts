@@ -48,7 +48,7 @@ import { evalApexConfig, getBrushLayoutConfig, getLayoutConfig } from './apex-la
 import GraphEntry from './graphEntry';
 import { axisSeries, generateYAxes, hiddenSeries, stackedMinMax, stackedPoints, withSeriesNames } from './yaxis';
 import { columnBucketDuration, padColumnBuckets } from './column-buckets';
-import { Duration, offsetMs, parseDuration, parseOffset, shortestDuration, subtractDuration } from './duration';
+import { Duration, offsetWindow, parseDuration, parseOffset, shortestDuration, subtractDuration } from './duration';
 import { spanDates } from './span';
 import { createCheckers } from 'ts-interface-checker';
 import {
@@ -209,6 +209,9 @@ class ChartsCard extends LitElement {
   private _seriesOffsetDuration: (Duration | undefined)[] = [];
 
   private _seriesOffset: number[] = [];
+
+  // Where each series with a calendar `offset` stops fetching (set by _getSpanDates), see offsetWindow
+  private _seriesOffsetEnd: (number | undefined)[] = [];
 
   private _seriesTimeDelta: number[] = [];
 
@@ -411,6 +414,7 @@ class ChartsCard extends LitElement {
         : 0;
       this._seriesOffsetDuration = [];
       this._seriesOffset = [];
+      this._seriesOffsetEnd = [];
       this._seriesTimeDelta = [];
       this._colors = [];
       this._brushColors = [];
@@ -811,7 +815,9 @@ class ChartsCard extends LitElement {
         if (graph) graph.cache = caching;
         return graph?._updateHistory(
           this._seriesOffset[index] ? new Date(start.getTime() + this._seriesOffset[index]) : start,
-          this._seriesOffset[index] ? new Date(end.getTime() + this._seriesOffset[index]) : end,
+          this._seriesOffset[index]
+            ? new Date(this._seriesOffsetEnd[index] ?? end.getTime() + this._seriesOffset[index])
+            : end,
         );
       });
       await Promise.all(promise);
@@ -1439,14 +1445,18 @@ class ChartsCard extends LitElement {
   }
 
   /**
-   * The time range the chart shows now. Also sets how far each series `offset` moves it (_seriesOffset):
-   * a calendar offset (`-1month`) moves it by the length of the months before its start.
+   * The time range the chart shows now. Also sets how far each series `offset` moves it (_seriesOffset) and
+   * where that series stops (_seriesOffsetEnd): a calendar offset (`-1month`) moves it by the length of the
+   * months before its start, and stops at the end of that month.
    */
   private _getSpanDates(): { start: Date; end: Date } {
     const timezone = isUsingServerTimezone(this._hass) ? this._hass?.config.time_zone : undefined;
     const { start, end } = spanDates(Date.now(), this._graphSpanDuration, this._config?.span, this._offset, timezone);
     this._seriesOffsetDuration.forEach((offset, index) => {
-      if (offset) this._seriesOffset[index] = offsetMs(start.getTime(), offset, timezone);
+      if (!offset) return;
+      const window = offsetWindow(start.getTime(), end.getTime(), offset, timezone);
+      this._seriesOffset[index] = window.shift;
+      this._seriesOffsetEnd[index] = window.end;
     });
     return { start, end };
   }
