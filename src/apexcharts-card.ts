@@ -109,6 +109,7 @@ import {
 } from './const';
 import { TinyColor } from '@ctrl/tinycolor';
 import { actionHandler } from './action-handler-directive';
+import { getEntitySuggestion } from './entity-suggestion';
 import {
   DrawnAxis,
   headerThresholdColor,
@@ -131,7 +132,13 @@ console.info(
 declare global {
   interface Window {
     // Cards listed in the dashboard's card picker
-    customCards?: { type: string; name: string; preview?: boolean; description?: string }[];
+    customCards?: {
+      type: string;
+      name: string;
+      preview?: boolean;
+      description?: string;
+      getEntitySuggestion?: typeof getEntitySuggestion;
+    }[];
   }
 }
 
@@ -1806,4 +1813,5 @@ window.customCards.push({
   name: 'ApexCharts Card',
   preview: true,
   description: 'A graph card based on ApexCharts',
+  getEntitySuggestion,
 });
