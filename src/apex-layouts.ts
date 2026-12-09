@@ -33,6 +33,19 @@ import { TIMELINE_AXIS_HEIGHT, TIMELINE_ROW_HEIGHT, TimelinePoint, timelineToolt
 // and must use today's names, units and number format, not those of when the chart was created.
 // `getLegendState` returns the value the card computed for a series' `legend_value: raw|before_now|after_now`
 // at its last update (see `legendStates`), `undefined` if it computed none.
+/**
+ * Room (px) added above the plot when a series shows the time of its extremas: the time label of a
+ * point at the top of the chart then fits above it, past the end of a column's bar.
+ */
+export const EXTREMA_TIME_PADDING = 10;
+
+function showsExtremaTime(config: ChartCardConfig): boolean {
+  return config.series_in_graph.some((serie) => {
+    const extremas = serie.show?.extremas;
+    return typeof extremas === 'string' && extremas.includes('time');
+  });
+}
+
 export function getLayoutConfig(
   config: ChartCardConfig,
   getHass: () => HomeAssistant | undefined,
@@ -54,6 +67,7 @@ export function getLayoutConfig(
     },
     grid: {
       strokeDashArray: 3,
+      ...(showsExtremaTime(config) ? { padding: { top: EXTREMA_TIME_PADDING } } : {}),
     },
     fill: {
       opacity: getFillOpacity(config, false),

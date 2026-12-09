@@ -2867,3 +2867,154 @@ views:
             series:
               - entity: sensor.outside_temperature
                 type: rangeArea
+  - title: Extremas
+    path: extremas
+    cards:
+      # Where the min/max labels go (#1010): below the min and above the max of a line, past the end of
+      # a column's bar, and on the other side when they would not fit inside the chart.
+      # Generated data: the shapes stay the same on every reload.
+      - type: vertical-stack
+        cards:
+          # Max on the top edge, min on the bottom edge: the max label stays above (room above the plot),
+          # the min label goes above too (the x axis is under it)
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'Line: max and min on the edges' }
+            graph_span: 1h
+            series:
+              - entity: sun.sun
+                name: Line
+                show: { extremas: true }
+                data_generator: |
+                  return [...Array(60).keys()].map((i) => [end.getTime() - (59 - i) * 60000, Math.sin(i / 8) * 5 + 8]);
+          # Same, with the time: the max's time doesn't fit above the plot, so its labels go below
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'Line: edges, with time' }
+            graph_span: 1h
+            series:
+              - entity: sun.sun
+                name: Line
+                show: { extremas: time }
+                data_generator: |
+                  return [...Array(60).keys()].map((i) => [end.getTime() - (59 - i) * 60000, Math.sin(i / 8) * 5 - 3]);
+          # Room on both sides: min below, max above
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'Line: room on both sides, with time' }
+            graph_span: 1h
+            yaxis: [{ min: -12, max: 6 }]
+            series:
+              - entity: sun.sun
+                name: Line
+                show: { extremas: time }
+                data_generator: |
+                  return [...Array(60).keys()].map((i) => [end.getTime() - (59 - i) * 60000, Math.sin(i / 8) * 5 - 3]);
+          # #1010: prices with the y axis from 0, the min label goes under the line
+          - type: custom:apexcharts-card
+            header: { show: true, title: '#1010: stepline, y axis from 0' }
+            graph_span: 1h
+            yaxis: [{ min: 0, max: 0.25 }]
+            series:
+              - entity: sun.sun
+                name: Price
+                curve: stepline
+                float_precision: 3
+                show: { extremas: true }
+                data_generator: |
+                  return [...Array(60).keys()].map((i) => [end.getTime() - (59 - i) * 60000, 0.12 + Math.sin(i / 9) * 0.05 + Math.sin(i * 1.7) * 0.012]);
+          # Several y axes: each series' labels are placed on the axis it is drawn on (two share the left one)
+          - type: custom:apexcharts-card
+            header: { show: true, title: '2 y axes, 3 series, right one reversed' }
+            graph_span: 1h
+            yaxis:
+              - id: left
+                min: -8
+                max: 3
+              - id: right
+                opposite: true
+                min: -25
+                max: 45
+                apex_config: { reversed: true }
+            series:
+              - entity: sun.sun
+                name: Negative
+                yaxis_id: left
+                show: { extremas: true }
+                data_generator: |
+                  return [...Array(60).keys()].map((i) => [end.getTime() - (59 - i) * 60000, -2 - Math.abs(Math.sin(i / 7)) * 4]);
+              - entity: sun.sun
+                name: Inverted
+                yaxis_id: left
+                invert: true
+                show: { extremas: true }
+                data_generator: |
+                  return [...Array(60).keys()].map((i) => [end.getTime() - (59 - i) * 60000, Math.cos(i / 6) * 3 + 2]);
+              - entity: sun.sun
+                name: Reversed
+                yaxis_id: right
+                show: { extremas: true }
+                data_generator: |
+                  return [...Array(60).keys()].map((i) => [end.getTime() - (59 - i) * 60000, Math.cos(i / 9) * 30 + 10]);
+      - type: vertical-stack
+        cards:
+          # Labels above the bars, the max one at the top of the chart
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'Columns, with time' }
+            graph_span: 1h
+            yaxis: [{ min: 0, max: 60 }]
+            series:
+              - entity: sun.sun
+                name: Columns
+                type: column
+                show: { extremas: time }
+                data_generator: |
+                  return [49.5, 47.6, 51.4, 54.8, 52, 50, 49.6, 53.4, 43.4, 58.3, 50.8, 50.6].map((v, i) => [end.getTime() - (11 - i) * 300000, v]);
+          # Below a negative bar when there is room under it...
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'Columns across zero, room below' }
+            graph_span: 1h
+            yaxis: [{ min: -8 }]
+            series:
+              - entity: sun.sun
+                name: Columns
+                type: column
+                show: { extremas: time }
+                data_generator: |
+                  return [3, 5, 2, -1, -4, -2, 1, 4, 6, 2, -3, 1].map((v, i) => [end.getTime() - (11 - i) * 300000, v]);
+          # ...inside it at the bottom of the chart, clear of the x axis
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'Columns across zero, min on the bottom edge' }
+            graph_span: 1h
+            series:
+              - entity: sun.sun
+                name: Columns
+                type: column
+                show: { extremas: time }
+                data_generator: |
+                  return [3, 5, 2, -1, -4, -2, 1, 4, 6, 2, -3, 1].map((v, i) => [end.getTime() - (11 - i) * 300000, v]);
+          # The labels follow the shape as drawn: an inverted series' max is its lowest point
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'All negative + inverted' }
+            graph_span: 1h
+            yaxis: [{ min: -8, max: 3 }]
+            series:
+              - entity: sun.sun
+                name: Negative
+                show: { extremas: true }
+                data_generator: |
+                  return [...Array(60).keys()].map((i) => [end.getTime() - (59 - i) * 60000, -2 - Math.abs(Math.sin(i / 7)) * 4]);
+              - entity: sun.sun
+                name: Inverted
+                invert: true
+                show: { extremas: true }
+                data_generator: |
+                  return [...Array(60).keys()].map((i) => [end.getTime() - (59 - i) * 60000, Math.cos(i / 6) * 3 + 2]);
+          # Reversed axis: the min is drawn at the top, its labels go above it, the max's below it
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'Reversed axis' }
+            graph_span: 1h
+            yaxis: [{ min: -25, max: 45, apex_config: { reversed: true } }]
+            series:
+              - entity: sun.sun
+                name: Reversed
+                show: { extremas: true }
+                data_generator: |
+                  return [...Array(60).keys()].map((i) => [end.getTime() - (59 - i) * 60000, Math.cos(i / 9) * 30 + 10]);

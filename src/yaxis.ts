@@ -268,3 +268,16 @@ export function applyYAxisBound(isMin: boolean, value: number, bound: YAxisBound
 export function yAxisBound(yaxis: ChartCardYAxis, isMin: boolean): YAxisBound {
   return (isMin ? yaxis.min_bound : yaxis.max_bound) ?? { type: minmax_type.AUTO };
 }
+
+/**
+ * Index of the ApexCharts y axis the series at `index` (in the chart) is drawn on: the axis listing it with
+ * the `yaxis` option, the one of the same index with several `apex_config.yaxis`, the first one otherwise.
+ */
+export function seriesYAxisIndex(
+  axes: ChartCardYAxis[] | undefined,
+  apexYAxis: ApexCharts.ApexYAxis | ApexCharts.ApexYAxis[] | undefined,
+  index: number,
+): number {
+  if (axes) return Math.max(0, axes.findIndex((yaxis) => yaxis.series_id?.includes(index)));
+  return Array.isArray(apexYAxis) && apexYAxis.length > 1 ? index : 0;
+}
