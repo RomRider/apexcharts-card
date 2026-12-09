@@ -1,3 +1,19 @@
+## [2.4.0-dev.1](https://github.com/RomRider/apexcharts-card/compare/v2.3.0...v2.4.0-dev.1) (2026-12-09)
+
+### Features
+
+* **group_by:** `align` draws each bucket at the start, middle or end of its period ([#1166](https://github.com/RomRider/apexcharts-card/issues/1166)) ([3bff548](https://github.com/RomRider/apexcharts-card/commit/3bff5480e0f92faf3d62c4fcac116f0898fc6271)), closes [#811](https://github.com/RomRider/apexcharts-card/issues/811) [#870](https://github.com/RomRider/apexcharts-card/issues/870)
+* **group_by:** month, year, week and day durations follow the calendar ([#1162](https://github.com/RomRider/apexcharts-card/issues/1162)) ([4594219](https://github.com/RomRider/apexcharts-card/commit/4594219ac6f768c1206432f993428dfae86d09aa))
+* **span:** graph_span and offsets in months and years follow the calendar ([#1163](https://github.com/RomRider/apexcharts-card/issues/1163)) ([f29682c](https://github.com/RomRider/apexcharts-card/commit/f29682c07274e973e5665d3a202c8164e1bf1908))
+
+### Bug Fixes
+
+* **color_threshold:** columns no longer get a grey border ([#1159](https://github.com/RomRider/apexcharts-card/issues/1159)) ([a0f7b23](https://github.com/RomRider/apexcharts-card/commit/a0f7b234d81a4c8b7204e52f69e015c587630ae2)), closes [#a8a8a8](https://github.com/RomRider/apexcharts-card/issues/a8a8a8) [#729](https://github.com/RomRider/apexcharts-card/issues/729)
+* **column:** a single column is no longer drawn several days wide ([#1161](https://github.com/RomRider/apexcharts-card/issues/1161)) ([c595d65](https://github.com/RomRider/apexcharts-card/commit/c595d652edeee031e37e695b85d1c768b63c1673)), closes [#1130](https://github.com/RomRider/apexcharts-card/issues/1130)
+* **series:** show the unit again for series with a `show:` block ([#1158](https://github.com/RomRider/apexcharts-card/issues/1158)) ([d8dcfdf](https://github.com/RomRider/apexcharts-card/commit/d8dcfdf1167f93927575787169d52b219831bd80)), closes [#1157](https://github.com/RomRider/apexcharts-card/issues/1157)
+* **yaxis:** `forceNiceScale` rounds the y-axis to nice values again ([#1165](https://github.com/RomRider/apexcharts-card/issues/1165)) ([452aa0f](https://github.com/RomRider/apexcharts-card/commit/452aa0f53be39b851d47a99e4f6cdcd4ba658553)), closes [#738](https://github.com/RomRider/apexcharts-card/issues/738)
+* **yaxis:** hiding a series keeps its y-axis, and stacked charts work with `yaxis` ([#1160](https://github.com/RomRider/apexcharts-card/issues/1160)) ([8c99d0a](https://github.com/RomRider/apexcharts-card/commit/8c99d0a0acd9dec5224c471634d1a41dfe3fe87d)), closes [#599](https://github.com/RomRider/apexcharts-card/issues/599) [#1031](https://github.com/RomRider/apexcharts-card/issues/1031) [#805](https://github.com/RomRider/apexcharts-card/issues/805) [#898](https://github.com/RomRider/apexcharts-card/issues/898) [#827](https://github.com/RomRider/apexcharts-card/issues/827)
+
 ## [2.3.0](https://github.com/RomRider/apexcharts-card/compare/v2.2.4...v2.3.0) (2026-12-08)
 
 ### Features
