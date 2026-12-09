@@ -3,6 +3,7 @@ import { HomeAssistant } from 'custom-card-helpers';
 import { evalApexConfig, getBrushLayoutConfig, getLayoutConfig } from './apex-layouts';
 import { liveHass } from './eval-hass';
 import { TIMELINE_ROW_HEIGHT } from './timeline';
+import { DEFAULT_AREA_OPACITY } from './const';
 import { ChartCardConfig, ChartCardSeriesConfig } from './types';
 
 function makeConfig(show: Partial<ChartCardSeriesConfig['show']> = {}): ChartCardConfig {
@@ -238,6 +239,14 @@ describe('legend value', () => {
     expect(legend({ legend_value: false })).toBe('Energy');
   });
 
+  it('shows the value the card gives with true, when it gives one (a rangeArea series)', () => {
+    expect(legend({ legend_value: true }, () => 12.5)).toBe('Energy: <strong>12.50 kWh</strong>');
+    // It was never inverted
+    expect(legend({ legend_value: true }, () => 12.5, { invert: true })).toBe('Energy: <strong>12.50 kWh</strong>');
+    // undefined: the chart's own last value
+    expect(legend({ legend_value: true }, () => undefined)).toBe('Energy: <strong>30.00 kWh</strong>');
+  });
+
   it("shows the value the card computed for now with before_now and after_now (#828)", () => {
     expect(legend({ legend_value: 'after_now' }, () => 20)).toBe('Energy: <strong>20.00 kWh</strong>');
     expect(legend({ legend_value: 'before_now' }, (index) => (index === 0 ? 10 : 99))).toBe(
@@ -260,5 +269,32 @@ describe('legend value', () => {
 
   it("shows the entity's own state, computed by the card, with raw", () => {
     expect(legend({ legend_value: 'raw' }, () => 7.25)).toBe('Energy: <strong>7.25 kWh</strong>');
+  });
+});
+
+describe('rangeArea series', () => {
+  function rangeConfig(serie: Record<string, unknown> = {}): ChartCardConfig {
+    const config = makeConfig();
+    const band = { ...config.series[0], type: 'rangeArea', ...serie } as unknown as ChartCardSeriesConfig;
+    const line = { ...config.series[0], index: 1 } as unknown as ChartCardSeriesConfig;
+    return { ...config, series: [band, line], series_in_graph: [band, line] };
+  }
+
+  it('is see-through and has no edges by default, like a band behind a line', () => {
+    const layout = getLayoutConfig(rangeConfig(), () => hass, undefined);
+    expect(layout.fill?.opacity).toEqual([DEFAULT_AREA_OPACITY, 1]);
+    expect(layout.stroke?.width).toEqual([0, 5]);
+  });
+
+  it('keeps the opacity and stroke_width set on the series', () => {
+    const layout = getLayoutConfig(rangeConfig({ opacity: 0.2, stroke_width: 1 }), () => hass, undefined);
+    expect(layout.fill?.opacity).toEqual([0.2, 1]);
+    expect(layout.stroke?.width).toEqual([1, 5]);
+  });
+
+  it('tells ApexCharts the type of each series, and keeps a line chart', () => {
+    const layout = getLayoutConfig(rangeConfig(), () => hass, undefined);
+    expect(layout.series?.map((s) => (s as { type?: string }).type)).toEqual(['rangeArea', undefined]);
+    expect(layout.chart?.type).toBe('line');
   });
 });

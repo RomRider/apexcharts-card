@@ -175,10 +175,10 @@ The card strictly validates all the options available (but not for the `apex_con
 | `name` | string | | v1.0.0 | Override the name of the entity |
 | `stack_group` | string | | v2.1.0 | When `stacked` is `true`, groups the different series with the name `stack_group` together. Only works for `type: column`. |
 | `color` | string | | v1.1.0 | Color of the serie. Supported formats: `yellow`, `#aabbcc`, `rgb(128, 128, 128)` or `var(--css-color-variable)` |
-| `opacity` | number | `0.7` for `area`<br/>else `1` | v1.6.0 | The opacity of the line or filled area, between `0` and `1` |
-| `stroke_width` | number | `5` | v1.6.0 | Change the width of the line. Only works for `area` and `line` |
+| `opacity` | number | `0.7` for `area` and `rangeArea`<br/>else `1` | v1.6.0 | The opacity of the line or filled area, between `0` and `1` |
+| `stroke_width` | number | `5` for `line` and `area`<br/>else `0` | v1.6.0 | Change the width of the line. Only works for `area`, `line` and `rangeArea` (the edges of the band) |
 | `stroke_dash` | number or array | `0` | v2.1.0 | Creates a dashed line. The higher the number, the bigger the dash. An array can be used to specify more complex patterns. |
-| `type` | string | `line` | v1.0.0 | `line`, `area` or `column` are supported for now |
+| `type` | string | `line` | v1.0.0 | `line`, `area` or `column` are supported for now. Since NEXT_VERSION, `rangeArea` draws a band from the min to the max of [statistics](#minmax-band-rangearea) |
 | `curve` | string | `smooth` | v1.0.0 | `smooth` (nice curve),  `straight` (direct line between points) or `stepline` (flat line until next point then straight up or down), `monotoneCubic` (create a monotone cubic spline) |
 | ~~`extend_to_end`~~ | ~~boolean~~ | ~~`true`~~ | ~~v1.0.0~~ | **DEPRECATED since v2.0.0** ~~If the last data is older than the end time displayed on the graph, setting to true will extend the value until the end of the timeline. Only works for `line` and `area` types.~~ |
 | `extend_to` | boolean or string | `end` | v2.0.0 | If the value is `end`, it will extend the line/area to the end of the chart. With `now`, it will extend it to the current time (usefull for chart showing current and future data). If `false` it will not do anything. Only available for `line` and `area` types, and for [timeline](#timeline-chart) charts, where the default is `now`. |
@@ -284,9 +284,41 @@ series:
 
 | Name | Type | Default | Since | Description |
 | ---- | :--: | :-----: | :---: | ----------- |
-| `type` | string | `mean` | v2.0.0 | Type of long term statistic to pull. Can be one of `min`, `max`, `mean`, `sum` `state` or `change` |
+| `type` | string | `mean` | v2.0.0 | Type of long term statistic to pull. Can be one of `min`, `max`, `mean`, `sum` `state` or `change`. With `type: rangeArea`, the value shown in the header and the legend, see [Min/max band](#minmax-band-rangearea) |
 | `period` | string | `hour` | v2.0.0 | Period of statistics to pull. Can be one of `5minute`, `hour`, `day`, `week` or `month` |
 | `align` | string | `middle` | v2.0.0 | Align the data points to the `start`, `end` or `middle` of the period of the statistics |
+
+#### Min/max band (`rangeArea`)
+
+Since NEXT_VERSION, a series with `type: rangeArea` draws a band from the minimum to the maximum of each period of its statistics, like Home Assistant's own statistics graph. Draw the mean through it with a second series:
+
+```yaml
+type: custom:apexcharts-card
+graph_span: 14d
+header:
+  show: true
+  show_states: true
+series:
+  - entity: sensor.outside_temperature
+    name: Min/max
+    type: rangeArea
+    opacity: 0.3
+    statistics:
+      period: day
+  - entity: sensor.outside_temperature
+    name: Mean
+    statistics:
+      type: mean
+      period: day
+```
+
+* The band always goes from the `min` to the `max` of the statistics. Its `statistics.type` (`mean` by default) is the value of the series: the header and the legend show it.
+* The tooltip shows the band as `min - max`.
+* `show.extremas` marks the lowest point of the band and its highest one.
+* With `group_by`, each bucket goes from the lowest minimum to the highest maximum of the statistics in it.
+* `invert`, `color_threshold`, `transform` (applied to both edges), `fill_raw` and the brush all work with a band.
+* The band has no edge lines by default: set `stroke_width` to draw them.
+* A `rangeArea` series needs `statistics`, only works with `chart_type: line` (the default) and not with `stacked: true` or `data_generator`.
 
 #### Statistics without an entity
 

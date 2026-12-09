@@ -7,6 +7,7 @@ import {
   HassHistoryEntry,
   HistoryBuckets,
   HistoryPoint,
+  RangePoint,
   Statistics,
   StatisticValue,
 } from './types';
@@ -20,6 +21,7 @@ import SparkMD5 from 'spark-md5';
 import { ChartCardSpanExtConfig, StatisticsPeriod } from './types-config';
 import * as pjson from '../package.json';
 import { resumeStateCache, StatePoint, timelineState } from './timeline';
+import { rangePoints } from './range-area';
 
 // The cached states of a timeline series
 interface StateEntryCache {
@@ -38,8 +40,33 @@ const STATISTICS_MIDDLE: Partial<Record<StatisticsPeriod, number>> = {
 };
 const STATISTICS_MIDDLE_MONTH = 1296000000; // 15d
 
+// Lowest and highest points of a history between start and end
+function minMaxOf(
+  history: EntityCachePoints,
+  start: number,
+  end: number,
+): { min: HistoryPoint; max: HistoryPoint } | undefined {
+  if (history.length === 0) return undefined;
+  if (history.length === 1) return { min: [start, history[0][1]], max: [end, history[0][1]] };
+  return history.reduce(
+    (acc: { min: HistoryPoint; max: HistoryPoint }, point) => {
+      if (point[1] === null) return acc;
+      if (point[0] > end || point[0] < start) return acc;
+      if (acc.max[1] === null || acc.max[1] < point[1]) acc.max = [...point];
+      if (acc.min[1] === null || (point[1] !== null && acc.min[1] > point[1])) acc.min = [...point];
+      return acc;
+    },
+    { min: [0, null], max: [0, null] },
+  );
+}
+
 export default class GraphEntry {
   private _computedHistory?: EntityCachePoints;
+
+  // rangeArea series: the low (statistics' min) and high (max) edges of the band, with the timestamps of the history
+  private _computedLow?: EntityCachePoints;
+
+  private _computedHigh?: EntityCachePoints;
 
   private _states?: StatePoint[];
 
@@ -118,6 +145,11 @@ export default class GraphEntry {
     this._cache = this._config.statistics ? false : cache;
   }
 
+  /** The band of a rangeArea series, empty for other series */
+  get range(): RangePoint[] {
+    return this._computedLow && this._computedHigh ? rangePoints(this._computedLow, this._computedHigh) : [];
+  }
+
   get lastState(): number | null {
     return this.history.length > 0 ? this.history[this.history.length - 1][1] : null;
   }
@@ -138,19 +170,17 @@ export default class GraphEntry {
     end: number,
     offset: number,
   ): { min: HistoryPoint; max: HistoryPoint } | undefined {
-    if (!this._computedHistory || this._computedHistory.length === 0) return undefined;
-    if (this._computedHistory.length === 1)
-      return { min: [start, this._computedHistory[0][1]], max: [end, this._computedHistory[0][1]] };
-    const minMax = this._computedHistory.reduce(
-      (acc: { min: HistoryPoint; max: HistoryPoint }, point) => {
-        if (point[1] === null) return acc;
-        if (point[0] > end || point[0] < start) return acc;
-        if (acc.max[1] === null || acc.max[1] < point[1]) acc.max = [...point];
-        if (acc.min[1] === null || (point[1] !== null && acc.min[1] > point[1])) acc.min = [...point];
-        return acc;
-      },
-      { min: [0, null], max: [0, null] },
-    );
+    if (!this._computedHistory) return undefined;
+    let minMax: { min: HistoryPoint; max: HistoryPoint } | undefined;
+    if (this._computedLow && this._computedHigh) {
+      // A band goes from its low to its high edge
+      const low = minMaxOf(this._computedLow, start, end);
+      const high = minMaxOf(this._computedHigh, start, end);
+      minMax = low && high ? { min: low.min, max: high.max } : undefined;
+    } else {
+      minMax = minMaxOf(this._computedHistory, start, end);
+    }
+    if (!minMax) return undefined;
     if (offset) {
       if (minMax.min[0]) minMax.min[0] -= offset;
       if (minMax.max[0]) minMax.max[0] -= offset;
@@ -225,6 +255,8 @@ export default class GraphEntry {
     }
 
     let history: EntityEntryCache | undefined = undefined;
+    let lowData: EntityCachePoints | undefined;
+    let highData: EntityCachePoints | undefined;
 
     if (this._config.data_generator) {
       history = await this._generateData(start, end);
@@ -261,6 +293,11 @@ export default class GraphEntry {
 
       let newStateHistory: EntityCachePoints = [];
       let updateGraphHistory = false;
+      // rangeArea: the edges of the band. Statistics are never cached, so they are always fetched whole.
+      lowData = this._config.type === 'rangeArea' ? [] : undefined;
+      highData = this._config.type === 'rangeArea' ? [] : undefined;
+      let lastLow: number | null = null;
+      let lastHigh: number | null = null;
       let lastNonNull: number | null = lastCachedPoint?.[1] ?? null;
 
       if (this._config.statistics) {
@@ -281,6 +318,14 @@ export default class GraphEntry {
               displayDate = new Date(item.start).getTime() + middle;
             } else {
               displayDate = new Date(align === 'start' ? item.start : item.end).getTime();
+            }
+            if (lowData && highData) {
+              let low: number | null = null;
+              let high: number | null = null;
+              [lastLow, low] = this._transformAndFill(item.min, item, lastLow);
+              [lastHigh, high] = this._transformAndFill(item.max, item, lastHigh);
+              lowData.push([displayDate, low]);
+              highData.push([displayDate, high]);
             }
             return [displayDate, !Number.isNaN(stateParsed) ? stateParsed : null];
           });
@@ -327,20 +372,37 @@ export default class GraphEntry {
       }
     }
 
+    this._computedLow = undefined;
+    this._computedHigh = undefined;
     if (!history || history.data.length === 0) {
       this._computedHistory = undefined;
       return false;
     }
     if (this._config.group_by.func !== 'raw') {
-      const res: EntityCachePoints = this._dataBucketer(history, moment.range(startHistory, end)).map((bucket) => {
-        return [bucket.timestamp, this._func(bucket.data)];
-      });
-      if ([undefined, 'line', 'area'].includes(this._config.type)) {
-        while (res.length > 0 && res[0][1] === null) res.shift();
+      const range = moment.range(startHistory, end);
+      const cache = history;
+      const bucketed = (data: EntityCachePoints, func: (items: EntityCachePoints) => number | null) =>
+        this._dataBucketer({ ...cache, data }, range).map(
+          (bucket): HistoryPoint => [bucket.timestamp, func(bucket.data)],
+        );
+      const res = bucketed(history.data, (items) => this._func(items));
+      // A bucket of a band spans from its lowest low to its highest high
+      let low = lowData && bucketed(lowData, (items) => this._minimum(items));
+      let high = highData && bucketed(highData, (items) => this._maximum(items));
+      if ([undefined, 'line', 'area', 'rangeArea'].includes(this._config.type)) {
+        let skip = 0;
+        while (skip < res.length && res[skip][1] === null) skip++;
+        res.splice(0, skip);
+        low = low?.slice(skip);
+        high = high?.slice(skip);
       }
       this._computedHistory = res;
+      this._computedLow = low;
+      this._computedHigh = high;
     } else {
       this._computedHistory = history.data;
+      this._computedLow = lowData;
+      this._computedHigh = highData;
     }
     return true;
   }

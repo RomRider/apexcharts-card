@@ -231,25 +231,33 @@ export function thresholdGradientStops(
 }
 
 /**
- * Lowest and highest plotted values of the part of a line or area series that ApexCharts draws,
+ * Lowest and highest plotted values of the part of a line, area or rangeArea series that ApexCharts draws,
  * which is what it sizes the series' gradient to. A point between two gaps (`null`) is not drawn
  * (no line goes through it), so it does not count. undefined when nothing is drawn.
+ * A rangeArea point (`[x, [low, high]]`) counts with both edges.
  */
 export function drawnRange(data: unknown): { min: number; max: number } | undefined {
   if (!Array.isArray(data)) return undefined;
-  const value = (index: number): number | null | undefined => {
+  const value = (index: number): [number, number] | null => {
     const point = data[index];
-    return Array.isArray(point) && typeof point[1] === 'number' ? point[1] : null;
+    if (!Array.isArray(point)) return null;
+    const y = point[1];
+    if (typeof y === 'number') return [y, y];
+    // Either way round: an inverted band has its low edge above its high one
+    if (Array.isArray(y) && typeof y[0] === 'number' && typeof y[1] === 'number') {
+      return [Math.min(y[0], y[1]), Math.max(y[0], y[1])];
+    }
+    return null;
   };
   let min = Infinity;
   let max = -Infinity;
   for (let i = 0; i < data.length; i++) {
     const v = value(i);
-    if (v === null || v === undefined) continue;
+    if (v === null) continue;
     const joined = (i > 0 && value(i - 1) !== null) || (i < data.length - 1 && value(i + 1) !== null);
     if (!joined) continue;
-    if (v < min) min = v;
-    if (v > max) max = v;
+    if (v[0] < min) min = v[0];
+    if (v[1] > max) max = v[1];
   }
   return min <= max ? { min, max } : undefined;
 }
@@ -289,6 +297,11 @@ export function gradientBox(
 
 type ThresholdSeries = Pick<ChartCardSeriesConfig, 'type' | 'invert' | 'opacity' | 'thresholds'>;
 
+/** Opacity of a series without `opacity`: see-through for the filled ones */
+export function defaultOpacity(type: string | undefined): number {
+  return type === 'area' || type === 'rangeArea' ? DEFAULT_AREA_OPACITY : 1;
+}
+
 /** Whether the chart colors a series with plain threshold colors, one per data point, rather than a gradient */
 export function usesStepColors(chartType: string | undefined, serieType: string | undefined): boolean {
   return (chartType !== undefined && PLAIN_COLOR_TYPES.includes(chartType)) || serieType === 'column';
@@ -325,11 +338,12 @@ export function seriesGradientStops(
   fillToEnd = false,
   host?: HTMLElement,
 ): GradientStop[] {
-  if (!serie.thresholds?.length || ![undefined, 'area', 'line'].includes(serie.type)) return [];
+  if (!serie.thresholds?.length || ![undefined, 'area', 'line', 'rangeArea'].includes(serie.type)) return [];
   const range = drawnRange(data);
   if (!range) return [];
+  // A band is drawn between its edges, like a line: only an area is filled down to the axis
   const box = gradientBox(range, axis, serie.type === 'area', fillToEnd);
-  const defOpacity = serie.opacity !== undefined ? serie.opacity : serie.type === 'area' ? DEFAULT_AREA_OPACITY : 1;
+  const defOpacity = serie.opacity !== undefined ? serie.opacity : defaultOpacity(serie.type);
   return thresholdGradientStops(serie.thresholds, { ...box, invert: serie.invert }, defColor, defOpacity, host);
 }
 

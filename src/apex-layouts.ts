@@ -1,7 +1,6 @@
 import { ApexLocale, ApexOptions } from 'apexcharts';
 import { HomeAssistant } from 'custom-card-helpers';
 import {
-  DEFAULT_AREA_OPACITY,
   DEFAULT_FLOAT_PRECISION,
   DEFAULT_LEGEND_MARKER_WIDTH,
   DEFAULT_SERIE_TYPE,
@@ -11,6 +10,7 @@ import {
   TIMESERIES_TYPES,
 } from './const';
 import { ChartCardConfig, ChartCardSeriesConfig } from './types';
+import { defaultOpacity } from './color-threshold';
 import {
   computeName,
   computeUom,
@@ -255,7 +255,7 @@ export function getBrushLayoutConfig(
 function getFillOpacity(config: ChartCardConfig, brush: boolean): number[] {
   const series = brush ? config.series_in_brush : config.series_in_graph;
   return series.map((serie) =>
-    serie.opacity !== undefined ? serie.opacity : serie.type === 'area' ? DEFAULT_AREA_OPACITY : 1,
+    serie.opacity !== undefined ? serie.opacity : defaultOpacity(serie.type),
   );
 }
 
@@ -444,8 +444,9 @@ function getLegendFormatter(
     const name = computeName(opts.seriesIndex, config.series_in_graph, undefined, entity);
     const source = serie.show.legend_value;
     if (!source) return [name];
-    // `raw`, `before_now` and `after_now` show the series' own value, the way `in_header` does
-    const state = source === true ? undefined : getLegendState?.(serie.index);
+    // `raw`, `before_now` and `after_now` show the series' own value, the way `in_header` does. So does `true`
+    // for a rangeArea series, whose chart data is only its band (see `legendStates`).
+    const state = getLegendState?.(serie.index);
     if (state !== undefined) {
       const uom = computeUom(0, [serie], undefined, entity);
       return [name + ':', state === null ? valueHtml(NO_VALUE, uom, serie.show.unit) : formatState(state, serie, hass, uom)];

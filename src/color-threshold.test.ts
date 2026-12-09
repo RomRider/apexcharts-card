@@ -261,6 +261,18 @@ describe('drawnRange', () => {
     expect(drawnRange(series(null, null))).toBeUndefined();
   });
 
+  it('spans both edges of a rangeArea band', () => {
+    const band = (...values: ([number, number] | [null, null])[]) => values.map((v, i) => [i, v]);
+    expect(drawnRange(band([10, 20], [12, 25], [3, 19]))).toEqual({ min: 3, max: 25 });
+    // A band between two gaps is not drawn either
+    expect(drawnRange(band([10, 20], [null, null], [0, 90], [null, null], [12, 25], [11, 24]))).toEqual({
+      min: 11,
+      max: 25,
+    });
+    // An inverted band has its edges the other way round
+    expect(drawnRange(band([-10, -20], [-12, -25]))).toEqual({ min: -25, max: -10 });
+  });
+
   it('is undefined for data that is not a time series (pie, donut, radialBar)', () => {
     expect(drawnRange([42])).toBeUndefined();
     expect(drawnRange(undefined)).toBeUndefined();
@@ -363,6 +375,16 @@ describe('seriesGradientStops', () => {
     ).toEqual([40, 40, 80, 80]);
     // A series without a type is a line
     expect(offsets(seriesGradientStops({ thresholds: STEPS }, ramp(50, 100), DEFAULT))).toEqual([40, 40, 80, 80]);
+  });
+
+  it('spans the drawn band for a rangeArea, like a line', () => {
+    const band = [
+      [0, [50, 70]],
+      [1, [60, 100]],
+    ];
+    expect(
+      offsets(seriesGradientStops({ type: 'rangeArea', thresholds: STEPS }, band, DEFAULT, axis(0, 120))),
+    ).toEqual([40, 40, 80, 80]);
   });
 
   it('ignores points between two gaps, which are not drawn (#1111)', () => {

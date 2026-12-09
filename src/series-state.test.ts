@@ -59,4 +59,14 @@ describe('legendStates', () => {
   it("lists the values the card gives the legend: raw states and the values for now (#828)", () => {
     expect(legendStates(series, [undefined, undefined, 20], states)).toEqual([undefined, 4.3, 20, undefined]);
   });
+
+  it('gives the value of a rangeArea series: the chart only has its band', () => {
+    const band = [
+      { entity: 'sensor.a', index: 0, type: 'rangeArea', show: { legend_value: true } },
+      { entity: 'sensor.b', index: 1, type: 'rangeArea', show: { legend_value: false } },
+    ] as Parameters<typeof legendStates>[0];
+    expect(legendStates(band, [12.5, 3], {})).toEqual([12.5, undefined]);
+    // A band without history yet: no value
+    expect(legendStates(band, [null, null], {})).toEqual([null, undefined]);
+  });
 });

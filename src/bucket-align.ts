@@ -1,5 +1,4 @@
 import { Duration, shortestDuration, subtractDuration } from './duration';
-import { EntityCachePoints } from './types';
 import { GroupByAlign } from './types-config';
 
 /**
@@ -8,12 +7,12 @@ import { GroupByAlign } from './types-config';
  * bucket goes to the middle of its own month. Calendar durations are counted in `timezone`, the browser's when
  * undefined. Returns `data` itself with align `start` (or none), a new array otherwise.
  */
-export function alignBuckets(
-  data: EntityCachePoints,
+export function alignBuckets<T = number | null>(
+  data: [number, T][],
   bucket: Duration,
   align: GroupByAlign | undefined,
   timezone?: string,
-): EntityCachePoints {
+): [number, T][] {
   if (!align || align === 'start' || !(bucket.ms > 0)) return data;
   return data.map(([x, y]) => {
     const next = subtractDuration(x, bucket, -1, timezone);
