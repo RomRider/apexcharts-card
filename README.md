@@ -375,7 +375,27 @@ series:
 * With `group_by`, each bucket goes from the lowest minimum to the highest maximum of the statistics in it.
 * `invert`, `color_threshold`, `transform` (applied to both edges), `fill_raw` and the brush all work with a band.
 * The band has no edge lines by default: set `stroke_width` to draw them.
-* A `rangeArea` series needs `statistics`, only works with `chart_type: line` (the default) and not with `stacked: true` or `data_generator`.
+* A `rangeArea` series needs `statistics` or `range_entity`, only works with `chart_type: line` (the default) and not with `stacked: true` or `data_generator`.
+
+You can also draw a band between **two separate entities** (for example, two sensors in the same room) by setting `range_entity` (and optionally `range_attribute` if the second entity uses a different attribute):
+
+```yaml
+type: custom:apexcharts-card
+graph_span: 24h
+series:
+  - entity: sensor.office_desk_temperature
+    range_entity: sensor.office_floor_temperature
+    name: Range
+    type: rangeArea
+    opacity: 0.25
+    show:
+      in_header: false
+  - entity: sensor.office_temperature
+    name: Average
+```
+
+* Both entities are fetched and aligned onto their combined timestamps, with the lower value as the bottom edge, the higher value as the top edge, and their midpoint as the series value.
+* Works with raw history, `group_by`, and `statistics` (comparing `statistics.type` of both entities).
 
 #### Statistics without an entity
 

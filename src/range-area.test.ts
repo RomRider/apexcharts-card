@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { invertRange, rangeAreaConfigError, rangePoints } from './range-area';
+import { invertRange, mergeRangeEdges, rangeAreaConfigError, rangePoints } from './range-area';
 import { ChartCardExternalConfig } from './types-config';
 
 describe('rangePoints', () => {
@@ -83,9 +83,27 @@ describe('rangeAreaConfigError', () => {
     expect(rangeAreaConfigError(config({ type: 'area' }, { stacked: true, chart_type: 'scatter' }))).toBeUndefined();
   });
 
-  it('needs statistics: the band goes from their min to their max', () => {
+  it('needs statistics or range_entity', () => {
     expect(rangeAreaConfigError(config({ type: 'rangeArea' }))).toBe(
-      'series[1]: type: rangeArea needs statistics (the band goes from their min to their max)',
+      'series[1]: type: rangeArea needs statistics (the band goes from their min to their max) or range_entity',
+    );
+  });
+
+  it('accepts range_entity on rangeArea series (with or without statistics)', () => {
+    expect(rangeAreaConfigError(config({ type: 'rangeArea', range_entity: 'sensor.c' }))).toBeUndefined();
+    expect(
+      rangeAreaConfigError(
+        config({ type: 'rangeArea', range_entity: 'sensor.c', range_attribute: 'temp', ...STATS }),
+      ),
+    ).toBeUndefined();
+  });
+
+  it('rejects range_entity on non-rangeArea series and range_attribute without range_entity', () => {
+    expect(rangeAreaConfigError(config({ type: 'line', range_entity: 'sensor.c' }))).toBe(
+      'series[1].range_entity is only supported with type: rangeArea',
+    );
+    expect(rangeAreaConfigError(config({ type: 'rangeArea', ...STATS, range_attribute: 'temp' }))).toBe(
+      'series[1].range_attribute requires range_entity',
     );
   });
 
@@ -102,5 +120,68 @@ describe('rangeAreaConfigError', () => {
     expect(rangeAreaConfigError(config({ type: 'rangeArea', ...STATS }, { stacked: true }))).toBe(
       'series[1]: type: rangeArea is not supported with stacked: true',
     );
+  });
+});
+
+describe('mergeRangeEdges', () => {
+  it('merges two histories onto combined timestamps with min/max edges and midpoint', () => {
+    const merged = mergeRangeEdges(
+      [
+        [1, 70],
+        [3, 68],
+        [5, 72],
+      ],
+      [
+        [2, 69],
+        [4, 71],
+      ],
+    );
+    expect(merged.low).toEqual([
+      [2, 69],
+      [3, 68],
+      [4, 68],
+      [5, 71],
+    ]);
+    expect(merged.high).toEqual([
+      [2, 70],
+      [3, 69],
+      [4, 71],
+      [5, 72],
+    ]);
+    expect(merged.mid).toEqual([
+      [2, 69.5],
+      [3, 68.5],
+      [4, 69.5],
+      [5, 71.5],
+    ]);
+  });
+
+  it('emits gaps when either entity becomes null after emitting', () => {
+    const merged = mergeRangeEdges(
+      [
+        [1, 64],
+        [2, null],
+        [3, 71],
+      ],
+      [
+        [1, 66],
+        [3, 69],
+      ],
+    );
+    expect(merged.low).toEqual([
+      [1, 64],
+      [2, null],
+      [3, 69],
+    ]);
+    expect(merged.high).toEqual([
+      [1, 66],
+      [2, null],
+      [3, 71],
+    ]);
+    expect(merged.mid).toEqual([
+      [1, 65],
+      [2, null],
+      [3, 70],
+    ]);
   });
 });

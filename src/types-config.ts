@@ -124,6 +124,8 @@ export type EntityName = string | EntityNameItem | EntityNameItem[];
 export interface ChartCardAllSeriesExternalConfig {
   entity?: string;
   attribute?: string;
+  range_entity?: string;
+  range_attribute?: string;
   name?: EntityName;
   type?: 'line' | 'column' | 'area' | 'rangeArea';
   stack_group?: string;

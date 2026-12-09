@@ -21,7 +21,7 @@ import SparkMD5 from 'spark-md5';
 import { ChartCardSpanExtConfig, StatisticsPeriod } from './types-config';
 import * as pjson from '../package.json';
 import { resumeStateCache, StatePoint, timelineState } from './timeline';
-import { rangePoints } from './range-area';
+import { mergeRangeEdges, rangePoints } from './range-area';
 
 // The cached states of a timeline series
 interface StateEntryCache {
@@ -70,6 +70,9 @@ export default class GraphEntry {
   private _computedLow?: EntityCachePoints;
 
   private _computedHigh?: EntityCachePoints;
+
+  // Second entity for two-entity rangeArea bands
+  private _rangeEntry?: GraphEntry;
 
   private _states?: StatePoint[];
 
@@ -123,11 +126,23 @@ export default class GraphEntry {
     this._func = aggregateFuncMap[config.group_by.func];
     this._groupByDuration = parseDuration(config.group_by.duration, `series[${index}].group_by.duration`);
     this._md5Config = SparkMD5.hash(`${this._graphSpan}${JSON.stringify(this._config)}${JSON.stringify(span)}`);
+    if (config.type === 'rangeArea' && config.range_entity) {
+      const rangeConfig: ChartCardSeriesConfig = {
+        ...config,
+        entity: config.range_entity,
+        attribute: config.range_attribute ?? config.attribute,
+        type: 'line',
+        range_entity: undefined,
+        range_attribute: undefined,
+      };
+      this._rangeEntry = new GraphEntry(index, graphSpan, cache, rangeConfig, span);
+    }
   }
 
   set hass(hass: HomeAssistant) {
     this._hass = hass;
     this._entityState = this._hass.states[this._entityID];
+    if (this._rangeEntry) this._rangeEntry.hass = hass;
   }
 
   // The time zone calendar group_by durations (days, months...) follow: the one the chart is shown in.
@@ -151,6 +166,7 @@ export default class GraphEntry {
 
   set cache(cache: boolean) {
     this._cache = this._config.statistics ? false : cache;
+    if (this._rangeEntry) this._rangeEntry.cache = cache;
   }
 
   /** The band of a rangeArea series, empty for other series */
@@ -248,6 +264,7 @@ export default class GraphEntry {
     // Already checked in _updateHistory(), but TS doesn't carry the narrowing
     // across methods, so _entityState needs to be checked again here.
     if (!this._entityState) return false;
+    const rangePromise = this._rangeEntry?._updateHistory(start, end);
     let startHistory = new Date(start);
     if (this._config.group_by.func !== 'raw') {
       startHistory = new Date(historyStart(start.getTime(), end.getTime(), this._groupByDuration, this._timezone));
@@ -301,9 +318,10 @@ export default class GraphEntry {
 
       let newStateHistory: EntityCachePoints = [];
       let updateGraphHistory = false;
-      // rangeArea: the edges of the band. Statistics are never cached, so they are always fetched whole.
-      lowData = this._config.type === 'rangeArea' ? [] : undefined;
-      highData = this._config.type === 'rangeArea' ? [] : undefined;
+      // rangeArea (statistics mode): the edges of the band. Statistics are never cached, so they are always fetched whole.
+      const statRange = this._config.type === 'rangeArea' && !this._rangeEntry;
+      lowData = statRange ? [] : undefined;
+      highData = statRange ? [] : undefined;
       let lastLow: number | null = null;
       let lastHigh: number | null = null;
       let lastNonNull: number | null = lastCachedPoint?.[1] ?? null;
@@ -383,6 +401,7 @@ export default class GraphEntry {
     this._computedLow = undefined;
     this._computedHigh = undefined;
     if (!history || history.data.length === 0) {
+      if (rangePromise) await rangePromise;
       this._computedHistory = undefined;
       return false;
     }
@@ -411,6 +430,19 @@ export default class GraphEntry {
       this._computedHistory = history.data;
       this._computedLow = lowData;
       this._computedHigh = highData;
+    }
+    if (this._rangeEntry) {
+      await rangePromise;
+      const { low, high, mid } = mergeRangeEdges(this.history, this._rangeEntry.history);
+      if (mid.length === 0) {
+        this._computedHistory = undefined;
+        this._computedLow = undefined;
+        this._computedHigh = undefined;
+        return false;
+      }
+      this._computedHistory = mid;
+      this._computedLow = low;
+      this._computedHigh = high;
     }
     return true;
   }

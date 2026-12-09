@@ -264,6 +264,8 @@ class ChartsCard extends LitElement {
   // Statistics read without an entity (see statistic-entity.ts), and those being looked up
   private _statisticEntities: StatisticEntities = {};
 
+  private _rangeEntities: (HassEntityState | undefined)[] = [];
+
   private _statisticLookups = new Set<string>();
 
   private _interval?: number;
@@ -430,11 +432,23 @@ class ChartsCard extends LitElement {
           rawHeaderStatesUpdated = true;
         }
       }
+      if (serie.range_entity) {
+        const rangeState = hass.states[serie.range_entity];
+        if (this._rangeEntities[index] !== rangeState) {
+          this._rangeEntities[index] = rangeState;
+          if (rangeState) updated = true;
+        }
+      }
     });
     if (rawHeaderStatesUpdated) {
       this._headerState = [...this._headerState];
     }
-    if (this._config.series.some((_, index) => this._entities[index] === undefined)) {
+    if (
+      this._config.series.some(
+        (serie, index) =>
+          this._entities[index] === undefined || (serie.range_entity && this._rangeEntities[index] === undefined),
+      )
+    ) {
       this._warning = true;
       return;
     } else if (this._warning) {
@@ -620,6 +634,7 @@ class ChartsCard extends LitElement {
     this._legendState = [];
     this._headerText = [];
     this._entities = [];
+    this._rangeEntities = [];
     configDup.series.forEach((serie, index) => {
       if (serie.offset) {
         this._seriesOffsetDuration[index] = parseOffset(serie.offset, `series[${index}].offset`);
@@ -830,9 +845,11 @@ class ChartsCard extends LitElement {
       <ha-card class="warning">
         <hui-warning>
           <div style="font-weight: bold;">apexcharts-card</div>
-          ${this._config?.series.map((_, index) =>
+          ${this._config?.series.map((serie, index) =>
             !this._entities[index]
-              ? html` <div>Entity not available: ${this._config?.series[index].entity}</div> `
+              ? html` <div>Entity not available: ${serie.entity}</div> `
+              : serie.range_entity && !this._rangeEntities[index]
+              ? html` <div>Entity not available: ${serie.range_entity}</div> `
               : html``,
           )}
         </hui-warning>
