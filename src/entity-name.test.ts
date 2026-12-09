@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { HassEntity } from 'home-assistant-js-websocket';
 import { HomeAssistant } from 'custom-card-helpers';
-import { atLeastVersion, entityNameFormatterChanged, formatEntityName, withSeriesName } from './entity-name';
+import { entityNameFormatterChanged, formatEntityName, withSeriesName } from './entity-name';
 import { computeName, seriesNames } from './utils';
 import { ChartCardSeriesExternalConfig } from './types-config';
 import { createCheckers } from 'ts-interface-checker';
@@ -30,20 +30,6 @@ function makeHass(version: string | undefined, withFormatter = true): HomeAssist
     ...(withFormatter ? { formatEntityName: formatter } : {}),
   } as unknown as HomeAssistant;
 }
-
-describe('atLeastVersion', () => {
-  it('compares the major and minor versions', () => {
-    expect(atLeastVersion('2025.11.0', 2025, 11)).toBe(true);
-    expect(atLeastVersion('2025.12.0b1', 2025, 11)).toBe(true);
-    expect(atLeastVersion('2026.1.0', 2025, 11)).toBe(true);
-    expect(atLeastVersion('2025.10.4', 2025, 11)).toBe(false);
-    expect(atLeastVersion('2024.12.0', 2025, 11)).toBe(false);
-  });
-
-  it('works with dev versions', () => {
-    expect(atLeastVersion('2026.1.0.dev0', 2025, 11)).toBe(true);
-  });
-});
 
 describe('formatEntityName', () => {
   it('shows the same name as the Home Assistant cards when no name is set', () => {

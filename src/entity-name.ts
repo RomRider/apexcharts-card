@@ -1,12 +1,7 @@
 import { HomeAssistant } from 'custom-card-helpers';
 import { HassEntity } from 'home-assistant-js-websocket';
 import { ChartCardSeriesExternalConfig, EntityNameItem } from './types-config';
-
-// Whether Home Assistant's `version` (`2025.11.0`, `2026.1.0b2`, ...) is at least `major`.`minor`
-export function atLeastVersion(version: string, major: number, minor: number): boolean {
-  const [haMajor, haMinor] = version.split('.', 2).map(Number);
-  return haMajor > major || (haMajor === major && haMinor >= minor);
-}
+import { atLeastVersion } from './utils';
 
 // The name of an entity the way the Home Assistant cards show it: built from the entity, device, area and floor
 // names, or from the parts in `name`. Home Assistant knows `formatEntityName` with parts since 2025.11: before

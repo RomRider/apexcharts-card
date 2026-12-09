@@ -64,6 +64,12 @@ export function mergeDeep(target: unknown, source: unknown): unknown {
   return target;
 }
 
+// Whether Home Assistant's `version` (`2025.11.0`, `2026.1.0b2`, ...) is at least `major`.`minor`
+export function atLeastVersion(version: string, major: number, minor: number): boolean {
+  const [haMajor, haMinor] = version.split('.', 2).map(Number);
+  return haMajor > major || (haMajor === major && haMinor >= minor);
+}
+
 // The name of a series: its `name` text as is, else built by Home Assistant from the parts in `name`, or the way the
 // Home Assistant cards name the entity when there's no `name`
 export function computeName(

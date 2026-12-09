@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  atLeastVersion,
   interpolateColor,
   mergeConfigTemplates,
   mergeDeep,
@@ -210,5 +211,19 @@ describe('interpolateColor', () => {
   it('returns the first color when one is not a hex color', () => {
     expect(interpolateColor('red', '#0000ff', 0.5)).toBe('red');
     expect(interpolateColor('#ff0000', 'var(--x)', 0.5)).toBe('#ff0000');
+  });
+});
+
+describe('atLeastVersion', () => {
+  it('compares the major and minor versions', () => {
+    expect(atLeastVersion('2025.11.0', 2025, 11)).toBe(true);
+    expect(atLeastVersion('2025.12.0b1', 2025, 11)).toBe(true);
+    expect(atLeastVersion('2026.1.0', 2025, 11)).toBe(true);
+    expect(atLeastVersion('2025.10.4', 2025, 11)).toBe(false);
+    expect(atLeastVersion('2024.12.0', 2025, 11)).toBe(false);
+  });
+
+  it('works with dev versions', () => {
+    expect(atLeastVersion('2026.1.0.dev0', 2025, 11)).toBe(true);
   });
 });
