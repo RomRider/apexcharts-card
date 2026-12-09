@@ -60,3 +60,11 @@ export function trackedEntityChanged(
   }
   return false;
 }
+
+// Runs the code of an `EVAL:` string and returns its result. Any other string comes back as it is.
+// Not strict, like the indirect `eval` this used to be: the code sees the globals, and `hass`.
+export function evalString(value: string, hass: HomeAssistant): unknown {
+  const code = value.trim();
+  if (!code.startsWith('EVAL:')) return value;
+  return new Function('hass', `return (${code.slice(5)});`)(hass);
+}

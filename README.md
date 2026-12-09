@@ -531,7 +531,7 @@ You can have as many y-axis as there are series defined in your configuration or
 | `min` | `auto`, number or string | `auto` | v1.9.0 | If undefined or `auto`, the `min` of the y-axis will be automatically calculated based on the min value of all the visible series associated with this axis (a series hidden from the legend doesn't count). See [below](#minmax-format) for other formats. |
 | `max` | `auto`, number or string | `auto` | v1.9.0 | If undefined or `auto`, the `max` of the y-axis will be automatically calculated based on the max value of all the visible series associated with this axis (a series hidden from the legend doesn't count). See [below](#minmax-format) for other formats. |
 | `decimals` | number | `1` | v1.10.0 | Number of decimals to show on this y-axis |
-| `apex_config` | object | | v1.9.0 | Any configuration from https://apexcharts.com/docs/options/yaxis/, except `min`, `max`, `show` and `opposite`. With `forceNiceScale: true`, the automatic `min` and `max` are rounded out to nice values (for example `18.3`/`24.7` becomes `18`/`26`), after `~` and `\| \|` are applied. A fixed `min` or `max` stays as it is. With several y-axes, they all get the same number of ticks as the first one, so the grid lines match every axis. |
+| `apex_config` | object | | v1.9.0 | Any configuration from https://apexcharts.com/docs/options/yaxis/, except `min`, `max`, `show` and `opposite`. With `forceNiceScale: true`, the automatic `min` and `max` are rounded out to nice values (for example `18.3`/`24.7` becomes `18`/`26`), after `~`, `\| \|` and functions are applied. A fixed `min` or `max`, or one set by an entity, stays as it is. With several y-axes, they all get the same number of ticks as the first one, so the grid lines match every axis. |
 | `align_to` | number | | v1.10.0 | Aligns the yaxis extremas to the closest multiple of `align_to`. Only valid if `min` or `max` are not fixed values. |
 
 #### Min/Max Format
@@ -545,6 +545,14 @@ You can have as many y-axis as there are series defined in your configuration or
 * `'|+20|'` or `'|-20|'`: This will add/remove the value between `| |` from the min/max
   * `min: '|-20|'`: The min of the data in the series is `32`, then the y-axis min will be `12` (= `32 - 20`)
   * `max: '|+10|'`: The max of the data in the series is `32`, then the y-axis max will be `42` (= `32 + 10`)
+* an entity id, like `input_number.chart_max`: the state of the entity, which must be a number. The y-axis follows it when it changes. While the state isn't a number (for example `unavailable`), the automatic value is used.
+* `~` and `| |` also take an entity id, with or without a sign, in place of the number: the state of the entity is used the same way.
+  * `max: ~input_number.chart_max`: at least up to the state of `input_number.chart_max`, further if the data goes further
+  * `min: '|-input_number.margin|'`: the min of the data, minus the state of `input_number.margin`
+* `EVAL:function(value) { ... }`: a javascript function (see [`EVAL:`](#apex-charts-options-example)) which gets the automatic min or max as `value` and returns the min or max to use. It can read the state of any entity with `hass`, and the card updates the y-axis when an entity it reads changes. If the function returns something that isn't a number, the automatic value is used.
+  * `max: 'EVAL:function(max) { return Math.min(max, 200); }'`: automatic, but never above `200`
+  * `min: 'EVAL:function(min) { return Math.min(min, 0); }'`: always shows `0`, even when all the values are above it
+  * `max: "EVAL:function(max) { return hass.states['input_boolean.zoom'].state === 'on' ? max : 100; }"`: automatic, or `100` depending on another entity
 
 #### Examples
 
