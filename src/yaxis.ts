@@ -125,3 +125,59 @@ export function legendClusterGroupedSeries(config: ChartCardConfig): boolean {
     config.series_in_graph.some((serie) => config.stacked && serie.type === 'column' && serie.stack_group)
   );
 }
+
+// ApexCharts' `forceNiceScale` only rounds the ends of an axis it computes itself, and the card always gives it
+// the automatic `min`/`max`. So with `forceNiceScale`, the card rounds them out to a multiple of a nice step (1, 2, 5
+// or 10 times a power of 10) for about `ticks` ticks, the way ApexCharts does. An end that must not move (`keepMin`,
+// `keepMax`: a fixed `min`/`max`) stays, and the other one is rounded with the same step.
+// `ticks` in the result is the number of steps between `min` and `max`.
+// With several axes, ApexCharts draws them all with the ticks of the first one: `exactTicks` then fits exactly
+// `ticks` nice steps (2.5 is allowed too), starting from zero when it can, or else centred on the data.
+const NICE_MSD = [1, 1, 2, 5, 5, 5, 10, 10, 10, 10, 10];
+const EXACT_STEPS = [1, 2, 2.5, 5, 10];
+
+// toPrecision drops the float noise of the multiplications (0.1 * 3 = 0.30000000000000004)
+const clean = (value: number) => Number(value.toPrecision(12));
+
+export function niceMinMax(
+  min: number,
+  max: number,
+  {
+    keepMin = false,
+    keepMax = false,
+    ticks = 6,
+    exactTicks = false,
+  }: { keepMin?: boolean; keepMax?: boolean; ticks?: number; exactTicks?: boolean } = {},
+): { min: number; max: number; ticks?: number } {
+  if (!(max > min) || (keepMin && keepMax)) return { min, max, ticks: exactTicks ? ticks : undefined };
+  // Like ApexCharts, start from zero when the range almost reaches it
+  if (!keepMin && min > 0 && min / (max - min) < 0.15) min = 0;
+  if (!keepMax && max < 0 && -max / (max - min) < 0.15) max = 0;
+  const rough = (max - min) / ticks;
+  const magPow = Math.pow(10, Math.floor(Math.log10(rough)));
+  if (!exactTicks) {
+    const step = NICE_MSD[Math.ceil(clean(rough / magPow))] * magPow;
+    const nice = {
+      min: keepMin ? min : clean(step * Math.floor(clean(min / step))),
+      max: keepMax ? max : clean(step * Math.ceil(clean(max / step))),
+    };
+    return { ...nice, ticks: Math.round((nice.max - nice.min) / step) };
+  }
+  for (let pow = magPow; ; pow *= 10) {
+    for (const msd of EXACT_STEPS) {
+      const step = clean(msd * pow);
+      const span = step * ticks;
+      if (span < max - min) continue;
+      if (keepMin) return { min, max: clean(min + span), ticks };
+      if (keepMax) return { min: clean(max - span), max, ticks };
+      // The multiples of `step` the axis can start from and still reach `max`
+      const lowest = Math.ceil(clean((max - span) / step));
+      const highest = Math.floor(clean(min / step));
+      if (lowest > highest) continue;
+      let start = Math.round(((min + max) / 2 - span / 2) / step);
+      if (lowest <= 0 && highest >= 0) start = 0;
+      start = Math.min(Math.max(start, lowest), highest);
+      return { min: clean(start * step), max: clean(start * step + span), ticks };
+    }
+  }
+}

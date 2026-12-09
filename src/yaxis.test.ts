@@ -7,6 +7,7 @@ import {
   generateYAxes,
   hiddenSeries,
   legendClusterGroupedSeries,
+  niceMinMax,
   stackedMinMax,
   stackedPoints,
   withSeriesNames,
@@ -358,5 +359,61 @@ describe('getLayoutConfig hidden series', () => {
   it('needs `experimental: hidden_by_default`', () => {
     const layout = getLayoutConfig(makeConfig(series), () => hass, undefined);
     expect((layout.series as { hidden?: boolean }[]).map((serie) => serie.hidden)).toEqual([false, false]);
+  });
+});
+
+describe('niceMinMax', () => {
+  it('rounds both ends out to a nice step', () => {
+    expect(niceMinMax(18.3, 24.7)).toMatchObject({ min: 18, max: 26 });
+    expect(niceMinMax(-3.2, 7.9)).toMatchObject({ min: -4, max: 8 });
+  });
+
+  it('snaps the bottom to zero when it is close to it', () => {
+    expect(niceMinMax(0.4, 23)).toMatchObject({ min: 0, max: 25 });
+    expect(niceMinMax(120, 4870)).toMatchObject({ min: 0, max: 5000 });
+  });
+
+  it('snaps the top to zero when it is close to it', () => {
+    expect(niceMinMax(-23, -0.4)).toMatchObject({ min: -25, max: 0 });
+  });
+
+  it('works with small and large values without float noise', () => {
+    expect(niceMinMax(0.113, 0.187)).toMatchObject({ min: 0.1, max: 0.2 });
+    expect(niceMinMax(1013.2, 1027.9)).toMatchObject({ min: 1010, max: 1030 });
+  });
+
+  it('keeps an end that must not move', () => {
+    expect(niceMinMax(0, 87.3, { keepMin: true })).toMatchObject({ min: 0, max: 100 });
+    expect(niceMinMax(12.3, 100, { keepMax: true })).toMatchObject({ min: 0, max: 100 });
+    expect(niceMinMax(52.3, 100, { keepMax: true })).toMatchObject({ min: 50, max: 100 });
+    expect(niceMinMax(3.3, 7.7, { keepMin: true, keepMax: true })).toMatchObject({ min: 3.3, max: 7.7 });
+  });
+
+  it('leaves a flat range alone', () => {
+    expect(niceMinMax(5, 5)).toMatchObject({ min: 5, max: 5 });
+  });
+
+  it('tells how many ticks the range has', () => {
+    expect(niceMinMax(18.3, 24.7).ticks).toBe(4);
+    expect(niceMinMax(0.4, 23).ticks).toBe(5);
+  });
+
+  it('fits exactly `ticks` nice steps when the ticks are shared with another axis', () => {
+    // 41.2–63.8 on 4 ticks: steps of 10, centred on the data
+    expect(niceMinMax(41.2, 63.8, { ticks: 4, exactTicks: true })).toMatchObject({ min: 30, max: 70, ticks: 4 });
+    expect(niceMinMax(18.3, 24.7, { ticks: 4, exactTicks: true })).toMatchObject({ min: 18, max: 26, ticks: 4 });
+  });
+
+  it('prefers to start from zero when the shared ticks allow it', () => {
+    expect(niceMinMax(41.2, 100, { ticks: 5, exactTicks: true })).toMatchObject({ min: 0, max: 100, ticks: 5 });
+  });
+
+  it('keeps an end that must not move with shared ticks', () => {
+    expect(niceMinMax(0, 87.3, { keepMin: true, ticks: 4, exactTicks: true })).toMatchObject({ min: 0, max: 100, ticks: 4 });
+    expect(niceMinMax(52.3, 100, { keepMax: true, ticks: 4, exactTicks: true })).toEqual({
+      min: 20,
+      max: 100,
+      ticks: 4,
+    });
   });
 });

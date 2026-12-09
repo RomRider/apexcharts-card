@@ -46,7 +46,15 @@ import { stylesApex } from './styles';
 import { HassEntity } from 'home-assistant-js-websocket';
 import { evalApexConfig, getBrushLayoutConfig, getLayoutConfig } from './apex-layouts';
 import GraphEntry from './graphEntry';
-import { axisSeries, generateYAxes, hiddenSeries, stackedMinMax, stackedPoints, withSeriesNames } from './yaxis';
+import {
+  axisSeries,
+  generateYAxes,
+  hiddenSeries,
+  niceMinMax,
+  stackedMinMax,
+  stackedPoints,
+  withSeriesNames,
+} from './yaxis';
 import { columnBucketDuration, padColumnBuckets } from './column-buckets';
 import { Duration, offsetWindow, parseDuration, parseOffset, shortestDuration, subtractDuration } from './duration';
 import { spanDates } from './span';
@@ -1194,9 +1202,19 @@ class ChartsCard extends LitElement {
     // One per card `yaxis`, generated in setConfig when `yaxis` is set, which is when this runs
     const apexYAxes = this._config.apex_config?.yaxis;
     if (!Array.isArray(apexYAxes)) return apexYAxes;
+    // With several axes, ApexCharts draws all of them with the ticks of the first one that has visible series.
+    // `undefined`: that axis wasn't reached yet, `null`: its ticks are left to ApexCharts.
+    const multiple = apexYAxes.length > 1;
+    let sharedTicks: number | null | undefined;
     this._yAxisConfig?.forEach((yaxis, yaxisIndex) => {
+      const series = this._config ? axisSeries(this._config, yaxis, hidden) : [];
+      const userTicks = (yaxis.apex_config as { tickAmount?: unknown } | undefined)?.tickAmount;
+      const ownTicks = typeof userTicks === 'number' ? userTicks : undefined;
+      const first = multiple && sharedTicks === undefined && series.length > 0;
+      // An earlier update may have set the ticks of this axis
+      if (multiple) apexYAxes[yaxisIndex].tickAmount = userTicks as number | undefined;
+      if (first) sharedTicks = ownTicks ?? null;
       if (yaxis.min_type !== minmax_type.FIXED || yaxis.max_type !== minmax_type.FIXED) {
-        const series = this._config ? axisSeries(this._config, yaxis, hidden) : [];
         const minMax = series.map(({ index: id }) => {
           const lMinMax = this._graphs?.[id]?.minMaxWithTimestampForYAxis(
             this._seriesOffset[id] ? new Date(start.getTime() + this._seriesOffset[id]).getTime() : start.getTime(),
@@ -1263,11 +1281,33 @@ class ChartsCard extends LitElement {
             }
           }
         }
+        let autoMin = false;
+        let autoMax = false;
         if (min !== null && yaxis.min_type !== minmax_type.FIXED) {
           apexYAxes[yaxisIndex].min = this._getMinMaxBasedOnType(true, min, yaxis.min as number, yaxis.min_type);
+          autoMin = true;
         }
         if (max !== null && yaxis.max_type !== minmax_type.FIXED) {
           apexYAxes[yaxisIndex].max = this._getMinMaxBasedOnType(false, max, yaxis.max as number, yaxis.max_type);
+          autoMax = true;
+        }
+        // `forceNiceScale` can't round the `min`/`max` the card gives ApexCharts: round the automatic ones here
+        const axisMin = apexYAxes[yaxisIndex].min;
+        const axisMax = apexYAxes[yaxisIndex].max;
+        if (apexYAxes[yaxisIndex].forceNiceScale && typeof axisMin === 'number' && typeof axisMax === 'number') {
+          const ticks = ownTicks ?? (first ? undefined : sharedTicks ?? undefined);
+          const nice = niceMinMax(axisMin, axisMax, {
+            keepMin: !autoMin,
+            keepMax: !autoMax,
+            ticks,
+            exactTicks: ticks !== undefined,
+          });
+          apexYAxes[yaxisIndex].min = nice.min;
+          apexYAxes[yaxisIndex].max = nice.max;
+          if (multiple && nice.ticks !== undefined) {
+            apexYAxes[yaxisIndex].tickAmount = nice.ticks;
+            if (first) sharedTicks = nice.ticks;
+          }
         }
       }
     });

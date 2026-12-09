@@ -1855,6 +1855,132 @@ views:
       - type: grid
         columns: 2
         cards:
+          # https://github.com/RomRider/apexcharts-card/issues/738
+          # Temperature 18.3–24.7, humidity 41.2–63.8. With forceNiceScale: left 18–26, right 30–70, with the same 4 ticks. Hide Temperature: humidity alone, 40–65.
+          - type: custom:apexcharts-card
+            graph_span: 1h
+            span: { end: minute }
+            header: { show: true, title: '#738 forceNiceScale: 18–26 / 30–70' }
+            yaxis:
+              - id: temp
+                apex_config: { forceNiceScale: true }
+              - id: hum
+                opposite: true
+                apex_config: { forceNiceScale: true }
+            series:
+              - entity: sensor.random0_100
+                name: Temperature
+                type: area
+                yaxis_id: temp
+                data_generator: |
+                  return [...Array(13).keys()].map((i) => [start.getTime() + i * 5 * 60000, [18.3, 19.1, 20.4, 22.8, 24.7, 23.9, 21.2, 20.0, 19.4, 21.7, 22.3, 23.1, 22.0][i]]);
+              - entity: sensor.random0_100
+                name: Humidity
+                type: area
+                yaxis_id: hum
+                data_generator: |
+                  return [...Array(13).keys()].map((i) => [start.getTime() + i * 5 * 60000, [41.2, 45.0, 52.3, 63.8, 60.1, 55.5, 48.9, 47.2, 50.0, 58.4, 61.0, 57.7, 53.3][i]]);
+          # Same without forceNiceScale: the axes go from the exact lowest to the exact highest value.
+          - type: custom:apexcharts-card
+            graph_span: 1h
+            span: { end: minute }
+            header: { show: true, title: '#738 no forceNiceScale: 18.3–24.7 / 41.2–63.8' }
+            yaxis:
+              - id: temp
+              - id: hum
+                opposite: true
+            series:
+              - entity: sensor.random0_100
+                name: Temperature
+                type: area
+                yaxis_id: temp
+                data_generator: |
+                  return [...Array(13).keys()].map((i) => [start.getTime() + i * 5 * 60000, [18.3, 19.1, 20.4, 22.8, 24.7, 23.9, 21.2, 20.0, 19.4, 21.7, 22.3, 23.1, 22.0][i]]);
+              - entity: sensor.random0_100
+                name: Humidity
+                type: area
+                yaxis_id: hum
+                data_generator: |
+                  return [...Array(13).keys()].map((i) => [start.getTime() + i * 5 * 60000, [41.2, 45.0, 52.3, 63.8, 60.1, 55.5, 48.9, 47.2, 50.0, 58.4, 61.0, 57.7, 53.3][i]]);
+          # Fixed min 0 and soft max ~100 on the right: left 0–25 (min kept), right 0–100, both with 5 ticks.
+          - type: custom:apexcharts-card
+            graph_span: 1h
+            span: { end: minute }
+            header: { show: true, title: '#738 forceNiceScale: min 0 left, max ~100 right' }
+            yaxis:
+              - id: temp
+                min: 0
+                apex_config: { forceNiceScale: true }
+              - id: hum
+                opposite: true
+                max: ~100
+                apex_config: { forceNiceScale: true }
+            series:
+              - entity: sensor.random0_100
+                name: Temperature
+                type: area
+                yaxis_id: temp
+                data_generator: |
+                  return [...Array(13).keys()].map((i) => [start.getTime() + i * 5 * 60000, [18.3, 19.1, 20.4, 22.8, 24.7, 23.9, 21.2, 20.0, 19.4, 21.7, 22.3, 23.1, 22.0][i]]);
+              - entity: sensor.random0_100
+                name: Humidity
+                type: area
+                yaxis_id: hum
+                data_generator: |
+                  return [...Array(13).keys()].map((i) => [start.getTime() + i * 5 * 60000, [41.2, 45.0, 52.3, 63.8, 60.1, 55.5, 48.9, 47.2, 50.0, 58.4, 61.0, 57.7, 53.3][i]]);
+          # The reporter's config: no card yaxis, only apex_config.yaxis. ApexCharts rounds the axes itself.
+          - type: custom:apexcharts-card
+            graph_span: 1h
+            span: { end: minute }
+            header: { show: true, title: "#738 apex_config.yaxis only (reporter's config)" }
+            apex_config:
+              yaxis:
+                - decimalsInFloat: 0
+                  forceNiceScale: true
+                - decimalsInFloat: 0
+                  opposite: true
+                  forceNiceScale: true
+            series:
+              - entity: sensor.random0_100
+                name: Temperature
+                type: area
+                data_generator: |
+                  return [...Array(13).keys()].map((i) => [start.getTime() + i * 5 * 60000, [18.3, 19.1, 20.4, 22.8, 24.7, 23.9, 21.2, 20.0, 19.4, 21.7, 22.3, 23.1, 22.0][i]]);
+              - entity: sensor.random0_100
+                name: Humidity
+                type: area
+                data_generator: |
+                  return [...Array(13).keys()].map((i) => [start.getTime() + i * 5 * 60000, [41.2, 45.0, 52.3, 63.8, 60.1, 55.5, 48.9, 47.2, 50.0, 58.4, 61.0, 57.7, 53.3][i]]);
+          # https://github.com/RomRider/apexcharts-card/issues/728
+          # Gear 0–5 (own tickAmount: 1), energy 0.3–11.6 kW. Grid lines on nice energy values, not only min and max.
+          - type: custom:apexcharts-card
+            graph_span: 1h
+            span: { end: minute }
+            header: { show: true, title: '#728 two axes with forceNiceScale: grid lines' }
+            yaxis:
+              - id: energy
+                min: ~0
+                apex_config: { forceNiceScale: true, decimalsInFloat: 0 }
+              - id: gear
+                decimals: 0
+                min: 0
+                apex_config: { tickAmount: 1, opposite: true, forceNiceScale: true }
+              - id: dumb
+                show: false
+            series:
+              - entity: sensor.random0_100
+                yaxis_id: gear
+                name: Gear
+                curve: stepline
+                color: yellow
+                data_generator: |
+                  return [...Array(13).keys()].map((i) => [start.getTime() + i * 5 * 60000, [0, 1, 3, 5, 5, 4, 2, 0, 0, 2, 3, 4, 3][i]]);
+              - entity: sensor.random0_100
+                yaxis_id: energy
+                name: Energy
+                color: '#FF0000'
+                data_generator: |
+                  return [...Array(13).keys()].map((i) => [start.getTime() + i * 5 * 60000, [0.3, 2.1, 6.8, 11.6, 10.9, 8.2, 4.4, 0.5, 0.4, 4.0, 6.6, 8.9, 6.1][i]]);
           # https://github.com/RomRider/apexcharts-card/issues/599
           # Click A in the legend: the axis keeps its labels, B still uses it.
           # Click B instead: the axis fits A alone (0–100), and back to 0–1000 when B is shown again.
