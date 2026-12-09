@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { HomeAssistant } from 'custom-card-helpers';
 import { getLayoutConfig } from './apex-layouts';
-import { ChartCardConfig, ChartCardSeriesConfig, ChartCardYAxis } from './types';
+import { ChartCardConfig, ChartCardSeriesConfig, ChartCardYAxis, minmax_type } from './types';
+import { liveHass } from './eval-hass';
 import {
   axisSeries,
   generateYAxes,
   hiddenSeries,
   legendClusterGroupedSeries,
+  applyYAxisBound,
   niceMinMax,
+  parseYAxisBound,
   stackedMinMax,
   stackedPoints,
   withSeriesNames,
@@ -415,5 +418,147 @@ describe('niceMinMax', () => {
       max: 100,
       ticks: 4,
     });
+  });
+});
+
+describe('parseYAxisBound and applyYAxisBound', () => {
+  const noHass = liveHass(() => undefined).hass;
+  const bound = (value: unknown, data: number, isMin = false, hass = noHass) =>
+    applyYAxisBound(isMin, data, parseYAxisBound(value as string, hass));
+
+  it('keeps the formats the card already had', () => {
+    expect(parseYAxisBound(undefined, noHass)).toEqual({ type: minmax_type.AUTO });
+    expect(parseYAxisBound('auto', noHass)).toEqual({ type: minmax_type.AUTO });
+    expect(parseYAxisBound(5, noHass)).toEqual({ value: 5, type: minmax_type.FIXED });
+    expect(parseYAxisBound('~90', noHass)).toEqual({ value: 90, type: minmax_type.SOFT });
+    expect(parseYAxisBound('|-20|', noHass)).toEqual({ value: -20, type: minmax_type.ABSOLUTE });
+    expect(bound('auto', 32)).toBe(32);
+    expect(bound('~90', 120, true)).toBe(90);
+    expect(bound('~90', 60, true)).toBe(60);
+    expect(bound('~40', 30)).toBe(40);
+    expect(bound('~40', 60)).toBe(60);
+    expect(bound('|+10|', 32)).toBe(42);
+    expect(() => parseYAxisBound('nope', noHass)).toThrow('Bad yaxis min/max format: nope');
+  });
+
+  it('gives an EVAL: function the automatic bound and uses what it returns', () => {
+    const cap = 'EVAL:function (max) { return Math.min(max, 200); }';
+    expect(parseYAxisBound(cap, noHass).type).toBe(minmax_type.FUNCTION);
+    expect(bound(cap, 150)).toBe(150);
+    expect(bound(cap, 2000)).toBe(200);
+    expect(bound('EVAL:function (min) { return Math.min(min, 0); }', 12, true)).toBe(0);
+    expect(bound('  EVAL:function (min) { return Math.min(min, 0); }', -5, true)).toBe(-5);
+  });
+
+  it('lets the function read the states of the moment', () => {
+    let state = '30';
+    const hass = liveHass(
+      () => ({ states: { 'input_number.max': { state } } }) as unknown as HomeAssistant,
+    ).hass;
+    const parsed = parseYAxisBound("EVAL:function () { return parseFloat(hass.states['input_number.max'].state); }", hass);
+    expect(applyYAxisBound(false, 12, parsed)).toBe(30);
+    state = '45';
+    expect(applyYAxisBound(false, 12, parsed)).toBe(45);
+  });
+
+  it('keeps the automatic bound when the function returns no number', () => {
+    expect(bound('EVAL:function () { return undefined; }', 12)).toBe(12);
+    expect(bound("EVAL:function () { return 'abc'; }", 12)).toBe(12);
+    expect(bound('EVAL:function () { return NaN; }', 12)).toBe(12);
+    expect(bound('EVAL:function () { return null; }', 12)).toBe(12);
+    expect(bound("EVAL:function () { return ''; }", 12)).toBe(12);
+    expect(bound('EVAL:function () { return "25"; }', 12)).toBe(25);
+  });
+
+  it('keeps the automatic bound when the function throws', () => {
+    expect(bound('EVAL:function () { return hass.states.x.y; }', 12)).toBe(12);
+  });
+
+  it('takes an EVAL: that gives a number as a fixed bound, and refuses anything else', () => {
+    expect(parseYAxisBound('EVAL:2 * 21', noHass)).toEqual({ value: 42, type: minmax_type.FIXED });
+    expect(() => parseYAxisBound("EVAL:'x'", noHass)).toThrow("Bad yaxis min/max format: EVAL:'x'");
+  });
+});
+
+describe('an entity as y-axis bound', () => {
+  let state: string | undefined = '30';
+  const tracked = liveHass(
+    () =>
+      ({
+        states: state === undefined ? {} : { 'input_number.chart_max': { state } },
+      }) as unknown as HomeAssistant,
+  );
+
+  it('uses the state of the entity of the moment, and follows it', () => {
+    const parsed = parseYAxisBound('input_number.chart_max', tracked.hass);
+    expect(parsed.type).toBe(minmax_type.ENTITY);
+    state = '30';
+    expect(applyYAxisBound(false, 12, parsed)).toBe(30);
+    state = '45.5';
+    expect(applyYAxisBound(false, 12, parsed)).toBe(45.5);
+    expect([...tracked.entities]).toEqual(['input_number.chart_max']);
+  });
+
+  it('keeps the automatic bound while the state is not a number or the entity is missing', () => {
+    const parsed = parseYAxisBound(' input_number.chart_max ', tracked.hass);
+    state = 'unavailable';
+    expect(applyYAxisBound(true, 12, parsed)).toBe(12);
+    state = undefined;
+    expect(applyYAxisBound(true, 12, parsed)).toBe(12);
+  });
+
+  it('does not take numbers or other strings for entities', () => {
+    expect(() => parseYAxisBound('12.5', tracked.hass)).toThrow('Bad yaxis min/max format: 12.5');
+    expect(() => parseYAxisBound('sensor', tracked.hass)).toThrow('Bad yaxis min/max format: sensor');
+    expect(parseYAxisBound('sensor.power_2', tracked.hass).type).toBe(minmax_type.ENTITY);
+  });
+});
+
+describe('an entity in a soft or relative y-axis bound', () => {
+  let state: string | undefined = '30';
+  const tracked = liveHass(
+    () =>
+      ({
+        states: state === undefined ? {} : { 'input_number.bound': { state } },
+      }) as unknown as HomeAssistant,
+  );
+  const bound = (value: string, data: number, isMin = false) =>
+    applyYAxisBound(isMin, data, parseYAxisBound(value, tracked.hass));
+
+  it('takes `~<entity_id>` as a soft bound at the state of the entity', () => {
+    state = '30';
+    expect(parseYAxisBound('~input_number.bound', tracked.hass).type).toBe(minmax_type.SOFT);
+    expect(bound('~input_number.bound', 12)).toBe(30);
+    expect(bound('~input_number.bound', 50)).toBe(50);
+    expect(bound('~input_number.bound', 40, true)).toBe(30);
+    expect(bound('~input_number.bound', 12, true)).toBe(12);
+    expect(bound('~-input_number.bound', -50, true)).toBe(-50);
+    expect(bound('~-input_number.bound', 12, true)).toBe(-30);
+    expect(bound('~+input_number.bound', 12)).toBe(30);
+    state = '45';
+    expect(bound('~input_number.bound', 12)).toBe(45);
+    expect([...tracked.entities]).toEqual(['input_number.bound']);
+  });
+
+  it('takes `|<entity_id>|` with or without a sign as an offset by the state of the entity', () => {
+    state = '10';
+    expect(parseYAxisBound('|+input_number.bound|', tracked.hass).type).toBe(minmax_type.ABSOLUTE);
+    expect(bound('|+input_number.bound|', 32)).toBe(42);
+    expect(bound('|input_number.bound|', 32)).toBe(42);
+    expect(bound('|-input_number.bound|', 32, true)).toBe(22);
+  });
+
+  it('keeps the automatic bound while the state is not a number', () => {
+    state = 'unavailable';
+    expect(bound('~input_number.bound', 12)).toBe(12);
+    expect(bound('|-input_number.bound|', 12)).toBe(12);
+    state = undefined;
+    expect(bound('~input_number.bound', 12)).toBe(12);
+  });
+
+  it('refuses what is neither a number nor an entity', () => {
+    expect(() => parseYAxisBound('~sensor', tracked.hass)).toThrow('Bad yaxis min/max format: ~sensor');
+    expect(() => parseYAxisBound('|+sensor.a', tracked.hass)).toThrow('Bad yaxis min/max format: |+sensor.a');
+    expect(() => parseYAxisBound('~-+sensor.a', tracked.hass)).toThrow('Bad yaxis min/max format: ~-+sensor.a');
   });
 });

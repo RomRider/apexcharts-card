@@ -25,7 +25,7 @@ import { layoutMinimal } from './layouts/minimal';
 import { getLocales, getDefaultLocale, resolveLocaleName } from './locales';
 import GraphEntry from './graphEntry';
 import { legendClusterGroupedSeries } from './yaxis';
-import { liveHass } from './eval-hass';
+import { evalString, liveHass } from './eval-hass';
 
 // `getHass` returns the card's current `hass`: formatters run long after the chart is built,
 // and must use today's names, units and number format, not those of when the chart was created.
@@ -546,12 +546,7 @@ export function evalApexConfig<T>(apexConfig: T, hass: HomeAssistant = liveHass(
 }
 
 function evalApexValue(apexConfig: unknown, hass: HomeAssistant): unknown {
-  if (typeof apexConfig === 'string') {
-    const value = apexConfig.trim();
-    if (!value.startsWith('EVAL:')) return apexConfig;
-    // Not strict, like the indirect `eval` this used to be: the code sees the globals, and `hass`.
-    return new Function('hass', `return (${value.slice(5)});`)(hass);
-  }
+  if (typeof apexConfig === 'string') return evalString(apexConfig, hass);
   if (Array.isArray(apexConfig)) return apexConfig.map((value) => evalApexValue(value, hass));
   if (apexConfig === null || typeof apexConfig !== 'object') return apexConfig;
   const result: Record<string, unknown> = {};

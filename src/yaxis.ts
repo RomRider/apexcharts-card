@@ -1,5 +1,14 @@
 import { DEFAULT_FLOAT_PRECISION } from './const';
-import { ChartCardConfig, ChartCardSeriesConfig, ChartCardYAxis, EntityCachePoints } from './types';
+import { HomeAssistant } from 'custom-card-helpers';
+import {
+  ChartCardConfig,
+  ChartCardSeriesConfig,
+  ChartCardYAxis,
+  EntityCachePoints,
+  minmax_type,
+  YAxisBound,
+} from './types';
+import { evalString } from './eval-hass';
 import { mergeDeep } from './utils';
 
 // The card's `yaxis` as sent to ApexCharts: one ApexCharts y-axis per card `yaxis`, in the same order.
@@ -180,4 +189,82 @@ export function niceMinMax(
       return { min: clean(start * step), max: clean(start * step + span), ticks };
     }
   }
+}
+
+// A y-axis `min` or `max` as the card's config gives it:
+// - not set or `auto`: the bound of the data,
+// - a number: that number,
+// - `~90`: at least down to (`min`) or up to (`max`) 90, further if the data goes further,
+// - `|+10|`: the bound of the data, plus 10,
+// - an entity id: the state of the entity, read from `hass` each time. `~` and `| |` take one too, with or
+//   without a sign: `~input_number.min`, `|-input_number.margin|`.
+// - `EVAL:function (value) {...}`: what the function returns for the bound of the data (`value`). Its code can
+//   use `hass` (see `liveHass`). An `EVAL:` that gives a number is a fixed bound.
+const ENTITY = '[a-z_][a-z0-9_]*\\.[a-z0-9_]+';
+
+export function parseYAxisBound(value: 'auto' | number | string | undefined, hass: HomeAssistant): YAxisBound {
+  if (typeof value === 'number') return { value, type: minmax_type.FIXED };
+  if (value === undefined || value === 'auto') return { type: minmax_type.AUTO };
+  if (typeof value === 'string') {
+    const text = value.trim();
+    if (text.startsWith('EVAL:')) {
+      const result = evalString(value, hass);
+      if (typeof result === 'function') return { type: minmax_type.FUNCTION, function: result as YAxisBound['function'] };
+      if (typeof result === 'number' && Number.isFinite(result)) return { value: result, type: minmax_type.FIXED };
+      throw new Error(`Bad yaxis min/max format: ${value}`);
+    }
+    const read = (sign: string, entity: string) => () => {
+      const state = toNumber(hass.states?.[entity]?.state);
+      return state === undefined ? undefined : sign === '-' ? -state : state;
+    };
+    if (new RegExp(`^${ENTITY}$`).test(text)) return { type: minmax_type.ENTITY, read: read('', text) };
+    const soft = text.match(new RegExp(`^~([+-]?)(${ENTITY})$`));
+    if (soft) return { type: minmax_type.SOFT, read: read(soft[1], soft[2]) };
+    const relative = text.match(new RegExp(`^\\|([+-]?)(${ENTITY})\\|$`));
+    if (relative) return { type: minmax_type.ABSOLUTE, read: read(relative[1], relative[2]) };
+    const matched = value.match(/[+-]?\d+(\.\d+)?/g);
+    if (matched && matched.length === 1) {
+      const floatValue = parseFloat(matched[0]);
+      if (value.startsWith('~')) return { value: floatValue, type: minmax_type.SOFT };
+      if (value.startsWith('|') && value.endsWith('|')) return { value: floatValue, type: minmax_type.ABSOLUTE };
+    }
+  }
+  throw new Error(`Bad yaxis min/max format: ${value}`);
+}
+
+// A number, from a number or a string of one. `Number()` alone would make 0 of `null` and `''`.
+function toNumber(value: unknown): number | undefined {
+  if (value === null || value === undefined || value === '') return undefined;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : undefined;
+}
+
+// The bound of the axis, from `value`, the bound of the data. Not called for a fixed bound.
+// An entity whose state isn't a number, or a function that throws or gives no number, leaves the bound of the data.
+export function applyYAxisBound(isMin: boolean, value: number, bound: YAxisBound): number {
+  if (bound.type === minmax_type.FUNCTION) {
+    try {
+      return toNumber(bound.function?.(value)) ?? value;
+    } catch (e) {
+      console.error(`apexcharts-card: yaxis ${isMin ? 'min' : 'max'}:`, e);
+      return value;
+    }
+  }
+  const config = bound.read ? bound.read() : bound.value;
+  if (config === undefined) return value;
+  switch (bound.type) {
+    case minmax_type.SOFT:
+      return (isMin && value > config) || (!isMin && value < config) ? config : value;
+    case minmax_type.ABSOLUTE:
+      return value + config;
+    case minmax_type.ENTITY:
+      return config;
+    default:
+      return value;
+  }
+}
+
+// The `min` (`isMin`) or `max` of a card y-axis, as `parseYAxisBound` gave it
+export function yAxisBound(yaxis: ChartCardYAxis, isMin: boolean): YAxisBound {
+  return (isMin ? yaxis.min_bound : yaxis.max_bound) ?? { type: minmax_type.AUTO };
 }

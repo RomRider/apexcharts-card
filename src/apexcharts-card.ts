@@ -10,6 +10,7 @@ import {
   EntityEntryCache,
   HistoryPoint,
   minmax_type,
+  YAxisBound,
   ActionHandlerDetail,
 } from './types';
 import { handleAction, HomeAssistant } from 'custom-card-helpers';
@@ -50,11 +51,14 @@ import GraphEntry from './graphEntry';
 import {
   axisSeries,
   generateYAxes,
+  applyYAxisBound,
   hiddenSeries,
   niceMinMax,
+  parseYAxisBound,
   stackedMinMax,
   stackedPoints,
   withSeriesNames,
+  yAxisBound,
 } from './yaxis';
 import { columnBucketDuration, padColumnBuckets } from './column-buckets';
 import { alignBuckets, groupedChartEnd } from './bucket-align';
@@ -197,8 +201,9 @@ class ChartsCard extends LitElement {
   // The `hass` of the `EVAL:` code, and the entities it read
   private _evalHass?: TrackedHass;
 
-  // One of those entities changed during an update: redraw the chart after it
-  private _evalRedrawPending = false;
+  // What one of those entities changing during an update left to do after it: draw the chart again, or update
+  // it first when a y-axis `min` or `max` depends on the states (the update computes the range of the y-axes)
+  private _evalPending?: 'redraw' | 'update';
 
   private _graphs: (GraphEntry | undefined)[] | undefined;
 
@@ -370,25 +375,34 @@ class ChartsCard extends LitElement {
       }
     }
     if (this._evalHass && trackedEntityChanged(this._evalHass.entities, previousStates, hass.states)) {
-      this._redrawForEval();
+      // A bound that is a function or reads an entity changes with the states
+      const dynamic = (bound?: YAxisBound) => bound?.type === minmax_type.FUNCTION || !!bound?.read;
+      const bounds = this._yAxisConfig?.some((yaxis) => dynamic(yaxis.min_bound) || dynamic(yaxis.max_bound));
+      this._refreshForEval(bounds || this._evalPending === 'update' ? 'update' : 'redraw');
     }
   }
 
-  // The `EVAL:` code read an entity that changed: draw the chart again, so that its formatters run again.
-  // Not during an update, which draws it too: after it.
-  private _redrawForEval() {
+  // The `EVAL:` code read an entity that changed: draw the chart again, so that its formatters run again, after
+  // an update of the data when a y-axis `min` or `max` depends on the states. Not during an update: after it.
+  private _refreshForEval(refresh: 'redraw' | 'update') {
     if (!this._apexChart) return;
     if (this._updating) {
-      this._evalRedrawPending = true;
+      this._evalPending = refresh;
       return;
     }
-    this._evalRedrawPending = false;
+    if (refresh === 'update') {
+      this._evalPending = 'redraw';
+      this._updating = true;
+      this._updateData();
+      return;
+    }
+    this._evalPending = undefined;
     redrawChart(this._apexChart).catch(log);
     if (this._apexBrush) redrawChart(this._apexBrush).catch(log);
   }
 
   private _destroyCharts() {
-    this._evalRedrawPending = false;
+    this._evalPending = undefined;
     if (this._apexChart) {
       this._apexChart.destroy();
       this._apexChart = undefined;
@@ -553,6 +567,9 @@ class ChartsCard extends LitElement {
             throw new Error(`Multiple yaxis detected: Some yaxis are missing an 'id'.`);
           }
         }
+        // The code of `EVAL:` reads the card's hass of the moment it runs, even if the card has none yet.
+        const evalHass = liveHass(() => this._hass);
+        this._evalHass = evalHass;
         if (this._config.yaxis) {
           const yAxes = generateYAxes(this._config);
           this._yAxisConfig = yAxes?.axes;
@@ -564,17 +581,19 @@ class ChartsCard extends LitElement {
               yaxis: yAxisConfig,
             };
           }
-          this._yAxisConfig?.forEach((yaxis) => {
-            [yaxis.min, yaxis.min_type] = this._getTypeOfMinMax(yaxis.min);
-            [yaxis.max, yaxis.max_type] = this._getTypeOfMinMax(yaxis.max);
+          this._yAxisConfig?.forEach((yaxis, index) => {
+            const min = parseYAxisBound(yaxis.min, evalHass.hass);
+            const max = parseYAxisBound(yaxis.max, evalHass.hass);
+            [yaxis.min, yaxis.min_type, yaxis.min_bound] = [min.value, min.type, min];
+            [yaxis.max, yaxis.max_type, yaxis.max_bound] = [max.value, max.type, max];
+            // A fixed bound from `EVAL:` was a string for `generateYAxes`
+            if (yAxisConfig?.[index] && min.type === minmax_type.FIXED) yAxisConfig[index].min = min.value;
+            if (yAxisConfig?.[index] && max.type === minmax_type.FIXED) yAxisConfig[index].max = max.value;
           });
         } else {
           this._yAxisConfig = undefined;
         }
         // Evaluate the `EVAL:` values once. The chart reuses `apex_config.yaxis` on every update.
-        // Their code reads the card's hass of the moment it runs, even if the card has none yet.
-        const evalHass = liveHass(() => this._hass);
-        this._evalHass = evalHass;
         if (this._config.apex_config) this._config.apex_config = evalApexConfig(this._config.apex_config, evalHass.hass);
         if (this._config.brush?.apex_config) {
           this._config.brush.apex_config = evalApexConfig(this._config.brush.apex_config, evalHass.hass);
@@ -1060,7 +1079,7 @@ class ChartsCard extends LitElement {
     } finally {
       if (this._apexChart === chart) {
         this._updating = false;
-        if (this._evalRedrawPending) this._redrawForEval();
+        if (this._evalPending) this._refreshForEval(this._evalPending);
       }
     }
   }
@@ -1327,12 +1346,13 @@ class ChartsCard extends LitElement {
         let autoMin = false;
         let autoMax = false;
         if (min !== null && yaxis.min_type !== minmax_type.FIXED) {
-          apexYAxes[yaxisIndex].min = this._getMinMaxBasedOnType(true, min, yaxis.min as number, yaxis.min_type);
-          autoMin = true;
+          apexYAxes[yaxisIndex].min = applyYAxisBound(true, min, yAxisBound(yaxis, true));
+          // The state of an entity is kept as it is, like a number
+          autoMin = yaxis.min_type !== minmax_type.ENTITY;
         }
         if (max !== null && yaxis.max_type !== minmax_type.FIXED) {
-          apexYAxes[yaxisIndex].max = this._getMinMaxBasedOnType(false, max, yaxis.max as number, yaxis.max_type);
-          autoMax = true;
+          apexYAxes[yaxisIndex].max = applyYAxisBound(false, max, yAxisBound(yaxis, false));
+          autoMax = yaxis.max_type !== minmax_type.ENTITY;
         }
         // `forceNiceScale` can't round the `min`/`max` the card gives ApexCharts: round the automatic ones here
         const axisMin = apexYAxes[yaxisIndex].min;
@@ -1355,45 +1375,6 @@ class ChartsCard extends LitElement {
       }
     });
     return withSeriesNames(apexYAxes, this._yAxisConfig || [], names);
-  }
-
-  private _getMinMaxBasedOnType(isMin: boolean, value: number, configMinMax: number, type?: minmax_type): number {
-    switch (type) {
-      case minmax_type.AUTO:
-        return value;
-      case minmax_type.SOFT:
-        if ((isMin && value > configMinMax) || (!isMin && value < configMinMax)) {
-          return configMinMax;
-        } else {
-          return value;
-        }
-      case minmax_type.ABSOLUTE:
-        return value + configMinMax;
-      default:
-        return value;
-    }
-  }
-
-  private _getTypeOfMinMax(value?: 'auto' | number | string): [number | undefined, minmax_type] {
-    const regexFloat = /[+-]?\d+(\.\d+)?/g;
-    if (typeof value === 'number') {
-      return [value, minmax_type.FIXED];
-    } else if (value === undefined || value === 'auto') {
-      return [undefined, minmax_type.AUTO];
-    }
-    if (typeof value === 'string' && value !== 'auto') {
-      const matched = value.match(regexFloat);
-      if (!matched || matched.length !== 1) {
-        throw new Error(`Bad yaxis min/max format: ${value}`);
-      }
-      const floatValue = parseFloat(matched[0]);
-      if (value.startsWith('~')) {
-        return [floatValue, minmax_type.SOFT];
-      } else if (value.startsWith('|') && value.endsWith('|')) {
-        return [floatValue, minmax_type.ABSOLUTE];
-      }
-    }
-    throw new Error(`Bad yaxis min/max format: ${value}`);
   }
 
   private _computeChartColors(brush: boolean): (string | (({ value }) => string))[] {

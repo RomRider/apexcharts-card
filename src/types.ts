@@ -93,6 +93,20 @@ export interface ChartCardYAxis extends ChartCardYAxisExternal {
   series_id?: number[];
   min_type?: minmax_type;
   max_type?: minmax_type;
+  // The `min` and `max`, as `parseYAxisBound` read them
+  min_bound?: YAxisBound;
+  max_bound?: YAxisBound;
+}
+
+// A y-axis `min` or `max`. See `parseYAxisBound`.
+export interface YAxisBound {
+  type: minmax_type;
+  // The number of a fixed, soft or relative bound
+  value?: number;
+  // Reads that number from an entity instead: `undefined` while its state isn't a number
+  read?: () => number | undefined;
+  // The function of an `EVAL:function`
+  function?: (value: number) => unknown;
 }
 
 export enum minmax_type {
@@ -100,6 +114,8 @@ export enum minmax_type {
   FIXED,
   SOFT,
   ABSOLUTE,
+  FUNCTION,
+  ENTITY,
 }
 
 export interface ActionHandlerOptions {
