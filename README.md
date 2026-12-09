@@ -505,6 +505,8 @@ Eg:
 
 Adds buttons (or a dropdown) to the card to switch the chart between presets, like _Today_, _Week_, _Month_ and _Year_, and arrows to show the period before or after.
 
+![range_selector](docs/range_selector.png)
+
 ```yaml
 type: custom:apexcharts-card
 header:
