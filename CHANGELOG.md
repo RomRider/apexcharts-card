@@ -1,3 +1,27 @@
+## [2.4.0-dev.4](https://github.com/RomRider/apexcharts-card/compare/v2.4.0-dev.3...v2.4.0-dev.4) (2026-12-09)
+
+### Features
+
+* **card picker:** suggest the card for numeric entities ([#1090](https://github.com/RomRider/apexcharts-card/issues/1090)) ([ebcb81e](https://github.com/RomRider/apexcharts-card/commit/ebcb81e8e79eff8dd8b10dcf0281329d1dad712a))
+* **extremas:** show the min label below the line ([#1189](https://github.com/RomRider/apexcharts-card/issues/1189)) ([6e905db](https://github.com/RomRider/apexcharts-card/commit/6e905db34288fb141d98ce5df48e4826318ca9f6)), closes [#1010](https://github.com/RomRider/apexcharts-card/issues/1010)
+* **group_by:** new `increase` function for counters that reset ([#1198](https://github.com/RomRider/apexcharts-card/issues/1198)) ([3d55488](https://github.com/RomRider/apexcharts-card/commit/3d55488f59208353993a58100b389b4e85f1fa88)), closes [#1099](https://github.com/RomRider/apexcharts-card/issues/1099) [#636](https://github.com/RomRider/apexcharts-card/issues/636)
+* **locales:** add Tajik and match Home Assistant's regional languages ([#1188](https://github.com/RomRider/apexcharts-card/issues/1188)) ([61300ed](https://github.com/RomRider/apexcharts-card/commit/61300edd4cfbb9719fdb25cc893f2e3f0bded705))
+* **name:** show series names the same way as Home Assistant ([#1191](https://github.com/RomRider/apexcharts-card/issues/1191)) ([2e9d8cb](https://github.com/RomRider/apexcharts-card/commit/2e9d8cb15e2d5c288bc15c8a5fe6666b44ae684f))
+
+### Bug Fixes
+
+* **actions:** a confirmation with exemptions works while Home Assistant is loading ([#1187](https://github.com/RomRider/apexcharts-card/issues/1187)) ([b98faf2](https://github.com/RomRider/apexcharts-card/commit/b98faf2424355cb4acc04c077ebff6f795b3b3b2))
+* charts no longer stay empty after leaving a view while they load ([#1197](https://github.com/RomRider/apexcharts-card/issues/1197)) ([2a2f66c](https://github.com/RomRider/apexcharts-card/commit/2a2f66c2c3e0eb4770bafb3385454494622b4715))
+* **color_threshold:** area fills of every series change colour at the right values ([#1190](https://github.com/RomRider/apexcharts-card/issues/1190)) ([6532790](https://github.com/RomRider/apexcharts-card/commit/65327906864dd9a620ac10c9f034c6150b222296))
+* **layout:** the chart shrinks when the card gets narrower ([#1180](https://github.com/RomRider/apexcharts-card/issues/1180)) ([3b8b7e3](https://github.com/RomRider/apexcharts-card/commit/3b8b7e3bc7f0a7953d3889c61d6eb89054f31664))
+* **show:** before_now shows the last value when the data stops before now ([#1193](https://github.com/RomRider/apexcharts-card/issues/1193)) ([211a2da](https://github.com/RomRider/apexcharts-card/commit/211a2da4b1b653ac7daf283412504cdb1ed3e600))
+* the chart no longer misses a state change that comes during an update ([#1194](https://github.com/RomRider/apexcharts-card/issues/1194)) ([96987b3](https://github.com/RomRider/apexcharts-card/commit/96987b35fa411df3c41f08427aca2b21658b1851))
+
+### Documentation
+
+* **group_by:** how to shift the buckets, for all series or a single one ([#1199](https://github.com/RomRider/apexcharts-card/issues/1199)) ([cc49682](https://github.com/RomRider/apexcharts-card/commit/cc496823c1f4b944220403590d5fbb108afbf4db))
+* **rangeArea:** a picture of the min/max band ([#1185](https://github.com/RomRider/apexcharts-card/issues/1185)) ([0da73cf](https://github.com/RomRider/apexcharts-card/commit/0da73cff090639569994b1a8cf746247a2386e64))
+
 ## [2.4.0-dev.3](https://github.com/RomRider/apexcharts-card/compare/v2.4.0-dev.2...v2.4.0-dev.3) (2026-12-09)
 
 ### Features
