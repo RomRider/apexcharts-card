@@ -189,8 +189,8 @@ The card strictly validates all the options available (but not for the `apex_con
 | `time_delta` | string | | v2.0.0 | This applies a time delta to all the data points of your chart **after** fetching them. You can cumulate it with `offset`. Valid values are any time strings starting with `+` or `-`, eg: `-30min`, `+2h`, `-2d`, ... |
 | `min` | number | `0` | v1.4.0 | Only used when `chart_type = radialBar`, see [chart_type](#chart_type-options). Used to convert the value into a percentage. Minimum value of the sensor |
 | `max` | number | `100` | v1.4.0 | Only used when `chart_type = radialBar`, see [chart_type](#chart_type-options). Used to convert the value into a percentage. Maximum value of the sensor |
-| `color_threshold` | object | | v1.6.0 | See [experimental](#experimental-features) |
-| `state_map` | object | | v2.4.0 | With `chart_type: timeline`, the color and text of each state. See [timeline](#timeline-chart) |
+| `color_threshold` | object | | v1.6.0 | See [experimental](#experimental-features). Since NEXT_VERSION, a `value` can be a percentage of the series range, an entity or `EVAL:` code, see [color_threshold](#color_threshold-experimental-feature) |
+| `state_map` | object | | NEXT_VERSION | With `chart_type: timeline`, the color and text of each state. See [timeline](#timeline-chart) |
 | `yaxis_id` | string | | v1.9.0 | The identification name of the y-axis to which this series should be associated. See [yaxis](#yaxis-options-multi-y-axis) |
 | `show` | object | | v1.3.0 | See [serie's show options](#series-show-options) |
 | `header_actions` | object | | v1.10.0 | See [header_actions](#header_actions-or-title_actions-options) |
@@ -199,7 +199,7 @@ The card strictly validates all the options available (but not for the `apex_con
 
 | Name | Type | Default | Since | Description |
 | ---- | :--: | :-----: | :---: | ----------- |
-| `legend_value` | boolean or string | `true` | v1.3.0 | Show/Hide the state in the legend. Will still display the name. With `true`, the legend shows the last value of the series. Like `in_header` (introduced in v2.4.0): `raw` shows the latest state of the entity, bypassing any grouping/transformation done by the card, and if the graph spans into the future (using `data_generator`), `before_now` shows the value just before the current time and `after_now` the value just after it |
+| `legend_value` | boolean or string | `true` | v1.3.0 | Show/Hide the state in the legend. Will still display the name. With `true`, the legend shows the last value of the series. Like `in_header` (introduced in NEXT_VERSION): `raw` shows the latest state of the entity, bypassing any grouping/transformation done by the card, and if the graph spans into the future (using `data_generator`), `before_now` shows the value just before the current time and `after_now` the value just after it |
 | `as_duration` | string | | v1.3.0 | Will pretty print the states as durations. Doesn't affect the graph, only the tooltip/legend/header display. You provide the source unit of your sensor. Valid values are `millisecond`, `second`, `minute`, `hour`, `day`, `week`, `month`, `year`.<br/>Eg: if the state is `345` and `as_duration` is set to `minute` then it would display `5h 45m` |
 | `in_header` | boolean or string | `true` | v1.4.0 | If `show_states` is enabled, this would show/hide this specific series in the header. If set to `raw` (introduced in v1.7.0), it would display the latest raw state of the entity in the header bypassing any grouping/transformation done by the card. If the graph spans into the future (using `data_generator`): `before_now` would display the value just before the current time and `after_now` would display the value just after the current time (Introduced in v1.8.0) |
 | `name_in_header` | boolean | `true` | v1.8.0 | Only valid if `in_header: true`. If `false`, it will hide the name of the series under its state in the header |
@@ -324,7 +324,7 @@ The position of the marker will only update when the card updates (state change 
 | `duration` | string | `1h` | v1.0.0 | If `func` is **not** `raw` only. It builds buckets of states over a `duration`. Eg of valid values: `2h`, `1d`, `10s`, `25min`, `1h30`, `1month`, `1y`, ...<br/>A whole number of days, weeks, months or years (eg. `1d`, `2w`, `1month`, `3mo`, `1y`) follows the calendar: each month bucket is as long as its month, and day buckets stay aligned when daylight saving time changes. Buckets are counted back from the end of the graph, so use [`span`](#span-options) to start them on the first of the month, eg. `span: { end: month }` with `graph_span: 1y` gives one bucket per month of the year. |
 | `fill` | string | `last` | v1.0.0 | If `func` is **not** `raw` only. If there is any missing value in the buckets of history data (grouped by duration), `last` will replace them with the last non-empty state, `zero` will fill missing values with `0`, `'null'` will fill missing values with `null` |
 | `start_with_last` | boolean | `false` | v1.8.0 | If `true`, each bucket of data will start with the last value from the previous bucket of data. Mostly useful only with `func: diff` |
-| `align` | string | `start` | v2.4.0 | Where each bucket is drawn: at the `start`, the `middle` or the `end` of its period. Columns are centred on their point, so with `start` an hourly column for 14:00 is drawn from 13:30 to 14:30. With `middle`, it covers 14:00 to 15:00, and a monthly column covers its own month. The tooltip then shows the middle of the period (14:30). For raw data without `group_by`, use [`time_delta`](#series-options) to move the columns the same way (eg. `time_delta: +30m` for hourly values). |
+| `align` | string | `start` | NEXT_VERSION | Where each bucket is drawn: at the `start`, the `middle` or the `end` of its period. Columns are centred on their point, so with `start` an hourly column for 14:00 is drawn from 13:30 to 14:30. With `middle`, it covers 14:00 to 15:00, and a monthly column covers its own month. The tooltip then shows the middle of the period (14:30). For raw data without `group_by`, use [`time_delta`](#series-options) to move the columns the same way (eg. `time_delta: +30m` for hourly values). |
 
 ### `func` Options
 
@@ -350,7 +350,7 @@ The position of the marker will only update when the card updates (state change 
 | `pie` | v1.4.0 | This will display a pie chart with the last value computed for each sensor |
 | `donut` | v1.4.0 | This will display a donut chart with the last value computed of each sensor, the same as pie but with a hole in the center |
 | `radialBar` | v1.4.0 | This will display a radial bar chart with the last value computed for each sensor. The value is represented in percentage only. It is required to provide `min` and `max` for each series displayed as it requires converting the value into a percentage. The default value for `min` is `0` and for `max` it is `100`. This graph works well if you want to display sensors natively in percentages |
-| `timeline` | v2.4.0 | Shows the states of each entity over time, one row per entity, like Home Assistant's history graph does for `binary_sensor`s, `light`s, `cover`s, `climate` modes... It works with any entity, even when its states are not numbers. See [timeline](#timeline-chart) |
+| `timeline` | NEXT_VERSION | Shows the states of each entity over time, one row per entity, like Home Assistant's history graph does for `binary_sensor`s, `light`s, `cover`s, `climate` modes... It works with any entity, even when its states are not numbers. See [timeline](#timeline-chart) |
 
 ![Charts Type](docs/charts_type.png)
 
@@ -915,6 +915,32 @@ Some notes:
   * It works better with `stroke_width: 1` or `stroke_width: 0`
 * If using `invert: true`, the values in `color_threshold` should stay the same as with `invert: false`.
 
+`value` can be:
+* a number: `value: 25`
+* a percentage, `value: 80%`: 0% is the lowest value of the series over the graph span, 100% its highest (after `transform` and `group_by`). Useful for prices that change every day: green for the cheapest hours, red for the most expensive ones, whatever the prices are today. Below 0% and above 100% are allowed.
+* an entity id, `value: sensor.average_price`: the state of the entity, followed live. Use an `EVAL:` function to read an attribute.
+* `EVAL:` followed by JavaScript code, as in [`apex_config`](#apex-charts-options-example):
+  * code that gives a number: that number, e.g. `value: 'EVAL:20 * 1.8 + 32'`
+  * code that gives a function: the function is called every time the chart is drawn, and the number it returns is the threshold. It gets two arguments:
+    * `min`: the lowest value of this series over the graph span, the same value as `0%`
+    * `max`: the highest value of this series over the graph span, the same value as `100%`
+
+    Both are `undefined` while the series has no data. The function can also read the state of any entity with `hass`, and the chart is drawn again when one of the entities it reads changes.
+  ```yaml
+  color_threshold:
+    # halfway between the lowest and the highest value of the series (the same as 50%)
+    - value: 'EVAL:function (min, max) { return (min + max) / 2; }'
+      color: orange
+    # 10% above the value of another entity (min and max are not needed)
+    - value: 'EVAL:function () { return Number(hass.states["sensor.price_30d_average"].state) * 1.1; }'
+      color: red
+    # an attribute of an entity
+    - value: 'EVAL:function () { return hass.states["sensor.nordpool"].attributes.average; }'
+      color: yellow
+  ```
+
+A threshold whose value can't be found (no data yet, an entity that isn't a number, a function that throws or gives no number) is left out until it has a value again.
+
 
 And this is how to use it:
 ```yaml
@@ -938,6 +964,17 @@ series:
         color: green
       - value: 25
         color: orange
+  - entity: sensor.electricity_price
+    type: column
+    color_threshold:
+      # the cheapest prices of the graph span
+      - value: 0%
+        color: green
+      - value: 50%
+        color: orange
+      # from the price set in an input_number
+      - value: input_number.expensive_price
+        color: red
 ```
 
 ![color_threshold](docs/color_threshold.png)

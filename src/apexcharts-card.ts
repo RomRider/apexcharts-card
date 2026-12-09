@@ -101,6 +101,9 @@ import { actionHandler } from './action-handler-directive';
 import {
   DrawnAxis,
   headerThresholdColor,
+  ParsedThreshold,
+  parseThresholds,
+  resolveThresholds,
   seriesGradientStops,
   thresholdStepColor,
   thresholdStrokeColors,
@@ -239,6 +242,9 @@ class ChartsCard extends LitElement {
   // What one of those entities changing during an update left to do after it: draw the chart again, or update
   // it first when a y-axis `min` or `max` depends on the states (the update computes the range of the y-axes)
   private _evalPending?: 'redraw' | 'update';
+
+  // The `color_threshold` of each series, by series index, as `parseThresholds` read it
+  private _thresholds: (ParsedThreshold[] | undefined)[] = [];
 
   private _graphs: (GraphEntry | undefined)[] | undefined;
 
@@ -412,7 +418,9 @@ class ChartsCard extends LitElement {
       // A bound that is a function or reads an entity changes with the states
       const dynamic = (bound?: YAxisBound) => bound?.type === minmax_type.FUNCTION || !!bound?.read;
       const bounds = this._yAxisConfig?.some((yaxis) => dynamic(yaxis.min_bound) || dynamic(yaxis.max_bound));
-      this._refreshForEval(bounds || this._evalPending === 'update' ? 'update' : 'redraw');
+      // So does a color_threshold value that reads an entity or is a function
+      const thresholds = this._thresholds.some((parsed) => parsed?.some((thres) => thres.dynamic));
+      this._refreshForEval(bounds || thresholds || this._evalPending === 'update' ? 'update' : 'redraw');
     }
   }
 
@@ -558,9 +566,6 @@ class ChartsCard extends LitElement {
         };
         serie.show = seriesShowWithDefaults(serie.show);
         validateInterval(serie.group_by.duration, `series[${index}].group_by.duration`);
-        if (serie.color_threshold && serie.color_threshold.length > 0) {
-          serie.color_threshold = [...serie.color_threshold].sort((a, b) => (a.value < b.value ? -1 : 1));
-        }
         if (!serie.entity) return undefined;
         const graphEntry = new GraphEntry(index, this._graphSpan, caching, serie, config.span);
         if (this._hass) graphEntry.hass = this._hass;
@@ -597,6 +602,10 @@ class ChartsCard extends LitElement {
           if (yAxisConfig?.[index] && max.type === minmax_type.FIXED) yAxisConfig[index].max = max.value;
         });
       }
+      // Thresholds get their values on each update of the data (see _resolveThresholds)
+      this._thresholds = config.series.map((serie, index) =>
+        serie.color_threshold?.length ? parseThresholds(serie.color_threshold, evalHass.hass, `series[${index}]`) : undefined,
+      );
       // Evaluate the `EVAL:` values once. The chart reuses `apex_config.yaxis` on every update.
       if (config.apex_config) config.apex_config = evalApexConfig(config.apex_config, evalHass.hass);
       if (config.brush?.apex_config) {
@@ -866,6 +875,7 @@ class ChartsCard extends LitElement {
       const brushData: ChartUpdate = { series: [] };
       // Names come from the entities' friendly names, which may have changed since the chart was built.
       const names = this._seriesNames();
+      this._resolveThresholds(start, end);
       if (this._config.chart_type === 'timeline') {
         graphData.series = this._timelineSeries(start, end, now, names);
         graphData.xaxis = timelineAxisRange(this._chartTime(start.getTime()), this._chartTime(end.getTime()));
@@ -1258,7 +1268,7 @@ class ChartsCard extends LitElement {
     const chartColors: (string | (({ value }) => string))[] = computeColors(colors, this);
     const series = (brush ? this._config?.series_in_brush : this._config?.series_in_graph) || [];
     series.forEach((serie, index) => {
-      const thresholds = serie.color_threshold;
+      const thresholds = serie.thresholds;
       if (
         this._config?.experimental?.color_threshold &&
         usesStepColors(this._config.chart_type, serie.type) &&
@@ -1269,6 +1279,19 @@ class ChartsCard extends LitElement {
       }
     });
     return chartColors.slice(0, series.length);
+  }
+
+  // The values of each series' color_threshold for this update: `80%` follows the series' range over the span,
+  // entities and `EVAL:` functions the states of the moment
+  private _resolveThresholds(start: Date, end: Date) {
+    this._config?.series.forEach((serie, index) => {
+      const parsed = this._thresholds[index];
+      if (!parsed) return;
+      const offset = this._seriesOffset[index] || 0;
+      const range = this._graphs?.[index]?.minMaxWithTimestampForYAxis(start.getTime() + offset, end.getTime() + offset);
+      const [min, max] = [range?.min[1], range?.max[1]];
+      serie.thresholds = resolveThresholds(parsed, typeof min === 'number' && typeof max === 'number' ? { min, max } : undefined);
+    });
   }
 
   // Border colours of the columns with color_threshold (#729), see thresholdStrokeColors
@@ -1398,8 +1421,8 @@ class ChartsCard extends LitElement {
     const threshold =
       this._config.experimental?.color_threshold &&
       serie.show.header_color_threshold &&
-      serie.color_threshold &&
-      serie.color_threshold.length > 0 &&
+      serie.thresholds &&
+      serie.thresholds.length > 0 &&
       value !== null;
     // Otherwise the series' color, as it is: the browser resolves a CSS variable itself, from this very element
     // like computeColor() does for the chart, so the chart and the header always match.

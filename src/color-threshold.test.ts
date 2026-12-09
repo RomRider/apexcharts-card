@@ -11,8 +11,12 @@ import {
   thresholdStepColor,
   thresholdStrokeColors,
   usesStepColors,
+  ColorThreshold,
+  parseThresholds,
+  resolveThresholds,
 } from './color-threshold';
-import { ChartCardColorThreshold } from './types-config';
+import { liveHass } from './eval-hass';
+import { HomeAssistant } from 'custom-card-helpers';
 
 const BLUE = '#0000ff';
 const GREEN = '#008000';
@@ -20,7 +24,7 @@ const RED = '#ff0000';
 const DEFAULT = '#123456';
 
 // Sorted by ascending value, as setConfig stores them
-const THRESHOLDS: ChartCardColorThreshold[] = [
+const THRESHOLDS: ColorThreshold[] = [
   { value: 0, color: 'blue' },
   { value: 10, color: 'green' },
   { value: 20, color: 'red' },
@@ -80,7 +84,7 @@ describe('thresholdBlendedColor', () => {
   });
 
   it('blends between the two surrounding thresholds', () => {
-    const black: ChartCardColorThreshold[] = [
+    const black: ColorThreshold[] = [
       { value: 0, color: '#000000' },
       { value: 100, color: '#ffffff' },
     ];
@@ -103,13 +107,13 @@ describe('chart and header agree', () => {
 
 describe('thresholdGradientStops', () => {
   // Sharp steps: blue below 60, green from 60 to 80, red from 80
-  const STEPS: ChartCardColorThreshold[] = [
+  const STEPS: ColorThreshold[] = [
     { value: 60, color: 'blue' },
     { value: 60, color: 'green' },
     { value: 80, color: 'green' },
     { value: 80, color: 'red' },
   ];
-  const BW: ChartCardColorThreshold[] = [
+  const BW: ColorThreshold[] = [
     { value: 0, color: '#000000' },
     { value: 100, color: '#ffffff' },
   ];
@@ -331,7 +335,7 @@ describe('usesStepColors', () => {
 });
 
 describe('seriesGradientStops', () => {
-  const STEPS: ChartCardColorThreshold[] = [
+  const STEPS: ColorThreshold[] = [
     { value: 60, color: 'blue' },
     { value: 60, color: 'green' },
     { value: 80, color: 'green' },
@@ -347,18 +351,18 @@ describe('seriesGradientStops', () => {
 
   it('has no gradient without thresholds, for a column series, or without anything drawn', () => {
     expect(seriesGradientStops({ type: 'line' }, ramp(50, 100), DEFAULT)).toEqual([]);
-    expect(seriesGradientStops({ type: 'line', color_threshold: [] }, ramp(50, 100), DEFAULT)).toEqual([]);
-    expect(seriesGradientStops({ type: 'column', color_threshold: STEPS }, ramp(50, 100), DEFAULT)).toEqual([]);
-    expect(seriesGradientStops({ type: 'line', color_threshold: STEPS }, [], DEFAULT)).toEqual([]);
+    expect(seriesGradientStops({ type: 'line', thresholds: [] }, ramp(50, 100), DEFAULT)).toEqual([]);
+    expect(seriesGradientStops({ type: 'column', thresholds: STEPS }, ramp(50, 100), DEFAULT)).toEqual([]);
+    expect(seriesGradientStops({ type: 'line', thresholds: STEPS }, [], DEFAULT)).toEqual([]);
   });
 
   it('spans the drawn range for a line, whatever the axis', () => {
     // 50 to 100: 80 is 40% down, 60 is 80% down
     expect(
-      offsets(seriesGradientStops({ type: 'line', color_threshold: STEPS }, ramp(50, 100), DEFAULT, axis(0, 120))),
+      offsets(seriesGradientStops({ type: 'line', thresholds: STEPS }, ramp(50, 100), DEFAULT, axis(0, 120))),
     ).toEqual([40, 40, 80, 80]);
     // A series without a type is a line
-    expect(offsets(seriesGradientStops({ color_threshold: STEPS }, ramp(50, 100), DEFAULT))).toEqual([40, 40, 80, 80]);
+    expect(offsets(seriesGradientStops({ thresholds: STEPS }, ramp(50, 100), DEFAULT))).toEqual([40, 40, 80, 80]);
   });
 
   it('ignores points between two gaps, which are not drawn (#1111)', () => {
@@ -371,7 +375,7 @@ describe('seriesGradientStops', () => {
       [4, null],
       [5, 140],
     ];
-    expect(offsets(seriesGradientStops({ type: 'line', color_threshold: STEPS }, data, DEFAULT))).toEqual([
+    expect(offsets(seriesGradientStops({ type: 'line', thresholds: STEPS }, data, DEFAULT))).toEqual([
       50, 50, 100, 100,
     ]);
   });
@@ -379,16 +383,16 @@ describe('seriesGradientStops', () => {
   it('reaches down to where the fill ends for an area', () => {
     // 0 to 100: 80 is 20% down, 60 is 40% down
     expect(
-      offsets(seriesGradientStops({ type: 'area', color_threshold: STEPS }, ramp(50, 100), DEFAULT, axis(0, 100))),
+      offsets(seriesGradientStops({ type: 'area', thresholds: STEPS }, ramp(50, 100), DEFAULT, axis(0, 100))),
     ).toEqual([20, 20, 40, 40]);
     // Axis drawn from 50: the fill ends there
     expect(
-      offsets(seriesGradientStops({ type: 'area', color_threshold: STEPS }, ramp(52, 100), DEFAULT, axis(50, 100))),
+      offsets(seriesGradientStops({ type: 'area', thresholds: STEPS }, ramp(52, 100), DEFAULT, axis(50, 100))),
     ).toEqual([40, 40, 80, 80]);
     // fillTo: end on an axis from -100
     expect(
       offsets(
-        seriesGradientStops({ type: 'area', color_threshold: STEPS }, ramp(50, 100), DEFAULT, axis(-100, 100), true),
+        seriesGradientStops({ type: 'area', thresholds: STEPS }, ramp(50, 100), DEFAULT, axis(-100, 100), true),
       ),
     ).toEqual([10, 10, 20, 20]);
   });
@@ -396,7 +400,7 @@ describe('seriesGradientStops', () => {
   it('reaches up to 0 for an inverted area', () => {
     // Values 50 to 100, sent to the chart as -50 to -100, filled up to 0: 60 is 60% down, 80 is 80% down
     const stops = seriesGradientStops(
-      { type: 'area', invert: true, color_threshold: STEPS },
+      { type: 'area', invert: true, thresholds: STEPS },
       ramp(-50, -100),
       DEFAULT,
       axis(-100, -50),
@@ -412,7 +416,7 @@ describe('seriesGradientStops', () => {
   it('puts the low values at the top on a reversed axis (#1124)', () => {
     // 50 at the top, 100 at the bottom: 60 is 20% down, 80 is 60% down
     const stops = seriesGradientStops(
-      { type: 'line', color_threshold: STEPS },
+      { type: 'line', thresholds: STEPS },
       ramp(50, 100),
       DEFAULT,
       axis(0, 120, true),
@@ -427,7 +431,7 @@ describe('seriesGradientStops', () => {
 
   it('defaults the opacity to 0.7 for an area, 1 for a line, or the series opacity', () => {
     const opacity = (serie: Parameters<typeof seriesGradientStops>[0]) =>
-      seriesGradientStops({ ...serie, color_threshold: [{ value: 75 }] }, ramp(50, 100), DEFAULT)[0].opacity;
+      seriesGradientStops({ ...serie, thresholds: [{ value: 75 }] }, ramp(50, 100), DEFAULT)[0].opacity;
     expect(opacity({ type: 'area' })).toBe(0.7);
     expect(opacity({ type: 'line' })).toBe(1);
     expect(opacity({ type: 'area', opacity: 0.2 })).toBe(0.2);
@@ -435,27 +439,27 @@ describe('seriesGradientStops', () => {
 
   it('uses the series color for thresholds without a color', () => {
     expect(
-      seriesGradientStops({ type: 'line', color_threshold: [{ value: 75 }] }, ramp(50, 100), DEFAULT)[0].color,
+      seriesGradientStops({ type: 'line', thresholds: [{ value: 75 }] }, ramp(50, 100), DEFAULT)[0].color,
     ).toBe(DEFAULT);
   });
 });
 
 describe('headerThresholdColor', () => {
   it('uses the plain color for a column series', () => {
-    expect(headerThresholdColor({ type: 'column', color_threshold: THRESHOLDS }, 15, DEFAULT)).toBe(GREEN);
+    expect(headerThresholdColor({ type: 'column', thresholds: THRESHOLDS }, 15, DEFAULT)).toBe(GREEN);
   });
 
   it.each([undefined, 'line', 'area'] as const)('blends for a %s series', (type) => {
     // Half way from green (10) to red (20)
-    expect(headerThresholdColor({ type, color_threshold: THRESHOLDS }, 15, DEFAULT)).toBe(
+    expect(headerThresholdColor({ type, thresholds: THRESHOLDS }, 15, DEFAULT)).toBe(
       thresholdBlendedColor(THRESHOLDS, 15, DEFAULT),
     );
-    expect(headerThresholdColor({ type, color_threshold: THRESHOLDS }, 15, DEFAULT)).not.toBe(GREEN);
+    expect(headerThresholdColor({ type, thresholds: THRESHOLDS }, 15, DEFAULT)).not.toBe(GREEN);
   });
 
   it('has no color without thresholds', () => {
     expect(headerThresholdColor({ type: 'line' }, 15, DEFAULT)).toBeUndefined();
-    expect(headerThresholdColor({ type: 'line', color_threshold: [] }, 15, DEFAULT)).toBeUndefined();
+    expect(headerThresholdColor({ type: 'line', thresholds: [] }, 15, DEFAULT)).toBeUndefined();
   });
 });
 
@@ -488,5 +492,138 @@ describe('thresholdStrokeColors', () => {
 
   it.each(['pie', 'donut', 'radialBar', 'scatter'])('keeps the strokes of a %s chart', (chartType) => {
     expect(thresholdStrokeColors(chartType, [stepColor], undefined)).toBeUndefined();
+  });
+});
+
+describe('parseThresholds / resolveThresholds', () => {
+  const RANGE = { min: 10, max: 30 };
+  let states: Record<string, { state: string; attributes: Record<string, unknown> }>;
+  const makeHass = () => {
+    states = {
+      'sensor.avg': { state: '21.5', attributes: { cheap: 12 } },
+      'sensor.off': { state: 'unavailable', attributes: {} },
+    };
+    return liveHass(() => ({ states }) as unknown as HomeAssistant);
+  };
+  // null: the series has no data
+  const resolve = (values: (number | string)[], range: { min: number; max: number } | null = RANGE) =>
+    resolveThresholds(
+      parseThresholds(
+        values.map((value) => ({ value })),
+        makeHass().hass,
+        'series[0]',
+      ),
+      range ?? undefined,
+    ).map((thres) => thres.value);
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('keeps numbers, sorted by value', () => {
+    expect(resolve([20, 0, 10])).toEqual([0, 10, 20]);
+  });
+
+  it('keeps thresholds with the same value in their order, for a hard step', () => {
+    const parsed = parseThresholds(
+      [
+        { value: '50%', color: 'blue' },
+        { value: 20, color: 'green' },
+        { value: 30, color: 'red' },
+        { value: 20, color: 'red' },
+      ],
+      makeHass().hass,
+      'series[0]',
+    );
+    expect(resolveThresholds(parsed, RANGE).map((t) => t.color)).toEqual(['blue', 'green', 'red', 'red']);
+  });
+
+  it('takes a number written as a string', () => {
+    expect(resolve(['20', ' -1.5 '])).toEqual([-1.5, 20]);
+  });
+
+  it('keeps the color and opacity of each threshold, sorted with its value', () => {
+    const parsed = parseThresholds(
+      [
+        { value: 20, color: 'red', opacity: 0.5 },
+        { value: '0%', color: 'blue' },
+      ],
+      makeHass().hass,
+      'series[0]',
+    );
+    expect(resolveThresholds(parsed, RANGE)).toEqual([
+      { value: 10, color: 'blue' },
+      { value: 20, color: 'red', opacity: 0.5 },
+    ]);
+  });
+
+  it('places a percentage between the min (0%) and the max (100%) of the series', () => {
+    expect(resolve(['0%', '50%', '100%', '12.5%'])).toEqual([10, 12.5, 20, 30]);
+  });
+
+  it('allows a percentage below 0% or above 100%', () => {
+    expect(resolve(['-10%', '150%'])).toEqual([8, 40]);
+  });
+
+  it('puts every percentage on the value when the series is flat', () => {
+    expect(resolve(['0%', '80%'], { min: 5, max: 5 })).toEqual([5, 5]);
+  });
+
+  it('leaves out percentages while the series has no data', () => {
+    expect(resolve([0, '50%'], null)).toEqual([0]);
+  });
+
+  it("reads an entity's state each time it resolves", () => {
+    const { hass } = makeHass();
+    const parsed = parseThresholds([{ value: 'sensor.avg' }], hass, 'series[0]');
+    expect(resolveThresholds(parsed, RANGE).map((t) => t.value)).toEqual([21.5]);
+    states['sensor.avg'] = { state: '25', attributes: {} };
+    expect(resolveThresholds(parsed, RANGE).map((t) => t.value)).toEqual([25]);
+  });
+
+  it('leaves out an entity that has no number for a state, or does not exist', () => {
+    expect(resolve([0, 'sensor.off', 'sensor.missing'])).toEqual([0]);
+  });
+
+  it('takes the number an EVAL gives as a fixed value', () => {
+    expect(resolve(['EVAL:2 * 10'])).toEqual([20]);
+  });
+
+  it("calls an EVAL function with the series' min and max", () => {
+    expect(resolve(['EVAL:function (min, max) { return min + (max - min) / 4; }'])).toEqual([15]);
+  });
+
+  it('calls an EVAL function without a range while the series has no data', () => {
+    expect(resolve(['EVAL:function (min, max) { return min === undefined && max === undefined ? 7 : 0; }'], null)).toEqual([7]);
+  });
+
+  it('gives an EVAL function hass, and tracks the entities it reads', () => {
+    const tracked = makeHass();
+    const parsed = parseThresholds(
+      [{ value: 'EVAL:function () { return hass.states["sensor.avg"].attributes.cheap * 1.5; }' }],
+      tracked.hass,
+      'series[0]',
+    );
+    expect(resolveThresholds(parsed, RANGE).map((t) => t.value)).toEqual([18]);
+    expect([...tracked.entities]).toEqual(['sensor.avg']);
+  });
+
+  it('leaves out an EVAL function that throws or gives no number', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(resolve([0, 'EVAL:function () { throw new Error("oops"); }', 'EVAL:function () { return "x"; }'])).toEqual([0]);
+    expect(error).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks the thresholds that change with the states', () => {
+    const parsed = parseThresholds(
+      ['sensor.avg', 'EVAL:function () { return 1; }', 'EVAL:3', '50%', 4].map((value) => ({ value })),
+      makeHass().hass,
+      'series[0]',
+    );
+    expect(parsed.map((thres) => thres.dynamic)).toEqual([true, true, false, false, false]);
+  });
+
+  it.each(['abc', '50 %%', '%', 'sensor', 'sensor.avg.cheap', 'EVAL:"x"', ''])('rejects %j', (value) => {
+    expect(() => parseThresholds([{ value: 0 }, { value }], makeHass().hass, 'series[2]')).toThrow(
+      `series[2].color_threshold[1].value`,
+    );
   });
 });

@@ -1866,6 +1866,62 @@ views:
                 data_generator: |
                   const n = 60;
                   return Array.from(Array(n + 1).keys()).map((i) => [start.getTime() + i * (end.getTime() - start.getTime()) / n, 50 + 50 * i / n]);
+      - type: vertical-stack
+        cards:
+          - type: custom:apexcharts-card
+            graph_span: 2h
+            header:
+              { show: true, title: 'columns: green below 50%, orange from 50%, red from 80% of the range (#268)', show_states: true, colorize_states: true }
+            experimental: { color_threshold: true }
+            series:
+              - entity: sensor.random0_100
+                type: column
+                group_by: { duration: 10min, func: avg }
+                show: { header_color_threshold: true, extremas: true }
+                color_threshold:
+                  - { value: 0%, color: green }
+                  - { value: 50%, color: orange }
+                  - { value: 80%, color: red }
+          - type: custom:apexcharts-card
+            graph_span: 1h
+            header:
+              { show: true, title: 'ramp 0→100: blue below sensor.random0_100 (dashed line), red above (#312)', show_states: true }
+            experimental: { color_threshold: true }
+            yaxis: [{ min: 0, max: 100 }]
+            series:
+              - entity: sensor.random0_100
+                name: ramp
+                stroke_width: 3
+                show: { in_header: false }
+                color_threshold:
+                  - { value: sensor.random0_100, color: blue }
+                  - { value: sensor.random0_100, color: red }
+                data_generator: |
+                  const n = 60;
+                  return Array.from(Array(n + 1).keys()).map((i) => [start.getTime() + i * (end.getTime() - start.getTime()) / n, 100 * i / n]);
+              - entity: sensor.random0_100
+                name: threshold
+                color: grey
+                stroke_width: 1
+                stroke_dash: 4
+                curve: stepline
+                extend_to: now
+          - type: custom:apexcharts-card
+            graph_span: 1h
+            header: { show: true, title: 'area ramp 20→80, EVAL: blue → green at mid range (50), red from sensor.random0_100 + 10' }
+            experimental: { color_threshold: true }
+            yaxis: [{ min: 0, max: 100 }]
+            series:
+              - entity: sensor.random0_100
+                type: area
+                stroke_width: 1
+                color_threshold:
+                  - { value: 'EVAL:function (min, max) { return min; }', color: blue }
+                  - { value: 'EVAL:function (min, max) { return (min + max) / 2; }', color: green }
+                  - { value: 'EVAL:function () { return Number(hass.states["sensor.random0_100"].state) + 10; }', color: red }
+                data_generator: |
+                  const n = 60;
+                  return Array.from(Array(n + 1).keys()).map((i) => [start.getTime() + i * (end.getTime() - start.getTime()) / n, 20 + 60 * i / n]);
   - title: Y axis
     path: yaxis
     panel: true
