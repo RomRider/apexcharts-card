@@ -1593,6 +1593,24 @@ views:
           - entity: sensor.random0_100
             show:
               in_brush: true
+      # The brush draws its own series' dashes: dashed line in the chart, solid line in the brush.
+      - type: custom:apexcharts-card
+        header:
+          show: true
+          title: 'Brush dashes: chart dashed, brush solid'
+        graph_span: 1h
+        experimental:
+          brush: true
+        brush:
+          selection_span: 20min
+        series:
+          - entity: sensor.random0_100
+            stroke_dash: 6
+          - entity: sensor.random_0_1000
+            stroke_dash: 0
+            show:
+              in_chart: false
+              in_brush: true
   - title: Color thresholds
     path: thresholds
     cards:

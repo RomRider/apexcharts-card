@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HomeAssistant } from 'custom-card-helpers';
-import { evalApexConfig, getLayoutConfig } from './apex-layouts';
+import { evalApexConfig, getBrushLayoutConfig, getLayoutConfig } from './apex-layouts';
 import { liveHass } from './eval-hass';
 import { TIMELINE_ROW_HEIGHT } from './timeline';
 import { ChartCardConfig, ChartCardSeriesConfig } from './types';
@@ -166,5 +166,39 @@ describe('timeline layout', () => {
     expect(layout.plotOptions?.bar?.barHeight).toBe('30%');
     expect(layout.plotOptions?.bar?.horizontal).toBe(true);
     expect(layout.legend?.show).toBe(true);
+  });
+});
+
+describe('brush stroke dashes', () => {
+  // The chart shows a dashed series, the brush only a solid one
+  function brushConfig(): ChartCardConfig {
+    const dashed = {
+      entity: 'sensor.s0',
+      index: 0,
+      stroke_dash: 4,
+      show: { in_chart: true, in_brush: false },
+    } as unknown as ChartCardSeriesConfig;
+    const solid = {
+      entity: 'sensor.s1',
+      index: 1,
+      stroke_dash: 0,
+      show: { in_chart: false, in_brush: true },
+    } as unknown as ChartCardSeriesConfig;
+    return {
+      type: 'custom:apexcharts-card',
+      graph_span: '1h',
+      series: [dashed, solid],
+      series_in_graph: [dashed],
+      series_in_brush: [solid],
+      experimental: { brush: true },
+    } as unknown as ChartCardConfig;
+  }
+
+  it("uses the brush's own series", () => {
+    expect(getBrushLayoutConfig(brushConfig(), hass, 'chart').stroke?.dashArray).toEqual([0]);
+  });
+
+  it('leaves the main chart as it is', () => {
+    expect(getLayoutConfig(brushConfig(), () => hass, undefined).stroke?.dashArray).toEqual([4]);
   });
 });
