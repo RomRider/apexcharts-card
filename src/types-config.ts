@@ -103,6 +103,7 @@ export interface ChartCardAllSeriesExternalConfig {
     func?: GroupByFunc;
     fill?: GroupByFill;
     start_with_last?: boolean;
+    align?: GroupByAlign;
   };
   transform?: string;
   color_threshold?: ChartCardColorThreshold[];
@@ -142,6 +143,8 @@ export interface ChartCardSeriesExternalConfig extends ChartCardAllSeriesExterna
 export type ChartCardPrettyTime = 'millisecond' | 'second' | 'minute' | 'hour' | 'day' | 'week' | 'month' | 'year';
 
 export type GroupByFill = 'null' | 'last' | 'zero';
+
+export type GroupByAlign = 'start' | 'middle' | 'end';
 
 export type GroupByFunc = 'raw' | 'avg' | 'min' | 'max' | 'last' | 'first' | 'sum' | 'median' | 'delta' | 'diff';
 

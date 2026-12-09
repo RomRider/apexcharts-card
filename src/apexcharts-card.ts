@@ -56,7 +56,8 @@ import {
   withSeriesNames,
 } from './yaxis';
 import { columnBucketDuration, padColumnBuckets } from './column-buckets';
-import { Duration, offsetWindow, parseDuration, parseOffset, shortestDuration, subtractDuration } from './duration';
+import { alignBuckets, groupedChartEnd } from './bucket-align';
+import { Duration, offsetWindow, parseDuration, parseOffset } from './duration';
 import { spanDates } from './span';
 import { createCheckers } from 'ts-interface-checker';
 import {
@@ -890,9 +891,14 @@ class ChartsCard extends LitElement {
                 data,
                 bucket,
                 this._chartTime(start.getTime()),
-                this._findEndOfChart(new Date(this._chartTime(end.getTime())), false),
+                this._findEndOfChart(new Date(this._chartTime(end.getTime())), false, false),
               );
             }
+          }
+          const groupBy = this._config?.series[index].group_by;
+          if (groupBy && groupBy.func !== 'raw' && groupBy.align && groupBy.align !== 'start') {
+            const bucket = parseDuration(groupBy.duration, `series[${index}].group_by.duration`);
+            data = alignBuckets(data, bucket, groupBy.align);
           }
           const result = this._config?.series[index].invert ? { data: this._invertData(data) } : { data };
           if (this._config?.series[index].show.in_chart) graphSeries.push(result);
@@ -1460,16 +1466,23 @@ class ChartsCard extends LitElement {
 
   /*
     Makes the chart end at the last timestamp of the data when everything displayed is a
-    column and group_by is enabled for every serie
+    column and group_by is enabled for every serie, unless a serie is drawn at the middle or
+    the end of its buckets (group_by.align). With `aligned: false`, the start of the last
+    bucket whatever the align, which is where column padding stops.
   */
-  private _findEndOfChart(end: Date, brush: boolean): number {
+  private _findEndOfChart(end: Date, brush: boolean, aligned = true): number {
     const series = (brush ? this._config?.series_in_brush : this._config?.series_in_graph) || [];
     const onlyGroupBy = series.length > 0 && series.every((serie) => serie.group_by.func !== 'raw');
-    const shortest = onlyGroupBy
-      ? shortestDuration(series.map((serie) => parseDuration(serie.group_by.duration, 'group_by.duration')))
-      : undefined;
     // `end` is in chart time, which the browser's time zone shows: calendar durations are counted there.
-    return shortest ? subtractDuration(end.getTime(), shortest, 1) : end.getTime();
+    return groupedChartEnd(
+      end.getTime(),
+      onlyGroupBy
+        ? series.map((serie) => ({
+            duration: parseDuration(serie.group_by.duration, 'group_by.duration'),
+            align: aligned ? serie.group_by.align : undefined,
+          }))
+        : undefined,
+    );
   }
 
   private _invertData(data: EntityCachePoints): EntityCachePoints {
