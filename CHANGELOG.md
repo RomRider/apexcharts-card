@@ -1,3 +1,17 @@
+## [2.4.0-dev.3](https://github.com/RomRider/apexcharts-card/compare/v2.4.0-dev.2...v2.4.0-dev.3) (2026-12-09)
+
+### Features
+
+* **color_threshold:** a threshold `value` can be a percentage, an entity or `EVAL:` code ([#1175](https://github.com/RomRider/apexcharts-card/issues/1175)) ([a912f22](https://github.com/RomRider/apexcharts-card/commit/a912f221022040b2e6f13dea6db350857da4ac44)), closes [#312](https://github.com/RomRider/apexcharts-card/issues/312) [#657](https://github.com/RomRider/apexcharts-card/issues/657) [#595](https://github.com/RomRider/apexcharts-card/issues/595) [#268](https://github.com/RomRider/apexcharts-card/issues/268)
+* **legend:** `legend_value` can show the value now, or the entity's own state ([#1173](https://github.com/RomRider/apexcharts-card/issues/1173)) ([80a2f8b](https://github.com/RomRider/apexcharts-card/commit/80a2f8bdc4aff544b2a89d599a090d5645cbb251)), closes [#828](https://github.com/RomRider/apexcharts-card/issues/828)
+* **range_selector:** buttons or a dropdown to switch between periods, and arrows to go back in time ([#1178](https://github.com/RomRider/apexcharts-card/issues/1178)) ([0ef4dab](https://github.com/RomRider/apexcharts-card/commit/0ef4dabd9202c2b0fccdc997480de1ca3340ba3a)), closes [#620](https://github.com/RomRider/apexcharts-card/issues/620) [#1068](https://github.com/RomRider/apexcharts-card/issues/1068) [#871](https://github.com/RomRider/apexcharts-card/issues/871) [#735](https://github.com/RomRider/apexcharts-card/issues/735) [#628](https://github.com/RomRider/apexcharts-card/issues/628) [#344](https://github.com/RomRider/apexcharts-card/issues/344) [#290](https://github.com/RomRider/apexcharts-card/issues/290) [#439](https://github.com/RomRider/apexcharts-card/issues/439)
+* **rangeArea:** a band from the min to the max of long-term statistics ([#1179](https://github.com/RomRider/apexcharts-card/issues/1179)) ([f30a54c](https://github.com/RomRider/apexcharts-card/commit/f30a54c0507dfe0fdc3549670ed4f823db1865a1)), closes [#1101](https://github.com/RomRider/apexcharts-card/issues/1101) [#510](https://github.com/RomRider/apexcharts-card/issues/510) [#557](https://github.com/RomRider/apexcharts-card/issues/557) [#687](https://github.com/RomRider/apexcharts-card/issues/687) [#833](https://github.com/RomRider/apexcharts-card/issues/833) [#1046](https://github.com/RomRider/apexcharts-card/issues/1046)
+* **statistics:** read statistics that have no entity, like those imported by utility integrations ([#1177](https://github.com/RomRider/apexcharts-card/issues/1177)) ([0f829fb](https://github.com/RomRider/apexcharts-card/commit/0f829fbb44cdc83106494965c1c2aea7b546f23e)), closes [#707](https://github.com/RomRider/apexcharts-card/issues/707) [#663](https://github.com/RomRider/apexcharts-card/issues/663)
+
+### Bug Fixes
+
+* **brush:** the brush draws the dashes of its own series ([#1172](https://github.com/RomRider/apexcharts-card/issues/1172)) ([8d9900c](https://github.com/RomRider/apexcharts-card/commit/8d9900c91f048db883990ff9553ad25e3517add0))
+
 ## [2.4.0-dev.2](https://github.com/RomRider/apexcharts-card/compare/v2.4.0-dev.1...v2.4.0-dev.2) (2026-12-09)
 
 ### Features
