@@ -158,7 +158,8 @@ export default class GraphEntry {
     if (this.history.length === 0) return null;
     const index = this.history.findIndex((point, index, arr) => {
       if (!before && point[0] > now) return true;
-      if (before && point[0] < now && arr[index + 1] && arr[index + 1][0] > now) return true;
+      // The point in effect at now: the last one, when the data stops before now
+      if (before && point[0] <= now && (!arr[index + 1] || arr[index + 1][0] > now)) return true;
       return false;
     });
     if (index === -1) return null;

@@ -520,3 +520,37 @@ describe('GraphEntry rangeArea from statistics', () => {
     });
   });
 });
+
+describe('GraphEntry.nowValue', () => {
+  const withHistory = (data: EntityCachePoints) => {
+    const entry = makeEntry({ func: 'raw' });
+    entry._computedHistory = data;
+    return entry;
+  };
+  const points: EntityCachePoints = [
+    [T0, 1],
+    [T0 + HOUR, 2],
+    [T0 + 2 * HOUR, 3],
+  ];
+
+  it('before now: the value of the last point before now, with points after it', () => {
+    expect(withHistory(points).nowValue(T0 + 1.5 * HOUR, true)).toBe(2);
+  });
+
+  it('before now: the last value when every point is before now (statistics, a past window)', () => {
+    expect(withHistory(points).nowValue(T0 + 5 * HOUR, true)).toBe(3);
+  });
+
+  it('before now: the value of a point exactly at now', () => {
+    expect(withHistory(points).nowValue(T0 + HOUR, true)).toBe(2);
+  });
+
+  it('before now: null when every point is after now', () => {
+    expect(withHistory(points).nowValue(T0 - HOUR, true)).toBeNull();
+  });
+
+  it('after now: the first point after now, null when there is none', () => {
+    expect(withHistory(points).nowValue(T0 + 1.5 * HOUR, false)).toBe(3);
+    expect(withHistory(points).nowValue(T0 + 5 * HOUR, false)).toBeNull();
+  });
+});
