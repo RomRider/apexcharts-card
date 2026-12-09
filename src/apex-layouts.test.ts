@@ -202,3 +202,63 @@ describe('brush stroke dashes', () => {
     expect(getLayoutConfig(brushConfig(), () => hass, undefined).stroke?.dashArray).toEqual([4]);
   });
 });
+
+describe('legend value', () => {
+  const legendHass = {
+    states: {
+      'sensor.s0': {
+        entity_id: 'sensor.s0',
+        state: '7.25',
+        attributes: { friendly_name: 'Energy', unit_of_measurement: 'kWh' },
+      },
+    },
+  } as unknown as HomeAssistant;
+
+  // The chart's own series: its last point is 30, as ApexCharts holds it (inverted if `invert`)
+  function legend(
+    show: Partial<ChartCardSeriesConfig['show']>,
+    legendState?: (index: number) => number | null | undefined,
+    extra: Partial<ChartCardSeriesConfig> = {},
+  ): string {
+    const config = makeConfig({ in_legend: true, unit: true, ...show });
+    Object.assign(config.series[0], { unit: undefined, float_precision: 2, ...extra });
+    const formatter = getLayoutConfig(config, () => legendHass, undefined, legendState).legend?.formatter as unknown as (
+      name: string,
+      opts: unknown,
+    ) => string[];
+    const last = extra.invert ? -30 : 30;
+    return formatter('', { seriesIndex: 0, w: { globals: { series: [[10, 20, last]] } } }).join(' ');
+  }
+
+  it('shows the last value of the series with true', () => {
+    expect(legend({ legend_value: true })).toBe('Energy: <strong>30.00 kWh</strong>');
+  });
+
+  it('shows only the name with false', () => {
+    expect(legend({ legend_value: false })).toBe('Energy');
+  });
+
+  it("shows the value the card computed for now with before_now and after_now (#828)", () => {
+    expect(legend({ legend_value: 'after_now' }, () => 20)).toBe('Energy: <strong>20.00 kWh</strong>');
+    expect(legend({ legend_value: 'before_now' }, (index) => (index === 0 ? 10 : 99))).toBe(
+      'Energy: <strong>10.00 kWh</strong>',
+    );
+  });
+
+  it('shows no value when there is none now', () => {
+    expect(legend({ legend_value: 'after_now' }, () => null)).toBe('Energy: <strong>N/A kWh</strong>');
+  });
+
+  it("falls back to the series' last value when the card has none for now", () => {
+    expect(legend({ legend_value: 'after_now' }, () => undefined)).toBe('Energy: <strong>30.00 kWh</strong>');
+  });
+
+  it("doesn't invert the value computed for now, it comes from the history", () => {
+    expect(legend({ legend_value: 'after_now' }, () => 20, { invert: true })).toBe('Energy: <strong>20.00 kWh</strong>');
+    expect(legend({ legend_value: true }, undefined, { invert: true })).toBe('Energy: <strong>30.00 kWh</strong>');
+  });
+
+  it("shows the entity's own state, computed by the card, with raw", () => {
+    expect(legend({ legend_value: 'raw' }, () => 7.25)).toBe('Energy: <strong>7.25 kWh</strong>');
+  });
+});

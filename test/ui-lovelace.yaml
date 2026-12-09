@@ -2597,3 +2597,49 @@ views:
             series:
               - entity: input_boolean.test_boolean
                 group_by: { func: avg, duration: 1h }
+  - title: Legend
+    path: legend
+    cards:
+      - type: vertical-stack
+        cards:
+          # #828: a forecast from 2h ago to 2h from now, one point every 15 min, value = minutes from now / 15
+          # (-8 … 8). The series ends at 8; just before now is ≤ 0, just after now is ≥ 0.
+          - type: custom:apexcharts-card
+            graph_span: 4h
+            span: { offset: +2h }
+            header: { show: true, title: 'legend_value: true / before_now / after_now / raw', show_states: true }
+            now: { show: true }
+            series:
+              - entity: sensor.temperature
+                name: true (8)
+                unit: ' '
+                show: { legend_value: true, in_header: true }
+                data_generator: &forecast |
+                  const now = Date.now();
+                  const step = 15 * 60 * 1000;
+                  const first = Math.ceil((now - 2 * 3600 * 1000) / step) * step;
+                  const points = [];
+                  for (let t = first; t <= now + 2 * 3600 * 1000; t += step) points.push([t, Math.round((t - now) / step) || 0]);
+                  return points;
+              - entity: sensor.temperature
+                name: before_now (0 or -1)
+                unit: ' '
+                show: { legend_value: before_now, in_header: before_now }
+                data_generator: *forecast
+              - entity: sensor.temperature
+                name: after_now (0 or 1)
+                unit: ' '
+                show: { legend_value: after_now, in_header: after_now }
+                data_generator: *forecast
+              - entity: sensor.random0_100
+                name: raw (= header)
+                show: { legend_value: raw, in_header: raw, in_chart: false }
+          # Pie: raw shows the entity's state, after_now falls back to the last value
+          - type: custom:apexcharts-card
+            chart_type: donut
+            header: { show: true, title: 'donut: raw / after_now (falls back)', show_states: true }
+            series:
+              - entity: sensor.random0_100
+                show: { legend_value: raw, in_header: raw }
+              - entity: sensor.humidity
+                show: { legend_value: after_now }
