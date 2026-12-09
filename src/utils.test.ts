@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  interpolateColor,
   mergeConfigTemplates,
   mergeDeep,
   mergeDeepConfig,
@@ -187,5 +188,27 @@ describe('seriesUpdates', () => {
       true,
       false,
     ]);
+  });
+});
+
+describe('interpolateColor', () => {
+  it('blends two opaque colors, as before', () => {
+    expect(interpolateColor('#000000', '#ffffff', 0)).toBe('#000000');
+    expect(interpolateColor('#000000', '#ffffff', 1)).toBe('#ffffff');
+    expect(interpolateColor('#ff0000', '#0000ff', 0.5)).toBe('#7f007f');
+  });
+
+  it('blends the transparency too', () => {
+    expect(interpolateColor('#ff000000', '#0000ffff', 0.5)).toBe('#7f007f7f');
+    expect(interpolateColor('#ff0000', '#ff000000', 0.5)).toBe('#ff00007f');
+  });
+
+  it('returns 6-digit hex when the blend is opaque', () => {
+    expect(interpolateColor('#ff0000ff', '#0000ff', 0.5)).toBe('#7f007f');
+  });
+
+  it('returns the first color when one is not a hex color', () => {
+    expect(interpolateColor('red', '#0000ff', 0.5)).toBe('red');
+    expect(interpolateColor('#ff0000', 'var(--x)', 0.5)).toBe('#ff0000');
   });
 });
