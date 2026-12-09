@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HomeAssistant } from 'custom-card-helpers';
+import { HomeAssistant } from './types-ha';
 import { liveHass, trackedEntityChanged } from './eval-hass';
 import { evalApexConfig } from './apex-layouts';
 

@@ -1,4 +1,4 @@
-import { HomeAssistant } from 'custom-card-helpers';
+import { HomeAssistant } from './types-ha';
 import { HassEntities, HassEntity } from 'home-assistant-js-websocket';
 import { ActionsConfig } from './types-config';
 

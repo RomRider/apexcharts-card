@@ -1,5 +1,5 @@
 import { HassEntities } from 'home-assistant-js-websocket';
-import { HomeAssistant } from 'custom-card-helpers';
+import { HomeAssistant } from './types-ha';
 
 // The `hass` that the code of `EVAL:` sees, and the entities it read through `hass.states`.
 export interface TrackedHass {

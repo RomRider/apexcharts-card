@@ -16,7 +16,7 @@ import {
   resolveThresholds,
 } from './color-threshold';
 import { liveHass } from './eval-hass';
-import { HomeAssistant } from 'custom-card-helpers';
+import { HomeAssistant } from './types-ha';
 
 const BLUE = '#0000ff';
 const GREEN = '#008000';

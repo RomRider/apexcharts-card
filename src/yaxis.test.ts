@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HomeAssistant } from 'custom-card-helpers';
+import { HomeAssistant } from './types-ha';
 import { getLayoutConfig } from './apex-layouts';
 import { ChartCardConfig, ChartCardSeriesConfig, ChartCardYAxis, minmax_type } from './types';
 import { liveHass } from './eval-hass';

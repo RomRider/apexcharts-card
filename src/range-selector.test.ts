@@ -12,7 +12,7 @@ import { parseDuration } from './duration';
 import { spanDates } from './span';
 import { moment } from './const';
 import { ChartCardExternalConfig, ChartCardRangeSelectorExtConfig } from './types-config';
-import { HomeAssistant } from 'custom-card-helpers';
+import { HomeAssistant } from './types-ha';
 
 const TZ = 'Europe/Paris';
 const paris = (iso: string): number => moment.tz(iso, TZ).valueOf();

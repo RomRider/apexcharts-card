@@ -1,5 +1,5 @@
 import { ApexLocale, ApexOptions } from 'apexcharts';
-import { HomeAssistant } from 'custom-card-helpers';
+import { HomeAssistant } from './types-ha';
 import {
   DEFAULT_AREA_OPACITY,
   DEFAULT_FLOAT_PRECISION,

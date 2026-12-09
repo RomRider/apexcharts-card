@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HomeAssistant } from 'custom-card-helpers';
+import { HomeAssistant } from './types-ha';
 import { evalApexConfig, getBrushLayoutConfig, getLayoutConfig } from './apex-layouts';
 import { liveHass } from './eval-hass';
 import { TIMELINE_ROW_HEIGHT } from './timeline';

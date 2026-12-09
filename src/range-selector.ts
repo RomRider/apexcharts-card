@@ -1,4 +1,4 @@
-import { HomeAssistant } from 'custom-card-helpers';
+import { HomeAssistant } from './types-ha';
 import { moment } from './const';
 import { Duration, parseDuration, subtractDuration } from './duration';
 import { evalString } from './eval-hass';

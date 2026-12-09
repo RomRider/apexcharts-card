@@ -24,8 +24,8 @@ import {
   moment,
   NO_VALUE,
 } from './const';
-import { formatNumber, FrontendLocaleData, HomeAssistant } from 'custom-card-helpers';
-import { NumberFormat, OverrideFrontendLocaleData } from './types-ha';
+import { formatNumber } from './format-number';
+import { FrontendLocaleData, HomeAssistant } from './types-ha';
 
 export function log(message: unknown): void {
   console.warn('apexcharts-card: ', message);
@@ -262,7 +262,7 @@ export function is12Hour(config: ChartCardConfig | undefined, hass: HomeAssistan
   if (config?.hours_12 !== undefined) {
     return config.hours_12;
   } else {
-    const hassLocale = hass?.locale as OverrideFrontendLocaleData | undefined;
+    const hassLocale = hass?.locale;
     if (hassLocale?.time_format) {
       if (hassLocale.time_format === 'language') {
         return is12HourFromLocale(hassLocale.language);
@@ -326,16 +326,6 @@ export function truncateFloat(
   return lValue;
 }
 
-/**
- * custom-card-helpers doesn't know Home Assistant's "1'234'567.89" number format and
- * falls back to the language's format for it. Home Assistant formats it as Swiss
- * German (de-CH), so pass that locale instead.
- */
-function withQuoteDecimal(localeOptions: FrontendLocaleData | undefined): FrontendLocaleData | undefined {
-  if ((localeOptions?.number_format as string | undefined) !== NumberFormat.quote_decimal) return localeOptions;
-  return { ...localeOptions, number_format: 'language', language: 'de-CH' } as FrontendLocaleData;
-}
-
 export function myFormatNumber(
   num: string | number | null | undefined,
   localeOptions?: FrontendLocaleData,
@@ -349,7 +339,7 @@ export function myFormatNumber(
       return num as string;
     }
   }
-  return formatNumber(lValue, withQuoteDecimal(localeOptions), {
+  return formatNumber(lValue, localeOptions, {
     minimumFractionDigits: precision === undefined ? 0 : precision,
     maximumFractionDigits: precision === undefined ? DEFAULT_FLOAT_PRECISION : precision,
   });
@@ -376,7 +366,7 @@ export function serverTimeToChartTime(timezone: string | undefined): ((ts: numbe
 }
 
 export function isUsingServerTimezone(/*config: ChartCardConfig, */ hass: HomeAssistant | undefined): boolean {
-  return (hass?.locale as OverrideFrontendLocaleData | undefined)?.time_zone === 'server';
+  return hass?.locale?.time_zone === 'server';
 }
 
 // A series' `show:` options, with the default applied to every option the user left out.

@@ -3,7 +3,7 @@ import { ChartCardSeriesConfig } from './types';
 import { ChartCardColorThreshold } from './types-config';
 import { computeColor } from './color';
 import { interpolateColor } from './utils';
-import { HomeAssistant } from 'custom-card-helpers';
+import { HomeAssistant } from './types-ha';
 import { evalString } from './eval-hass';
 
 /** A threshold with its value as a number, as the chart uses it */

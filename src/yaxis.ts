@@ -1,5 +1,5 @@
 import { DEFAULT_FLOAT_PRECISION } from './const';
-import { HomeAssistant } from 'custom-card-helpers';
+import { HomeAssistant } from './types-ha';
 import {
   ChartCardConfig,
   ChartCardSeriesConfig,

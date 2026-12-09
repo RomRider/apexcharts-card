@@ -28,10 +28,23 @@
 // (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+import { HapticType } from './types-config';
+
 declare global {
-  // Filled in by the declarations of the events that can be fired
-  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-  interface HASSDomEvents {}
+  // The events this card fires. They used to be declared by `custom-card-helpers` as a side effect of importing it.
+  interface HASSDomEvents {
+    action: {
+      action: string;
+    };
+    'hass-more-info': {
+      entityId: string | undefined;
+    };
+    'location-changed': {
+      replace: boolean;
+    };
+    'll-custom': unknown;
+    haptic: HapticType;
+  }
 }
 
 export type ValidHassDomEvent = keyof HASSDomEvents;

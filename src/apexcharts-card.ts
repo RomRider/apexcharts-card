@@ -13,7 +13,8 @@ import {
   YAxisBound,
   ActionHandlerDetail,
 } from './types';
-import { handleAction, HomeAssistant } from 'custom-card-helpers';
+import { handleAction } from './handle-action';
+import { HomeAssistant } from './types-ha';
 import localForage from 'localforage';
 import * as pjson from '../package.json';
 import { computeColor, computeColors } from './color';

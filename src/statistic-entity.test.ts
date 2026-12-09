@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { HomeAssistant } from 'custom-card-helpers';
+import { HomeAssistant } from './types-ha';
 import { HassEntity } from 'home-assistant-js-websocket';
 import {
   STATISTICS_REFRESH_INTERVAL,
