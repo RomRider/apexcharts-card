@@ -271,6 +271,31 @@ describe('GraphEntry aggregations with null values', () => {
   });
 });
 
+describe('GraphEntry group_by functions', () => {
+  const p = (values: (number | null)[]): EntityCachePoints => values.map((v, i) => [T0 + i * 1000, v]);
+
+  // func, then its result for [3, 8, 1, 6], for an empty bucket and for [null, 4, null, 2]
+  it.each([
+    ['avg', 4.5, null, 3],
+    ['max', 8, null, 4],
+    ['min', 1, null, 2],
+    // first and last don't skip nulls
+    ['first', 3, null, null],
+    ['last', 6, null, 2],
+    ['sum', 18, 0, 10],
+    ['median', 4.5, null, 3],
+    ['delta', 7, null, 2],
+    ['diff', 3, null, -2],
+    // 8 -> 1 and 4 -> 2 are resets
+    ['increase', 11, null, 2],
+  ])('%s', (func, values, empty, withNulls) => {
+    const entry = makeEntry({ func });
+    expect(entry._func(p([3, 8, 1, 6]))).toBe(values);
+    expect(entry._func(p([]))).toBe(empty);
+    expect(entry._func(p([null, 4, null, 2]))).toBe(withNulls);
+  });
+});
+
 describe('GraphEntry increase (counters that reset)', () => {
   const p = (values: (number | null)[]): EntityCachePoints => values.map((v, i) => [T0 + i * 1000, v]);
   const entry = makeEntry();
