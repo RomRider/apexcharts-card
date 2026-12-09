@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { HassEntity } from 'home-assistant-js-websocket';
 import { HomeAssistant } from 'custom-card-helpers';
-import { entityNameFormatterChanged, formatEntityName, withSeriesName } from './entity-name';
-import { computeName, seriesNames } from './utils';
+import { entityNameFormatterChanged, withSeriesName } from './entity-name';
+import { computeName, formatEntityName, seriesNames } from './utils';
 import { ChartCardSeriesExternalConfig } from './types-config';
 import { createCheckers } from 'ts-interface-checker';
 import exportedTypeSuite from './types-config-ti';

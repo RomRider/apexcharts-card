@@ -7,6 +7,7 @@ import {
   ChartCardPrettyTime,
   ChartCardSeriesExternalConfig,
   ChartCardSeriesShowConfigExt,
+  EntityNameItem,
 } from './types-config';
 import {
   DEFAULT_FLOAT_PRECISION,
@@ -26,7 +27,6 @@ import {
 } from './const';
 import { formatNumber, FrontendLocaleData, HomeAssistant } from 'custom-card-helpers';
 import { QUOTE_DECIMAL } from './types-ha';
-import { formatEntityName } from './entity-name';
 
 export function log(message: unknown): void {
   console.warn('apexcharts-card: ', message);
@@ -68,6 +68,26 @@ export function mergeDeep(target: unknown, source: unknown): unknown {
 export function atLeastVersion(version: string, major: number, minor: number): boolean {
   const [haMajor, haMinor] = version.split('.', 2).map(Number);
   return haMajor > major || (haMajor === major && haMinor >= minor);
+}
+
+// The name of an entity the way the Home Assistant cards show it: built from the entity, device, area and floor
+// names, or from the parts in `name`. Home Assistant knows `formatEntityName` with parts since 2025.11: before
+// that, the friendly name. Parts that are all text need no entity.
+export function formatEntityName(
+  hass: HomeAssistant | undefined,
+  entity: HassEntity | undefined,
+  name: EntityNameItem | EntityNameItem[] | undefined,
+): string {
+  const items = name === undefined ? undefined : Array.isArray(name) ? name : [name];
+  if (items?.length && items.every((item) => item.type === 'text')) {
+    return items.map((item) => (item as { text: string }).text).join(' ');
+  }
+  if (!entity) return '';
+  if (hass?.formatEntityName && hass.config?.version && atLeastVersion(hass.config.version, 2025, 11)) {
+    // HA's EntityNameItem lists the same parts
+    return hass.formatEntityName(entity, items as Parameters<typeof hass.formatEntityName>[1]) || '';
+  }
+  return entity.attributes?.friendly_name || entity.entity_id || '';
 }
 
 // The name of a series: its `name` text as is, else built by Home Assistant from the parts in `name`, or the way the
