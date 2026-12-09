@@ -48,6 +48,7 @@ import { HassEntityState } from 'home-assistant-js-websocket';
 import { evalApexConfig, getBrushLayoutConfig, getLayoutConfig } from './apex-layouts';
 import { historyState, legendStates, rawState } from './series-state';
 import { deepEqual } from './deep-equal';
+import { nextUpdate } from './next-update';
 import { liveHass, TrackedHass, trackedEntityChanged } from './eval-hass';
 import GraphEntry from './graphEntry';
 import {
@@ -339,6 +340,9 @@ class ChartsCard extends LitElement {
   // The chart must load its data again after the update that runs: the arrows moved it meanwhile
   private _rerunUpdate = false;
 
+  // An entity changed state while an update ran: update again once it is over
+  private _stateChanged = false;
+
   public connectedCallback() {
     super.connectedCallback();
     const ready = !!this._config && !!this._hass;
@@ -439,16 +443,15 @@ class ChartsCard extends LitElement {
     }
     if (updated) {
       this._entities = [...this._entities];
-      if (!this._updating && !this._config.update_interval) {
-        if (!this._dataLoaded) {
-          this._firstDataLoad();
-        } else if (!this._rangeEnded()) {
-          this._updating = true;
-          // give time to HA's recorder component to write the data in the history
-          setTimeout(() => {
-            this._updateData();
-          }, this._updateDelay);
-        }
+      if (this._config.update_interval) {
+        // The interval updates the data
+      } else if (this._updating) {
+        // The update that runs may have fetched the history before this change
+        this._stateChanged = true;
+      } else if (!this._dataLoaded) {
+        this._firstDataLoad();
+      } else if (!this._rangeEnded()) {
+        this._updateAfterDelay();
       }
     }
     if (this._evalHass && trackedEntityChanged(this._evalHass.entities, previousStates, hass.states)) {
@@ -483,6 +486,7 @@ class ChartsCard extends LitElement {
   private _destroyCharts() {
     this._evalPending = undefined;
     this._rerunUpdate = false;
+    this._stateChanged = false;
     if (this._apexChart) {
       this._apexChart.destroy();
       this._apexChart = undefined;
@@ -1267,14 +1271,33 @@ class ChartsCard extends LitElement {
     } finally {
       if (this._apexChart === chart) {
         this._updating = false;
-        if (this._rerunUpdate) {
-          // The arrows moved the chart while this update ran
+        const next = nextUpdate({
+          moved: this._rerunUpdate,
+          stateChanged: this._stateChanged,
+          rangeEnded: this._stateChanged && this._rangeEnded(),
+          evalPending: this._evalPending,
+        });
+        if (next === 'now') {
           this._rerunUpdate = false;
           this._updating = true;
           this._updateData();
-        } else if (this._evalPending) this._refreshForEval(this._evalPending);
+        } else if (next === 'delayed') {
+          this._stateChanged = false;
+          // That update refreshes the data for the `EVAL:` code too: only the redraw is left
+          if (this._evalPending) this._evalPending = 'redraw';
+          this._updateAfterDelay();
+        } else {
+          this._stateChanged = false;
+          if (next) this._refreshForEval(next);
+        }
       }
     }
+  }
+
+  // An entity changed state: update the data once Home Assistant's recorder has written it in the history
+  private _updateAfterDelay() {
+    this._updating = true;
+    setTimeout(() => this._updateData(), this._updateDelay);
   }
 
   private _chartTime(ts: number): number {
