@@ -2,8 +2,8 @@ import { TinyColor } from '@ctrl/tinycolor';
 
 /**
  * Resolves any CSS color (hex, named, rgb(), hsl(), CSS variables and modern
- * formats like oklch()/color()/color-mix()) to a hex value, so that it can be
- * used by ApexCharts, which does not understand anything else than plain colors.
+ * formats like oklch()/color()/color-mix()) to a hex value (#rrggbbaa when it is
+ * transparent), so that it can be used by ApexCharts, which does not understand anything else than plain colors.
  *
  * The `host` element is important: Home Assistant applies themes with
  * `applyThemesOnElement()`, so the CSS variables are not always defined on
@@ -37,9 +37,11 @@ function getComputedStyleOf(element: HTMLElement, property: string): string {
   }
 }
 
+// 6-digit hex for opaque colors, 8-digit hex (#rrggbbaa) to keep the transparency of the others.
 function toHex(value: string): string {
   const color = new TinyColor(value);
-  return color.isValid ? color.toHexString() : '';
+  if (!color.isValid) return '';
+  return color.getAlpha() < 1 ? color.toHex8String() : color.toHexString();
 }
 
 /**
@@ -126,8 +128,7 @@ function paintColor(value: string): string {
     context.clearRect(0, 0, 1, 1);
     context.fillRect(0, 0, 1, 1);
     const pixel = context.getImageData(0, 0, 1, 1).data;
-    if (pixel[3] === 0) return '';
-    return toHex(`rgb(${pixel[0]}, ${pixel[1]}, ${pixel[2]})`);
+    return toHex(`rgba(${pixel[0]}, ${pixel[1]}, ${pixel[2]}, ${pixel[3] / 255})`);
   } catch {
     return '';
   }
