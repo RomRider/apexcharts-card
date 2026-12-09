@@ -234,7 +234,7 @@ export function getBrushLayoutConfig(
       colors:
         config.chart_type === 'pie' || config.chart_type === 'donut' ? ['var(--card-background-color)'] : undefined,
       width: getStrokeWidth(config, true),
-      dashArray: getStrokeDash(config, false),
+      dashArray: getStrokeDash(config, true),
     },
     markers: {
       showNullDataPoints: false,
