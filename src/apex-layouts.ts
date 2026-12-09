@@ -295,7 +295,7 @@ function getSeries(config: ChartCardConfig, hass: HomeAssistant | undefined, bru
 function getLabels(config: ChartCardConfig, hass: HomeAssistant | undefined) {
   if (TIMESERIES_TYPES.includes(config.chart_type)) return [];
   return config.series_in_graph.map((serie, index) =>
-    computeName(index, config.series_in_graph, undefined, hass?.states[serie.entity]),
+    computeName(index, config.series_in_graph, hass, hass?.states[serie.entity]),
   );
 }
 
@@ -455,7 +455,7 @@ function getLegendFormatter(
     const serie = config.series_in_graph[opts.seriesIndex];
     if (!serie.show.in_legend) return [];
     const entity = hass?.states[serie.entity];
-    const name = computeName(opts.seriesIndex, config.series_in_graph, undefined, entity);
+    const name = computeName(opts.seriesIndex, config.series_in_graph, hass, entity);
     const source = serie.show.legend_value;
     if (!source) return [name];
     // `raw`, `before_now` and `after_now` show the series' own value, the way `in_header` does. So does `true`
