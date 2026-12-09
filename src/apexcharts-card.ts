@@ -110,6 +110,7 @@ import {
 import { TinyColor } from '@ctrl/tinycolor';
 import { actionHandler } from './action-handler-directive';
 import { getEntitySuggestion } from './entity-suggestion';
+import { actionConfig } from './actions';
 import {
   DrawnAxis,
   headerThresholdColor,
@@ -163,11 +164,6 @@ function seriesData(serie: SeriesUpdate | TimelineSeries[number] | number | unde
   if (typeof serie !== 'object') return undefined;
   const data: unknown[] = serie.data;
   return data.every((point) => Array.isArray(point)) ? (data as ChartPoints) : undefined;
-}
-
-// The entity an action applies to, when the action sets one
-function actionEntity(action: ActionConfig | undefined): string | undefined {
-  return action && 'entity' in action ? action.entity : undefined;
 }
 
 function hasAction(action: ActionConfig | undefined): boolean {
@@ -1768,9 +1764,7 @@ class ChartsCard extends LitElement {
   ) {
     const action = ev.detail?.action;
     if (!this._hass || (action !== 'tap' && action !== 'hold' && action !== 'double_tap')) return;
-    const config: ActionsConfig = actions ? JSON.parse(JSON.stringify(actions)) : {};
-    config.entity = actionEntity(config[`${action}_action`]) || entity;
-    handleAction(this, this._hass, config, action);
+    handleAction(this, this._hass, actionConfig(actions, action, entity, this._hass.user?.id), action);
   }
 
   public getCardSize(): number {
