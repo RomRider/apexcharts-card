@@ -29,9 +29,11 @@ export const stylesApex: CSSResultGroup = css`
   #graph-wrapper {
     height: 100%;
     grid-area: graph;
+    /* A grid item doesn't shrink below its content by default: without this, a chart drawn wider once
+       keeps that width and the card cuts off its right side */
+    min-width: 0;
   }
   ha-card.section #graph-wrapper {
-    min-width: 0;
     min-height: 0;
   }
 
