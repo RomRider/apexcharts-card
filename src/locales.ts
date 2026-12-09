@@ -42,6 +42,7 @@ import * as sl from 'apexcharts/dist/locales/sl.json';
 import * as sq from 'apexcharts/dist/locales/sq.json';
 import * as sr from 'apexcharts/dist/locales/sr.json';
 import * as sv from 'apexcharts/dist/locales/sv.json';
+import * as tg from 'apexcharts/dist/locales/tg.json';
 import * as th from 'apexcharts/dist/locales/th.json';
 import * as tr from 'apexcharts/dist/locales/tr.json';
 import * as uk from 'apexcharts/dist/locales/uk.json';
@@ -54,6 +55,11 @@ const LOCALE_ALIASES: Record<string, string> = {
   rs: 'sr',
   se: 'sv',
   ua: 'uk',
+  // Home Assistant language codes with no apexcharts locale of the same name
+  'zh-hans': 'zh-cn',
+  'zh-hant': 'zh-tw',
+  'zh-hk': 'zh-tw',
+  nn: 'nb',
 };
 
 export function getLocales(): Record<string, ApexLocale> {
@@ -101,6 +107,7 @@ export function getLocales(): Record<string, ApexLocale> {
     sq: sq,
     sr: sr,
     sv: sv,
+    tg: tg,
     th: th,
     tr: tr,
     uk: uk,
@@ -110,10 +117,17 @@ export function getLocales(): Record<string, ApexLocale> {
   };
 }
 
-export function resolveLocaleName(lang: string | undefined): string | undefined {
-  if (!lang) return undefined;
+function findLocaleName(lang: string): string | undefined {
   const name = LOCALE_ALIASES[lang] || lang;
   return getLocales()[name] ? name : undefined;
+}
+
+// Home Assistant languages carry a region or script (`pt-BR`, `de-CH`, `zh-Hans`): match them case-insensitively,
+// then fall back to the language alone
+export function resolveLocaleName(lang: string | undefined): string | undefined {
+  if (!lang) return undefined;
+  const lower = lang.toLowerCase();
+  return findLocaleName(lower) || findLocaleName(lower.split('-')[0]);
 }
 
 export function getDefaultLocale(): ApexLocale {
