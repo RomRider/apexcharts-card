@@ -42,6 +42,7 @@ import * as sl from 'apexcharts/dist/locales/sl.json';
 import * as sq from 'apexcharts/dist/locales/sq.json';
 import * as sr from 'apexcharts/dist/locales/sr.json';
 import * as sv from 'apexcharts/dist/locales/sv.json';
+import * as tg from 'apexcharts/dist/locales/tg.json';
 import * as th from 'apexcharts/dist/locales/th.json';
 import * as tr from 'apexcharts/dist/locales/tr.json';
 import * as uk from 'apexcharts/dist/locales/uk.json';
@@ -101,6 +102,7 @@ export function getLocales(): Record<string, ApexLocale> {
     sq: sq,
     sr: sr,
     sv: sv,
+    tg: tg,
     th: th,
     tr: tr,
     uk: uk,
