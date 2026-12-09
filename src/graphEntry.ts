@@ -79,7 +79,8 @@ export default class GraphEntry {
 
   private _entityState?: HassEntityState;
 
-  private _updating = false;
+  // The update of the data that runs, or the last one
+  private _queue: Promise<unknown> = Promise.resolve();
 
   private _cache: boolean;
 
@@ -231,16 +232,15 @@ export default class GraphEntry {
   }
 
   public async _updateHistory(start: Date, end: Date): Promise<boolean> {
-    if (!this._entityState || this._updating) return false;
-    this._updating = true;
-    try {
-      if (this._config.timeline) return await this._fetchStates(start, end);
-      return await this._fetchAndComputeHistory(start, end);
-    } finally {
-      // Always clear the flag, even if a fetch failed (network drop, HA
-      // restart...). Otherwise this series would never update again.
-      this._updating = false;
-    }
+    if (!this._entityState) return false;
+    // An update asked for while another one runs (the card rebuilt while loading) waits for it, then loads its own
+    // data: two at once would mix their results, and one turned away would leave its chart without data.
+    // A failed update (network drop, HA restart...) doesn't stop the next ones.
+    const update = this._queue
+      .catch(() => undefined)
+      .then(() => (this._config.timeline ? this._fetchStates(start, end) : this._fetchAndComputeHistory(start, end)));
+    this._queue = update;
+    return update;
   }
 
   private async _fetchAndComputeHistory(start: Date, end: Date): Promise<boolean> {
