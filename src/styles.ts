@@ -12,9 +12,13 @@ export const stylesApex: CSSResultGroup = css`
 
   .wrapper {
     display: grid;
-    grid-template-areas: 'header' 'graph';
+    grid-template-areas: 'header' 'range' 'graph';
     grid-template-columns: 1fr;
-    grid-template-rows: min-content 1fr;
+    grid-template-rows: min-content min-content 1fr;
+  }
+  .wrapper.range-bottom {
+    grid-template-areas: 'header' 'graph' 'range';
+    grid-template-rows: min-content 1fr min-content;
   }
   ha-card.section .wrapper {
     height: 100%;
@@ -83,6 +87,125 @@ export const stylesApex: CSSResultGroup = css`
 
   #header__title {
     position: relative;
+  }
+
+  /* range_selector: no flex gap, which older browsers lack (margins instead) */
+  #range {
+    grid-area: range;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 4px 12px 0px;
+  }
+  #range > * {
+    margin: 2px 4px;
+  }
+  #range.align-start {
+    justify-content: flex-start;
+  }
+  #range.align-center {
+    justify-content: center;
+  }
+  #range.align-end {
+    justify-content: flex-end;
+  }
+  #range.align-end > .range-nav {
+    margin-right: auto;
+  }
+  #header__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+  }
+  #header__top > #header__title {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  #header__top > #range {
+    padding: 0px 16px 5px 0px;
+    margin-left: auto;
+  }
+  .range-nav {
+    display: flex;
+    align-items: center;
+  }
+  .range-arrow {
+    width: 32px;
+    height: 32px;
+    padding: 0px;
+    border: 0px;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--primary-text-color);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .range-arrow:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+  .range-label {
+    min-width: 7em;
+    padding: 0px 4px;
+    text-align: center;
+    white-space: nowrap;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--primary-text-color);
+  }
+  .range-presets {
+    display: inline-flex;
+    border: 1px solid var(--divider-color);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+  .range-preset {
+    height: 30px;
+    min-width: 36px;
+    padding: 0px 10px;
+    border: 0px;
+    background: transparent;
+    color: var(--primary-text-color);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .range-preset + .range-preset {
+    border-left: 1px solid var(--divider-color);
+  }
+  .range-preset.active {
+    background: var(--primary-color);
+    color: var(--text-primary-color, #fff);
+  }
+  .range-preset ha-icon {
+    --mdc-icon-size: 18px;
+  }
+  .range-arrow:hover:not(:disabled),
+  .range-preset:hover:not(.active) {
+    background: rgba(127, 127, 127, 0.15);
+  }
+  .range-select {
+    height: 32px;
+    padding: 0px 8px;
+    border: 1px solid var(--divider-color);
+    border-radius: 8px;
+    background: var(--card-background-color);
+    color: var(--primary-text-color);
+    font-family: inherit;
+    font-size: 13px;
+  }
+  .range-arrow:focus-visible,
+  .range-preset:focus-visible,
+  .range-select:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 1px;
   }
 
   /* The hover/press ripple fills its element: grow it by a few pixels around the content (padding),

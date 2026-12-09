@@ -1,0 +1,361 @@
+import { describe, expect, it } from 'vitest';
+import {
+  bucketSize,
+  builtInRange,
+  parseRangeSelector,
+  presetConfig,
+  rangeLabel,
+  rangeNow,
+  RangePreset,
+} from './range-selector';
+import { parseDuration } from './duration';
+import { spanDates } from './span';
+import { moment } from './const';
+import { ChartCardExternalConfig, ChartCardRangeSelectorExtConfig } from './types-config';
+import { HomeAssistant } from 'custom-card-helpers';
+
+const TZ = 'Europe/Paris';
+const paris = (iso: string): number => moment.tz(iso, TZ).valueOf();
+const isoParis = (ts: number): string => moment.tz(ts, TZ).format('YYYY-MM-DD HH:mm');
+const dur = (s: string) => parseDuration(s, 'p');
+const HOUR = 3600 * 1000;
+const DAY = 24 * HOUR;
+
+const selector = (conf: Partial<ChartCardRangeSelectorExtConfig>) =>
+  parseRangeSelector({ presets: ['today'], ...conf } as ChartCardRangeSelectorExtConfig);
+
+describe('builtInRange', () => {
+  it('knows the calendar presets', () => {
+    expect(builtInRange('today')).toEqual({ label: 'Today', graph_span: '1d', span: { start: 'day' } });
+    expect(builtInRange('yesterday')).toEqual({
+      label: 'Yesterday',
+      graph_span: '1d',
+      span: { start: 'day', offset: '-1d' },
+    });
+    expect(builtInRange('this_week')).toEqual({ label: 'Week', graph_span: '1w', span: { start: 'isoWeek' } });
+    expect(builtInRange('last_week')).toEqual({
+      label: 'Last week',
+      graph_span: '1w',
+      span: { start: 'isoWeek', offset: '-1w' },
+    });
+    expect(builtInRange('this_month')).toEqual({ label: 'Month', graph_span: '1month', span: { start: 'month' } });
+    expect(builtInRange('last_month')?.span).toEqual({ start: 'month', offset: '-1month' });
+    expect(builtInRange('this_year')).toEqual({ label: 'Year', graph_span: '1year', span: { start: 'year' } });
+    expect(builtInRange('last_year')?.label).toBe('Last year');
+  });
+
+  it('reads any duration after last_ as a rolling window, labelled with the duration', () => {
+    expect(builtInRange('last_24h')).toEqual({ label: '24h', graph_span: '24h' });
+    expect(builtInRange('last_7d')).toEqual({ label: '7d', graph_span: '7d' });
+    expect(builtInRange('last_30d')?.graph_span).toBe('30d');
+    expect(builtInRange('last_1y')).toEqual({ label: '1y', graph_span: '1y' });
+    expect(builtInRange('last_90min')?.graph_span).toBe('90min');
+  });
+
+  it('has nothing for other names', () => {
+    expect(builtInRange('billing')).toBeUndefined();
+    expect(builtInRange('last_')).toBeUndefined();
+    expect(builtInRange('last_abc')).toBeUndefined();
+    expect(builtInRange('last_0d')).toBeUndefined();
+  });
+});
+
+describe('parseRangeSelector', () => {
+  it('fills in the defaults', () => {
+    const sel = selector({ presets: ['today', 'this_week'] });
+    expect(sel.type).toBe('buttons');
+    expect(sel.position).toBe('top');
+    expect(sel.align).toBe('end');
+    expect(sel.adapt_period).toBe(true);
+    expect(sel.navigation).toBeUndefined();
+    expect(sel.default).toBe('today');
+  });
+
+  it('turns strings into built-in presets', () => {
+    const sel = selector({ presets: ['today', 'last_7d'] });
+    expect(sel.presets).toEqual([
+      { name: 'today', label: 'Today', builtIn: { label: 'Today', graph_span: '1d', span: { start: 'day' } } },
+      { name: 'last_7d', label: '7d', builtIn: { label: '7d', graph_span: '7d' } },
+    ]);
+  });
+
+  it('extends a built-in preset named by an object, and keeps its own label, icon and range_label', () => {
+    const sel = selector({
+      presets: [
+        {
+          name: 'this_month',
+          label: 'Mois',
+          icon: 'mdi:calendar-month',
+          range_label: 'MMMM',
+          config: { header: { title: 'x' } },
+        },
+      ],
+    });
+    expect(sel.presets[0]).toEqual({
+      name: 'this_month',
+      label: 'Mois',
+      icon: 'mdi:calendar-month',
+      range_label: 'MMMM',
+      config: { header: { title: 'x' } },
+      builtIn: { label: 'Month', graph_span: '1month', span: { start: 'month' } },
+    });
+  });
+
+  it('keeps custom presets, labelled with their name by default', () => {
+    const sel = selector({ presets: [{ name: 'billing', config: { graph_span: '30d' } }, { name: 'as is' }] });
+    expect(sel.presets[0]).toEqual({ name: 'billing', label: 'billing', config: { graph_span: '30d' } });
+    expect(sel.presets[1]).toEqual({ name: 'as is', label: 'as is' });
+  });
+
+  it('takes the default preset by name', () => {
+    expect(selector({ presets: ['today', 'this_week'], default: 'this_week' }).default).toBe('this_week');
+  });
+
+  it('reads the navigation', () => {
+    expect(selector({ navigation: true }).navigation).toEqual({ show_range: true, max: 0 });
+    expect(selector({ navigation: false }).navigation).toBeUndefined();
+    expect(selector({ navigation: { step: '1d', show_range: false, max: 2 } }).navigation).toEqual({
+      step: dur('1d'),
+      show_range: false,
+      max: 2,
+    });
+  });
+
+  it('rejects mistakes', () => {
+    expect(() => selector({ presets: [] })).toThrow(/range_selector.presets: at least one preset/);
+    expect(() => selector({ presets: ['tomorrow'] })).toThrow(/range_selector.presets\[0\]: 'tomorrow' is not a built-in/);
+    expect(() => selector({ presets: ['today', { name: 'today' }] })).toThrow(/'today' is there twice/);
+    expect(() => selector({ default: 'this_week' })).toThrow(/range_selector.default: no preset is named 'this_week'/);
+    expect(() => selector({ navigation: { step: '-1d' } })).toThrow(/range_selector.navigation.step/);
+    expect(() => selector({ navigation: { max: -1 } })).toThrow(/range_selector.navigation.max/);
+  });
+});
+
+describe('bucketSize', () => {
+  it('picks a bucket for the length of the window', () => {
+    expect(bucketSize(HOUR)).toEqual({ statistics: '5minute', group_by: '5min' });
+    expect(bucketSize(6 * HOUR)).toEqual({ statistics: '5minute', group_by: '5min' });
+    expect(bucketSize(DAY)).toEqual({ statistics: 'hour', group_by: '1h' });
+    expect(bucketSize(2 * DAY)).toEqual({ statistics: 'hour', group_by: '1h' });
+    expect(bucketSize(7 * DAY)).toEqual({ statistics: 'day', group_by: '1d' });
+    expect(bucketSize(dur('1month').ms)).toEqual({ statistics: 'day', group_by: '1d' });
+    expect(bucketSize(dur('1year').ms)).toEqual({ statistics: 'month', group_by: '1month' });
+  });
+});
+
+describe('presetConfig', () => {
+  const card = (extra: Partial<ChartCardExternalConfig> = {}): ChartCardExternalConfig => ({
+    type: 'custom:apexcharts-card',
+    graph_span: '24h',
+    span: { start: 'day', offset: '-1h' },
+    series: [
+      { entity: 'sensor.a', statistics: { type: 'change', period: 'hour' } },
+      { entity: 'sensor.b', group_by: { func: 'avg', duration: '1h' } },
+      { entity: 'sensor.c' },
+      { entity: 'sensor.c', attribute: 'power', group_by: { duration: '5min' } },
+    ],
+    ...extra,
+  });
+  const preset = (p: Partial<RangePreset>): RangePreset => ({ name: 'p', label: 'p', ...p });
+  const builtIn = (name: string, extra: Partial<RangePreset> = {}) =>
+    preset({ name, builtIn: builtInRange(name), ...extra });
+
+  it('applies the card config as it is to a preset without config', () => {
+    const cfg = presetConfig(card(), preset({}), true);
+    expect(cfg.graph_span).toBe('24h');
+    expect(cfg.span).toEqual({ start: 'day', offset: '-1h' });
+    expect(cfg.series[0].statistics?.period).toBe('hour');
+  });
+
+  it("replaces the card's span with the built-in's, offset included", () => {
+    const week = presetConfig(card(), builtIn('this_week'), true);
+    expect(week.graph_span).toBe('1w');
+    expect(week.span).toEqual({ start: 'isoWeek' });
+    const rolling = presetConfig(card(), builtIn('last_7d'), true);
+    expect(rolling.graph_span).toBe('7d');
+    expect(rolling.span).toBeUndefined();
+  });
+
+  it('sets the bucket size of the series that group their data, from the built-in window', () => {
+    const cfg = presetConfig(card(), builtIn('this_year'), true);
+    expect(cfg.series[0].statistics).toEqual({ type: 'change', period: 'month' });
+    expect(cfg.series[1].group_by).toEqual({ func: 'avg', duration: '1month' });
+    // No grouping, or `raw` (the default function): left alone
+    expect(cfg.series[2].group_by).toBeUndefined();
+    expect(cfg.series[2].statistics).toBeUndefined();
+    expect(cfg.series[3].group_by).toEqual({ duration: '5min' });
+  });
+
+  it('keeps the bucket sizes of the series with adapt_period: false, and for custom presets', () => {
+    expect(presetConfig(card(), builtIn('this_year'), false).series[0].statistics?.period).toBe('hour');
+    const custom = presetConfig(card(), preset({ config: { graph_span: '1y' } }), true);
+    expect(custom.series[0].statistics?.period).toBe('hour');
+  });
+
+  it("merges the card's all_series_config into the series, as a default", () => {
+    const cfg = presetConfig(
+      card({ all_series_config: { type: 'column', statistics: { type: 'max' } } }),
+      preset({}),
+      true,
+    );
+    expect(cfg.all_series_config).toBeUndefined();
+    expect(cfg.series[0]).toEqual({ entity: 'sensor.a', type: 'column', statistics: { type: 'change', period: 'hour' } });
+    expect(cfg.series[2]).toEqual({ entity: 'sensor.c', type: 'column', statistics: { type: 'max' } });
+  });
+
+  it("applies a preset's all_series_config over the series' own values", () => {
+    const cfg = presetConfig(card(), preset({ config: { all_series_config: { statistics: { period: 'week' } } } }), true);
+    expect(cfg.series[0].statistics).toEqual({ type: 'change', period: 'week' });
+    expect(cfg.series[2].statistics).toEqual({ period: 'week' });
+  });
+
+  it('applies in order: series, card all_series_config, built-in bucket, preset all_series_config, preset series', () => {
+    const cfg = presetConfig(
+      card({ all_series_config: { statistics: { type: 'max', period: '5minute' } } }),
+      builtIn('this_year', {
+        config: {
+          all_series_config: { color: 'red' },
+          series: [{ entity: 'sensor.a', color: 'blue', statistics: { period: 'day' } }],
+        },
+      }),
+      true,
+    );
+    expect(cfg.series[0]).toEqual({
+      entity: 'sensor.a',
+      color: 'blue',
+      statistics: { type: 'change', period: 'day' },
+    });
+    expect(cfg.series[2]).toEqual({ entity: 'sensor.c', color: 'red', statistics: { type: 'max', period: 'month' } });
+  });
+
+  it('picks the series to change by index, or by entity and attribute', () => {
+    const cfg = presetConfig(
+      card(),
+      preset({
+        config: {
+          series: [
+            { index: 2, color: 'green' },
+            { entity: 'sensor.c', attribute: 'power', color: 'pink' },
+            { entity: 'sensor.b', name: 'B' },
+          ],
+        },
+      }),
+      true,
+    );
+    expect(cfg.series[2]).toEqual({ entity: 'sensor.c', color: 'green' });
+    expect(cfg.series[3].color).toBe('pink');
+    expect(cfg.series[1].name).toBe('B');
+    expect(cfg.series).toHaveLength(4);
+  });
+
+  it('refuses a series change that matches no series, or several', () => {
+    const run = (series: object[]) => () => presetConfig(card(), preset({ name: 'x', config: { series } }), true);
+    expect(run([{ entity: 'sensor.z' }])).toThrow(/range_selector.presets\['x'\].config.series\[0\]: no series/);
+    expect(run([{ entity: 'sensor.c' }])).toThrow(/series\[0\]: 2 series have entity 'sensor.c'.*index/);
+    expect(run([{ index: 4 }])).toThrow(/series\[0\]: no series at index 4/);
+    expect(run([{ color: 'red' }])).toThrow(/series\[0\]: set `index` or `entity`/);
+  });
+
+  it("replaces the card's span and arrays, and merges objects", () => {
+    const cfg = presetConfig(
+      card({ header: { show: true, title: 'A' }, yaxis: [{ id: 'a' }, { id: 'b' }] }),
+      preset({ config: { span: { end: 'day' }, header: { title: 'B' }, yaxis: [{ id: 'c' }] } }),
+      true,
+    );
+    expect(cfg.span).toEqual({ end: 'day' });
+    expect(cfg.header).toEqual({ show: true, title: 'B' });
+    expect(cfg.yaxis).toEqual([{ id: 'c' }]);
+  });
+
+  it('leaves the card config untouched', () => {
+    const original = card({ all_series_config: { color: 'red' } });
+    const copy = JSON.parse(JSON.stringify(original));
+    presetConfig(original, builtIn('this_year', { config: { series: [{ index: 0, name: 'x' }] } }), true);
+    expect(original).toEqual(copy);
+  });
+});
+
+describe('rangeNow', () => {
+  it('is now at step 0', () => {
+    expect(rangeNow(paris('2026-12-09 14:20'), dur('1w'), 0, TZ)).toBe(paris('2026-12-09 14:20'));
+  });
+
+  it('moves now by whole steps, following the calendar', () => {
+    expect(isoParis(rangeNow(paris('2026-12-09 14:20'), dur('1w'), -1, TZ))).toBe('2026-12-02 14:20');
+    expect(isoParis(rangeNow(paris('2026-12-09 14:20'), dur('1w'), 2, TZ))).toBe('2026-12-23 14:20');
+    expect(isoParis(rangeNow(paris('2026-03-31 12:00'), dur('1month'), -1, TZ))).toBe('2026-02-28 12:00');
+    // Across the switch to summer time: a calendar day, 23 hours
+    expect(isoParis(rangeNow(paris('2026-03-30 12:00'), dur('1d'), -1, TZ))).toBe('2026-03-29 12:00');
+    expect(isoParis(rangeNow(paris('2026-12-09 14:20'), dur('24h'), -1, TZ))).toBe('2026-12-08 14:20');
+  });
+
+  it('gives the previous window of a calendar span', () => {
+    const now = rangeNow(paris('2026-12-09 14:20'), dur('1w'), -1, TZ);
+    const { start, end } = spanDates(now, dur('1w'), { start: 'isoWeek' }, undefined, TZ);
+    expect([isoParis(start.getTime()), isoParis(end.getTime())]).toEqual(['2026-11-30 00:00', '2026-12-07 00:00']);
+  });
+});
+
+describe('rangeLabel', () => {
+  const now = paris('2026-12-09 14:20');
+  const label = (
+    start: string,
+    end: string,
+    graphSpan: string,
+    span: object | undefined,
+    extra: { shift?: number; rangeLabel?: string } = {},
+  ) =>
+    // The browser's Intl decides the spaces (thin or not) and commas: compare the words
+    rangeLabel({
+      start: paris(start),
+      end: paris(end),
+      now,
+      shift: extra.shift ?? 0,
+      graphSpan: dur(graphSpan),
+      span,
+      lang: 'en-GB',
+      timezone: TZ,
+      rangeLabel: extra.rangeLabel,
+      hass: {} as HomeAssistant,
+    }).replace(/[\u2009\u202f\u00a0]/g, ' ');
+
+  it('names the day relative to today, or gives its date', () => {
+    expect(label('2026-12-09', '2026-12-10', '1d', { start: 'day' })).toBe('Today');
+    expect(label('2026-12-08', '2026-12-09', '1d', { start: 'day', offset: '-1d' })).toBe('Yesterday');
+    expect(label('2026-12-10', '2026-12-11', '1d', { start: 'day' })).toBe('Tomorrow');
+    expect(label('2026-12-07', '2026-12-08', '1d', { start: 'day' })).toBe('Mon 7 Dec');
+    expect(label('2025-12-08', '2025-12-09', '1d', { start: 'day' })).toBe('Mon, 8 Dec 2025');
+  });
+
+  it('gives the days of a week, the month or the year', () => {
+    expect(label('2026-12-07', '2026-12-14', '1w', { start: 'isoWeek' })).toBe('7 – 13 Dec 2026');
+    expect(label('2026-11-30', '2026-12-07', '1w', { start: 'isoWeek' })).toBe('30 Nov – 6 Dec 2026');
+    expect(label('2026-12-01', '2027-01-01', '1month', { start: 'month' })).toBe('December 2026');
+    expect(label('2026-01-01', '2027-01-01', '1year', { start: 'year' })).toBe('2026');
+  });
+
+  it('says how long a rolling window ending now is', () => {
+    expect(label('2026-12-08 14:20', '2026-12-09 14:20', '24h', undefined)).toBe('Last 24 hours');
+    expect(label('2026-12-02 14:20', '2026-12-09 14:20', '7d', undefined)).toBe('Last 7 days');
+    expect(label('2026-12-09 13:20', '2026-12-09 14:20', '1h', undefined)).toBe('Last hour');
+    expect(label('2026-12-09 12:50', '2026-12-09 14:20', '90min', undefined)).toBe('Last 90 minutes');
+    expect(label('2025-12-09 14:20', '2026-12-09 14:20', '1y', undefined)).toBe('Last year');
+  });
+
+  it('gives the dates and times of any other window', () => {
+    expect(label('2026-11-25 14:20', '2026-12-02 14:20', '7d', undefined, { shift: -1 })).toBe(
+      '25 Nov, 14:20 – 2 Dec, 14:20',
+    );
+    expect(label('2026-12-09 06:00', '2026-12-09 18:00', '12h', { start: 'hour' })).toBe('9 Dec, 06:00–18:00');
+  });
+
+  it("uses the preset's range_label: a moment format of the start, or EVAL: code", () => {
+    expect(label('2026-01-01', '2027-01-01', '1year', { start: 'year' }, { rangeLabel: 'YYYY' })).toBe('2026');
+    expect(label('2026-12-07', '2026-12-14', '1w', { start: 'isoWeek' }, { rangeLabel: '[Week] W' })).toBe('Week 50');
+    expect(
+      label('2026-12-07', '2026-12-14', '1w', { start: 'isoWeek' }, {
+        rangeLabel: 'EVAL:(start, end) => start.toISOString() + " to " + end.toISOString()',
+      }),
+    ).toBe('2026-12-06T23:00:00.000Z to 2026-12-13T22:59:59.999Z');
+  });
+});
