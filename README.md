@@ -98,7 +98,7 @@ This card is available in [HACS](https://hacs.xyz/) (Home Assistant Community St
 2. Grab `apexcharts-card.js`:
 
 ```
-$ wget https://github.com/RomRider/apexcharts-card/releases/download/v2.3.0/apexcharts-card.js
+$ wget https://github.com/RomRider/apexcharts-card/releases/download/v2.4.0/apexcharts-card.js
 ```
 
 3. Add the resource reference as described below.
@@ -109,7 +109,7 @@ If you configure Lovelace via YAML, add a reference to `apexcharts-card.js` insi
 
 ```yaml
 resources:
-  - url: /local/apexcharts-card.js?v=2.3.0
+  - url: /local/apexcharts-card.js?v=2.4.0
     type: module
 ```
 
@@ -150,7 +150,7 @@ The card strictly validates all the options available (but not for the `apex_con
 | `update_delay` | string | `1500ms` | v1.4.0 | If the chart doesn't display the last state but the one before, you'll want to increase this value, don't go over `10s`, it's not necessary. You'll also want to increase this value if you are using `attribute` in the `series`. Valid values are any time strings. This is because of how Home-Assistant works with history, see [here](https://www.home-assistant.io/integrations/recorder/#commit_interval) |
 | `graph_span` | string | `24h` | v1.1.0 | The span of the graph as a time interval. Valid values are any time string, eg: `1h`, `12min`, `1d`, `1h25`, `10sec`, `1month`, `1y`, ...<br/>A whole number of days, weeks, months or years (eg. `1d`, `1w`, `1month`, `3month`, `1y`) follows the calendar: with [`span`](#span-options) `end: month`, `graph_span: 1month` shows exactly the current month, whatever its length. |
 | `span` | object | | v1.2.0 | See [span](#span-options) |
-| `range_selector` | object | | NEXT_VERSION | Buttons or a dropdown to switch the chart between periods (today, this week, the last 7 days...), and arrows to go back and forth in time. See [range_selector](#range_selector-options) |
+| `range_selector` | object | | v2.4.0 | Buttons or a dropdown to switch the chart between periods (today, this week, the last 7 days...), and arrows to go back and forth in time. See [range_selector](#range_selector-options) |
 | `show` | object | | v1.0.0 | See [show](#main-show-options) |
 | `hours_12` | boolean | | v1.8.0 | If undefined, it will follow Home-Assistant's user time format. If `true`, it will force time to be displayed in 12h format. If `false` it will force the time to be displayed in 24h format. |
 | `cache` | boolean | `true` | v1.0.0 | Use in-browser data caching to reduce the load on Home Assistant's server |
@@ -162,7 +162,7 @@ The card strictly validates all the options available (but not for the `apex_con
 | `yaxis` | array | | v1.9.0 | See [yaxis](#yaxis-options-multi-y-axis) |
 | `apex_config`| object | | v1.0.0 | Apexcharts API 1:1 mapping. You can see all the options [here](https://apexcharts.com/docs/installation/) --> `Options (Reference)` in the Menu. See [Apex Charts](#apex-charts-options-example) |
 | `experimental` | object | | v1.6.0 | See [experimental](#experimental-features) |
-| `locale` | string | | v1.7.0 | Default is to inherit from Home-Assistant's user configuration. This overrides it and forces the locale. Eg: `en`, or `fr`. Reverts to `en` if the locale is unknown. Since NEXT_VERSION, Home Assistant languages with a region or script (eg. `pt-BR`, `de-CH`, `zh-Hans`) use the matching chart language instead of falling back to English. |
+| `locale` | string | | v1.7.0 | Default is to inherit from Home-Assistant's user configuration. This overrides it and forces the locale. Eg: `en`, or `fr`. Reverts to `en` if the locale is unknown. Since v2.4.0, Home Assistant languages with a region or script (eg. `pt-BR`, `de-CH`, `zh-Hans`) use the matching chart language instead of falling back to English. |
 | `brush` | object | | v1.8.0 | See [brush](#brush-experimental-feature) |
 
 
@@ -171,15 +171,15 @@ The card strictly validates all the options available (but not for the `apex_con
 
 | Name | Type | Default | Since | Description |
 | ---- | :--: | :-----: | :---: | ----------- |
-| :white_check_mark: `entity` | string | | v1.0.0 | The `entity_id` of the sensor to display. With [`statistics`](#statistics-options), it can also be the id of a statistic that has no entity (since NEXT_VERSION). Optional for a `rangeArea` series whose [`range`](#band-from-two-entities-or-attributes) gives both edges an entity (since NEXT_VERSION) |
+| :white_check_mark: `entity` | string | | v1.0.0 | The `entity_id` of the sensor to display. With [`statistics`](#statistics-options), it can also be the id of a statistic that has no entity (since v2.4.0). Optional for a `rangeArea` series whose [`range`](#band-from-two-entities-or-attributes) gives both edges an entity (since v2.4.0) |
 | `attribute` | string | | v1.4.0 | Instead of retrieving the state, it will retrieve an `attribute` of the entity. Make sure you increase `update_delay` if the chart doesn't reflect the last value of the attribute |
-| `name` | string or list | | v1.0.0 | Override the name of the entity. Since NEXT_VERSION, it defaults to the name the Home Assistant cards show, and it can be built from the entity, device, area or floor names, see [Series names](#series-names) |
+| `name` | string or list | | v1.0.0 | Override the name of the entity. Since v2.4.0, it defaults to the name the Home Assistant cards show, and it can be built from the entity, device, area or floor names, see [Series names](#series-names) |
 | `stack_group` | string | | v2.1.0 | When `stacked` is `true`, groups the different series with the name `stack_group` together. Only works for `type: column`. |
 | `color` | string | | v1.1.0 | Color of the serie. Supported formats: `yellow`, `#aabbcc`, `rgb(128, 128, 128)` or `var(--css-color-variable)` |
 | `opacity` | number | `0.7` for `area` and `rangeArea`<br/>else `1` | v1.6.0 | The opacity of the line or filled area, between `0` and `1` |
 | `stroke_width` | number | `5` for `line` and `area`<br/>else `0` | v1.6.0 | Change the width of the line. Only works for `area`, `line` and `rangeArea` (the edges of the band) |
 | `stroke_dash` | number or array | `0` | v2.1.0 | Creates a dashed line. The higher the number, the bigger the dash. An array can be used to specify more complex patterns. |
-| `type` | string | `line` | v1.0.0 | `line`, `area` or `column` are supported for now. Since NEXT_VERSION, `rangeArea` draws a band from the min to the max of [statistics](#minmax-band-rangearea), or between two entities or attributes, and `candlestick` draws [candles](#candlestick-series) |
+| `type` | string | `line` | v1.0.0 | `line`, `area` or `column` are supported for now. Since v2.4.0, `rangeArea` draws a band from the min to the max of [statistics](#minmax-band-rangearea), or between two entities or attributes, and `candlestick` draws [candles](#candlestick-series) |
 | `curve` | string | `smooth` | v1.0.0 | `smooth` (nice curve),  `straight` (direct line between points) or `stepline` (flat line until next point then straight up or down), `monotoneCubic` (create a monotone cubic spline) |
 | ~~`extend_to_end`~~ | ~~boolean~~ | ~~`true`~~ | ~~v1.0.0~~ | **DEPRECATED since v2.0.0** ~~If the last data is older than the end time displayed on the graph, setting to true will extend the value until the end of the timeline. Only works for `line` and `area` types.~~ |
 | `extend_to` | boolean or string | `end` | v2.0.0 | If the value is `end`, it will extend the line/area to the end of the chart. With `now`, it will extend it to the current time (usefull for chart showing current and future data). If `false` it will not do anything. Only available for `line` and `area` types, and for [timeline](#timeline-chart) charts, where the default is `now`. |
@@ -195,15 +195,15 @@ The card strictly validates all the options available (but not for the `apex_con
 | `time_delta` | string | | v2.0.0 | This applies a time delta to all the data points of your chart **after** fetching them. You can cumulate it with `offset`. Valid values are any time strings starting with `+` or `-`, eg: `-30min`, `+2h`, `-2d`, ... |
 | `min` | number | `0` | v1.4.0 | Only used when `chart_type = radialBar`, see [chart_type](#chart_type-options). Used to convert the value into a percentage. Minimum value of the sensor |
 | `max` | number | `100` | v1.4.0 | Only used when `chart_type = radialBar`, see [chart_type](#chart_type-options). Used to convert the value into a percentage. Maximum value of the sensor |
-| `color_threshold` | object | | v1.6.0 | See [experimental](#experimental-features). Since NEXT_VERSION, a `value` can be a percentage of the series range, an entity or `EVAL:` code, see [color_threshold](#color_threshold-experimental-feature) |
-| `state_map` | object | | NEXT_VERSION | With `chart_type: timeline`, the color and text of each state. See [timeline](#timeline-chart) |
+| `color_threshold` | object | | v1.6.0 | See [experimental](#experimental-features). Since v2.4.0, a `value` can be a percentage of the series range, an entity or `EVAL:` code, see [color_threshold](#color_threshold-experimental-feature) |
+| `state_map` | object | | v2.4.0 | With `chart_type: timeline`, the color and text of each state. See [timeline](#timeline-chart) |
 | `yaxis_id` | string | | v1.9.0 | The identification name of the y-axis to which this series should be associated. See [yaxis](#yaxis-options-multi-y-axis) |
 | `show` | object | | v1.3.0 | See [serie's show options](#series-show-options) |
 | `header_actions` | object | | v1.10.0 | See [header_actions](#header_actions-or-title_actions-options) |
 
 #### Series names
 
-Since NEXT_VERSION, when you don't set a `name`, a series is named the same way as in the Home Assistant cards (tile card, history graph, ...): from your entity, device and area names. The name follows them when you rename any of them. This shows in the header, the legend and the tooltip.
+Since v2.4.0, when you don't set a `name`, a series is named the same way as in the Home Assistant cards (tile card, history graph, ...): from your entity, device and area names. The name follows them when you rename any of them. This shows in the header, the legend and the tooltip.
 
 > [!NOTE]
 > This requires Home Assistant 2025.11 or later. On older versions, the card uses the entity's `friendly_name`.
@@ -256,7 +256,7 @@ A `name` in a series replaces the one from `all_series_config`.
 
 | Name | Type | Default | Since | Description |
 | ---- | :--: | :-----: | :---: | ----------- |
-| `legend_value` | boolean or string | `true` | v1.3.0 | Show/Hide the state in the legend. Will still display the name. With `true`, the legend shows the last value of the series. Like `in_header` (introduced in NEXT_VERSION): `raw` shows the latest state of the entity, bypassing any grouping/transformation done by the card, and if the graph spans into the future (using `data_generator`), `before_now` shows the value just before the current time and `after_now` the value just after it |
+| `legend_value` | boolean or string | `true` | v1.3.0 | Show/Hide the state in the legend. Will still display the name. With `true`, the legend shows the last value of the series. Like `in_header` (introduced in v2.4.0): `raw` shows the latest state of the entity, bypassing any grouping/transformation done by the card, and if the graph spans into the future (using `data_generator`), `before_now` shows the value just before the current time and `after_now` the value just after it |
 | `as_duration` | string | | v1.3.0 | Will pretty print the states as durations. Doesn't affect the graph, only the tooltip/legend/header display. You provide the source unit of your sensor. Valid values are `millisecond`, `second`, `minute`, `hour`, `day`, `week`, `month`, `year`.<br/>Eg: if the state is `345` and `as_duration` is set to `minute` then it would display `5h 45m` |
 | `in_header` | boolean or string | `true` | v1.4.0 | If `show_states` is enabled, this would show/hide this specific series in the header. If set to `raw` (introduced in v1.7.0), it would display the latest raw state of the entity in the header bypassing any grouping/transformation done by the card. If the graph spans into the future (using `data_generator`): `before_now` would display the value just before the current time and `after_now` would display the value just after the current time (Introduced in v1.8.0) |
 | `name_in_header` | boolean | `true` | v1.8.0 | Only valid if `in_header: true`. If `false`, it will hide the name of the series under its state in the header |
@@ -266,7 +266,7 @@ A `name` in a series replaces the one from `all_series_config`.
 | `in_chart` | boolean | `true` | v1.4.0 | If `false`, hides the series from the chart |
 | `datalabels` | boolean or string | `false` | v1.5.0 | If `true` will show the value of each point for this series directly in the chart. Don't use it if you have a lot of points displayed, it will be a mess. If you set it to `total` (introduced in v1.7.0), it will display the stacked total value (only works when `stacked: true`). If you set it to `percent`, it will display the percentage of the series instead of the value in the case of a `pie` or `donut` chart. With `chart_type: timeline`, it writes the state on each bar that is wide enough (see [timeline](#timeline-chart)). |
 | `hidden_by_default` | boolean | `false` | v1.6.0 | See [experimental](#hidden_by_default-experimental-feature) |
-| `extremas` | boolean or string | `false` | v1.7.0 | If `true`, will show the min and the max of the series in the chart.  If the value is `time`, it will display also the time of the min/max value next to the value. From v2.0.0, `min` or `max` will display the min or the max only and `min+time` or `max+time` will display the time of the min or the max. Displaying the time doesn't work with `stacked: true`. Since NEXT_VERSION, the labels of the min are shown below the line and those of the max above it, so they don't cover the line, while the labels of a column stay past the end of its bar. Labels that would not fit inside the chart on their side are shown on the other side, and the chart leaves a little more room above the plot when the time is shown. |
+| `extremas` | boolean or string | `false` | v1.7.0 | If `true`, will show the min and the max of the series in the chart.  If the value is `time`, it will display also the time of the min/max value next to the value. From v2.0.0, `min` or `max` will display the min or the max only and `min+time` or `max+time` will display the time of the min or the max. Displaying the time doesn't work with `stacked: true`. Since v2.4.0, the labels of the min are shown below the line and those of the max above it, so they don't cover the line, while the labels of a column stay past the end of its bar. Labels that would not fit inside the chart on their side are shown on the other side, and the chart leaves a little more room above the plot when the time is shown. |
 | `in_brush` | boolean | `false` | v1.8.0 | See [brush](#brush-experimental-feature) |
 | `offset_in_name` | boolean | `true` | v1.8.0 | If `true`, it appends the offset information to the name of the series. If `false`, it doesn't |
 | `unit` | boolean or string | `true` | v2.3.0 | If `false`, the unit won't be displayed. If set to `before_value`, the unit will be displayed in front of the value. Does nothing when `as_duration` is set to `true` |
@@ -342,7 +342,7 @@ series:
 
 #### Min/max band (`rangeArea`)
 
-Since NEXT_VERSION, a series with `type: rangeArea` draws a band from the minimum to the maximum of each period of its statistics, like Home Assistant's own statistics graph. Draw the mean through it with a second series:
+Since v2.4.0, a series with `type: rangeArea` draws a band from the minimum to the maximum of each period of its statistics, like Home Assistant's own statistics graph. Draw the mean through it with a second series:
 
 ![rangeArea](docs/range_area.png)
 
@@ -380,7 +380,7 @@ series:
 
 ##### Band from two entities or attributes
 
-Since NEXT_VERSION, `range` takes the low and the high edges of the band from other entities or attributes, for example a min and a max sensor, or the `templow` and `temperature` of a forecast:
+Since v2.4.0, `range` takes the low and the high edges of the band from other entities or attributes, for example a min and a max sensor, or the `templow` and `temperature` of a forecast:
 
 ```yaml
 type: custom:apexcharts-card
@@ -438,7 +438,7 @@ series:
 
 #### Statistics without an entity
 
-Some integrations import their data straight into Home Assistant's long-term statistics, without an entity: utility providers that publish yesterday's consumption (Opower, Gazpar, MyElectricalData, ...) are the usual case. Their statistics have ids with a colon in them, like `opower:elec_consumption`. Since NEXT_VERSION, put that id in `entity`:
+Some integrations import their data straight into Home Assistant's long-term statistics, without an entity: utility providers that publish yesterday's consumption (Opower, Gazpar, MyElectricalData, ...) are the usual case. Their statistics have ids with a colon in them, like `opower:elec_consumption`. Since v2.4.0, put that id in `entity`:
 
 ```yaml
 type: custom:apexcharts-card
@@ -467,7 +467,7 @@ The series is named after the statistic and uses its unit, unless you set `name`
 
 ### Candlestick series
 
-Since NEXT_VERSION, a series with `type: candlestick` draws a candle for each [`group_by`](#group_by-options) period: it opens on the first value of the period, closes on the last one, and its wick goes from the lowest to the highest value. A candle is drawn in the "up" color when it closes higher than it opened, in the "down" color otherwise. It can share the chart with line, area and column series.
+Since v2.4.0, a series with `type: candlestick` draws a candle for each [`group_by`](#group_by-options) period: it opens on the first value of the period, closes on the last one, and its wick goes from the lowest to the highest value. A candle is drawn in the "up" color when it closes higher than it opened, in the "down" color otherwise. It can share the chart with line, area and column series.
 
 ![candlestick](docs/candlestick.png)
 
@@ -550,7 +550,7 @@ The position of the marker will only update when the card updates (state change 
 | `duration` | string | `1h` | v1.0.0 | If `func` is **not** `raw` only. It builds buckets of states over a `duration`. Eg of valid values: `2h`, `1d`, `10s`, `25min`, `1h30`, `1month`, `1y`, ...<br/>A whole number of days, weeks, months or years (eg. `1d`, `2w`, `1month`, `3mo`, `1y`) follows the calendar: each month bucket is as long as its month, and day buckets stay aligned when daylight saving time changes. Buckets are counted back from the end of the graph, so use [`span`](#span-options) to start them on the first of the month, eg. `span: { end: month }` with `graph_span: 1y` gives one bucket per month of the year.<br/>To shift the buckets (eg. 30min buckets from hh:15 to hh:45 instead of hh:00 to hh:30), move the end of the graph with `span: { end: hour, offset: +15min }`. For a single series, set its own `offset: +15min` with the same `time_delta: +15min`, so that its points are drawn at their real time. |
 | `fill` | string | `last` | v1.0.0 | If `func` is **not** `raw` only. If there is any missing value in the buckets of history data (grouped by duration), `last` will replace them with the last non-empty state, `zero` will fill missing values with `0`, `'null'` will fill missing values with `null` |
 | `start_with_last` | boolean | `false` | v1.8.0 | If `true`, each bucket of data will start with the last state before it, even when a state falls exactly on the bucket start. Empty buckets keep their `fill` value. Mostly useful only with `func: diff` and `func: increase`. With [long-term statistics](#statistics-options), use `statistics.type: change` instead: Home Assistant computes the change of each period itself, resets included |
-| `align` | string | `start` | NEXT_VERSION | Where each bucket is drawn: at the `start`, the `middle` or the `end` of its period. Columns are centred on their point, so with `start` an hourly column for 14:00 is drawn from 13:30 to 14:30. With `middle`, it covers 14:00 to 15:00, and a monthly column covers its own month. The tooltip then shows the middle of the period (14:30). For raw data without `group_by`, use [`time_delta`](#series-options) to move the columns the same way (eg. `time_delta: +30m` for hourly values). |
+| `align` | string | `start` | v2.4.0 | Where each bucket is drawn: at the `start`, the `middle` or the `end` of its period. Columns are centred on their point, so with `start` an hourly column for 14:00 is drawn from 13:30 to 14:30. With `middle`, it covers 14:00 to 15:00, and a monthly column covers its own month. The tooltip then shows the middle of the period (14:30). For raw data without `group_by`, use [`time_delta`](#series-options) to move the columns the same way (eg. `time_delta: +30m` for hourly values). |
 
 ### `func` Options
 
@@ -566,8 +566,8 @@ The position of the marker will only update when the card updates (state change 
 | `median` | v1.0.0 | Will return the median of all the states in each bucket |
 | `delta` | v1.0.0 | Will return the delta between the biggest and smallest state in each bucket |
 | `diff` | v1.4.0 | Will return the difference between the last and the first entry in the bucket |
-| `increase` | NEXT_VERSION | For counters that go back to 0 (eg. a daily energy meter): will return how much the counter increased in the bucket, counting what it added after each reset. Like Home Assistant, a drop of more than 10% is a reset. Use it with `start_with_last: true` to also count what happened between two buckets |
-| `time_avg` | NEXT_VERSION | Will return the average of the states weighted by how long each one lasted in the bucket, like Home Assistant's long-term statistics mean: a state that held for 55 minutes counts 11 times more than one that held for 5. Each bucket starts with the state it holds, so an empty bucket gets that state instead of its `fill` value. The time a state is unavailable is left out, and the current bucket stops at the current time |
+| `increase` | v2.4.0 | For counters that go back to 0 (eg. a daily energy meter): will return how much the counter increased in the bucket, counting what it added after each reset. Like Home Assistant, a drop of more than 10% is a reset. Use it with `start_with_last: true` to also count what happened between two buckets |
+| `time_avg` | v2.4.0 | Will return the average of the states weighted by how long each one lasted in the bucket, like Home Assistant's long-term statistics mean: a state that held for 55 minutes counts 11 times more than one that held for 5. Each bucket starts with the state it holds, so an empty bucket gets that state instead of its `fill` value. The time a state is unavailable is left out, and the current bucket stops at the current time |
 
 ### `chart_type` Options
 
@@ -578,7 +578,7 @@ The position of the marker will only update when the card updates (state change 
 | `pie` | v1.4.0 | This will display a pie chart with the last value computed for each sensor |
 | `donut` | v1.4.0 | This will display a donut chart with the last value computed of each sensor, the same as pie but with a hole in the center |
 | `radialBar` | v1.4.0 | This will display a radial bar chart with the last value computed for each sensor. The value is represented in percentage only. It is required to provide `min` and `max` for each series displayed as it requires converting the value into a percentage. The default value for `min` is `0` and for `max` it is `100`. This graph works well if you want to display sensors natively in percentages |
-| `timeline` | NEXT_VERSION | Shows the states of each entity over time, one row per entity, like Home Assistant's history graph does for `binary_sensor`s, `light`s, `cover`s, `climate` modes... It works with any entity, even when its states are not numbers. See [timeline](#timeline-chart) |
+| `timeline` | v2.4.0 | Shows the states of each entity over time, one row per entity, like Home Assistant's history graph does for `binary_sensor`s, `light`s, `cover`s, `climate` modes... It works with any entity, even when its states are not numbers. See [timeline](#timeline-chart) |
 
 ![Charts Type](docs/charts_type.png)
 
@@ -729,13 +729,13 @@ range_selector:
 
 | Name | Type | Default | Since | Description |
 | ---- | :--: | :-----: | :---: | ----------- |
-| :white_check_mark: `presets` | array | | NEXT_VERSION | The presets to choose from: the name of a [built-in preset](#built-in-presets), or a [preset](#presets) of your own |
-| `type` | string | `buttons` | NEXT_VERSION | `buttons` or `dropdown` |
-| `position` | string | `top` | NEXT_VERSION | `top` (above the chart), `header` (next to the title) or `bottom` (below the chart). `header` needs the [header](#header-options) to be shown, else the presets show above the chart |
-| `align` | string | `end` | NEXT_VERSION | `start`, `center` or `end`. With `end`, the arrows are on the left and the presets on the right |
-| `default` | string | the first preset | NEXT_VERSION | The name of the preset the card shows first |
-| `adapt_period` | boolean | `true` | NEXT_VERSION | With the built-in presets, series that group their data get a bucket size that suits the period shown. See [Built-in presets](#built-in-presets) |
-| `navigation` | boolean or object | | NEXT_VERSION | `true` to show arrows that move the chart back and forth in time. See [Navigation](#navigation) |
+| :white_check_mark: `presets` | array | | v2.4.0 | The presets to choose from: the name of a [built-in preset](#built-in-presets), or a [preset](#presets) of your own |
+| `type` | string | `buttons` | v2.4.0 | `buttons` or `dropdown` |
+| `position` | string | `top` | v2.4.0 | `top` (above the chart), `header` (next to the title) or `bottom` (below the chart). `header` needs the [header](#header-options) to be shown, else the presets show above the chart |
+| `align` | string | `end` | v2.4.0 | `start`, `center` or `end`. With `end`, the arrows are on the left and the presets on the right |
+| `default` | string | the first preset | v2.4.0 | The name of the preset the card shows first |
+| `adapt_period` | boolean | `true` | v2.4.0 | With the built-in presets, series that group their data get a bucket size that suits the period shown. See [Built-in presets](#built-in-presets) |
+| `navigation` | boolean or object | | v2.4.0 | `true` to show arrows that move the chart back and forth in time. See [Navigation](#navigation) |
 
 The card opens on the `default` preset again when the page is reloaded.
 
@@ -772,11 +772,11 @@ A preset is the name of a built-in preset, or an object:
 
 | Name | Type | Since | Description |
 | ---- | :--: | :---: | ----------- |
-| :white_check_mark: `name` | string | NEXT_VERSION | The name of the preset. With the name of a built-in preset, the preset starts from it, and the rest of the options below change it |
-| `label` | string | NEXT_VERSION | The text of its button or of its line in the dropdown. Default: the built-in preset's (eg. _Week_ for `this_week`), else the `name` |
-| `icon` | string | NEXT_VERSION | An icon for the button, shown instead of the text, eg. `mdi:calendar-month`. The dropdown shows the `label` |
-| `range_label` | string | NEXT_VERSION | The text between the arrows (see [Navigation](#navigation)) for this preset: a [moment.js format](https://momentjs.com/docs/#/displaying/format/) of the start of the period (eg. `YYYY`, or `[Week] W`), or `EVAL:` code giving a function of the start and the end of the period (two `Date`) and `hass`, eg. `EVAL:(start, end) => start.toLocaleDateString()` |
-| `config` | object | NEXT_VERSION | The card options this preset changes |
+| :white_check_mark: `name` | string | v2.4.0 | The name of the preset. With the name of a built-in preset, the preset starts from it, and the rest of the options below change it |
+| `label` | string | v2.4.0 | The text of its button or of its line in the dropdown. Default: the built-in preset's (eg. _Week_ for `this_week`), else the `name` |
+| `icon` | string | v2.4.0 | An icon for the button, shown instead of the text, eg. `mdi:calendar-month`. The dropdown shows the `label` |
+| `range_label` | string | v2.4.0 | The text between the arrows (see [Navigation](#navigation)) for this preset: a [moment.js format](https://momentjs.com/docs/#/displaying/format/) of the start of the period (eg. `YYYY`, or `[Week] W`), or `EVAL:` code giving a function of the start and the end of the period (two `Date`) and `hass`, eg. `EVAL:(start, end) => start.toLocaleDateString()` |
+| `config` | object | v2.4.0 | The card options this preset changes |
 
 `config` takes any option of the card except `type`, `series`, `config_templates`, `section_mode`, `experimental` and `range_selector`. Objects are merged into the card's options (eg. `header: { title: Year }` keeps the rest of the `header`), arrays and `span` replace them.
 
@@ -816,9 +816,9 @@ With `navigation: true`, arrows on each side of a text that says what the chart 
 
 | Name | Type | Default | Since | Description |
 | ---- | :--: | :-----: | :---: | ----------- |
-| `step` | string | the `graph_span` | NEXT_VERSION | How far the arrows move the chart, eg. `1d` |
-| `show_range` | boolean | `true` | NEXT_VERSION | Show the text between the arrows |
-| `max` | number | `0` | NEXT_VERSION | How many steps the chart can go past now, into the future (eg. for forecasts) |
+| `step` | string | the `graph_span` | v2.4.0 | How far the arrows move the chart, eg. `1d` |
+| `show_range` | boolean | `true` | v2.4.0 | Show the text between the arrows |
+| `max` | number | `0` | v2.4.0 | How many steps the chart can go past now, into the future (eg. for forecasts) |
 
 While the chart shows another period:
 * The header and the legend follow [`in_header`](#series-show-options) and `legend_value`: `true` shows the last value of the period shown, `raw` the current state of the entity, `before_now` and `after_now` the value at the same moment of that period (eg. last week at this time).
@@ -873,7 +873,7 @@ Before we start, to learn javascript, google is your friend or ask for help on t
 You'll need to write a javascript function which returns a `[timestamp, value][]`:
 * `timestamp` is the timestamp of the data in ms
 * `value` is the value of the data as a number or a float, make sure you parse it if it's a string.
-* for a [`rangeArea`](#minmax-band-rangearea) series (since NEXT_VERSION), return `[timestamp, [low, high], value][]` instead, `value` being optional
+* for a [`rangeArea`](#minmax-band-rangearea) series (since v2.4.0), return `[timestamp, [low, high], value][]` instead, `value` being optional
 
 Inside your javascript code, you'll have access to those variables:
 * `entity`: the entity object
