@@ -322,6 +322,9 @@ class ChartsCard extends LitElement {
   // The series that were hidden in the chart when the y-axes' automatic range was last computed
   private _rangeHiddenSeries: number[] = [];
 
+  // The x of the pointer on the page, last seen over the chart: see the time tooltip
+  private _pointerX?: number;
+
   // `show.header_stats` of each series, in the order it asks for them, computed at each update
   private _headerStats: (number | null)[][] = [];
 
@@ -1083,7 +1086,12 @@ class ChartsCard extends LitElement {
         () => this._hass,
         this._graphs,
         (index) => this._legendState[index],
+        () => this._pointerX,
       );
+      // The tooltip shows the series at the time under the pointer: before ApexCharts handles the move
+      const pointer = (ev: Event) => (this._pointerX = (ev as PointerEvent).clientX);
+      graph.addEventListener('pointermove', pointer, { capture: true });
+      graph.addEventListener('pointerdown', pointer, { capture: true });
       if (this._yAxisConfig && Array.isArray(layout.yaxis)) {
         layout.yaxis = withSeriesNames(layout.yaxis, this._yAxisConfig, this._seriesNames());
       }

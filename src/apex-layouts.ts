@@ -23,6 +23,7 @@ import {
   validateInterval,
 } from './utils';
 import { layoutMinimal } from './layouts/minimal';
+import { hoverTime, timeTooltip } from './time-tooltip';
 import { headerIsLegend, layoutModern, MODERN_AREA_OPACITY, MODERN_STROKE_WIDTH, modernBar } from './layouts/modern';
 import { getLocales, getDefaultLocale, resolveLocaleName } from './locales';
 import GraphEntry from './graphEntry';
@@ -52,6 +53,7 @@ export function getLayoutConfig(
   getHass: () => HomeAssistant | undefined,
   graphs: (GraphEntry | undefined)[] | undefined,
   getLegendState?: (index: number) => number | null | undefined,
+  getPointerX?: () => number | undefined,
 ): ApexOptions {
   const hass = getHass();
   if (config.chart_type === 'timeline') {
@@ -86,6 +88,7 @@ export function getLayoutConfig(
       y: {
         formatter: getYTooltipFormatter(config, getHass),
       },
+      custom: getTimeTooltip(config, getPointerX),
     },
     dataLabels: {
       enabled: getDataLabelsEnabled(config),
@@ -350,6 +353,31 @@ function getXTooltipFormatter(
       second: 'numeric',
       ...hours12,
     }).format(val);
+  };
+}
+
+// Time charts: a tooltip with every series at the hovered time (see time-tooltip.ts), formatted by the tooltip's
+// formatters, apex_config's included. Not when apex_config sets its own tooltip, or the format of its time.
+// `getPointerX`: the x of the pointer on the page, undefined when it's not known (then the hovered point's time)
+function getTimeTooltip(config: ChartCardConfig, getPointerX: (() => number | undefined) | undefined) {
+  if (!getPointerX || !TIMESERIES_TYPES.includes(config.chart_type)) return undefined;
+  if (config.apex_config?.tooltip?.custom || config.apex_config?.tooltip?.x?.format) return undefined;
+  // ApexCharts' `w`, not typed by it
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return ({ w, seriesIndex, dataPointIndex }: { w: any; seriesIndex: number; dataPointIndex: number }) => {
+    const pointerX = getPointerX();
+    const svg = w.dom?.Paper?.node?.getBoundingClientRect();
+    const time =
+      pointerX !== undefined && svg && w.layout?.gridWidth
+        ? hoverTime(pointerX, svg.left + w.layout.translateX, w.layout.gridWidth, w.globals.minX, w.globals.maxX)
+        : w.seriesData.seriesX[seriesIndex]?.[dataPointIndex];
+    const tooltip = w.config.tooltip;
+    const formatX = tooltip.x?.formatter ?? ((value: number) => new Date(value).toLocaleString());
+    return timeTooltip(w, time, formatX, (value, i, j) => {
+      const formatter = Array.isArray(tooltip.y) ? tooltip.y[i]?.formatter : tooltip.y?.formatter;
+      const text = formatter ? formatter(value, { seriesIndex: i, dataPointIndex: j, w }) : value;
+      return Array.isArray(text) ? text : [String(text)];
+    });
   };
 }
 

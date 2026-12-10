@@ -439,3 +439,25 @@ describe('modern layout', () => {
     expect(layout(config).grid?.strokeDashArray).toBe(3);
   });
 });
+
+describe('time tooltip', () => {
+  const pointerX = () => 100;
+  const custom = (config: ChartCardConfig, getPointerX: (() => number | undefined) | 'none' = pointerX) =>
+    getLayoutConfig(config, () => hass, undefined, undefined, getPointerX === 'none' ? undefined : getPointerX).tooltip
+      ?.custom;
+
+  it('shows every series at the hovered time on a time chart', () => {
+    expect(custom(makeConfig())).toBeTypeOf('function');
+  });
+
+  it('keeps the tooltip of ApexCharts when apex_config sets its own, or the format of its time', () => {
+    const own = () => 'mine';
+    expect(custom({ ...makeConfig(), apex_config: { tooltip: { custom: own } } })).toBe(own);
+    expect(custom({ ...makeConfig(), apex_config: { tooltip: { x: { format: 'HH:mm' } } } })).toBeUndefined();
+  });
+
+  it('is only for time charts', () => {
+    expect(custom({ ...makeConfig(), chart_type: 'pie' } as ChartCardConfig)).toBeUndefined();
+    expect(custom(makeConfig(), 'none')).toBeUndefined();
+  });
+});

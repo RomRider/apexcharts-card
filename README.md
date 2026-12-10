@@ -203,6 +203,8 @@ The card strictly validates all the options available (but not for the `apex_con
 
 #### Series names
 
+Since NEXT_VERSION, the tooltip of a chart over time shows every series at the time under the mouse: for each, its point the nearest to that time. Over a column, it shows the column's value even when another series is drawn in front of it, and series with points at different times (eg. different `group_by` durations) show together. With `tooltip.custom` or `tooltip.x.format` in `apex_config`, the chart keeps ApexCharts' own tooltip.
+
 Since v2.4.0, when you don't set a `name`, a series is named the same way as in the Home Assistant cards (tile card, history graph, ...): from your entity, device and area names. The name follows them when you rename any of them. This shows in the header, the legend and the tooltip.
 
 > [!NOTE]
@@ -493,7 +495,7 @@ The candles come from:
 * its [`statistics`](#statistics-options): the period opens on the `statistics.type` (`mean` by default) of its first statistic and closes on the one of its last, from the lowest `min` to the highest `max`. Pick a `group_by.duration` longer than `statistics.period`, for example daily candles from hourly statistics.
 * a [`data_generator`](#data_generator-option) that returns `[timestamp, [open, high, low, close]]` points. `group_by` is then optional; with it, the generated candles of a period are merged into one.
 
-The tooltip lists the open, high, low and close of the candle, and the header and the legend show the close of the last candle. In a chart that mixes candles with lines, the tooltip shows the series closest to the mouse, the way it does with columns.
+The tooltip lists the open, high, low and close of the candle, and the header and the legend show the close of the last candle. In a chart that mixes candles with lines, the tooltip shows every series at the time under the mouse (see [series](#series-options)).
 
 The candle colors are ApexCharts' green and red by default. They are the same for all the candlestick series of a chart, and change with `apex_config`:
 
