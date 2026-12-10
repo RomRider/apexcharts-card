@@ -59,11 +59,12 @@ However, some things might be broken :grin:
   - [Configuration Templates](#configuration-templates)
     - [General](#general)
     - [`all_series_config` options](#all_series_config-options)
+- [More features](#more-features)
+  - [`color_threshold` feature](#color_threshold-feature)
+  - [`hidden_by_default` feature](#hidden_by_default-feature)
+  - [`brush` feature](#brush-feature)
 - [Experimental features](#experimental-features)
   - [Configuration options](#configuration-options)
-  - [`color_threshold` experimental feature](#color_threshold-experimental-feature)
-  - [`hidden_by_default` experimental feature](#hidden_by_default-experimental-feature)
-  - [`brush` experimental feature](#brush-experimental-feature)
 - [Examples](#examples-1)
   - [Simple graph](#simple-graph)
   - [Multiple Types of Graphs](#multiple-types-of-graphs)
@@ -153,7 +154,7 @@ The card strictly validates all the options available (but not for the `apex_con
 | `hours_12` | boolean | | v1.8.0 | If undefined, it will follow Home-Assistant's user time format. If `true`, it will force time to be displayed in 12h format. If `false` it will force the time to be displayed in 24h format. |
 | `cache` | boolean | `true` | v1.0.0 | Use in-browser data caching to reduce the load on Home Assistant's server |
 | `stacked` | boolean | `false` | v1.0.0 | Enable if you want the data to be stacked on the graph. Each series type stacks on its own: columns with columns, areas with areas and lines with lines. Values only stack when they share the same timestamp, so use the same [`group_by`](#group_by-options) on every series. When you mix types, the Y axis is sized for the sum of all the series: set the Y axis `max` (see [yaxis](#yaxis-options-multi-y-axis)) if it's too high. With `yaxis`, the series of the same Y axis stack together, and an automatic `min`/`max` makes room for the whole stack |
-| `layout` | string | | v1.0.0 | See [layouts](#layouts) |
+| `layout` | string | `modern` | v1.0.0 | See [layouts](#layouts). The default was the `classic` look before NEXT_VERSION |
 | `modern_tooltip` | object | | NEXT_VERSION | See [modern_tooltip](#modern_tooltip-options) |
 | `header` | object | | v1.0.0 | See [header](#header-options) |
 | `now` | object | | v1.5.0 | See [now](#now-options) |
@@ -162,7 +163,7 @@ The card strictly validates all the options available (but not for the `apex_con
 | `apex_config`| object | | v1.0.0 | Apexcharts API 1:1 mapping. You can see all the options [here](https://apexcharts.com/docs/installation/) --> `Options (Reference)` in the Menu. See [Apex Charts](#apex-charts-options-example) |
 | `experimental` | object | | v1.6.0 | See [experimental](#experimental-features) |
 | `locale` | string | | v1.7.0 | Default is to inherit from Home-Assistant's user configuration. This overrides it and forces the locale. Eg: `en`, or `fr`. Reverts to `en` if the locale is unknown. Since v2.4.0, Home Assistant languages with a region or script (eg. `pt-BR`, `de-CH`, `zh-Hans`) use the matching chart language instead of falling back to English. |
-| `brush` | object | | v1.8.0 | See [brush](#brush-experimental-feature) |
+| `brush` | object | | v1.8.0 | See [brush](#brush-feature) |
 
 
 
@@ -195,7 +196,7 @@ The card strictly validates all the options available (but not for the `apex_con
 | `time_delta` | string | | v2.0.0 | This applies a time delta to all the data points of your chart **after** fetching them. You can cumulate it with `offset`. Valid values are any time strings starting with `+` or `-`, eg: `-30min`, `+2h`, `-2d`, ... |
 | `min` | number | `0` | v1.4.0 | Only used when `chart_type = radialBar`, see [chart_type](#chart_type-options). Used to convert the value into a percentage. Minimum value of the sensor |
 | `max` | number | `100` | v1.4.0 | Only used when `chart_type = radialBar`, see [chart_type](#chart_type-options). Used to convert the value into a percentage. Maximum value of the sensor |
-| `color_threshold` | object | | v1.6.0 | See [experimental](#experimental-features). Since v2.4.0, a `value` can be a percentage of the series range, an entity or `EVAL:` code, see [color_threshold](#color_threshold-experimental-feature) |
+| `color_threshold` | object | | v1.6.0 | See [color_threshold](#color_threshold-feature). Since v2.4.0, a `value` can be a percentage of the series range, an entity or `EVAL:` code, see [color_threshold](#color_threshold-feature) |
 | `state_map` | object | | v2.4.0 | With `chart_type: timeline`, the color and text of each state. See [timeline](#timeline-chart) |
 | `yaxis_id` | string | | v1.9.0 | The identification name of the y-axis to which this series should be associated. See [yaxis](#yaxis-options-multi-y-axis) |
 | `show` | object | | v1.3.0 | See [serie's show options](#series-show-options) |
@@ -266,12 +267,12 @@ A `name` in a series replaces the one from `all_series_config`.
 | `null_in_header` | boolean | `true` | v2.2.0 | Only valid if `in_header: true`. If `false`, it will hide the name of the series in the header if the value is null |
 | `zero_in_header` | boolean | `true` | v2.2.0 | Only valid if `in_header: true`. If `false`, it will hide the name of the series in the header if the value is zero |
 | `header_stats` | array | | NEXT_VERSION | Only valid if `in_header` is enabled. Stats shown in a small line under the state in the header, in this order: `min` (↓), `avg` (⌀), `max` (↑), `sum` (Σ) and `diff` (Δ, the last value minus the first). They are computed over the points the chart shows: after `group_by` and `transform`, between the start and the end of the chart. `avg` is the mean of those points. Eg. `header_stats: [min, avg, max]` |
-| `header_color_threshold` | boolean | `false` | v1.7.0 | If `true` and `color_threshold` experimental mode is enabled, it will colorize the header's state based on the threshold (ignoring opacity). |
+| `header_color_threshold` | boolean | `false` | v1.7.0 | If `true` and the series has a `color_threshold`, it will colorize the header's state based on the threshold (ignoring opacity). |
 | `in_chart` | boolean | `true` | v1.4.0 | If `false`, hides the series from the chart |
 | `datalabels` | boolean or string | `false` | v1.5.0 | If `true` will show the value of each point for this series directly in the chart. Don't use it if you have a lot of points displayed, it will be a mess. If you set it to `total` (introduced in v1.7.0), it will display the stacked total value (only works when `stacked: true`). If you set it to `percent`, it will display the percentage of the series instead of the value in the case of a `pie` or `donut` chart. With `chart_type: timeline`, it writes the state on each bar that is wide enough (see [timeline](#timeline-chart)). |
-| `hidden_by_default` | boolean | `false` | v1.6.0 | See [experimental](#hidden_by_default-experimental-feature) |
+| `hidden_by_default` | boolean | `false` | v1.6.0 | See [hidden_by_default](#hidden_by_default-feature) |
 | `extremas` | boolean or string | `false` | v1.7.0 | If `true`, will show the min and the max of the series in the chart.  If the value is `time`, it will display also the time of the min/max value next to the value. From v2.0.0, `min` or `max` will display the min or the max only and `min+time` or `max+time` will display the time of the min or the max. Displaying the time doesn't work with `stacked: true`. Since v2.4.0, the labels of the min are shown below the line and those of the max above it, so they don't cover the line, while the labels of a column stay past the end of its bar. Labels that would not fit inside the chart on their side are shown on the other side, and the chart leaves a little more room above the plot when the time is shown. |
-| `in_brush` | boolean | `false` | v1.8.0 | See [brush](#brush-experimental-feature) |
+| `in_brush` | boolean | `false` | v1.8.0 | See [brush](#brush-feature) |
 | `offset_in_name` | boolean | `true` | v1.8.0 | If `true`, it appends the offset information to the name of the series. If `false`, it doesn't |
 | `unit` | boolean or string | `true` | v2.3.0 | If `false`, the unit won't be displayed. If set to `before_value`, the unit will be displayed in front of the value. Does nothing when `as_duration` is set to `true` |
 
@@ -526,12 +527,12 @@ apex_config:
 
 | Name | Type | Default | Since | Description |
 | ---- | :--: | :-----: | :---: | ----------- |
-| `show` | boolean | `false` | v1.0.0 | Show or hide the header |
+| `show` | boolean | `true` | v1.0.0 | Show or hide the header. `false` by default before NEXT_VERSION |
 | `title` | string | | v1.1.0 | The title of the chart you want to display |
 | `title_actions` | object | v2.0.0 | Actions to perform while tapping the title of the chart. See [title_actions](#header_actions-or-title_actions-options) |
 | `floating` | boolean | `false` | v1.0.0 | Makes the header float above the graph. Positionning will be supported later |
-| `show_states` | boolean | `false` | v1.1.0 | Show or hide the states in the header |
-| `colorize_states` | boolean | `false` | v1.1.0 | Colorize the states based on the color of the series |
+| `show_states` | boolean | `true` | v1.1.0 | Show or hide the states in the header. `false` by default before NEXT_VERSION |
+| `colorize_states` | boolean | `true` | v1.1.0 | Colorize the states based on the color of the series. `false` by default before NEXT_VERSION |
 | `standard_format` | boolean | `false` | v1.8.0 | Display the title using the standard Home-Assistant card format |
 | `disable_actions` | boolean | `false` | v1.10.0 | If `true`, disable all header actions |
 
@@ -1133,9 +1134,11 @@ grid_options:
 
 A layout changes the look of the chart. You can still change anything with `apex_config`.
 
-* `modern` (since NEXT_VERSION): the look of Home Assistant's own charts. Thin lines, areas that fade out towards the bottom, rounded columns, faint horizontal grid lines and axes without borders or ticks, the legend at the top. When the header shows the state of every series of the chart, the header is the legend: each name gets a dot of the series' color, and a tap on a series hides or shows it in the chart (see [`toggle-series`](#_action-options)), and hovering it fades the other series (see [`highlight_on_hover`](#series-show-options)). The cards you add from the card picker use it. A series' own `stroke_width` and `opacity` still apply: with `opacity`, an area fades out from it.
+* `modern` (since NEXT_VERSION, the default): the look of Home Assistant's own charts. Thin lines, areas that fade out towards the bottom, rounded columns, faint horizontal grid lines and axes without borders or ticks, the legend at the top. When the header shows the state of every series of the chart, the header is the legend: each name gets a dot of the series' color, and a tap on a series hides or shows it in the chart (see [`toggle-series`](#_action-options)), and hovering it fades the other series (see [`highlight_on_hover`](#series-show-options)). A series' own `stroke_width` and `opacity` still apply: with `opacity`, an area fades out from it.
 
   ![modern](docs/modern.png)
+
+* `classic`: the look of the card before NEXT_VERSION, with ApexCharts' own styles and the legend at the bottom. `layout: default` gives it too.
 
 * `minimal`: removes the grid and the axes, and shows the legend at the top.
 
@@ -1269,29 +1272,17 @@ Generates the same result as repeating the configuration in each series:
       unit: Mb/s
 ```
 
-## Experimental features
+## More features
 
-:warning: You enter the danger zone :warning:
+Before NEXT_VERSION, these needed an `experimental` flag. They now work without it, and the flag is ignored.
 
-### Configuration options
+### `color_threshold` feature
 
-| Name | Type | Default | Since | Description |
-| ---- | :--: | :-----: | :---: | ----------- |
-| `color_threshold` | boolean | `false` | v1.6.0 | Will enable the color threshold feature. See [color_threshold](#color_threshold-experimental-feature) |
-| `disable_config_validation` | boolean | `false` | v1.6.0 | If `true`, will disable the config validation. Useful if you have cards adding parameters to this one. Use at your own risk. |
-| `hidden_by_default` | boolean | `false` | v1.6.0 | Will allow you to use the `hidden_by_default` option. See [hidden_by_default](#hidden_by_default-experimental-feature) |
-| `brush` | boolean | `false` | v1.8.0 | Will display a brush which allows you to select a portion of time to display on the main chart. See [brush](#brush-experimental-feature) |
+When a series of the card has a `color_threshold`:
+* the tooltip might show the wrong series color in some cases (series with data points not aligned mostly)
+* the card sets the chart's fill itself: `apex_config.fill` options don't apply
 
-### `color_threshold` experimental feature
-
-`color_threshold` is an experimental feature for now since enabling it will break some other default features.
-
-If enabled, it might:
-* display the wrong series color in the tooltip in some cases (series with data points not aligned mostly)
-* display thin columns instead of the standard size
-* completely render `apex_config.fill` options unusable, and if you do, it will break the card
-
-Now that you are warned, it works with:
+It works with:
 * `chart_type`: `radialBar`, `line`, `pie`, `donut`
 * `series`'s `type`: `column`, `area`, `line`
 
@@ -1332,8 +1323,6 @@ A threshold whose value can't be found (no data yet, an entity that isn't a numb
 And this is how to use it:
 ```yaml
 type: custom:apexcharts-card
-experimental:
-  color_threshold: true
 series:
   - entity: sensor.temperature
     color_threshold:
@@ -1366,17 +1355,15 @@ series:
 
 ![color_threshold](docs/color_threshold.png)
 
-### `hidden_by_default` experimental feature
+### `hidden_by_default` feature
 
-Enabling this experimental feature might/will break the auto-scaling and auto-column width feature. Don't open an issue for that. It only works if all the series have a unique name.
+It only works if all the series have a unique name.
 
 This option is useful if you want to hide a series from the chart by default when it's loaded as if you had clicked on the legend to disable this series.
 
 This is how to use it:
 ```yaml
 type: custom:apexcharts-card
-experimental:
-  hidden_by_default: true
 series:
   - entity: sensor.temperature
     show:
@@ -1384,7 +1371,7 @@ series:
   - entity: sensor.temperature_office
 ```
 
-### `brush` experimental feature
+### `brush` feature
 
 `brush` will allow you to display a small chart on the bottom of the card to select a time frame to display on the main chart.
 
@@ -1400,9 +1387,6 @@ Things to know:
 Here is how to use it (this represents the chart above):
 ```yaml
 type: custom:apexcharts-card
-experimental:
-  color_threshold: true
-  brush: true # This is required
 graph_span: 2h # This will represent the span of the brush
 brush:
   # selection_span: optional
@@ -1435,6 +1419,16 @@ series:
       # add this also if you want your series to only show up in the brush
       in_chart: false
 ```
+
+## Experimental features
+
+:warning: You enter the danger zone :warning:
+
+### Configuration options
+
+| Name | Type | Default | Since | Description |
+| ---- | :--: | :-----: | :---: | ----------- |
+| `disable_config_validation` | boolean | `false` | v1.6.0 | If `true`, will disable the config validation. Useful if you have cards adding parameters to this one. Use at your own risk. |
 
 ## Examples
 

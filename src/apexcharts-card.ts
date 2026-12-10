@@ -31,7 +31,6 @@ import {
   is12Hour,
   log,
   mergeConfigTemplates,
-  mergeDeep,
   mergeDeepConfig,
   myFormatNumber,
   offsetData,
@@ -72,6 +71,7 @@ import { HEADER_STAT_NAMES, HEADER_STAT_SYMBOLS, headerStats } from './header-st
 import { applyZIndex } from './z-index';
 import { clearHighlight, highlightPoints, HighlightW, overPlot, placeTooltip, pointerTime } from './time-tooltip';
 import { headerIsLegend } from './layouts/modern';
+import { withCardDefaults } from './card-defaults';
 import {
   axisSeries,
   generateYAxes,
@@ -684,14 +684,7 @@ class ChartsCard extends LitElement {
       ? validateInterval(configDup.update_delay, `update_delay`)
       : DEFAULT_UPDATE_DELAY;
 
-    const config = mergeDeep(
-      {
-        graph_span: DEFAULT_GRAPH_SPAN,
-        cache: true,
-        show: { loading: true },
-      },
-      configDup,
-    ) as ChartCardConfig;
+    const config = withCardDefaults(configDup);
     config.section_mode = sectionMode(configDup.section_mode, this._layout);
     this._config = config;
 
@@ -735,7 +728,7 @@ class ChartsCard extends LitElement {
       return graphEntry;
     });
     config.series_in_graph = config.series.filter((serie) => serie.show.in_chart);
-    config.series_in_brush = config.experimental?.brush ? config.series.filter((serie) => serie.show.in_brush) : [];
+    config.series_in_brush = config.series.filter((serie) => serie.show.in_brush);
     this._colors = config.series_in_graph.map((serie) => this._headerColors[serie.index]);
     this._brushColors = config.series_in_brush.map((serie) => this._headerColors[serie.index]);
     if (config.yaxis && config.yaxis.length > 1) {
@@ -1328,7 +1321,7 @@ class ChartsCard extends LitElement {
       if (this._apexBrush) {
         brushData.colors = this._computeChartColors(true);
       }
-      if (this._config.experimental?.color_threshold && this._config.series.some((serie) => serie.color_threshold)) {
+      if (this._config.series.some((serie) => serie.color_threshold)) {
         graphData.markers = {
           colors: computeColors(
             this._config.series_in_graph.flatMap((serie, index) => {
@@ -1710,12 +1703,7 @@ class ChartsCard extends LitElement {
     const series = (brush ? this._config?.series_in_brush : this._config?.series_in_graph) || [];
     series.forEach((serie, index) => {
       const thresholds = serie.thresholds;
-      if (
-        this._config?.experimental?.color_threshold &&
-        usesStepColors(this._config.chart_type, serie.type) &&
-        thresholds &&
-        thresholds.length > 0
-      ) {
+      if (usesStepColors(this._config?.chart_type, serie.type) && thresholds && thresholds.length > 0) {
         chartColors[index] = ({ value }) => thresholdStepColor(thresholds, value, colors[index], this);
       }
     });
@@ -1745,7 +1733,7 @@ class ChartsCard extends LitElement {
   // Gradients of line/area series with color_threshold: undefined when there are none.
   // `series` is the series data as sent to the chart.
   private _computeThresholdFill(brush: boolean, series: ChartUpdate['series']): ApexCharts.ApexFill | undefined {
-    if (!this._config?.experimental?.color_threshold || !this._config.series.some((serie) => serie.color_threshold))
+    if (!this._config?.series.some((serie) => serie.color_threshold))
       return undefined;
     const configs = brush ? this._config.series_in_brush : this._config.series_in_graph;
     const colors = brush ? this._brushColors : this._colors;
@@ -1868,7 +1856,6 @@ class ChartsCard extends LitElement {
   private _computeHeaderStateColor(serie: ChartCardSeriesConfig, value: number | null): string {
     if (!this._config?.header?.colorize_states) return '';
     const threshold =
-      this._config.experimental?.color_threshold &&
       serie.show.header_color_threshold &&
       serie.thresholds &&
       serie.thresholds.length > 0 &&

@@ -396,17 +396,8 @@ describe('getLayoutConfig hidden series', () => {
   const series: SerieOptions[] = [{ show: { hidden_by_default: true } }, {}];
 
   it('hides `hidden_by_default` series from the first render', () => {
-    const layout = getLayoutConfig(
-      makeConfig(series, { experimental: { hidden_by_default: true } }),
-      () => hass,
-      undefined,
-    );
-    expect((layout.series as { hidden?: boolean }[]).map((serie) => serie.hidden)).toEqual([true, false]);
-  });
-
-  it('needs `experimental: hidden_by_default`', () => {
     const layout = getLayoutConfig(makeConfig(series), () => hass, undefined);
-    expect((layout.series as { hidden?: boolean }[]).map((serie) => serie.hidden)).toEqual([false, false]);
+    expect((layout.series as { hidden?: boolean }[]).map((serie) => serie.hidden)).toEqual([true, false]);
   });
 });
 

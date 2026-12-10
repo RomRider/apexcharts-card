@@ -205,7 +205,7 @@ const UNSUPPORTED_SERIES_OPTIONS = ['statistics', 'data_generator', 'color_thres
 export function timelineConfigError(config: ChartCardExternalConfig): string | undefined {
   if (config.chart_type !== 'timeline') return undefined;
   const notSupported = (name: string) => `${name} is not supported with chart_type: timeline`;
-  if (config.experimental?.brush) return notSupported('brush');
+  if (config.series?.some((serie) => serie.show?.in_brush)) return notSupported('brush');
   if (config.yaxis) return notSupported('yaxis');
   if (config.stacked) return notSupported('stacked');
   for (const [index, serie] of (config.series || []).entries()) {

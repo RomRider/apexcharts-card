@@ -434,8 +434,11 @@ describe('timelineConfigError', () => {
     expect(error).toContain('chart_type: timeline');
   });
 
+  it('rejects a series in the brush', () => {
+    expect(timelineConfigError(config({}, { show: { in_brush: true } }))).toContain('brush');
+  });
+
   it.each([
-    [{ experimental: { brush: true } }, 'brush'],
     [{ yaxis: [{ min: 0 }] }, 'yaxis'],
     [{ stacked: true }, 'stacked'],
   ])('rejects the card option %j', (extra, name) => {
