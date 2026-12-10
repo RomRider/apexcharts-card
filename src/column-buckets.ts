@@ -14,6 +14,11 @@ const STATISTICS_PERIOD_DURATION: Record<StatisticsPeriod, string> = {
   month: '1month',
 };
 
+/** How long one statistics period lasts. */
+export function statisticsPeriodDuration(period: StatisticsPeriod | undefined): Duration {
+  return parseDuration(STATISTICS_PERIOD_DURATION[period || DEFAULT_STATISTICS_PERIOD], '');
+}
+
 /**
  * How long one bucket of a series lasts: its `group_by` duration, or else its statistics period.
  * Undefined for raw data.
@@ -22,9 +27,7 @@ export function columnBucketDuration(serie: ChartCardSeriesConfig): Duration | u
   if (serie.group_by && serie.group_by.func !== 'raw') {
     return parseDuration(serie.group_by.duration, `series[${serie.index}].group_by.duration`);
   }
-  if (serie.statistics) {
-    return parseDuration(STATISTICS_PERIOD_DURATION[serie.statistics.period || DEFAULT_STATISTICS_PERIOD], '');
-  }
+  if (serie.statistics) return statisticsPeriodDuration(serie.statistics.period);
   return undefined;
 }
 

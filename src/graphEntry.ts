@@ -14,7 +14,8 @@ import {
   StatisticValue,
 } from './types';
 import { isUsingServerTimezone, log } from './utils';
-import { bucketStarts, Duration, historyStart, parseDuration } from './duration';
+import { addDuration, bucketStarts, Duration, historyStart, parseDuration } from './duration';
+import { statisticsPeriodDuration } from './column-buckets';
 import localForage from 'localforage';
 import { HassEntityState } from 'home-assistant-js-websocket';
 import { DateRange } from 'moment-range';
@@ -365,12 +366,30 @@ export default class GraphEntry {
         if (newHistory && newHistory.length > 0) {
           updateGraphHistory = true;
           const { period, align } = this._config.statistics;
-          // HA writes no row for a period without a valid state: an empty row marks the gap, as unavailable does in the history
+          // HA writes no row for a period without a valid state: an empty row for each marks the gap, as unavailable
+          // does in the history. Periods follow HA's calendar (months, DST), in its time zone.
+          const step = statisticsPeriodDuration(period);
           const rows = newHistory.flatMap((item, i) => {
-            const prevEnd = i > 0 ? new Date(newHistory[i - 1].end).getTime() : undefined;
-            if (prevEnd === undefined || new Date(item.start).getTime() <= prevEnd) return [item];
-            const empty = { ...item, start: newHistory[i - 1].end, mean: null, min: null, max: null, sum: null };
-            return [{ ...empty, state: null, change: null }, item];
+            if (i === 0) return [item];
+            const empties: StatisticValue[] = [];
+            const itemStart = new Date(item.start).getTime();
+            let start = new Date(newHistory[i - 1].end).getTime();
+            while (start < itemStart) {
+              const end = Math.min(addDuration(start, step, this._hass?.config.time_zone), itemStart);
+              empties.push({
+                ...item,
+                start: new Date(start).toISOString(),
+                end: new Date(end).toISOString(),
+                mean: null,
+                min: null,
+                max: null,
+                sum: null,
+                state: null,
+                change: null,
+              });
+              start = end;
+            }
+            return [...empties, item];
           });
           newStateHistory = rows.map((item) => {
             let stateParsed: number | null = null;
@@ -651,6 +670,10 @@ export default class GraphEntry {
       const start = before[index];
       if (start && ((this._config.group_by.start_with_last && bucket.data.length > 0) || (timeAvg && past))) {
         bucket.data.unshift([bucket.timestamp, start[1]]);
+      }
+      // `zero` fills a bucket without a value, whether it has no data or only unavailable states
+      if (fill === 'zero' && past && bucket.data.length > 0 && bucket.data.every((entry) => entry[1] === null)) {
+        bucket.data = bucket.data.map(([ts]) => [ts, 0]);
       }
       if (bucket.data.length === 0) {
         if (fill === 'last' && past) {
