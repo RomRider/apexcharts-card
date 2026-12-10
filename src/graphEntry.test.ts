@@ -323,11 +323,85 @@ describe('GraphEntry group_by functions', () => {
     ['diff', 3, null, -2],
     // 8 -> 1 and 4 -> 2 are resets
     ['increase', 11, null, 2],
+    // one second each, the last one until the end of the bucket (4s), nulls left out
+    ['time_avg', 4.5, null, 3],
   ])('%s', (func, values, empty, withNulls) => {
     const entry = makeEntry({ func });
-    expect(entry._func(p([3, 8, 1, 6]))).toBe(values);
-    expect(entry._func(p([]))).toBe(empty);
-    expect(entry._func(p([null, 4, null, 2]))).toBe(withNulls);
+    expect(entry._func(p([3, 8, 1, 6]), T0 + 4000)).toBe(values);
+    expect(entry._func(p([]), T0 + 4000)).toBe(empty);
+    expect(entry._func(p([null, 4, null, 2]), T0 + 4000)).toBe(withNulls);
+  });
+});
+
+describe('GraphEntry time_avg', () => {
+  const iso = (t: number) => new Date(t).toISOString();
+
+  it('starts every past bucket with the state it holds, even an empty one, whatever start_with_last', () => {
+    const e = makeEntry({ func: 'time_avg', fill: 'zero' });
+    const buckets = bucketize(e, [
+      [T0 + 0.5 * HOUR, 20],
+      [T0 + 1.25 * HOUR, 30],
+      // nothing in the second bucket
+    ]);
+    expect(buckets).toEqual([
+      {
+        timestamp: T0 + HOUR,
+        data: [
+          [T0 + HOUR, 20],
+          [T0 + 1.25 * HOUR, 30],
+        ],
+      },
+      { timestamp: T0 + 2 * HOUR, data: [[T0 + 2 * HOUR, 30]] },
+      { timestamp: T0 + 3 * HOUR, data: [[T0 + 3 * HOUR, 30]] },
+    ]);
+  });
+
+  it('only fills the buckets before the first state', () => {
+    const e = makeEntry({ func: 'time_avg', fill: 'zero' });
+    const buckets = bucketize(e, [[T0 + 2.5 * HOUR, 7]]);
+    expect(buckets.map((b) => b.data)).toEqual([[[T0 + HOUR, 0]], [[T0 + 2.5 * HOUR, 7]], [[T0 + 3 * HOUR, 7]]]);
+  });
+
+  it('weights the states by time, and stops the current bucket at now', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(T0 + 3.5 * HOUR);
+    try {
+      const entry = makeEntry({ func: 'time_avg' });
+      const states = [
+        [T0 + 0.5 * HOUR, '20'],
+        [T0 + 1.25 * HOUR, '30'], // 20 for 15 min, then 30 for 45 min
+        [T0 + 3.25 * HOUR, '50'], // 30 for 15 min, then 50 until now (15 min)
+      ];
+      entry.hass = {
+        states: { 'sensor.test': { state: '50', attributes: {}, last_updated: iso(T0), last_changed: iso(T0) } },
+        config: { time_zone: 'UTC' },
+        locale: {},
+        callApi: async () => [
+          states.map(([t, state]) => ({ state, attributes: {}, last_changed: iso(t as number), last_updated: iso(t as number) })),
+        ],
+      };
+      await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+      expect(entry.history).toEqual([
+        [T0, 20],
+        [T0 + HOUR, 27.5],
+        [T0 + 2 * HOUR, 30],
+        [T0 + 3 * HOUR, 40],
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not carry the state into future buckets', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(T0 + 1.5 * HOUR);
+    try {
+      const e = makeEntry({ func: 'time_avg', fill: 'null' });
+      const buckets = bucketize(e, [[T0 + 0.5 * HOUR, 20]]);
+      expect(buckets).toEqual([{ timestamp: T0 + HOUR, data: [[T0 + HOUR, 20]] }]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

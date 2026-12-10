@@ -522,6 +522,7 @@ The position of the marker will only update when the card updates (state change 
 | `delta` | v1.0.0 | Will return the delta between the biggest and smallest state in each bucket |
 | `diff` | v1.4.0 | Will return the difference between the last and the first entry in the bucket |
 | `increase` | NEXT_VERSION | For counters that go back to 0 (eg. a daily energy meter): will return how much the counter increased in the bucket, counting what it added after each reset. Like Home Assistant, a drop of more than 10% is a reset. Use it with `start_with_last: true` to also count what happened between two buckets |
+| `time_avg` | NEXT_VERSION | Will return the average of the states weighted by how long each one lasted in the bucket, like Home Assistant's long-term statistics mean: a state that held for 55 minutes counts 11 times more than one that held for 5. Each bucket starts with the state it holds, so an empty bucket gets that state instead of its `fill` value. The time a state is unavailable is left out, and the current bucket stops at the current time |
 
 ### `chart_type` Options
 

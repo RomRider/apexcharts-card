@@ -1,3 +1,4 @@
+import { timeWeightedAverage } from './time-weighted';
 import { HomeAssistant } from 'custom-card-helpers';
 import {
   ChartCardSeriesConfig,
@@ -91,7 +92,7 @@ export default class GraphEntry {
 
   private _config: ChartCardSeriesConfig;
 
-  private _func: (item: EntityCachePoints) => number;
+  private _func: (items: EntityCachePoints, end: number) => number | null;
 
   private _groupByDuration: Duration;
 
@@ -118,6 +119,7 @@ export default class GraphEntry {
       delta: this._delta,
       diff: this._diff,
       increase: this._increase,
+      time_avg: timeWeightedAverage,
     };
     this._cache = config.statistics ? false : cache;
     this._entityID = config.entity;
@@ -421,11 +423,16 @@ export default class GraphEntry {
     if (this._config.group_by.func !== 'raw') {
       const range = moment.range(startHistory, end);
       const cache = history;
-      const bucketed = (data: EntityCachePoints, func: (items: EntityCachePoints) => number | null) =>
+      // A bucket ends where the next starts, the last one at the end of the graph, and none after now
+      const limit = this._config.data_generator ? Infinity : Date.now();
+      const bucketed = (data: EntityCachePoints, func: (items: EntityCachePoints, end: number) => number | null) =>
         this._dataBucketer({ ...cache, data }, range).map(
-          (bucket): HistoryPoint => [bucket.timestamp, func(bucket.data)],
+          (bucket, i, all): HistoryPoint => [
+            bucket.timestamp,
+            func(bucket.data, Math.min(all[i + 1]?.timestamp ?? end.getTime(), limit)),
+          ],
         );
-      const res = bucketed(history.data, (items) => this._func(items));
+      const res = bucketed(history.data, (items, bucketEnd) => this._func(items, bucketEnd));
       // A bucket of a band spans from its lowest low to its highest high
       let low = lowData && bucketed(lowData, (items) => this._minimum(items));
       let high = highData && bucketed(highData, (items) => this._maximum(items));
@@ -599,15 +606,17 @@ export default class GraphEntry {
     let lastNonNullBucketValue: number | null = null;
     const now = new Date().getTime();
     const fill = this._config.group_by.fill;
+    const timeAvg = this._config.group_by.func === 'time_avg';
     buckets.forEach((bucket, index) => {
-      // An empty bucket keeps its fill value: starting it too would turn `fill: zero` into a drop
+      // `last` and `zero` don't fill the future, unless the data is generated
+      const past = bucket.timestamp <= now || !!this._config.data_generator;
+      // An empty bucket keeps its fill value: starting it too would turn `fill: zero` into a drop.
+      // With time_avg, a past bucket always starts with the state it holds: its true average when empty
       const start = before[index];
-      if (this._config.group_by.start_with_last && start && bucket.data.length > 0) {
+      if (start && ((this._config.group_by.start_with_last && bucket.data.length > 0) || (timeAvg && past))) {
         bucket.data.unshift([bucket.timestamp, start[1]]);
       }
       if (bucket.data.length === 0) {
-        // `last` and `zero` don't fill the future, unless the data is generated
-        const past = bucket.timestamp <= now || !!this._config.data_generator;
         if (fill === 'last' && past) {
           bucket.data[0] = [bucket.timestamp, lastNonNullBucketValue];
         } else if (fill === 'zero' && past) {
