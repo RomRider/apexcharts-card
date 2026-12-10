@@ -34,6 +34,7 @@ export interface ChartCardExternalConfig extends ChartCardOptionsExternalConfig 
   config_templates?: string[] | string;
   section_mode?: boolean;
   experimental?: {
+    // No longer needed since 3.0.0, still accepted so older configs stay valid
     color_threshold?: boolean;
     disable_config_validation?: boolean;
     hidden_by_default?: boolean;

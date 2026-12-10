@@ -298,7 +298,7 @@ function getSeries(config: ChartCardConfig, hass: HomeAssistant | undefined, bru
         group: config.stacked && serie.type === 'column' ? serie.stack_group : undefined,
         type: serie.type,
         // Hidden from the first render, not once the data is drawn
-        hidden: !brush && !!config.experimental?.hidden_by_default && !!serie.show.hidden_by_default,
+        hidden: !brush && !!serie.show.hidden_by_default,
         data: [],
       };
     });
@@ -616,7 +616,8 @@ function getStrokeDash(config: ChartCardConfig, brush: boolean) {
 
 function getFillType(config: ChartCardConfig, brush: boolean) {
   const modern = config.layout === 'modern';
-  if (!config.experimental?.color_threshold && !modern) {
+  // An array of fill types replaces apex_config's: only when a series needs its own
+  if (!modern && !config.series.some((serie) => serie.color_threshold?.length)) {
     return brush ? config.brush?.apex_config?.fill?.type || 'solid' : config.apex_config?.fill?.type || 'solid';
   } else {
     const series = brush ? config.series_in_brush : config.series_in_graph;
@@ -624,7 +625,6 @@ function getFillType(config: ChartCardConfig, brush: boolean) {
       // The modern layout fades areas out, see `getModernAreaGradient`
       if (modern && serie.type === 'area') return 'gradient';
       if (
-        config.experimental?.color_threshold &&
         !(config.chart_type && PLAIN_COLOR_TYPES.includes(config.chart_type)) &&
         serie.type !== 'column' &&
         serie.color_threshold &&

@@ -173,10 +173,10 @@ export const configForm = {
       { name: 'offset', selector: text },
     ]),
     section('header', [
-      { name: 'show', selector: boolean },
+      { name: 'show', selector: boolean, default: true },
       { name: 'title', selector: text },
-      { name: 'show_states', selector: boolean },
-      { name: 'colorize_states', selector: boolean },
+      { name: 'show_states', selector: boolean, default: true },
+      { name: 'colorize_states', selector: boolean, default: true },
       { name: 'floating', selector: boolean },
       { name: 'standard_format', selector: boolean },
       { name: 'disable_actions', selector: boolean },
@@ -257,7 +257,7 @@ export const configForm = {
     ]),
     { name: 'stacked', selector: boolean },
     { name: 'color_list', selector: { text: { multiple: true } } },
-    { name: 'layout', selector: select('minimal', 'modern') },
+    { name: 'layout', selector: select('modern', 'classic', 'minimal') },
     { name: 'locale', selector: text },
     { name: 'hours_12', selector: boolean },
     section('modern_tooltip', [
@@ -274,12 +274,7 @@ export const configForm = {
       { name: 'version', selector: boolean },
     ]),
     { name: 'config_templates', selector: yaml },
-    section('experimental', [
-      { name: 'color_threshold', selector: boolean },
-      { name: 'brush', selector: boolean },
-      { name: 'hidden_by_default', selector: boolean },
-      { name: 'disable_config_validation', selector: boolean },
-    ]),
+    section('experimental', [{ name: 'disable_config_validation', selector: boolean }]),
     // Where `EVAL:` works as in the card's YAML
     { name: 'apex_config', selector: yaml },
   ] as FormField[],
@@ -313,6 +308,10 @@ export const NOT_IN_FORM = [
   'll_priority',
   'index',
   'view_index',
+  // No longer needed since 3.0.0
+  'experimental.brush',
+  'experimental.color_threshold',
+  'experimental.hidden_by_default',
 ];
 
 // The fields of a section, of the dialog of a list, or of a single object; undefined for a field that edits its

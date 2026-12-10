@@ -391,10 +391,15 @@ describe('modern layout', () => {
   });
 
   it('keeps the gradients of color_threshold', () => {
-    const config = modernConfig([{ color_threshold: [{ value: 0, color: 'red' }] }, { type: 'area' }, {}], {
-      experimental: { color_threshold: true },
-    });
+    const config = modernConfig([{ color_threshold: [{ value: 0, color: 'red' }] }, { type: 'area' }, {}]);
     expect(layout(config).fill?.type).toEqual(['gradient', 'gradient', 'solid']);
+  });
+
+  it('draws color_threshold gradients in the classic layout too, and keeps apex_config.fill.type without them', () => {
+    const threshold = { ...modernConfig([{ color_threshold: [{ value: 0, color: 'red' }] }, {}]), layout: 'classic' };
+    expect(layout(threshold).fill?.type).toEqual(['gradient', 'solid']);
+    const plain = { ...modernConfig([{}, {}]), layout: 'classic', apex_config: { fill: { type: 'pattern' } } };
+    expect(layout(plain).fill?.type).toBe('pattern');
   });
 
   it('shows faint horizontal grid lines only, and axes without borders or ticks', () => {
