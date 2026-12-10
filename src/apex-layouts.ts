@@ -24,7 +24,7 @@ import {
   validateInterval,
 } from './utils';
 import { layoutMinimal } from './layouts/minimal';
-import { pointerTime, timeTooltip } from './time-tooltip';
+import { pointerTime, spansDays, timeTooltip } from './time-tooltip';
 import { headerIsLegend, layoutModern, MODERN_AREA_OPACITY, MODERN_STROKE_WIDTH, modernBar } from './layouts/modern';
 import { getLocales, getDefaultLocale, resolveLocaleName } from './locales';
 import GraphEntry from './graphEntry';
@@ -346,10 +346,10 @@ function getDateTimeFormatter(hours12: boolean | undefined): unknown {
 function getXTooltipFormatter(
   config: ChartCardConfig,
   getHass: () => HomeAssistant | undefined,
+  withDate = validateInterval(config.graph_span, 'graph_span') >= HOUR_24 || !!config.span?.offset,
 ): ((val: number) => string) | undefined {
   if (config.apex_config?.tooltip?.x?.format) return undefined;
-  const dateOptions =
-    validateInterval(config.graph_span, 'graph_span') < HOUR_24 && !config.span?.offset ? {} : DATE_OPTIONS;
+  const dateOptions = withDate ? DATE_OPTIONS : {};
   return function (val) {
     const hass = getHass();
     const hours12: Intl.DateTimeFormatOptions = is12Hour(config, hass) ? { hour12: true } : { hourCycle: 'h23' };
@@ -404,8 +404,15 @@ function getTimeTooltip(
       (pointerX !== undefined ? pointerTime(w, pointerX) : undefined) ??
       w.seriesData.seriesX[seriesIndex]?.[dataPointIndex];
     const tooltip = w.config.tooltip;
+    // The card's own time format shows the day when the chart covers more than one day
+    const ownFormatter =
+      !config.apex_config?.tooltip?.x?.formatter &&
+      getXTooltipFormatter(config, getHass, spansDays(w.globals.minX, w.globals.maxX));
     const formatX =
-      timeFormatter ?? tooltip.x?.formatter ?? ((value: number) => new Date(value).toLocaleString());
+      timeFormatter ||
+      ownFormatter ||
+      tooltip.x?.formatter ||
+      ((value: number) => new Date(value).toLocaleString());
     return timeTooltip(w, time, formatX, (value, i, j) => {
       const formatter = Array.isArray(tooltip.y) ? tooltip.y[i]?.formatter : tooltip.y?.formatter;
       const text = formatter ? formatter(value, { seriesIndex: i, dataPointIndex: j, w }) : value;

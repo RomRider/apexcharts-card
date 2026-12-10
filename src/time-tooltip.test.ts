@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hoveredPoints, placeTooltip, hoverTime, nearestIndex, nearestPoint, overPlot, timeTooltip, TimeTooltipW, HighlightW } from './time-tooltip';
+import { hoveredPoints, placeTooltip, spansDays, hoverTime, nearestIndex, nearestPoint, overPlot, timeTooltip, TimeTooltipW, HighlightW } from './time-tooltip';
 
 describe('nearestIndex', () => {
   it('is the point nearest in time', () => {
@@ -205,5 +205,21 @@ describe('timeTooltip', () => {
 
   it('is empty without a value to show', () => {
     expect(timeTooltip(w([0, 1]), 27, formatX, formatY)).toBe('');
+  });
+});
+
+describe('spansDays', () => {
+  const at = (day: number, hour: number) => new Date(2026, 11, day, hour).getTime();
+
+  it('is false when the chart starts and ends on the same local day', () => {
+    expect(spansDays(at(10, 8), at(10, 20))).toBe(false);
+  });
+
+  it('is true when the chart crosses midnight', () => {
+    expect(spansDays(at(9, 22), at(10, 2))).toBe(true);
+  });
+
+  it('is false for a whole day ending at the next midnight', () => {
+    expect(spansDays(at(10, 0), at(11, 0))).toBe(false);
   });
 });
