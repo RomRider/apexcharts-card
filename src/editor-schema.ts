@@ -7,7 +7,7 @@
 // - Single objects (`object` with `fields`) edit an object option of a dialog in its own dialog. Their delete
 //   button sets the option to "": configFromForm removes it.
 // - YAML boxes (`object` without `fields`) edit the options that are free-form or take more than one kind of value
-//   (`number | number[]`…). Emptied, a box gives `{}`.
+//   (`number | number[]`…). Emptied, a box gives `{}`, which configFromForm removes.
 // - Text fields: also for the options that take a number or `EVAL:`, a duration, an entity id or a CSS colour,
 //   which no picker shows. A field marked `numeric` gives a number back as a number (see configFromForm).
 // - Selects: `true` and `false` among their options are the booleans of `boolean | 'raw' | …` options.
@@ -294,6 +294,9 @@ function fromFormValue(field: FormField, value: unknown): unknown {
   // A section whose fields were all cleared, a list whose entries were all deleted: as if never set
   if (field.type === 'expandable' && isObject(value) && Object.values(value).every((v) => v === undefined)) return undefined;
   if (Array.isArray(value) && !value.length && !field.required) return undefined;
+  // An emptied YAML box gives {}
+  const yamlBox = field.selector?.object && !field.selector.object.fields;
+  if (yamlBox && isObject(value) && !Object.keys(value).length) return undefined;
   if (field.fromForm) return field.fromForm(value);
   if (field.selector?.select && (value === 'true' || value === 'false')) return value === 'true';
   // A text field gives text, also for the number it showed

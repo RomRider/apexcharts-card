@@ -120,6 +120,21 @@ describe('configFromForm and the sections or lists emptied in the form', () => {
     });
   });
 
+  it('removes an option whose YAML box was emptied, which gives {}', () => {
+    const config = {
+      type: 'custom:apexcharts-card',
+      apex_config: {},
+      config_templates: {},
+      yaxis: [{ id: 'a', apex_config: {} }],
+      series: [{ entity: 'sensor.a', stroke_dash: {}, state_map: {} }],
+    };
+    expect(configFromForm(config)).toEqual({
+      type: 'custom:apexcharts-card',
+      yaxis: [{ id: 'a' }],
+      series: [{ entity: 'sensor.a' }],
+    });
+  });
+
   it('keeps the series, which the card needs, even when there is none', () => {
     expect(configFromForm({ type: 'custom:apexcharts-card', series: [] })).toEqual({
       type: 'custom:apexcharts-card',
