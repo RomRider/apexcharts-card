@@ -2956,6 +2956,72 @@ views:
                 type: rangeArea
                 data_generator: |
                   return [[Date.now(), 1]];
+      - type: vertical-stack
+        cards:
+          # range: two entities that change at different times, no entity of its own (name, unit, actions from
+          # the low edge, nothing in the header, name only in the legend). The line shows the low edge alone.
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'range: 2 entities, no value', show_states: true }
+            graph_span: 1h
+            series:
+              - type: rangeArea
+                name: Band
+                stroke_width: 1
+                range:
+                  low: { entity: sensor.random0_100 }
+                  high: { entity: sensor.random_0_1000 }
+              - entity: sensor.random0_100
+                stroke_width: 1
+          # range: two attributes of the series' entity (a thermostat's targets), the value is a third one.
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'range: attributes, value = current_temperature, group_by 30m', show_states: true }
+            graph_span: 12h
+            series:
+              - entity: climate.ecobee
+                attribute: current_temperature
+                type: rangeArea
+                group_by: { func: avg, duration: 30min }
+                range:
+                  low: { attribute: target_temp_low }
+                  high: { attribute: target_temp_high }
+          # range with statistics: the series' ones, the low edge takes their mean instead of the min
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'range: statistics mean..max, value = mean', show_states: true }
+            graph_span: 3d
+            series:
+              - entity: apexcharts:outside_temperature
+                type: rangeArea
+                statistics: { period: hour }
+                show: { extremas: true }
+                range:
+                  low: { statistics: { type: mean, period: hour } }
+                  high: {}
+          # range mixing statistics (daily max) and the raw history of a sensor
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'range: daily max stats .. raw temperature' }
+            graph_span: 3d
+            series:
+              - type: rangeArea
+                name: Mixed
+                range:
+                  low: { entity: sensor.temperature }
+                  high: { entity: apexcharts:outside_temperature, statistics: { period: day } }
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'Error: attribute with statistics' }
+            series:
+              - entity: climate.ecobee
+                type: rangeArea
+                statistics: { period: hour }
+                range:
+                  low: { attribute: temperature }
+                  high: {}
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'Error: no entity, an edge without one' }
+            series:
+              - type: rangeArea
+                range:
+                  low: { entity: sensor.random0_100 }
+                  high: { attribute: x }
   - title: Extremas
     path: extremas
     cards:

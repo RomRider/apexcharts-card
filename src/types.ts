@@ -23,6 +23,10 @@ export interface ChartCardConfig extends ChartCardExternalConfig {
 }
 
 export interface ChartCardSeriesConfig extends ChartCardSeriesExternalConfig {
+  // Set by the card: the low edge's entity for a rangeArea series configured without one (see band_only)
+  entity: string;
+  // A rangeArea series without an entity: it has no value of its own, only its band
+  band_only?: boolean;
   index: number;
   group_by: {
     duration: string;

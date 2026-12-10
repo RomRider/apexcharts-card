@@ -21,7 +21,7 @@ import SparkMD5 from 'spark-md5';
 import { ChartCardSpanExtConfig, StatisticsPeriod } from './types-config';
 import * as pjson from '../package.json';
 import { resumeStateCache, StatePoint, timelineState } from './timeline';
-import { rangePoints, splitGeneratedRange } from './range-area';
+import { edgeConfig, mergeEdges, rangePoints, splitGeneratedRange } from './range-area';
 
 // The cached states of a timeline series
 interface StateEntryCache {
@@ -70,6 +70,9 @@ export default class GraphEntry {
   private _computedLow?: EntityCachePoints;
 
   private _computedHigh?: EntityCachePoints;
+
+  // rangeArea series with a `range`: the hidden series that fetch the low and high edges
+  private _edges?: [GraphEntry, GraphEntry];
 
   private _states?: StatePoint[];
 
@@ -123,11 +126,18 @@ export default class GraphEntry {
     this._func = aggregateFuncMap[config.group_by.func];
     this._groupByDuration = parseDuration(config.group_by.duration, `series[${index}].group_by.duration`);
     this._md5Config = SparkMD5.hash(`${this._graphSpan}${JSON.stringify(this._config)}${JSON.stringify(span)}`);
+    if (config.type === 'rangeArea' && config.range) {
+      this._edges = [
+        new GraphEntry(index, graphSpan, cache, edgeConfig(config, 'low'), span),
+        new GraphEntry(index, graphSpan, cache, edgeConfig(config, 'high'), span),
+      ];
+    }
   }
 
   set hass(hass: HomeAssistant) {
     this._hass = hass;
     this._entityState = this._hass.states[this._entityID];
+    this._edges?.forEach((edge) => (edge.hass = hass));
   }
 
   // The time zone calendar group_by durations (days, months...) follow: the one the chart is shown in.
@@ -151,6 +161,7 @@ export default class GraphEntry {
 
   set cache(cache: boolean) {
     this._cache = this._config.statistics ? false : cache;
+    this._edges?.forEach((edge) => (edge.cache = cache));
   }
 
   /** The band of a rangeArea series, empty for other series */
@@ -239,9 +250,26 @@ export default class GraphEntry {
     // A failed update (network drop, HA restart...) doesn't stop the next ones.
     const update = this._queue
       .catch(() => undefined)
-      .then(() => (this._config.timeline ? this._fetchStates(start, end) : this._fetchAndComputeHistory(start, end)));
+      .then(() => {
+        if (this._config.timeline) return this._fetchStates(start, end);
+        return this._edges ? this._fetchBand(this._edges, start, end) : this._fetchAndComputeHistory(start, end);
+      });
     this._queue = update;
     return update;
+  }
+
+  // A rangeArea series with a `range`: its value (unless band_only) and the band between the histories of its edges
+  private async _fetchBand(edges: [GraphEntry, GraphEntry], start: Date, end: Date): Promise<boolean> {
+    const [hasValue] = await Promise.all([
+      this._config.band_only ? false : this._fetchAndComputeHistory(start, end),
+      ...edges.map((edge) => edge._updateHistory(start, end)),
+    ]);
+    const band = mergeEdges(edges[0].history, edges[1].history);
+    this._computedLow = band.low;
+    this._computedHigh = band.high;
+    // No value of its own: null points on the band's timestamps, so that the band sizes the chart like a history
+    if (this._config.band_only) this._computedHistory = band.low.map(([x]): HistoryPoint => [x, null]);
+    return hasValue || band.low.length > 0;
   }
 
   private async _fetchAndComputeHistory(start: Date, end: Date): Promise<boolean> {
