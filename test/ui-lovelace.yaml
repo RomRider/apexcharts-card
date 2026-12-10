@@ -3555,6 +3555,28 @@ views:
               - entity: sensor.random0_100
                 show: { in_brush: true }
                 group_by: { func: avg, duration: 5min }
+          # z_index: the area in front of the columns, the line behind both (ApexCharts: area, columns, line)
+          - type: custom:apexcharts-card
+            layout: modern
+            header: { show: true, title: 'z_index: area > columns > line' }
+            graph_span: 6h
+            update_interval: 10s
+            series:
+              - entity: sensor.random0_100
+                type: area
+                opacity: 0.9
+                z_index: 2
+                group_by: { func: avg, duration: 15min }
+              - entity: sensor.random_0_1000
+                type: column
+                transform: 'return x / 10;'
+                z_index: 1
+                group_by: { func: avg, duration: 30min }
+              - entity: sensor.random0_100
+                name: line behind
+                stroke_width: 6
+                transform: 'return parseFloat(x) + 10;'
+                group_by: { func: avg, duration: 15min }
           # toggle-series on the default layout: a tap on a header state hides/shows the series, the legend stays
           - type: custom:apexcharts-card
             header: { show: true, title: 'toggle-series, default layout', show_states: true, colorize_states: true }

@@ -134,6 +134,7 @@ const seriesFields: FormField[] = [
   { name: 'float_precision', selector: number },
   { name: 'invert', selector: boolean },
   { name: 'stack_group', selector: text },
+  { name: 'z_index', selector: number },
   { name: 'yaxis_id', selector: text },
   { name: 'min', selector: number },
   { name: 'max', selector: number },

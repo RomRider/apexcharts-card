@@ -62,6 +62,7 @@ import {
 } from './statistic-entity';
 import { gestureAction, TOGGLE_SERIES } from './series-toggle';
 import { HEADER_STAT_NAMES, HEADER_STAT_SYMBOLS, headerStats } from './header-stats';
+import { applyZIndex } from './z-index';
 import { headerIsLegend } from './layouts/modern';
 import {
   axisSeries,
@@ -1094,16 +1095,26 @@ class ChartsCard extends LitElement {
       const apexChart = new ApexCharts(graph as HTMLElement, layout);
       this._apexChart = apexChart;
       // Hiding or showing a series from the legend changes the automatic range of its y-axis
-      apexChart.addEventListener('updated', () => this._onChartUpdated(apexChart));
+      apexChart.addEventListener('updated', () => {
+        this._applyZIndex(graph, this._config?.series_in_graph);
+        this._onChartUpdated(apexChart);
+      });
       const promises: Promise<unknown>[] = [];
       promises.push(this._apexChart.render());
       if (this._config.series_in_brush.length && brush) {
         this._apexBrush = new ApexCharts(brush as HTMLElement, getBrushLayoutConfig(this._config, this._hass, chartId));
+        this._apexBrush.addEventListener('updated', () => this._applyZIndex(brush, this._config?.series_in_brush));
         promises.push(this._apexBrush.render());
       }
       await Promise.all(promises);
       this._firstDataLoad();
     }
+  }
+
+  // `z_index`: after each draw, the series in its order. Only when a series sets one: the chart is left as drawn
+  private _applyZIndex(host: Element, series: ChartCardSeriesConfig[] | undefined) {
+    if (!series?.some((serie) => serie.z_index !== undefined)) return;
+    applyZIndex(host.querySelector('.apexcharts-graphical'), (index) => series[index]?.z_index ?? 0);
   }
 
   // ApexCharts fires `updated` after every redraw, also when a series is hidden or shown from the legend.

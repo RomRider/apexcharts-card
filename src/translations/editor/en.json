@@ -31,6 +31,7 @@
   "series.float_precision": { "label": "Decimals", "helper": "In the header, the legend and the tooltip. Default: 1" },
   "series.invert": { "label": "Invert", "helper": "Charts the opposite of each value (1 becomes -1)" },
   "series.stack_group": { "label": "Stack group", "helper": "With Stacked, the columns of the same group stack together" },
+  "series.z_index": { "label": "Z-index", "helper": "Higher in front of lower, whatever the type. Default 0" },
   "series.yaxis_id": { "label": "Y-axis", "helper": "The id of the y-axis of the series" },
   "series.min": { "label": "Minimum", "helper": "For a radialBar chart: the value shown as 0%. Default: 0" },
   "series.max": { "label": "Maximum", "helper": "For a radialBar chart: the value shown as 100%. Default: 100" },
