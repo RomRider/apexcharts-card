@@ -3304,3 +3304,26 @@ views:
                 name: [{ type: entity }]
               - entity: sensor.carbon_dioxide
                 name: [{ type: text, text: CO2 of }, { type: device }]
+  # https://github.com/RomRider/apexcharts-card/issues/1213
+  # The main column of a sidebar view is as wide as its content: the chart must not
+  # get narrower and widen back at every update.
+  - title: Sidebar
+    path: sidebar
+    type: sidebar
+    cards:
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Sidebar view, 2s updates (#1213)' }
+        graph_span: 10min
+        update_interval: 2s
+        apex_config:
+          chart:
+            animations:
+              enabled: false
+            height: 290px
+        series:
+          - entity: sensor.counter
+            type: line
+            extend_to: now
+            group_by:
+              duration: 20s
+              func: avg
