@@ -112,6 +112,7 @@ describe('seriesShowWithDefaults', () => {
     in_header: true,
     unit: true,
     name_in_header: true,
+    highlight_on_hover: true,
     null_in_header: true,
     zero_in_header: true,
     offset_in_name: true,

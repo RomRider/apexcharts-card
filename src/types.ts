@@ -48,6 +48,7 @@ export interface ChartCardSeriesShowConfig extends ChartCardSeriesShowConfigExt 
   in_header: boolean | 'raw' | 'before_now' | 'after_now';
   unit: boolean | 'before_value';
   name_in_header: boolean;
+  highlight_on_hover: boolean;
   null_in_header: boolean;
   zero_in_header: boolean;
   in_chart: boolean;

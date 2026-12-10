@@ -213,19 +213,12 @@ describe('axisSeries', () => {
 
 describe('hiddenSeries', () => {
   it('lists the positions of the hidden series', () => {
-    const hidden = new Set(['B', 'D']);
-    expect(hiddenSeries(['A', 'B', 'C', 'D'], (name) => hidden.has(name))).toEqual([1, 3]);
-  });
-
-  it("reads ApexCharts' `{ isHidden }` answer", () => {
-    // ApexCharts 8 returns an object, although its typings say boolean
-    const isSeriesHidden = (name: string) => ({ isHidden: name === 'B', realIndex: 1 });
-    expect(hiddenSeries(['A', 'B', 'C'], isSeriesHidden)).toEqual([1]);
+    expect(hiddenSeries(4, (index) => index === 1 || index === 3)).toEqual([1, 3]);
   });
 
   it('is empty when nothing is hidden', () => {
-    expect(hiddenSeries(['A', 'B'], () => false)).toEqual([]);
-    expect(hiddenSeries([], () => true)).toEqual([]);
+    expect(hiddenSeries(2, () => false)).toEqual([]);
+    expect(hiddenSeries(0, () => true)).toEqual([]);
   });
 });
 

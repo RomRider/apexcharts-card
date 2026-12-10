@@ -19,6 +19,7 @@ export const DEFAULT_SHOW_IN_HEADER = true;
 export const DEFAULT_SHOW_UNIT = true;
 export const DEFAULT_SHOW_IN_CHART = true;
 export const DEFAULT_SHOW_NAME_IN_HEADER = true;
+export const DEFAULT_SHOW_HIGHLIGHT_ON_HOVER = true;
 export const DEFAULT_SHOW_OFFSET_IN_NAME = true;
 export const DEFAULT_SHOW_NULL_IN_HEADER = true;
 export const DEFAULT_SHOW_ZERO_IN_HEADER = true;
