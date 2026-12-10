@@ -1,4 +1,6 @@
 /* eslint-disable no-template-curly-in-string */
+const releaseNotes = require('./scripts/release-notes.cjs');
+
 module.exports = {
   plugins: [
     [
@@ -11,6 +13,8 @@ module.exports = {
       '@semantic-release/release-notes-generator',
       {
         preset: 'conventionalcommits',
+        // A commit's "Release notes:" section, under its line: see scripts/release-notes.cjs
+        writerOpts: releaseNotes.writerOpts,
         presetConfig: {
           types: [
             { type: 'feat', section: 'Features' },
