@@ -64,8 +64,6 @@ However, some things might be broken :grin:
   - [`color_threshold` experimental feature](#color_threshold-experimental-feature)
   - [`hidden_by_default` experimental feature](#hidden_by_default-experimental-feature)
   - [`brush` experimental feature](#brush-experimental-feature)
-- [Known issues](#known-issues)
-- [Roadmap](#roadmap)
 - [Examples](#examples-1)
   - [Simple graph](#simple-graph)
   - [Multiple Types of Graphs](#multiple-types-of-graphs)
@@ -1437,25 +1435,6 @@ series:
       # add this also if you want your series to only show up in the brush
       in_chart: false
 ```
-
-## Known issues
-
-* Sometimes, if `smoothing` is used alongside `area` and there is missing data in the chart, the background will be glitchy. See [apexcharts.js/#2180](https://github.com/apexcharts/apexcharts.js/issues/2180)
-* Bars will span left and right of the data point. Not so great if you use `func` to aggregate your data. See [apexcharts.js/#1688](https://github.com/apexcharts/apexcharts.js/issues/1688)
-
-## Roadmap
-
-Not ordered by priority:
-
-* [X] ~~Support more types of charts (pie, radial, polar area at least)~~
-* [X] ~~Support for `binary_sensors`~~
-* [X] ~~Support for aggregating data with exact boundaries (ex: aggregating data with `1h` could aggregate from `2:00:00am` to `2:59:59am` then `3:00:00am` to `3:59:59` exactly, etc...)~~
-* [X] ~~Display the graph from the start of the day, week, month, ... with support for "up to now" or until the "end of the period"~~
-* [ ] Support for any number of Y-axis
-* [ ] Support for logarithmic
-* [X] ~~Support for state mapping for non-numerical state sensors~~
-* [X] ~~Support for simple color threshold (easier to understand/write than the ones provided natively by ApexCharts)~~
-* [X] ~~Support for graph configuration templates à la [`button-card`](https://github.com/custom-cards/button-card/blob/master/README.md#configuration-templates)~~
 
 ## Examples
 
