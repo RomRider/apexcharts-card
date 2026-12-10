@@ -1,3 +1,12 @@
+## [2.4.1-dev.1](https://github.com/RomRider/apexcharts-card/compare/v2.4.0...v2.4.1-dev.1) (2026-12-10)
+
+### Bug Fixes
+
+* **layout:** the chart no longer jumps sideways at every update in a sidebar view ([#1216](https://github.com/RomRider/apexcharts-card/issues/1216)) ([81d2dae](https://github.com/RomRider/apexcharts-card/commit/81d2daea1c9572ef4e6f2740934b22a14ea74ca2)), closes [#1213](https://github.com/RomRider/apexcharts-card/issues/1213)
+* **legend:** column series show their last value again instead of N/A ([#1211](https://github.com/RomRider/apexcharts-card/issues/1211)) ([1b8fe5a](https://github.com/RomRider/apexcharts-card/commit/1b8fe5a8781b8394080f09727eb9a5b587337809)), closes [#1210](https://github.com/RomRider/apexcharts-card/issues/1210)
+* **offset:** with a month or year offset, each point lands on its own date ([#1214](https://github.com/RomRider/apexcharts-card/issues/1214)) ([82ba32c](https://github.com/RomRider/apexcharts-card/commit/82ba32cabcff137259b5d07fba617e1fd23f0ecf))
+* **rangeArea:** a band from two entities follows the series' group_by, and each edge can have its own ([#1215](https://github.com/RomRider/apexcharts-card/issues/1215)) ([d4a2d53](https://github.com/RomRider/apexcharts-card/commit/d4a2d530200ca299726015bbb42316a53ba27bbf)), closes [#1212](https://github.com/RomRider/apexcharts-card/issues/1212)
+
 ## [2.4.0](https://github.com/RomRider/apexcharts-card/compare/v2.3.0...v2.4.0) (2026-12-10)
 
 ### Features
