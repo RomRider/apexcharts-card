@@ -467,7 +467,9 @@ The series is named after the statistic and uses its unit, unless you set `name`
 
 ### Candlestick series
 
-Since NEXT_VERSION, a series with `type: candlestick` draws a candle for each [`group_by`](#group_by-options) period: it opens on the first value of the period, closes on the last one, and its wick goes from the lowest to the highest value. A candle is drawn in the "up" color when it closes higher than it opened, in the "down" color otherwise. It can share the chart with line, area and column series:
+Since NEXT_VERSION, a series with `type: candlestick` draws a candle for each [`group_by`](#group_by-options) period: it opens on the first value of the period, closes on the last one, and its wick goes from the lowest to the highest value. A candle is drawn in the "up" color when it closes higher than it opened, in the "down" color otherwise. It can share the chart with line, area and column series.
+
+![candlestick](docs/candlestick.png)
 
 ```yaml
 type: custom:apexcharts-card
@@ -481,11 +483,6 @@ series:
     group_by:
       duration: 1h
       start_with_last: true
-  - entity: sensor.electricity_price
-    name: Average
-    group_by:
-      func: avg
-      duration: 1h
 ```
 
 The candles come from:
@@ -494,7 +491,7 @@ The candles come from:
 * its [`statistics`](#statistics-options): the period opens on the `statistics.type` (`mean` by default) of its first statistic and closes on the one of its last, from the lowest `min` to the highest `max`. Pick a `group_by.duration` longer than `statistics.period`, for example daily candles from hourly statistics.
 * a [`data_generator`](#data_generator-option) that returns `[timestamp, [open, high, low, close]]` points. `group_by` is then optional; with it, the generated candles of a period are merged into one.
 
-The header and the legend show the close of the last candle.
+The tooltip lists the open, high, low and close of the candle, and the header and the legend show the close of the last candle. In a chart that mixes candles with lines, the tooltip shows the series closest to the mouse, the way it does with columns.
 
 The candle colors are ApexCharts' green and red by default. They are the same for all the candlestick series of a chart, and change with `apex_config`:
 
