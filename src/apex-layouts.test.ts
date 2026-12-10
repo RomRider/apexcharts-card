@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { HomeAssistant } from 'custom-card-helpers';
-import { evalApexConfig, EXTREMA_TIME_PADDING, getBrushLayoutConfig, getLayoutConfig } from './apex-layouts';
+import {
+  evalApexConfig,
+  EXTREMA_TIME_PADDING,
+  getBrushLayoutConfig,
+  getLayoutConfig,
+  timeTooltipOn,
+  tooltipTimeFormatter,
+} from './apex-layouts';
 import { liveHass } from './eval-hass';
 import { TIMELINE_ROW_HEIGHT } from './timeline';
 import { DEFAULT_AREA_OPACITY } from './const';
@@ -469,6 +476,39 @@ describe('time tooltip', () => {
       getLayoutConfig(config, () => hass, undefined, undefined, pointerX).tooltip;
     expect(tooltip(makeConfig())?.followCursor).toBe(true);
     expect(tooltip({ ...makeConfig(), apex_config: { tooltip: { followCursor: false } } })?.followCursor).toBe(false);
+  });
+
+  it('modern_tooltip.enabled: false keeps the tooltip of ApexCharts, true shows it even with a time format in apex_config', () => {
+    const off = { ...makeConfig(), modern_tooltip: { enabled: false } };
+    expect(custom(off)).toBeUndefined();
+    const layout = getLayoutConfig(off, () => hass, undefined, undefined, pointerX);
+    expect(layout.tooltip?.followCursor).toBeUndefined();
+    expect(layout.markers?.hover).toBeUndefined();
+    const format = { tooltip: { x: { format: 'HH:mm' } } };
+    const on = { ...makeConfig(), modern_tooltip: { enabled: true }, apex_config: format };
+    expect(custom(on)).toBeTypeOf('function');
+    expect(timeTooltipOn(off)).toBe(false);
+    expect(timeTooltipOn(on)).toBe(true);
+    // unset, or only other options: as without modern_tooltip
+    expect(timeTooltipOn({ ...makeConfig(), modern_tooltip: { time_format: 'HH:mm' } })).toBe(true);
+  });
+
+  it("modern_tooltip.enabled: true leaves apex_config's own tooltip.custom, and non-time charts, alone", () => {
+    const own = () => 'mine';
+    const on = { modern_tooltip: { enabled: true } };
+    expect(timeTooltipOn({ ...makeConfig(), ...on, apex_config: { tooltip: { custom: own } } })).toBe(false);
+    expect(timeTooltipOn({ ...makeConfig(), ...on, chart_type: 'pie' } as ChartCardConfig)).toBe(false);
+  });
+
+  it('modern_tooltip.time_format: a moment format of the time, or EVAL: a function of it and hass', () => {
+    const time = new Date(2026, 2, 5, 14, 7, 9).getTime();
+    const format = (time_format?: string) =>
+      tooltipTimeFormatter({ ...makeConfig(), modern_tooltip: { time_format } }, () => hass);
+    expect(format()).toBeUndefined();
+    expect(format('ddd D MMM, HH:mm')?.(time)).toBe('Thu 5 Mar, 14:07');
+    expect(format('EVAL:(time, hass) => `${time.getHours()}h ${hass ? "with" : "without"} hass`')?.(time)).toBe(
+      '14h with hass',
+    );
   });
 
   it('is only for time charts', () => {

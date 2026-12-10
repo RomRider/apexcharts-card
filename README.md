@@ -38,6 +38,7 @@ However, some things might be broken :grin:
   - [Main `show` Options](#main-show-options)
   - [`header` Options](#header-options)
   - [`now` Options](#now-options)
+  - [`modern_tooltip` Options](#modern_tooltip-options)
   - [`group_by` Options](#group_by-options)
   - [`func` Options](#func-options)
   - [`chart_type` Options](#chart_type-options)
@@ -155,6 +156,7 @@ The card strictly validates all the options available (but not for the `apex_con
 | `cache` | boolean | `true` | v1.0.0 | Use in-browser data caching to reduce the load on Home Assistant's server |
 | `stacked` | boolean | `false` | v1.0.0 | Enable if you want the data to be stacked on the graph. Each series type stacks on its own: columns with columns, areas with areas and lines with lines. Values only stack when they share the same timestamp, so use the same [`group_by`](#group_by-options) on every series. When you mix types, the Y axis is sized for the sum of all the series: set the Y axis `max` (see [yaxis](#yaxis-options-multi-y-axis)) if it's too high. With `yaxis`, the series of the same Y axis stack together, and an automatic `min`/`max` makes room for the whole stack |
 | `layout` | string | | v1.0.0 | See [layouts](#layouts) |
+| `modern_tooltip` | object | | NEXT_VERSION | See [modern_tooltip](#modern_tooltip-options) |
 | `header` | object | | v1.0.0 | See [header](#header-options) |
 | `now` | object | | v1.5.0 | See [now](#now-options) |
 | ~~`y_axis_precision`~~ | ~~number~~ | ~~`1`~~ | ~~v1.2.0~~ | **DEPRECATED since v1.10.0** ~~The float precision used to display numbers on the Y axis. Only works if `yaxis` is undefined.~~ |
@@ -203,7 +205,7 @@ The card strictly validates all the options available (but not for the `apex_con
 
 #### Series names
 
-Since NEXT_VERSION, the tooltip of a chart over time shows every series at the time under the mouse: for each, its point the nearest to that time. Over a column, it shows the column's value even when another series is drawn in front of it, and series with points at different times (eg. different `group_by` durations) show together. With `tooltip.custom` or `tooltip.x.format` in `apex_config`, the chart keeps ApexCharts' own tooltip.
+Since NEXT_VERSION, the tooltip of a chart over time shows every series at the time under the mouse: for each, its point the nearest to that time. Over a column, it shows the column's value even when another series is drawn in front of it, and series with points at different times (eg. different `group_by` durations) show together. With `tooltip.custom` or `tooltip.x.format` in `apex_config`, or with `modern_tooltip.enabled: false`, the chart keeps ApexCharts' own tooltip (see [modern_tooltip](#modern_tooltip-options)).
 
 Since v2.4.0, when you don't set a `name`, a series is named the same way as in the Home Assistant cards (tile card, history graph, ...): from your entity, device and area names. The name follows them when you rename any of them. This shows in the header, the legend and the tooltip.
 
@@ -545,6 +547,23 @@ The position of the marker will only update when the card updates (state change 
 | `label` | string | | v1.5.0 | Text to display on the label. No label if not defined |
 
 ![now_marker](docs/now-marker.png)
+
+### `modern_tooltip` Options
+
+The tooltip of a chart over time shows every series at the time under the mouse (see [series](#series-options)), and highlights the points it lists: the column or the candle, a dot on each line or area, and a line at that time.
+
+| Name | Type | Default | Since | Description |
+| ---- | :--: | :-----: | :---: | ----------- |
+| `enabled` | boolean | | NEXT_VERSION | If undefined, charts over time show it unless `apex_config` sets `tooltip.custom` or `tooltip.x.format`. `false` keeps ApexCharts' own tooltip. `true` shows it even with `tooltip.x.format` in `apex_config`, which it then doesn't follow: use `time_format` instead |
+| `time_format` | string | | NEXT_VERSION | The time at the top of the tooltip. Either a [moment.js format](https://momentjs.com/docs/#/displaying/format/), eg. `ddd D MMM, HH:mm`, or `EVAL:` code giving a function of the time (a `Date`) and `hass` that returns the text, eg. `EVAL:(time) => time.toLocaleTimeString()`. Without it, the time is shown like on the rest of the card, following `locale` and `hours_12` |
+
+```yaml
+type: custom:apexcharts-card
+modern_tooltip:
+  time_format: ddd D MMM, HH:mm
+series:
+  - entity: sensor.temperature
+```
 
 ### `group_by` Options
 

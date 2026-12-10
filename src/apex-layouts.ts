@@ -8,6 +8,7 @@ import {
   NO_VALUE,
   PLAIN_COLOR_TYPES,
   TIMESERIES_TYPES,
+  moment,
 } from './const';
 import { ChartCardConfig, ChartCardSeriesConfig } from './types';
 import { defaultOpacity } from './color-threshold';
@@ -88,9 +89,9 @@ export function getLayoutConfig(
       y: {
         formatter: getYTooltipFormatter(config, getHass),
       },
-      custom: getTimeTooltip(config, getPointerX),
+      custom: getTimeTooltip(config, getPointerX, getHass),
       // Next to the nearest point, as ApexCharts places it, it can cover the points its highlight shows
-      ...(getTimeTooltip(config, getPointerX) ? { followCursor: true } : {}),
+      ...(getPointerX && timeTooltipOn(config) ? { followCursor: true } : {}),
     },
     dataLabels: {
       enabled: getDataLabelsEnabled(config),
@@ -119,7 +120,7 @@ export function getLayoutConfig(
     markers: {
       showNullDataPoints: false,
       // ApexCharts' hover marker sits on the point nearest the mouse, which the time tooltip's highlight replaces
-      ...(getTimeTooltip(config, getPointerX) ? { hover: { size: 0 } } : {}),
+      ...(getPointerX && timeTooltipOn(config) ? { hover: { size: 0 } } : {}),
     },
     noData: {
       text: 'Loading...',
@@ -363,16 +364,36 @@ function getXTooltipFormatter(
 // Time charts: a tooltip with every series at the hovered time (see time-tooltip.ts), formatted by the tooltip's
 // formatters, apex_config's included. Not when apex_config sets its own tooltip, or the format of its time.
 // `getPointerX`: the x of the pointer on the page, undefined when it's not known (then the hovered point's time)
+// `modern_tooltip.enabled: true` shows it even when apex_config sets the format of its time, which it then doesn't follow
 export function timeTooltipOn(config: ChartCardConfig): boolean {
   return (
     TIMESERIES_TYPES.includes(config.chart_type) &&
     !config.apex_config?.tooltip?.custom &&
-    !config.apex_config?.tooltip?.x?.format
+    (config.modern_tooltip?.enabled ?? !config.apex_config?.tooltip?.x?.format)
   );
 }
 
-function getTimeTooltip(config: ChartCardConfig, getPointerX: (() => number | undefined) | undefined) {
+// `modern_tooltip.time_format`: the time in the tooltip's title, a moment format, or `EVAL:` code giving a function of
+// the time (a Date) and hass. undefined without it. The chart's times are already in the time zone it shows
+export function tooltipTimeFormatter(
+  config: ChartCardConfig,
+  getHass: () => HomeAssistant | undefined,
+): ((time: number) => string) | undefined {
+  const format = config.modern_tooltip?.time_format;
+  if (!format) return undefined;
+  if (!format.trim().startsWith('EVAL:')) return (time) => moment(time).format(format);
+  const hass = liveHass(getHass) as unknown as HomeAssistant;
+  const fn = evalString(format, hass) as (time: Date, hass: HomeAssistant) => unknown;
+  return (time) => String(fn(new Date(time), hass));
+}
+
+function getTimeTooltip(
+  config: ChartCardConfig,
+  getPointerX: (() => number | undefined) | undefined,
+  getHass: () => HomeAssistant | undefined,
+) {
   if (!getPointerX || !timeTooltipOn(config)) return undefined;
+  const timeFormatter = tooltipTimeFormatter(config, getHass);
   // ApexCharts' `w`, not typed by it
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return ({ w, seriesIndex, dataPointIndex }: { w: any; seriesIndex: number; dataPointIndex: number }) => {
@@ -381,7 +402,8 @@ function getTimeTooltip(config: ChartCardConfig, getPointerX: (() => number | un
       (pointerX !== undefined ? pointerTime(w, pointerX) : undefined) ??
       w.seriesData.seriesX[seriesIndex]?.[dataPointIndex];
     const tooltip = w.config.tooltip;
-    const formatX = tooltip.x?.formatter ?? ((value: number) => new Date(value).toLocaleString());
+    const formatX =
+      timeFormatter ?? tooltip.x?.formatter ?? ((value: number) => new Date(value).toLocaleString());
     return timeTooltip(w, time, formatX, (value, i, j) => {
       const formatter = Array.isArray(tooltip.y) ? tooltip.y[i]?.formatter : tooltip.y?.formatter;
       const text = formatter ? formatter(value, { seriesIndex: i, dataPointIndex: j, w }) : value;

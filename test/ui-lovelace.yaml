@@ -3560,6 +3560,7 @@ views:
             layout: modern
             header: { show: true, title: 'z_index: area > columns > line' }
             graph_span: 6h
+            modern_tooltip: { time_format: 'ddd D MMM, HH:mm' }
             update_interval: 10s
             series:
               - entity: sensor.random0_100
@@ -3577,6 +3578,20 @@ views:
                 stroke_width: 6
                 transform: 'return parseFloat(x) + 10;'
                 group_by: { func: avg, duration: 15min }
+          # modern_tooltip.enabled: false, ApexCharts' own tooltip: over a column, the series nearest the mouse only
+          - type: custom:apexcharts-card
+            layout: modern
+            header: { show: true, title: 'modern_tooltip: off' }
+            graph_span: 6h
+            modern_tooltip: { enabled: false }
+            series:
+              - entity: sensor.random0_100
+                type: area
+                group_by: { func: avg, duration: 15min }
+              - entity: sensor.random_0_1000
+                type: column
+                transform: 'return x / 10;'
+                group_by: { func: avg, duration: 30min }
           # toggle-series on the default layout: a tap on a header state hides/shows the series, the legend stays
           - type: custom:apexcharts-card
             header: { show: true, title: 'toggle-series, default layout', show_states: true, colorize_states: true }
