@@ -1,11 +1,22 @@
 name: Release
 
+# Run from `master` for a stable release, or from `dev` for a pre-release.
+#
+# History stays linear: a run on `master` fast-forwards master to dev, releases
+# on top, then fast-forwards dev to the release commit. All work goes to `dev`;
+# never commit to `master` directly (the run fails if master has commits dev
+# doesn't: rebase dev onto master to fix).
+
 on: workflow_dispatch
 
 permissions:
   contents: write
   issues: write
   pull-requests: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   release-bundle:
@@ -22,6 +33,23 @@ jobs:
 
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      # On dev, this also guarantees master's latest release tag is in dev's
+      # history, so dev computes the next pre-release, not one of a released version.
+      - name: Check that master is an ancestor of dev
+        run: |
+          if ! git merge-base --is-ancestor origin/master origin/dev; then
+            echo "::error::master has commits that dev doesn't. Rebase dev onto master (git checkout dev && git rebase master && git push --force-with-lease) and re-run."
+            exit 1
+          fi
+      # semantic-release only releases when the local branch is exactly the remote one,
+      # so master is pushed before it runs.
+      - name: Fast-forward master to dev
+        if: github.ref == 'refs/heads/master'
+        run: |
+          git merge --ff-only origin/dev
+          git push origin HEAD:master
       - name: Use Node.js ${{ matrix.node-version }}
         uses: actions/setup-node@v6.2.0
         with:
@@ -40,3 +68,8 @@ jobs:
         run: npx semantic-release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Plain (non-force) push: if someone pushed to dev while this job ran, this
+      # fails instead of dropping their commits; rebase dev onto master by hand then.
+      - name: Fast-forward dev to the release commit
+        if: github.ref == 'refs/heads/master'
+        run: git push origin HEAD:dev
