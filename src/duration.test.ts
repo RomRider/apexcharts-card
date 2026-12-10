@@ -242,6 +242,17 @@ describe('offsetWindow', () => {
     expect(window('2026-11-01 00:00', '2026-12-01 00:00', '-1month')).toEqual(['2026-10-01 00:00', '2026-11-01 00:00']);
   });
 
+  it('gives group_by calendar months over the previous year, 29 February in its February (#1210)', () => {
+    // group_by counts its buckets back from the end of the window: a window cut on 31 December gave buckets
+    // from the 31st, 30th... of each month
+    const res = offsetWindow(paris('2025-01-01 00:00'), paris('2026-01-01 00:00'), parseDuration('-1y', 'p'), TZ);
+    const starts = bucketStarts(res.start, res.end, parseDuration('1month', 'p'), TZ).map(isoParis);
+    expect(starts.slice(0, 4)).toEqual(['2024-01-01 00:00', '2024-02-01 00:00', '2024-03-01 00:00', '2024-04-01 00:00']);
+    expect(starts.at(-1)).toBe('2025-01-01 00:00');
+    // The February bucket is drawn on the 1st, a date every year has
+    expect(offsetPointTime(paris(starts[1]), parseDuration('-1y', 'p'), TZ)).toBe(paris('2025-02-01 00:00'));
+  });
+
   it('takes the whole previous year, leap or not', () => {
     // 2028 is a leap year, 2027 is not
     expect(window('2028-01-01 00:00', '2029-01-01 00:00', '-1y')).toEqual(['2027-01-01 00:00', '2028-01-01 00:00']);
