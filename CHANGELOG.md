@@ -1,3 +1,14 @@
+## [2.5.0-dev.1](https://github.com/RomRider/apexcharts-card/compare/v2.4.1-dev.1...v2.5.0-dev.1) (2026-12-10)
+
+### Features
+
+* **editor:** set up the card in Home Assistant's visual editor ([#1219](https://github.com/RomRider/apexcharts-card/issues/1219)) ([575eff8](https://github.com/RomRider/apexcharts-card/commit/575eff8c1e317e07489700c2811122870863bc4a))
+* **sections:** the card fills its cell of a sections view without section_mode ([#1218](https://github.com/RomRider/apexcharts-card/issues/1218)) ([abdeebc](https://github.com/RomRider/apexcharts-card/commit/abdeebcdce2a0454dc52c126823f5842f11a812e))
+
+### Bug Fixes
+
+* **statistics:** a period without statistics is a gap, and follows fill_raw ([#1217](https://github.com/RomRider/apexcharts-card/issues/1217)) ([5a55627](https://github.com/RomRider/apexcharts-card/commit/5a55627cfb48e068da747756f40f19deb36bdc6d)), closes [#1032](https://github.com/RomRider/apexcharts-card/issues/1032)
+
 ## [2.4.1-dev.1](https://github.com/RomRider/apexcharts-card/compare/v2.4.0...v2.4.1-dev.1) (2026-12-10)
 
 ### Bug Fixes
