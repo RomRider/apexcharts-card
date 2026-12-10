@@ -1,3 +1,9 @@
+## [2.5.1](https://github.com/RomRider/apexcharts-card/compare/v2.5.0...v2.5.1) (2026-12-10)
+
+### Bug Fixes
+
+* **statistics:** every missing period is its own gap, so fill options cover all of it ([#1221](https://github.com/RomRider/apexcharts-card/issues/1221)) ([b8ceeb8](https://github.com/RomRider/apexcharts-card/commit/b8ceeb8d519e1ed0601e52718030a432c3b863a1))
+
 ## [2.5.0](https://github.com/RomRider/apexcharts-card/compare/v2.4.0...v2.5.0) (2026-12-10)
 
 ### Features
