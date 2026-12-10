@@ -79,6 +79,7 @@ import { Duration, offsetPointTime, offsetWindow, parseDuration, parseOffset } f
 import { spanDates } from './span';
 import { sectionGridOptions, sectionMode } from './section-mode';
 import './editor';
+import { stubConfig } from './stub-config';
 import { parseRangeSelector, presetConfig, RangePreset, rangeLabel, rangeNow, RangeSelector } from './range-selector';
 import { createCheckers } from 'ts-interface-checker';
 import {
@@ -224,15 +225,6 @@ localForage
   .catch((err) => {
     console.warn('Purging has errored: ', err);
   });
-
-const STUB_DATA_GENERATOR = `// REMOVE ME
-const now = new Date();
-const data = [];
-for(let i = 0; i <= 24; i++) {
-  data.push([now.getTime() - i * 1000 * 60 * 60, Math.floor((Math.random() * 10) + 1)])
-}
-return data.reverse();
-`;
 
 @customElement('apexcharts-card')
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -1868,20 +1860,9 @@ class ChartsCard extends LitElement {
     return this._layout;
   }
 
-  // The card the card picker adds: the first two numeric sensors, from the entities on the dashboard first
+  // The card the card picker adds (stub-config.ts)
   static getStubConfig(hass: HomeAssistant, entities: string[], entitiesFallback: string[]) {
-    const numericSensor = (entityId: string) =>
-      entityId.split('.')[0] === 'sensor' &&
-      hass.states[entityId] !== undefined &&
-      !isNaN(Number(hass.states[entityId].state));
-    const [first, second] = [...entities.filter(numericSensor), ...entitiesFallback.filter(numericSensor)];
-    const series: ChartCardSeriesExternalConfig[] = [];
-    if (first) series.push({ entity: first, data_generator: STUB_DATA_GENERATOR });
-    if (second) series.push({ entity: second, type: 'column', data_generator: STUB_DATA_GENERATOR });
-    return {
-      header: { show: true, title: 'ApexCharts-Card', show_states: true, colorize_states: true },
-      series,
-    };
+    return stubConfig(hass, entities, entitiesFallback);
   }
 
   // The visual editor (editor.ts)
