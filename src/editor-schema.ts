@@ -105,6 +105,7 @@ const show = single([
   { name: 'legend_value', selector: select('true', 'false', 'raw', 'before_now', 'after_now') },
   { name: 'in_header', selector: select('true', 'false', 'raw', 'before_now', 'after_now') },
   { name: 'name_in_header', selector: boolean, default: true },
+  { name: 'highlight_on_hover', selector: boolean, default: true },
   { name: 'null_in_header', selector: boolean, default: true },
   { name: 'zero_in_header', selector: boolean, default: true },
   { name: 'header_stats', selector: { select: { multiple: true, mode: 'list', options: ['min', 'avg', 'max', 'sum', 'diff'] } } },

@@ -76,15 +76,9 @@ export function axisSeries(
   return (axis.series_id || []).flatMap((id) => (hidden.includes(id) ? [] : config.series_in_graph[id] || []));
 }
 
-// The positions of the series hidden in the chart. `isSeriesHidden` is ApexCharts' own: it returns
-// `{ isHidden, realIndex }` in ApexCharts 8, although its typings say boolean.
-export function hiddenSeries(names: string[], isSeriesHidden: (name: string) => unknown): number[] {
-  return names.flatMap((name, index) => {
-    const answer = isSeriesHidden(name);
-    const hidden =
-      typeof answer === 'object' && answer !== null ? (answer as { isHidden?: boolean }).isHidden : answer;
-    return hidden ? [index] : [];
-  });
+// The positions of the series hidden in the chart, out of `count`
+export function hiddenSeries(count: number, isHiddenAt: (index: number) => boolean): number[] {
+  return Array.from({ length: count }, (_, index) => index).filter(isHiddenAt);
 }
 
 // The points of a series as they are stacked: between `start` and `end`, at the time they are drawn at, and

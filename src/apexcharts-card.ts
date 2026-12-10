@@ -60,7 +60,14 @@ import {
   statisticIdsToLookUp,
   withStatisticEntities,
 } from './statistic-entity';
-import { gestureAction, TOGGLE_SERIES } from './series-toggle';
+import {
+  ApexSeriesInternals,
+  gestureAction,
+  highlightSeriesAt,
+  seriesHiddenAt,
+  TOGGLE_SERIES,
+  toggleSeriesAt,
+} from './series-toggle';
 import { HEADER_STAT_NAMES, HEADER_STAT_SYMBOLS, headerStats } from './header-stats';
 import { applyZIndex } from './z-index';
 import { clearHighlight, highlightPoints, HighlightW, overPlot, placeTooltip, pointerTime } from './time-tooltip';
@@ -1037,6 +1044,9 @@ class ChartsCard extends LitElement {
                 class="${disabled ? 'disabled' : 'actions'}${hidden ? ' hidden' : ''}"
                 @action=${(ev: CustomEvent<ActionHandlerDetail | undefined>) =>
                   this._handleAction(ev, actions, serie.entity, inChart)}
+                @mousemove=${() =>
+                  inChart >= 0 && !hidden && serie.show.highlight_on_hover && this._highlightSeries(inChart)}
+                @mouseleave=${() => this._highlightSeries(undefined)}
                 .actionHandler=${actionHandler(actionHandlerOptions(actions))}
               >
                 ${timeline
@@ -1925,8 +1935,8 @@ class ChartsCard extends LitElement {
   }
 
   private _chartHiddenSeries(names: string[]): number[] {
-    const chart = this._apexChart;
-    return chart ? hiddenSeries(names, (name) => chart.isSeriesHidden(name)) : [];
+    const chart = this._apexInternals();
+    return chart ? hiddenSeries(names.length, (index) => seriesHiddenAt(chart, index)) : [];
   }
 
   /**
@@ -1971,8 +1981,20 @@ class ChartsCard extends LitElement {
 
   // Hides the series in the chart, or shows it again, like a click on its legend. `updated` follows
   private _toggleSeries(inChart: number) {
-    const name = this._seriesNames()[inChart];
-    if (this._apexChart && name !== undefined) this._apexChart.toggleSeries(name);
+    const chart = this._apexInternals();
+    if (chart && inChart >= 0) toggleSeriesAt(chart, inChart);
+  }
+
+  // In the modern layout, hovering a series in the header fades the others, like a hover on the legend. On every
+  // move, like the legend: a redraw of the chart, after a tap that hides and shows it again, drops the fading
+  private _highlightSeries(inChart: number | undefined) {
+    const chart = this._apexInternals();
+    if (chart && this._config?.layout === 'modern') highlightSeriesAt(chart, inChart);
+  }
+
+  // ApexCharts' public calls find a series by its name, these internals by its position: names may repeat
+  private _apexInternals(): ApexSeriesInternals | undefined {
+    return this._apexChart as unknown as ApexSeriesInternals | undefined;
   }
 
   public getCardSize(): number {

@@ -61,6 +61,7 @@
   "series.show.legend_value": { "label": "Value in the legend", "helper": "true (the default): the last value; false: none; raw: the state of the entity; before_now or after_now: the value at the current time" },
   "series.show.in_header": { "label": "In the header", "helper": "true (the default): the last value; false: not shown; raw: the state of the entity; before_now or after_now: the value at the current time" },
   "series.show.name_in_header": { "label": "Name in the header" },
+  "series.show.highlight_on_hover": { "label": "Fade the other series on hover", "helper": "Modern layout: hovering this series in the header fades the others" },
   "series.show.null_in_header": { "label": "In the header without a value" },
   "series.show.zero_in_header": { "label": "In the header when 0" },
   "series.show.header_stats": { "label": "Stats in the header", "helper": "Under the value: over what the chart shows" },
