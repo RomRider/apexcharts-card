@@ -257,64 +257,8 @@ export interface ChartCardYAxisExternal {
   apex_config?: unknown;
 }
 
-export interface ToggleMenuActionConfig extends BaseActionConfig {
-  action: 'toggle-menu';
-  haptic?: HapticType;
+// Home Assistant checks and performs the actions: any of its actions works, with all its options
+export interface ActionConfig {
+  action: string;
+  [option: string]: unknown;
 }
-export interface ToggleActionConfig extends BaseActionConfig {
-  action: 'toggle';
-  haptic?: HapticType;
-}
-export interface CallServiceActionConfig extends BaseActionConfig {
-  action: 'call-service';
-  service: string;
-  service_data?: unknown;
-  haptic?: HapticType;
-}
-export interface NavigateActionConfig extends BaseActionConfig {
-  action: 'navigate';
-  navigation_path: string;
-  haptic?: HapticType;
-}
-export interface UrlActionConfig extends BaseActionConfig {
-  action: 'url';
-  url_path: string;
-  haptic?: HapticType;
-}
-export interface MoreInfoActionConfig extends BaseActionConfig {
-  action: 'more-info';
-  entity?: string;
-  haptic?: HapticType;
-}
-export interface NoActionConfig extends BaseActionConfig {
-  action: 'none';
-  haptic?: HapticType;
-}
-export interface CustomActionConfig extends BaseActionConfig {
-  action: 'fire-dom-event';
-  haptic?: HapticType;
-  browser_mod?: unknown;
-}
-export interface BaseActionConfig {
-  confirmation?: ConfirmationRestrictionConfig;
-}
-
-export interface ConfirmationRestrictionConfig {
-  text?: string;
-  exemptions?: RestrictionConfig[];
-}
-
-export interface RestrictionConfig {
-  user: string;
-}
-
-export declare type HapticType = 'success' | 'warning' | 'failure' | 'light' | 'medium' | 'heavy' | 'selection';
-export declare type ActionConfig =
-  | ToggleActionConfig
-  | CallServiceActionConfig
-  | NavigateActionConfig
-  | UrlActionConfig
-  | MoreInfoActionConfig
-  | NoActionConfig
-  | CustomActionConfig
-  | ToggleMenuActionConfig;

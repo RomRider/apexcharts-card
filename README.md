@@ -33,7 +33,6 @@ However, some things might be broken :grin:
   - [series' `show` Options](#series-show-options)
   - [`header_actions` or `title_actions` options](#header_actions-or-title_actions-options)
   - [`*_action` options](#_action-options)
-  - [`confirmation` options](#confirmation-options)
   - [`statistics` options](#statistics-options)
   - [Candlestick series](#candlestick-series)
   - [Main `show` Options](#main-show-options)
@@ -282,15 +281,9 @@ A `name` in a series replaces the one from `all_series_config`.
 
 ### `*_action` options
 
-| Name | Type | Default | Since | Description |
-| ---- | :--: | :-----: | :---: | ----------- |
-| `action` | string | `more-info` | v1.10.0 | Action to perform. Valid values are: `more-info`, `toggle`, `call-service`, `none`, `navigate`, `url` |
-| `entity` | string | | v1.10.0 | Only valid for `more-info`. Overrides the `more-info` target entity. The default is to use the series's entity |
-| `navigation_path` | string | | v1.10.0 | Path to navigate to (e.g. `/lovelace/0/`) when action is `navigate` |
-| `url_path` | string | | v1.10.0 | URL to open on click when action is `url`. The URL will open in a new tab |
-| `service` | string | | v1.10.0 | Any valid Home-Assistant service |
-| `service_data` | object | | v1.10.0 | Service data to include (e.g. `entity_id: media_player.bedroom`) when `action` is defined as `call-service` |
-| `confirmation` | object | | v1.10.0 |Display a confirmation popup. See [confirmation](#confirmation-options) |
+Since NEXT_VERSION, the card hands its actions to Home Assistant, which performs them the same way as for its own cards: any of [Home Assistant's actions](https://www.home-assistant.io/dashboards/actions/) works, with all its options, including `confirmation`. You can also set them up in the visual editor.
+
+When an action needs an entity and doesn't set one, like `more-info` or `toggle`, it uses the series' entity in `header_actions`.
 
 Example:
 ```yaml
@@ -299,33 +292,10 @@ series:
   - entity: sensor.indoor_temperature
     header_actions:
       tap_action:
-        action: call-service
-        service: climate.turn_on
-        service_data:
+        action: perform-action
+        perform_action: climate.turn_on
+        target:
           entity_id: climate.heater
-```
-
-### `confirmation` options
-
-This will pop up a dialog box before running the action.
-
-| Name | Type | Default | Since | Description |
-| ---- | :--: | :-----: | :---: | ----------- |
-| `text` | string | | v1.10.0 | This text will be displayed in the popup |
-| `exemptions` | array | | v1.10.0 | Any user declared in this list will not see the confirmation dialog. Format `user: USER_ID` |
-
-Example:
-
-```yaml
-type: custom:apexcharts-card
-series:
-  - entity: sensor.indoor_temperature
-    header_actions:
-      tap_action:
-        action: call-service
-        service: script.toggle_climate
-        service_data:
-          entity: climate.heater
         confirmation:
           text: Are you sure?
           exemptions:

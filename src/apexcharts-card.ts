@@ -15,7 +15,7 @@ import {
   YAxisBound,
   ActionHandlerDetail,
 } from './types';
-import { handleAction, HomeAssistant } from 'custom-card-helpers';
+import { HomeAssistant } from 'custom-card-helpers';
 import localForage from 'localforage';
 import * as pjson from '../package.json';
 import { computeColor, computeColors } from './color';
@@ -119,7 +119,7 @@ import {
 import { TinyColor } from '@ctrl/tinycolor';
 import { actionHandler } from './action-handler-directive';
 import { getEntitySuggestion } from './entity-suggestion';
-import { actionConfig } from './actions';
+import { fireEvent } from './fire-event';
 import { extremaLabelOffsets, extremaOnLowSide, extremaPlot, ExtremaPlot } from './extremas';
 import {
   DrawnAxis,
@@ -142,6 +142,10 @@ console.info(
 );
 
 declare global {
+  // Home Assistant performs the actions of the cards that fire it
+  interface HASSDomEvents {
+    'hass-action': { config: ActionsConfig; action: 'tap' | 'hold' | 'double_tap' };
+  }
   interface Window {
     // Cards listed in the dashboard's card picker
     customCards?: {
@@ -1838,7 +1842,7 @@ class ChartsCard extends LitElement {
   ) {
     const action = ev.detail?.action;
     if (!this._hass || (action !== 'tap' && action !== 'hold' && action !== 'double_tap')) return;
-    handleAction(this, this._hass, actionConfig(actions, action, entity, this._hass.user?.id), action);
+    fireEvent(this, 'hass-action', { config: { ...actions, entity }, action });
   }
 
   public getCardSize(): number {

@@ -1,40 +1,36 @@
 import { describe, expect, it } from 'vitest';
-import { actionConfig } from './actions';
-import { ActionsConfig } from './types-config';
+import { createCheckers } from 'ts-interface-checker';
+import exportedTypeSuite from './types-config-ti';
 
-const confirmed: ActionsConfig = {
-  tap_action: { action: 'toggle', confirmation: { text: 'Sure?', exemptions: [{ user: 'abc' }] } },
-};
-
-describe('actionConfig', () => {
-  it('uses the entity given when the action sets none', () => {
-    expect(actionConfig({ tap_action: { action: 'more-info' } }, 'tap', 'sensor.a', 'abc').entity).toBe('sensor.a');
-  });
-
-  it("uses the action's own entity first", () => {
-    const actions: ActionsConfig = { tap_action: { action: 'more-info', entity: 'sensor.b' } };
-    expect(actionConfig(actions, 'tap', 'sensor.a', 'abc').entity).toBe('sensor.b');
-  });
-
-  it('works without any action configured', () => {
-    expect(actionConfig(undefined, 'hold', 'sensor.a', 'abc')).toEqual({ entity: 'sensor.a' });
-  });
-
-  it('keeps the exemptions when the user is known', () => {
-    expect(actionConfig(confirmed, 'tap', undefined, 'abc').tap_action?.confirmation).toEqual({
-      text: 'Sure?',
-      exemptions: [{ user: 'abc' }],
+// Home Assistant checks and performs the actions: the card only checks there is one
+describe('action config check', () => {
+  const check = (tap_action: unknown) => () =>
+    createCheckers(exportedTypeSuite).ChartCardExternalConfig.strictCheck({
+      type: 'custom:apexcharts-card',
+      series: [{ entity: 'sensor.a', header_actions: { tap_action } }],
+      header: { title_actions: { tap_action } },
     });
+
+  it("accepts the format of Home Assistant's action editor", () => {
+    expect(
+      check({ action: 'perform-action', perform_action: 'a.b', target: { entity_id: 'a.c' }, data: { x: 1 } }),
+    ).not.toThrow();
   });
 
-  it('asks for confirmation when the user is not known yet', () => {
-    expect(actionConfig(confirmed, 'tap', undefined, undefined).tap_action?.confirmation).toEqual({ text: 'Sure?' });
+  it('accepts the old call-service format', () => {
+    expect(check({ action: 'call-service', service: 'a.b', service_data: { entity_id: 'a.c' } })).not.toThrow();
   });
 
-  it("doesn't change the config it was given", () => {
-    actionConfig(confirmed, 'tap', 'sensor.a', undefined);
-    expect(confirmed).toEqual({
-      tap_action: { action: 'toggle', confirmation: { text: 'Sure?', exemptions: [{ user: 'abc' }] } },
-    });
+  it("accepts any of Home Assistant's actions and options", () => {
+    expect(check({ action: 'assist', pipeline_id: 'last_used', start_listening: true })).not.toThrow();
+    expect(check({ action: 'navigate', navigation_path: '/a', navigation_replace: true })).not.toThrow();
+    expect(check({ action: 'toggle', confirmation: true })).not.toThrow();
+    expect(
+      check({ action: 'url', url_path: 'https://a', confirmation: { title: 'T', confirm_text: 'Go' } }),
+    ).not.toThrow();
+  });
+
+  it('needs an action', () => {
+    expect(check({ perform_action: 'a.b' })).toThrow();
   });
 });
