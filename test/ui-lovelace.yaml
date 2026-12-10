@@ -3394,6 +3394,22 @@ views:
               - entity: sensor.random_0_1000
                 type: column
                 group_by: { func: avg, duration: 1h }
+          # show.header_stats: min/avg/max under each value, over what the chart shows; Δ and Σ on the second
+          - type: custom:apexcharts-card
+            layout: modern
+            header: { show: true, title: 'Header stats', show_states: true, colorize_states: true }
+            graph_span: 6h
+            series:
+              - entity: sensor.random0_100
+                type: area
+                unit: '%'
+                group_by: { func: avg, duration: 10min }
+                show: { header_stats: [min, avg, max] }
+              - entity: sensor.random_0_1000
+                type: column
+                unit: W
+                group_by: { func: avg, duration: 30min }
+                show: { header_stats: [diff, sum] }
           # Areas fade out from 0.5 at their top; opacity: 0.9 fades from 0.9
           - type: custom:apexcharts-card
             layout: modern

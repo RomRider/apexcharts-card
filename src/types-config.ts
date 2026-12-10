@@ -189,6 +189,9 @@ export interface ActionsConfig {
   entity?: string;
 }
 
+// What `show.header_stats` can show under the value of a series in the header
+export type HeaderStat = 'min' | 'max' | 'avg' | 'sum' | 'diff';
+
 export interface ChartCardSeriesShowConfigExt {
   as_duration?: ChartCardPrettyTime;
   in_legend?: boolean;
@@ -198,6 +201,7 @@ export interface ChartCardSeriesShowConfigExt {
   name_in_header?: boolean;
   null_in_header?: boolean;
   zero_in_header?: boolean;
+  header_stats?: HeaderStat[];
   header_color_threshold?: boolean;
   in_chart?: boolean;
   datalabels?: boolean | 'total' | 'percent';

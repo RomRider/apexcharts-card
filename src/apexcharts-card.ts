@@ -61,6 +61,7 @@ import {
   withStatisticEntities,
 } from './statistic-entity';
 import { gestureAction, TOGGLE_SERIES } from './series-toggle';
+import { HEADER_STAT_NAMES, HEADER_STAT_SYMBOLS, headerStats } from './header-stats';
 import { headerIsLegend } from './layouts/modern';
 import {
   axisSeries,
@@ -319,6 +320,9 @@ class ChartsCard extends LitElement {
 
   // The series that were hidden in the chart when the y-axes' automatic range was last computed
   private _rangeHiddenSeries: number[] = [];
+
+  // `show.header_stats` of each series, in the order it asks for them, computed at each update
+  private _headerStats: (number | null)[][] = [];
 
   // The positions in `series_in_graph` of the series hidden in the chart, from the legend or the header
   @property({ attribute: false }) private _hiddenInChart: number[] = [];
@@ -1039,6 +1043,7 @@ class ChartsCard extends LitElement {
                         : ''}${computeName(index, this._config?.series, this._hass, this._entities[index])}
                     </div>`
                   : ''}
+                ${this._renderHeaderStats(serie, index)}
                 ${disabled ? '' : html`<ha-ripple></ha-ripple>`}
               </div>
             `;
@@ -1266,6 +1271,11 @@ class ChartsCard extends LitElement {
       const brushIsAtEnd = this._apexBrush && this._brushInit && chartState?.maxX === this._apexBrush.getState().maxX;
       const currentMin = chartState?.minX;
       const currentMax = chartState?.maxX;
+      this._headerStats = this._config.series.map((serie, index) => {
+        const graph = this._graphs?.[index];
+        if (!graph || !serie.show.header_stats?.length || this._config?.chart_type === 'timeline') return [];
+        return headerStats(graph.history, ...this._seriesWindow(index, start, end), serie.show.header_stats);
+      });
       this._headerState = [...this._headerState];
       if (this._apexBrush) {
         const newMin = this._chartTime(start.getTime());
@@ -1789,6 +1799,26 @@ class ChartsCard extends LitElement {
       ? headerThresholdColor(serie, value, this._headerColors[serie.index], this)
       : this._headerColors[serie.index];
     return color ? `color: ${color};` : '';
+  }
+
+  // `show.header_stats`: a small line under the series' value, `↓ 31.2  ⌀ 48.7  ↑ 64`
+  private _renderHeaderStats(serie: ChartCardSeriesConfig, index: number): TemplateResult | string {
+    const stats = serie.show.header_stats;
+    const values = this._headerStats[index];
+    if (!stats?.length || !values?.length) return '';
+    return html`<div id="state__stats">
+      ${stats.map(
+        (stat, i) =>
+          html`<span title="${HEADER_STAT_NAMES[stat]}"
+            >${HEADER_STAT_SYMBOLS[stat]}
+            ${values[i] === null
+              ? NO_VALUE
+              : serie.show.as_duration
+                ? prettyPrintTime(values[i], serie.show.as_duration)
+                : this._computeLastState(values[i], index)}</span
+          >`,
+      )}
+    </div>`;
   }
 
   private _computeLastState(value: number | null, index: number): string | number | null {

@@ -107,6 +107,7 @@ const show = single([
   { name: 'name_in_header', selector: boolean, default: true },
   { name: 'null_in_header', selector: boolean, default: true },
   { name: 'zero_in_header', selector: boolean, default: true },
+  { name: 'header_stats', selector: { select: { multiple: true, mode: 'list', options: ['min', 'avg', 'max', 'sum', 'diff'] } } },
   { name: 'header_color_threshold', selector: boolean },
   { name: 'unit', selector: select('true', 'false', 'before_value') },
   { name: 'as_duration', selector: select('millisecond', 'second', 'minute', 'hour', 'day', 'week', 'month', 'year') },

@@ -274,6 +274,15 @@ export const stylesApex: CSSResultGroup = css`
     text-overflow: ellipsis;
   }
 
+  /* show.header_stats: a small line under the name */
+  #state__stats {
+    display: flex;
+    column-gap: 8px;
+    font-size: 0.75em;
+    color: var(--secondary-text-color);
+    white-space: nowrap;
+  }
+
   /* layout: modern, when the header is the legend: a dot of the series' color before its name */
   .legend-dot {
     display: inline-block;

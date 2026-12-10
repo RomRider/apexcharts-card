@@ -62,6 +62,7 @@
   "series.show.name_in_header": { "label": "Name in the header" },
   "series.show.null_in_header": { "label": "In the header without a value" },
   "series.show.zero_in_header": { "label": "In the header when 0" },
+  "series.show.header_stats": { "label": "Stats in the header", "helper": "Under the value: over what the chart shows" },
   "series.show.header_color_threshold": { "label": "Threshold colour in the header", "helper": "Colours the state in the header by the colour thresholds" },
   "series.show.unit": { "label": "Unit", "helper": "true (the default): after the value; before_value: before it; false: no unit" },
   "series.show.as_duration": { "label": "As a duration", "helper": "The unit of the state, to show it as a duration in the tooltip, the legend and the header" },
