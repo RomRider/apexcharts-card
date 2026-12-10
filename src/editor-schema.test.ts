@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TArray, TIface, TName, TProp, TType } from 'ts-interface-checker';
 import exportedTypeSuite from './types-config-ti';
-import { configForm, FormField, NOT_IN_FORM } from './editor-schema';
+import { cleanEditorConfig, configForm, FormField, NOT_IN_FORM, subFields } from './editor-schema';
 
 // The interface a type of types-config.ts is, or is a list of
 function ifaceOf(type: TType): TIface | undefined {
@@ -13,13 +13,6 @@ function ifaceOf(type: TType): TIface | undefined {
 // The options of an interface, with those of the interfaces it extends
 function propsOf(iface: TIface): TProp[] {
   return [...iface.bases.flatMap((base) => propsOf(ifaceOf(new TName(base)) as TIface)), ...iface.props];
-}
-
-// The fields of a section or of the dialog of a list; undefined for a field that edits its whole value
-function subFields(field: FormField): FormField[] | undefined {
-  if (field.schema) return field.schema;
-  const fields = (field.selector as { object?: { fields?: Record<string, object> } } | undefined)?.object?.fields;
-  return fields && Object.entries(fields).map(([name, f]) => ({ name, ...f }));
 }
 
 // The options of the config missing from the form, and the fields of the form that aren't options
@@ -58,5 +51,36 @@ describe('config editor form', () => {
 
   it('has no field that is not an option of the card', () => {
     expect(unknown).toEqual([]);
+  });
+});
+
+describe('cleanEditorConfig', () => {
+  it('removes the "" a deleted nested option leaves, at any depth', () => {
+    const config = {
+      type: 'custom:apexcharts-card',
+      header: { title: 'A', title_actions: '' },
+      all_series_config: { group_by: '' },
+      series: [
+        { entity: 'sensor.a', group_by: '', statistics: '', show: '', header_actions: '' },
+        { entity: 'sensor.b', range: { low: { entity: 'sensor.lo', group_by: '', statistics: '' }, high: '' } },
+      ],
+    };
+    expect(cleanEditorConfig(config)).toEqual({
+      type: 'custom:apexcharts-card',
+      header: { title: 'A' },
+      all_series_config: {},
+      series: [{ entity: 'sensor.a' }, { entity: 'sensor.b', range: { low: { entity: 'sensor.lo' } } }],
+    });
+  });
+
+  it('keeps a "" the user wrote in an option that is not an object, and leaves the config given untouched', () => {
+    const config = { type: 'custom:apexcharts-card', series: [{ entity: 'sensor.a', unit: '', group_by: '' }] };
+    expect(cleanEditorConfig(config)).toEqual({ type: 'custom:apexcharts-card', series: [{ entity: 'sensor.a', unit: '' }] });
+    expect(config.series[0].group_by).toBe('');
+  });
+
+  it('keeps the config as it is when there is nothing to remove', () => {
+    const config = { type: 'custom:apexcharts-card', series: 'not a list', header: { title: '' } };
+    expect(cleanEditorConfig(config)).toEqual(config);
   });
 });

@@ -78,7 +78,7 @@ import { alignBuckets, groupedChartEnd } from './bucket-align';
 import { Duration, offsetPointTime, offsetWindow, parseDuration, parseOffset } from './duration';
 import { spanDates } from './span';
 import { sectionGridOptions, sectionMode } from './section-mode';
-import { configForm } from './editor-schema';
+import './editor';
 import { parseRangeSelector, presetConfig, RangePreset, rangeLabel, rangeNow, RangeSelector } from './range-selector';
 import { createCheckers } from 'ts-interface-checker';
 import {
@@ -1884,9 +1884,9 @@ class ChartsCard extends LitElement {
     };
   }
 
-  // The visual editor: Home Assistant draws the form
-  static getConfigForm() {
-    return configForm;
+  // The visual editor (editor.ts)
+  static getConfigElement() {
+    return document.createElement('apexcharts-card-editor');
   }
 }
 

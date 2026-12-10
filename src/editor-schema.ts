@@ -3,10 +3,11 @@
 // options it doesn't show as they are.
 //
 // - Sections (`expandable`) edit an object option field by field. A cleared field removes its option.
-// - Lists (`object` with `fields`) edit a list of objects in a dialog per entry. Not used for a single object: its
-//   delete button would set the option to "", which the card rejects.
-// - YAML boxes (`object` without `fields`) edit an option of the series that is an object, or that takes more
-//   than one kind of value (`number | number[]`…). Emptied, a box gives `{}`.
+// - Lists (`object` with `fields` and `multiple`) edit a list of objects in a dialog per entry.
+// - Single objects (`object` with `fields`) edit an object option of a dialog in its own dialog. Their delete
+//   button sets the option to "": the editor (editor.ts) removes it, see cleanEditorConfig.
+// - YAML boxes (`object` without `fields`) edit the options that are free-form or take more than one kind of value
+//   (`number | number[]`…). Emptied, a box gives `{}`.
 // - Text fields: also for the options that take a number or `EVAL:`, a duration, an entity id or a CSS colour,
 //   which no picker shows. The card reads a number in text as that number.
 
@@ -14,7 +15,7 @@
 export interface FormField {
   name: string;
   type?: 'expandable';
-  selector?: object;
+  selector?: { object?: { multiple?: boolean; fields?: Record<string, Omit<FormField, 'name'>> }; [kind: string]: unknown };
   required?: boolean;
   // Shown when the option is not set (the card's default); a list writes it into the entries it adds
   default?: unknown;
@@ -27,12 +28,62 @@ const boolean = { boolean: {} };
 const number = { number: { mode: 'box', step: 'any' } };
 const yaml = { object: {} };
 const select = (...options: string[]) => ({ select: { mode: 'dropdown', options } });
-const list = (fields: FormField[], label_field?: string) => ({
-  object: { multiple: true, label_field, fields: Object.fromEntries(fields.map(({ name, ...f }) => [name, f])) },
-});
+const byName = (fields: FormField[]) => Object.fromEntries(fields.map(({ name, ...f }) => [name, f]));
+const list = (fields: FormField[], label_field: string) => ({ object: { multiple: true, label_field, fields: byName(fields) } });
+const single = (fields: FormField[]) => ({ object: { fields: byName(fields) } });
 const section = (name: string, schema: FormField[]): FormField => ({ name, type: 'expandable', schema });
 
 const startEnd = select('minute', 'hour', 'day', 'week', 'month', 'year', 'isoWeek');
+
+const groupBy = [
+  { name: 'duration', selector: text },
+  {
+    name: 'func',
+    selector: select('raw', 'avg', 'min', 'max', 'last', 'first', 'sum', 'median', 'delta', 'diff', 'increase', 'time_avg'),
+  },
+  { name: 'fill', selector: select('null', 'last', 'zero') },
+  { name: 'start_with_last', selector: boolean },
+];
+
+const statistics = single([
+  { name: 'type', selector: select('mean', 'max', 'min', 'sum', 'state', 'change') },
+  { name: 'period', selector: select('5minute', 'hour', 'day', 'week', 'month') },
+  { name: 'align', selector: select('start', 'end', 'middle') },
+]);
+
+// An edge of the band of a rangeArea series: its group_by has no align, the series' places the whole band
+const rangeEdge = single([
+  { name: 'entity', selector: { entity: {} } },
+  { name: 'attribute', selector: text },
+  { name: 'statistics', selector: statistics },
+  { name: 'group_by', selector: single(groupBy) },
+]);
+
+const actions = single([
+  { name: 'tap_action', selector: { ui_action: {} } },
+  { name: 'hold_action', selector: { ui_action: {} } },
+  { name: 'double_tap_action', selector: { ui_action: {} } },
+  { name: 'entity', selector: { entity: {} } },
+]);
+
+// `boolean | 'raw' | …` options are YAML boxes: a select only gives text
+const show = single([
+  { name: 'in_chart', selector: boolean, default: true },
+  { name: 'in_legend', selector: boolean, default: true },
+  { name: 'legend_value', selector: yaml },
+  { name: 'in_header', selector: yaml },
+  { name: 'name_in_header', selector: boolean, default: true },
+  { name: 'null_in_header', selector: boolean, default: true },
+  { name: 'zero_in_header', selector: boolean, default: true },
+  { name: 'header_color_threshold', selector: boolean },
+  { name: 'unit', selector: yaml },
+  { name: 'as_duration', selector: select('millisecond', 'second', 'minute', 'hour', 'day', 'week', 'month', 'year') },
+  { name: 'datalabels', selector: yaml },
+  { name: 'extremas', selector: yaml },
+  { name: 'hidden_by_default', selector: boolean },
+  { name: 'in_brush', selector: boolean },
+  { name: 'offset_in_name', selector: boolean, default: true },
+]);
 
 // The options of a series, and of all_series_config
 const seriesFields: FormField[] = [
@@ -57,10 +108,10 @@ const seriesFields: FormField[] = [
   { name: 'offset', selector: text },
   { name: 'time_delta', selector: text },
   { name: 'fill_raw', selector: select('null', 'last', 'zero') },
-  { name: 'group_by', selector: yaml },
-  { name: 'statistics', selector: yaml },
-  { name: 'range', selector: yaml },
-  { name: 'show', selector: yaml },
+  { name: 'group_by', selector: single([...groupBy, { name: 'align', selector: select('start', 'middle', 'end') }]) },
+  { name: 'statistics', selector: statistics },
+  { name: 'range', selector: single([{ name: 'low', selector: rangeEdge }, { name: 'high', selector: rangeEdge }]) },
+  { name: 'show', selector: show },
   {
     name: 'color_threshold',
     selector: list(
@@ -73,7 +124,7 @@ const seriesFields: FormField[] = [
     ),
   },
   { name: 'state_map', selector: yaml },
-  { name: 'header_actions', selector: yaml },
+  { name: 'header_actions', selector: actions },
   { name: 'data_generator', selector: multiline },
   { name: 'transform', selector: multiline },
 ];
@@ -95,7 +146,7 @@ export const configForm = {
       { name: 'floating', selector: boolean },
       { name: 'standard_format', selector: boolean },
       { name: 'disable_actions', selector: boolean },
-      { name: 'title_actions', selector: yaml },
+      { name: 'title_actions', selector: actions },
     ]),
     { name: 'series', required: true, selector: list(seriesFields, 'entity') },
     section('all_series_config', seriesFields),
@@ -178,3 +229,27 @@ export const NOT_IN_FORM = [
   'index',
   'view_index',
 ];
+
+// The fields of a section, of the dialog of a list, or of a single object; undefined for a field that edits its
+// whole value
+export function subFields(field: FormField): FormField[] | undefined {
+  if (field.schema) return field.schema;
+  const fields = field.selector?.object?.fields;
+  return fields && Object.entries(fields).map(([name, f]) => ({ name, ...f }));
+}
+
+// The config the editor gives the card: without the "" that the delete button of a single object leaves.
+// A "" in any other option is the user's, and stays.
+export function cleanEditorConfig<T>(config: T, fields: FormField[] = configForm.schema): T {
+  if (typeof config !== 'object' || config === null || Array.isArray(config)) return config;
+  const result = { ...(config as Record<string, unknown>) };
+  for (const field of fields) {
+    const value = result[field.name];
+    const sub = subFields(field);
+    if (!sub || value === undefined) continue;
+    if (value === '' && !field.schema && !field.selector?.object?.multiple) delete result[field.name];
+    else if (Array.isArray(value)) result[field.name] = value.map((item) => cleanEditorConfig(item, sub));
+    else result[field.name] = cleanEditorConfig(value, sub);
+  }
+  return result as T;
+}
