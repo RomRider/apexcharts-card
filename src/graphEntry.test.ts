@@ -550,6 +550,74 @@ describe('GraphEntry timeline states', () => {
   });
 });
 
+describe('GraphEntry statistics with missing periods', () => {
+  // Hourly statistics [hour, mean, min, max] from T0: HA writes no row for an hour without a valid state
+  function gapEntry(rows: [number, number, number, number][], extra: Record<string, unknown> = {}) {
+    const entry = makeEntry(
+      { func: 'raw' },
+      { statistics: { type: 'mean', period: 'hour', align: 'start' }, ...extra },
+    );
+    entry.hass = {
+      states: { 'sensor.test': { state: '1', attributes: {}, last_updated: '', last_changed: '' } },
+      config: { time_zone: 'UTC' },
+      locale: {},
+      callWS: async () => ({
+        'sensor.test': rows.map(([hour, mean, min, max]) => ({
+          statistic_id: 'sensor.test',
+          start: new Date(T0 + hour * HOUR).toISOString(),
+          end: new Date(T0 + (hour + 1) * HOUR).toISOString(),
+          last_reset: null,
+          mean,
+          min,
+          max,
+          sum: null,
+          state: null,
+          change: null,
+        })),
+      }),
+    };
+    return entry;
+  }
+  const rows: [number, number, number, number][] = [
+    [0, 15, 10, 20],
+    [1, 18, 12, 25],
+    [4, 20, 16, 24],
+  ];
+
+  it('is a gap where a period has no statistics, like unavailable states in the history', async () => {
+    const entry = gapEntry(rows);
+    await entry._updateHistory(new Date(T0), new Date(T0 + 6 * HOUR));
+    expect(entry.history).toEqual([
+      [T0, 15],
+      [T0 + HOUR, 18],
+      [T0 + 2 * HOUR, null],
+      [T0 + 4 * HOUR, 20],
+    ]);
+  });
+
+  it('follows fill_raw', async () => {
+    const entry = gapEntry(rows, { fill_raw: 'last' });
+    await entry._updateHistory(new Date(T0), new Date(T0 + 6 * HOUR));
+    expect(entry.history).toEqual([
+      [T0, 15],
+      [T0 + HOUR, 18],
+      [T0 + 2 * HOUR, 18],
+      [T0 + 4 * HOUR, 20],
+    ]);
+  });
+
+  it('breaks the rangeArea band too', async () => {
+    const entry = gapEntry(rows, { type: 'rangeArea' });
+    await entry._updateHistory(new Date(T0), new Date(T0 + 6 * HOUR));
+    expect(entry.range).toEqual([
+      [T0, [10, 20]],
+      [T0 + HOUR, [12, 25]],
+      [T0 + 2 * HOUR, [null, null]],
+      [T0 + 4 * HOUR, [16, 24]],
+    ]);
+  });
+});
+
 describe('GraphEntry rangeArea from statistics', () => {
   // One hourly statistic per [mean, min, max], starting at T0
   function rangeEntry(rows: [number | null, number | null, number | null][], extra: Record<string, unknown> = {}) {

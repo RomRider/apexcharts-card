@@ -365,7 +365,14 @@ export default class GraphEntry {
         if (newHistory && newHistory.length > 0) {
           updateGraphHistory = true;
           const { period, align } = this._config.statistics;
-          newStateHistory = newHistory.map((item) => {
+          // HA writes no row for a period without a valid state: an empty row marks the gap, as unavailable does in the history
+          const rows = newHistory.flatMap((item, i) => {
+            const prevEnd = i > 0 ? new Date(newHistory[i - 1].end).getTime() : undefined;
+            if (prevEnd === undefined || new Date(item.start).getTime() <= prevEnd) return [item];
+            const empty = { ...item, start: newHistory[i - 1].end, mean: null, min: null, max: null, sum: null };
+            return [{ ...empty, state: null, change: null }, item];
+          });
+          newStateHistory = rows.map((item) => {
             let stateParsed: number | null = null;
             [lastNonNull, stateParsed] = this._transformAndFill(
               item[this._config.statistics?.type || DEFAULT_STATISTICS_TYPE],
