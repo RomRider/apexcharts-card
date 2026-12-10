@@ -35,6 +35,7 @@ However, some things might be broken :grin:
   - [`*_action` options](#_action-options)
   - [`confirmation` options](#confirmation-options)
   - [`statistics` options](#statistics-options)
+  - [Candlestick series](#candlestick-series)
   - [Main `show` Options](#main-show-options)
   - [`header` Options](#header-options)
   - [`now` Options](#now-options)
@@ -178,7 +179,7 @@ The card strictly validates all the options available (but not for the `apex_con
 | `opacity` | number | `0.7` for `area` and `rangeArea`<br/>else `1` | v1.6.0 | The opacity of the line or filled area, between `0` and `1` |
 | `stroke_width` | number | `5` for `line` and `area`<br/>else `0` | v1.6.0 | Change the width of the line. Only works for `area`, `line` and `rangeArea` (the edges of the band) |
 | `stroke_dash` | number or array | `0` | v2.1.0 | Creates a dashed line. The higher the number, the bigger the dash. An array can be used to specify more complex patterns. |
-| `type` | string | `line` | v1.0.0 | `line`, `area` or `column` are supported for now. Since NEXT_VERSION, `rangeArea` draws a band from the min to the max of [statistics](#minmax-band-rangearea), or between two entities or attributes |
+| `type` | string | `line` | v1.0.0 | `line`, `area` or `column` are supported for now. Since NEXT_VERSION, `rangeArea` draws a band from the min to the max of [statistics](#minmax-band-rangearea), or between two entities or attributes, and `candlestick` draws [candles](#candlestick-series) |
 | `curve` | string | `smooth` | v1.0.0 | `smooth` (nice curve),  `straight` (direct line between points) or `stepline` (flat line until next point then straight up or down), `monotoneCubic` (create a monotone cubic spline) |
 | ~~`extend_to_end`~~ | ~~boolean~~ | ~~`true`~~ | ~~v1.0.0~~ | **DEPRECATED since v2.0.0** ~~If the last data is older than the end time displayed on the graph, setting to true will extend the value until the end of the timeline. Only works for `line` and `area` types.~~ |
 | `extend_to` | boolean or string | `end` | v2.0.0 | If the value is `end`, it will extend the line/area to the end of the chart. With `now`, it will extend it to the current time (usefull for chart showing current and future data). If `false` it will not do anything. Only available for `line` and `area` types, and for [timeline](#timeline-chart) charts, where the default is `now`. |
@@ -463,6 +464,53 @@ The series is named after the statistic and uses its unit, unless you set `name`
 * tapping the series in the header does nothing, unless you set its `header_actions`.
 * `in_header: raw` and `legend_value: raw` have no state to show: use the default, `before_now` or `after_now`.
 * `statistics` is required: without it, the card says the entity is not available.
+
+### Candlestick series
+
+Since NEXT_VERSION, a series with `type: candlestick` draws a candle for each [`group_by`](#group_by-options) period: it opens on the first value of the period, closes on the last one, and its wick goes from the lowest to the highest value. A candle is drawn in the "up" color when it closes higher than it opened, in the "down" color otherwise. It can share the chart with line, area and column series:
+
+```yaml
+type: custom:apexcharts-card
+graph_span: 12h
+header:
+  show: true
+  show_states: true
+series:
+  - entity: sensor.electricity_price
+    type: candlestick
+    group_by:
+      duration: 1h
+      start_with_last: true
+  - entity: sensor.electricity_price
+    name: Average
+    group_by:
+      func: avg
+      duration: 1h
+```
+
+The candles come from:
+
+* the history of the entity (or of its `attribute`): the first, highest, lowest and last state of each period. With `start_with_last: true`, a period opens on the state it started with, rather than on the first change inside it.
+* its [`statistics`](#statistics-options): the period opens on the `statistics.type` (`mean` by default) of its first statistic and closes on the one of its last, from the lowest `min` to the highest `max`. Pick a `group_by.duration` longer than `statistics.period`, for example daily candles from hourly statistics.
+* a [`data_generator`](#data_generator-option) that returns `[timestamp, [open, high, low, close]]` points. `group_by` is then optional; with it, the generated candles of a period are merged into one.
+
+The header and the legend show the close of the last candle.
+
+The candle colors are ApexCharts' green and red by default. They are the same for all the candlestick series of a chart, and change with `apex_config`:
+
+```yaml
+apex_config:
+  plotOptions:
+    candlestick:
+      colors:
+        upward: '#2196f3'
+        downward: '#ff9800'
+```
+
+* `group_by.duration` is required, except with a `data_generator`. `group_by.func` is `last` (the close), and no other one can be set.
+* Empty periods follow `group_by.fill`: with `fill: last`, a flat candle at the last close.
+* `invert`, `transform`, `group_by.align`, extremas and the brush work with candles. `extend_to` doesn't: copying the last candle would draw a candle that never was. `stroke_width` is the width of the wick (`1` by default).
+* A `candlestick` series only works with `chart_type: line` (the default) and not with `stacked: true`.
 
 ### Main `show` Options
 

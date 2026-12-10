@@ -69,4 +69,11 @@ describe('legendStates', () => {
     // A band without history yet: no value
     expect(legendStates(band, [null, null], {})).toEqual([null, undefined]);
   });
+
+  it('gives the value of a candlestick series: its last close', () => {
+    const candles = [{ entity: 'sensor.a', index: 0, type: 'candlestick', show: { legend_value: true } }] as Parameters<
+      typeof legendStates
+    >[0];
+    expect(legendStates(candles, [14], {})).toEqual([14]);
+  });
 });

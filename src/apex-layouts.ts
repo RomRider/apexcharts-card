@@ -495,7 +495,13 @@ function getStrokeWidth(config: ChartCardConfig, brush: boolean) {
     return config.apex_config?.stroke?.width === undefined ? 3 : config.apex_config?.stroke?.width;
   const series = brush ? config.series_in_brush : config.series_in_graph;
   return series.map((serie) =>
-    serie.stroke_width !== undefined ? serie.stroke_width : [undefined, 'line', 'area'].includes(serie.type) ? 5 : 0,
+    serie.stroke_width !== undefined
+      ? serie.stroke_width
+      : [undefined, 'line', 'area'].includes(serie.type)
+        ? 5
+        : serie.type === 'candlestick'
+          ? 1 // the wick of the candles
+          : 0,
   );
 }
 
