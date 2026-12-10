@@ -284,6 +284,9 @@ function toFormValue(field: FormField, value: unknown): unknown {
 function fromFormValue(field: FormField, value: unknown): unknown {
   // The delete button of a single object
   if (value === '' && field.selector?.object?.fields && !field.selector.object.multiple) return undefined;
+  // A section whose fields were all cleared, a list whose entries were all deleted: as if never set
+  if (field.type === 'expandable' && isObject(value) && Object.values(value).every((v) => v === undefined)) return undefined;
+  if (Array.isArray(value) && !value.length && !field.required) return undefined;
   if (field.fromForm) return field.fromForm(value);
   if (field.selector?.select && (value === 'true' || value === 'false')) return value === 'true';
   // A text field gives text, also for the number it showed

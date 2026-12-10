@@ -70,7 +70,6 @@ describe('configFromForm', () => {
     expect(configFromForm(config)).toEqual({
       type: 'custom:apexcharts-card',
       header: { title: 'A' },
-      all_series_config: {},
       series: [{ entity: 'sensor.a' }, { entity: 'sensor.b', range: { low: { entity: 'sensor.lo' } } }],
     });
   });
@@ -96,6 +95,34 @@ describe('configFromForm', () => {
       type: 'custom:apexcharts-card',
       yaxis: [{ id: '1', min: 5, max: -2.5, decimals: 0 }, { min: '~20', max: 'EVAL:() => 5' }],
       series: [{ entity: 'sensor.a', unit: '5', color_threshold: [{ value: 0, color: 'red' }, { value: '50%' }] }],
+    });
+  });
+});
+
+describe('configFromForm and the sections or lists emptied in the form', () => {
+  it('removes a section whose fields were all cleared, and a list whose entries were all deleted', () => {
+    const config = {
+      type: 'custom:apexcharts-card',
+      range_selector: { presets: [] },
+      header: {},
+      color_list: [],
+      yaxis: [],
+      series: [{ entity: 'sensor.a', color_threshold: [] }],
+    };
+    expect(configFromForm(config)).toEqual({ type: 'custom:apexcharts-card', series: [{ entity: 'sensor.a' }] });
+  });
+
+  it('removes a section whose cleared fields are still there, undefined', () => {
+    expect(configFromForm({ type: 'custom:apexcharts-card', range_selector: { type: undefined }, series: [] })).toEqual({
+      type: 'custom:apexcharts-card',
+      series: [],
+    });
+  });
+
+  it('keeps the series, which the card needs, even when there is none', () => {
+    expect(configFromForm({ type: 'custom:apexcharts-card', series: [] })).toEqual({
+      type: 'custom:apexcharts-card',
+      series: [],
     });
   });
 });
@@ -136,7 +163,7 @@ describe('configToForm and configFromForm', () => {
   });
 
   it('keeps navigation: false, which the form shows as not set', () => {
-    const config = { type: 'custom:apexcharts-card', range_selector: { navigation: false, presets: [] } };
+    const config = { type: 'custom:apexcharts-card', range_selector: { navigation: false, presets: ['last_24h'] } };
     expect(configFromForm(configToForm(config))).toEqual(config);
   });
 });
