@@ -1,3 +1,19 @@
+## [2.5.0](https://github.com/RomRider/apexcharts-card/compare/v2.4.0...v2.5.0) (2026-12-10)
+
+### Features
+
+* **editor:** set up the card in Home Assistant's visual editor ([#1219](https://github.com/RomRider/apexcharts-card/issues/1219)) ([575eff8](https://github.com/RomRider/apexcharts-card/commit/575eff8c1e317e07489700c2811122870863bc4a))
+* **sections:** the card fills its cell of a sections view without section_mode ([#1218](https://github.com/RomRider/apexcharts-card/issues/1218)) ([abdeebc](https://github.com/RomRider/apexcharts-card/commit/abdeebcdce2a0454dc52c126823f5842f11a812e))
+
+### Bug Fixes
+
+* **actions:** Home Assistant performs the card's actions, so all of its actions and options work ([#1220](https://github.com/RomRider/apexcharts-card/issues/1220)) ([bcacd1b](https://github.com/RomRider/apexcharts-card/commit/bcacd1b9b491a6cd8ca4f9ad84c04a5f2b734cde))
+* **layout:** the chart no longer jumps sideways at every update in a sidebar view ([#1216](https://github.com/RomRider/apexcharts-card/issues/1216)) ([81d2dae](https://github.com/RomRider/apexcharts-card/commit/81d2daea1c9572ef4e6f2740934b22a14ea74ca2)), closes [#1213](https://github.com/RomRider/apexcharts-card/issues/1213)
+* **legend:** column series show their last value again instead of N/A ([#1211](https://github.com/RomRider/apexcharts-card/issues/1211)) ([1b8fe5a](https://github.com/RomRider/apexcharts-card/commit/1b8fe5a8781b8394080f09727eb9a5b587337809)), closes [#1210](https://github.com/RomRider/apexcharts-card/issues/1210)
+* **offset:** with a month or year offset, each point lands on its own date ([#1214](https://github.com/RomRider/apexcharts-card/issues/1214)) ([82ba32c](https://github.com/RomRider/apexcharts-card/commit/82ba32cabcff137259b5d07fba617e1fd23f0ecf))
+* **rangeArea:** a band from two entities follows the series' group_by, and each edge can have its own ([#1215](https://github.com/RomRider/apexcharts-card/issues/1215)) ([d4a2d53](https://github.com/RomRider/apexcharts-card/commit/d4a2d530200ca299726015bbb42316a53ba27bbf)), closes [#1212](https://github.com/RomRider/apexcharts-card/issues/1212)
+* **statistics:** a period without statistics is a gap, and follows fill_raw ([#1217](https://github.com/RomRider/apexcharts-card/issues/1217)) ([5a55627](https://github.com/RomRider/apexcharts-card/commit/5a55627cfb48e068da747756f40f19deb36bdc6d)), closes [#1032](https://github.com/RomRider/apexcharts-card/issues/1032)
+
 ## [2.5.0-dev.2](https://github.com/RomRider/apexcharts-card/compare/v2.5.0-dev.1...v2.5.0-dev.2) (2026-12-10)
 
 ### Bug Fixes
