@@ -3327,3 +3327,50 @@ views:
             group_by:
               duration: 20s
               func: avg
+  # A brush in a sections view: the chart takes the room the brush leaves, the brush stays in the card
+  - title: Section brush
+    path: section-brush
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        cards:
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'Brush, 6 rows (default)' }
+            graph_span: 6h
+            experimental: { brush: true }
+            brush: { selection_span: 1h }
+            series:
+              - entity: sensor.random0_100
+                show: { in_brush: true }
+                group_by: { func: avg, duration: 5min }
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'Brush, 4 rows, no header states' }
+            grid_options: { rows: 4 }
+            graph_span: 6h
+            experimental: { brush: true }
+            brush: { selection_span: 1h }
+            series:
+              - entity: sensor.random0_100
+                show: { in_brush: true }
+      - type: grid
+        cards:
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'Brush, 9 rows, range selector at the bottom', show_states: true }
+            grid_options: { rows: 9 }
+            experimental: { brush: true }
+            brush: { selection_span: 1h }
+            range_selector:
+              position: bottom
+              presets: [last_6h, last_24h]
+            series:
+              - entity: sensor.random0_100
+                show: { in_brush: true }
+                group_by: { func: avg, duration: 5min }
+          # No brush: the chart still fills the card
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'No brush' }
+            graph_span: 6h
+            series:
+              - entity: sensor.random0_100
+                group_by: { func: avg, duration: 5min }

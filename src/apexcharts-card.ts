@@ -840,7 +840,7 @@ class ChartsCard extends LitElement {
           ${headerShown ? this._renderHeader(rangeInHeader) : html``}
           ${this._rangeSelector && !rangeInHeader ? this._renderRangeSelector() : html``}
           <div id="graph-wrapper">
-            <div id="graph"></div>
+            <div id="graph-box"><div id="graph"></div></div>
             ${this._config.series_in_brush.length ? html`<div id="brush"></div>` : ``}
           </div>
         </div>
