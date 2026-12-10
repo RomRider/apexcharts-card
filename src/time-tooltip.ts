@@ -28,6 +28,12 @@ export function hoverTime(clientX: number, plotLeft: number, width: number, minX
   return minX + ((clientX - plotLeft) / width) * (maxX - minX);
 }
 
+// Whether a chart from `minX` to `maxX` covers more than one day of the browser's calendar. The end is left out, so a
+// whole day ending at the next midnight is one day
+export function spansDays(minX: number, maxX: number): boolean {
+  return new Date(minX).toDateString() !== new Date(Math.max(minX, maxX - 1)).toDateString();
+}
+
 const escape = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 const SLOTTED_TYPES = ['column', 'bar', 'candlestick'];
