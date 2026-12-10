@@ -74,10 +74,9 @@ export function offsetMs(start: number, offset: Duration, timezone?: string): nu
 }
 
 /**
- * The window a series with `offset` shows over the chart's `start`..`end`: moved by offsetMs. With a calendar
- * offset, it also stops where the period it shows ends, so that a shorter period (`-1month` from December shows
- * November, 30 days) doesn't run into the next one: the chart's last day then shows nothing rather than
- * 1 December. A longer period is cut at the end of the chart, as it moves by a single shift.
+ * The window a series with `offset` shows over the chart's `start`..`end`. A calendar offset moves both ends by
+ * the calendar (`-1y` over 2025 is all of 2024, leap day included): offsetPointTime then draws each point on its
+ * own date and drops the ones the chart has no date for. `shift` is how far the window's start moves, in ms.
  */
 export function offsetWindow(
   start: number,
@@ -88,9 +87,22 @@ export function offsetWindow(
   const shift = offsetMs(start, offset, timezone);
   return {
     start: start + shift,
-    end: offset.calendar ? Math.min(end + shift, addDuration(end, offset, timezone)) : end + shift,
+    end: offset.calendar ? addDuration(end, offset, timezone) : end + shift,
     shift,
   };
+}
+
+/**
+ * Where a point at `ts` of a series with `offset` is drawn: moved back by the offset. A calendar offset keeps the
+ * date (1 March 2024 is drawn on 1 March 2025 with `-1y`, whatever the length of the year in between), so that
+ * columns of both series land on the same buckets (#1210). undefined for a point the chart has no date for:
+ * 29 February in a year without one, 31 January in the February drawn with `-1month`.
+ */
+export function offsetPointTime(ts: number, offset: Duration, timezone?: string): number | undefined {
+  if (!offset.calendar) return ts - offset.ms;
+  const moved = subtractDuration(ts, offset, 1, timezone);
+  // moment clamps a date the other period doesn't have (29 February) to the last one it has: no way back
+  return addDuration(moved, offset, timezone) === ts ? moved : undefined;
 }
 
 /**

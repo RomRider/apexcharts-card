@@ -173,20 +173,12 @@ export function validateOffset(interval: string, prefix: string): number {
   return validateInterval(interval, prefix);
 }
 
-export function offsetData<T = number | null>(
-  data: [number, T][],
-  offset: number | undefined,
-  toChartTime?: (ts: number) => number,
-): [number, T][] {
-  if (toChartTime) {
-    return data.map((entry) => [toChartTime(entry[0] - (offset || 0)), entry[1]]);
-  }
-  if (offset) {
-    return data.map((entry) => {
-      return [entry[0] - offset, entry[1]];
-    });
-  }
-  return data;
+// `data` moved to where each point is drawn, without the points `drawnAt` has no date for
+export function offsetData<T = number | null>(data: [number, T][], drawnAt: (ts: number) => number | undefined): [number, T][] {
+  return data.flatMap(([ts, value]) => {
+    const x = drawnAt(ts);
+    return x === undefined ? [] : [[x, value] as [number, T]];
+  });
 }
 
 export function prettyPrintTime(value: string | number | null, unit: ChartCardPrettyTime): string {

@@ -75,7 +75,7 @@ import {
 } from './yaxis';
 import { columnBucketDuration, padColumnBuckets } from './column-buckets';
 import { alignBuckets, groupedChartEnd } from './bucket-align';
-import { Duration, offsetWindow, parseDuration, parseOffset } from './duration';
+import { Duration, offsetPointTime, offsetWindow, parseDuration, parseOffset } from './duration';
 import { spanDates } from './span';
 import { parseRangeSelector, presetConfig, RangePreset, rangeLabel, rangeNow, RangeSelector } from './range-selector';
 import { createCheckers } from 'ts-interface-checker';
@@ -1128,12 +1128,8 @@ class ChartsCard extends LitElement {
       const caching = editMode === true || this._rangeShift !== 0 ? false : this._config.cache;
       const promise = this._graphs.map((graph, index) => {
         if (graph) graph.cache = caching;
-        return graph?._updateHistory(
-          this._seriesOffset[index] ? new Date(start.getTime() + this._seriesOffset[index]) : start,
-          this._seriesOffset[index]
-            ? new Date(this._seriesOffsetEnd[index] ?? end.getTime() + this._seriesOffset[index])
-            : end,
-        );
+        const [from, to] = this._seriesWindow(index, start, end);
+        return graph?._updateHistory(new Date(from), new Date(to));
       });
       await Promise.all(promise);
       // The chart was destroyed (card disconnected) while history loaded, and maybe already
@@ -1170,8 +1166,7 @@ class ChartsCard extends LitElement {
           const points: ChartPoints = range ? graph.range : candle ? graph.candles : graph.history;
           let data: ChartPoints = [];
           if (points.length > 0) {
-            const offset = (this._seriesOffset[index] || 0) - (this._seriesTimeDelta[index] || 0);
-            data = offset || this._toChartTime ? offsetData<ChartPoints[number][1]>(points, offset, this._toChartTime) : [...points];
+            data = offsetData<ChartPoints[number][1]>(points, this._drawnAt(index));
             const lastPoint = data[data.length - 1];
             if (serie.type === 'column') {
               const bucket = columnBucketDuration(serie);
@@ -1329,6 +1324,24 @@ class ChartsCard extends LitElement {
     return this._toChartTime ? this._toChartTime(ts) : ts;
   }
 
+  // The time range series `index` shows over the chart's `start`..`end`: moved by its offset (see offsetWindow)
+  private _seriesWindow(index: number, start: Date, end: Date): [number, number] {
+    const shift = this._seriesOffset[index] || 0;
+    return [start.getTime() + shift, this._seriesOffsetEnd[index] ?? end.getTime() + shift];
+  }
+
+  // Where a point of series `index` is drawn: moved by its time_delta (when `timeDelta`), its offset (see
+  // offsetPointTime) and to the chart's time zone (when `chartTime`). undefined for a point the chart has no date for.
+  private _drawnAt(index: number, chartTime = true, timeDelta = true): (ts: number) => number | undefined {
+    const offset = this._seriesOffsetDuration[index];
+    const delta = timeDelta ? this._seriesTimeDelta[index] || 0 : 0;
+    const timezone = isUsingServerTimezone(this._hass) ? this._hass?.config.time_zone : undefined;
+    return (ts) => {
+      const moved = offset ? offsetPointTime(ts + delta, offset, timezone) : ts + delta;
+      return moved === undefined || !chartTime ? moved : this._chartTime(moved);
+    };
+  }
+
   private _computeAnnotations(start: Date, end: Date, now: Date) {
     // Once the arrows of the range_selector moved the chart, now shows only when it is in the window
     const real = Date.now();
@@ -1354,10 +1367,8 @@ class ChartsCard extends LitElement {
       const extremas = serie.show.extremas;
       if (!extremas) return [];
       const plot = extremaPlot(axes, index, plotHeight, spaceAbove);
-      const offset = this._seriesOffset[serie.index] || 0;
       const { min, max } = this._graphs?.[serie.index]?.minMaxWithTimestamp(
-        start.getTime() + offset,
-        end.getTime() + offset,
+        ...this._seriesWindow(serie.index, start, end),
         -(this._seriesTimeDelta[serie.index] || 0),
       ) || { min: [0, null], max: [0, null] };
       const bgColor = computeColor(this._colors[index], this);
@@ -1371,7 +1382,7 @@ class ChartsCard extends LitElement {
         point[0] && [which, `${which}+time`, true, 'time'].includes(extremas)
           ? this._getPointAnnotationStyle(
               point,
-              offset,
+              this._drawnAt(serie.index, true, false),
               bgColor,
               txtColor,
               serie,
@@ -1389,7 +1400,7 @@ class ChartsCard extends LitElement {
 
   private _getPointAnnotationStyle(
     value: HistoryPoint,
-    offset: number,
+    drawnAt: (ts: number) => number | undefined,
     bgColor: string,
     txtColor: string,
     serie: ChartCardSeriesConfig,
@@ -1399,8 +1410,11 @@ class ChartsCard extends LitElement {
     which: 'min' | 'max',
     plot?: ExtremaPlot,
   ): ApexCharts.PointAnnotations[] {
+    const x = drawnAt(value[0]);
+    // A 29 February the chart doesn't show (see offsetPointTime)
+    if (x === undefined) return [];
     const position = {
-      x: this._chartTime(value[0] - offset),
+      x,
       y: serie.invert && value[1] ? -value[1] : value[1],
       seriesIndex: index,
       yAxisIndex: seriesYAxisIndex(this._yAxisConfig, this._config?.apex_config?.yaxis, index),
@@ -1506,8 +1520,7 @@ class ChartsCard extends LitElement {
         let min: number | null = null;
         let max: number | null = null;
         series.forEach(({ index: id }) => {
-          const offset = this._seriesOffset[id] || 0;
-          const range = this._graphs?.[id]?.minMaxWithTimestampForYAxis(start.getTime() + offset, end.getTime() + offset);
+          const range = this._graphs?.[id]?.minMaxWithTimestampForYAxis(...this._seriesWindow(id, start, end));
           if (!range) return;
           // Inverted series are drawn upside down
           const negate = (value: number | null) => (value === null ? null : -value);
@@ -1523,14 +1536,8 @@ class ChartsCard extends LitElement {
             series.flatMap((serie) => {
               const history = this._graphs?.[serie.index]?.history;
               if (!history) return [];
-              return stackedPoints(
-                serie,
-                history,
-                start.getTime(),
-                end.getTime(),
-                this._seriesOffset[serie.index],
-                this._seriesTimeDelta[serie.index],
-              );
+              const [from, to] = this._seriesWindow(serie.index, start, end);
+              return stackedPoints(serie, history, from, to, 0, this._drawnAt(serie.index, false));
             }),
           );
           if (stacked) {
@@ -1608,8 +1615,7 @@ class ChartsCard extends LitElement {
     this._config?.series.forEach((serie, index) => {
       const parsed = this._thresholds[index];
       if (!parsed) return;
-      const offset = this._seriesOffset[index] || 0;
-      const range = this._graphs?.[index]?.minMaxWithTimestampForYAxis(start.getTime() + offset, end.getTime() + offset);
+      const range = this._graphs?.[index]?.minMaxWithTimestampForYAxis(...this._seriesWindow(index, start, end));
       const [min, max] = [range?.min[1], range?.max[1]];
       serie.thresholds = resolveThresholds(parsed, typeof min === 'number' && typeof max === 'number' ? { min, max } : undefined);
     });
@@ -1700,8 +1706,7 @@ class ChartsCard extends LitElement {
     this._graphs?.forEach((graph, index) => {
       const serie = config.series[index];
       if (!graph) return;
-      const offset = (this._seriesOffset[index] || 0) - (this._seriesTimeDelta[index] || 0);
-      const states = offsetData(graph.states, offset, this._toChartTime);
+      const states = offsetData(graph.states, this._drawnAt(index));
       const format = this._stateFormatter(serie);
       const row: TimelineRow = { name: '', segments: [], stateMap: serie.state_map, format };
       if (states.length > 0) {
@@ -1803,8 +1808,8 @@ class ChartsCard extends LitElement {
 
   /**
    * The time range the chart shows now. Also sets how far each series `offset` moves it (_seriesOffset) and
-   * where that series stops (_seriesOffsetEnd): a calendar offset (`-1month`) moves it by the length of the
-   * months before its start, and stops at the end of that month.
+   * where that series stops (_seriesOffsetEnd): a calendar offset (`-1month`) moves both ends by the calendar,
+   * see offsetWindow.
    */
   private _getSpanDates(): { start: Date; end: Date } {
     const timezone = isUsingServerTimezone(this._hass) ? this._hass?.config.time_zone : undefined;
