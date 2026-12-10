@@ -92,11 +92,15 @@ export function stackedPoints(
   start: number,
   end: number,
   offset = 0,
-  timeDelta = 0,
+  // Where a point is drawn, undefined for one the chart has no date for (see offsetPointTime)
+  drawnAt: (ts: number) => number | undefined = (ts) => ts - offset,
 ): { group?: string; data: EntityCachePoints } {
   const data: EntityCachePoints = history
     .filter(([ts]) => ts >= start + offset && ts <= end + offset)
-    .map(([ts, value]) => [ts - offset + timeDelta, serie.invert && value !== null ? -value : value]);
+    .flatMap(([ts, value]) => {
+      const x = drawnAt(ts);
+      return x === undefined ? [] : [[x, serie.invert && value !== null ? -value : value] as EntityCachePoints[number]];
+    });
   return { group: serie.type === 'column' ? serie.stack_group : undefined, data };
 }
 

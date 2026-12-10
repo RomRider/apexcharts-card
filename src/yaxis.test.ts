@@ -232,10 +232,18 @@ describe('stackedPoints', () => {
       [10, 1],
       [20, 2],
     ]);
-    // `time_delta` moves the points the other way
-    expect(stackedPoints(serie, history, 10, 20, 0, 5).data).toEqual([
+    // The card gives where each point is drawn (time_delta, calendar offsets)
+    expect(stackedPoints(serie, history, 10, 20, 0, (ts) => ts + 5).data).toEqual([
       [15, 2],
       [25, null],
+    ]);
+  });
+
+  it('leaves out the points the chart has no date for', () => {
+    expect(stackedPoints(serie, history, 0, 30, 0, (ts) => (ts === 10 ? undefined : ts)).data).toEqual([
+      [0, 1],
+      [20, null],
+      [30, 4],
     ]);
   });
 

@@ -4,6 +4,7 @@ import {
   bucketStarts,
   historyStart,
   offsetMs,
+  offsetPointTime,
   offsetWindow,
   parseDuration,
   parseOffset,
@@ -237,15 +238,55 @@ describe('offsetWindow', () => {
     expect(window('2026-03-01 00:00', '2026-04-01 00:00', '-1month')).toEqual(['2026-02-01 00:00', '2026-03-01 00:00']);
   });
 
-  it('cuts a longer previous month at the end of the chart', () => {
-    // November drawn with October's data: 31 October falls after the end of the chart.
-    // October is 31 days and 1 hour long (end of DST), November 30 days: the window ends 31 days + 1h before 1 December.
-    expect(window('2026-11-01 00:00', '2026-12-01 00:00', '-1month')).toEqual(['2026-10-01 00:00', '2026-10-30 23:00']);
+  it('takes the whole of a longer previous month: offsetPointTime drops the days the chart has no date for', () => {
+    expect(window('2026-11-01 00:00', '2026-12-01 00:00', '-1month')).toEqual(['2026-10-01 00:00', '2026-11-01 00:00']);
   });
 
-  it('stops at the end of a shorter previous year', () => {
+  it('gives group_by calendar months over the previous year, 29 February in its February (#1210)', () => {
+    // group_by counts its buckets back from the end of the window: a window cut on 31 December gave buckets
+    // from the 31st, 30th... of each month
+    const res = offsetWindow(paris('2025-01-01 00:00'), paris('2026-01-01 00:00'), parseDuration('-1y', 'p'), TZ);
+    const starts = bucketStarts(res.start, res.end, parseDuration('1month', 'p'), TZ).map(isoParis);
+    expect(starts.slice(0, 4)).toEqual(['2024-01-01 00:00', '2024-02-01 00:00', '2024-03-01 00:00', '2024-04-01 00:00']);
+    expect(starts[starts.length - 1]).toBe('2025-01-01 00:00');
+    // The February bucket is drawn on the 1st, a date every year has
+    expect(offsetPointTime(paris(starts[1]), parseDuration('-1y', 'p'), TZ)).toBe(paris('2025-02-01 00:00'));
+  });
+
+  it('takes the whole previous year, leap or not', () => {
     // 2028 is a leap year, 2027 is not
     expect(window('2028-01-01 00:00', '2029-01-01 00:00', '-1y')).toEqual(['2027-01-01 00:00', '2028-01-01 00:00']);
-    expect(window('2025-01-01 00:00', '2026-01-01 00:00', '-1y')).toEqual(['2024-01-01 00:00', '2024-12-31 00:00']);
+    expect(window('2025-01-01 00:00', '2026-01-01 00:00', '-1y')).toEqual(['2024-01-01 00:00', '2025-01-01 00:00']);
+  });
+});
+
+describe('offsetPointTime', () => {
+  const drawnAt = (iso: string, offset: string) => {
+    const ts = offsetPointTime(paris(iso), parseOffset(offset, 'p'), TZ);
+    return ts === undefined ? undefined : isoParis(ts);
+  };
+
+  it('moves fixed offsets as they are', () => {
+    expect(drawnAt('2026-03-10 05:00', '-12h')).toBe('2026-03-10 17:00');
+  });
+
+  it('draws each point on the same date of the next period (#1210)', () => {
+    // 2028 is a leap year: the month starts of 2027 stay on the 1st, before and after 29 February
+    expect(drawnAt('2027-02-01 00:00', '-1y')).toBe('2028-02-01 00:00');
+    expect(drawnAt('2027-03-01 00:00', '-1y')).toBe('2028-03-01 00:00');
+    expect(drawnAt('2024-03-01 00:00', '-1y')).toBe('2025-03-01 00:00');
+    expect(drawnAt('2024-12-01 00:00', '-1y')).toBe('2025-12-01 00:00');
+    expect(drawnAt('2026-02-15 13:30', '-1month')).toBe('2026-03-15 13:30');
+    // Across a DST change: the same wall-clock time
+    expect(drawnAt('2026-03-28 12:00', '-1d')).toBe('2026-03-29 12:00');
+  });
+
+  it('drops the points the chart has no date for', () => {
+    // 29 February in a year that has none, the end of a month longer than the next one
+    expect(drawnAt('2024-02-29 00:00', '-1y')).toBeUndefined();
+    expect(drawnAt('2024-02-29 18:00', '-1y')).toBeUndefined();
+    expect(drawnAt('2026-01-29 00:00', '-1month')).toBeUndefined();
+    expect(drawnAt('2026-01-31 12:00', '-1month')).toBeUndefined();
+    expect(drawnAt('2026-01-28 23:00', '-1month')).toBe('2026-02-28 23:00');
   });
 });
