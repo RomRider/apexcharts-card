@@ -285,12 +285,43 @@ export const stylesApex: CSSResultGroup = css`
   .card-tooltip-on .apexcharts-xcrosshairs {
     display: none;
   }
-  /* The time tooltip follows the mouse, its corner right on the pointer: a gap on the side ApexCharts put it */
-  ha-card.time-tooltip .apexcharts-tooltip[data-placement='right'] {
-    margin-left: 12px;
+  /* The time tooltip is placed by the card (_placeTooltip): ApexCharts' own position, which it writes on the element
+     at each move, would show in the frames before the card's, and put it out of the card */
+  ha-card.time-tooltip .apexcharts-tooltip[data-card-placed] {
+    left: var(--card-tooltip-left) !important;
+    top: var(--card-tooltip-top) !important;
   }
-  ha-card.time-tooltip .apexcharts-tooltip[data-placement='left'] {
-    margin-left: -12px;
+  /* It follows the mouse: no sliding to its place, which ApexCharts animates */
+  ha-card.time-tooltip .apexcharts-tooltip.apexcharts-active[data-positioned='true'] {
+    transition: opacity 0.12s ease;
+  }
+  /* Its rows closer together: ApexCharts gives each 40px for a 21px line */
+  ha-card.time-tooltip .apexcharts-tooltip-series-group {
+    padding: 2px 12px;
+  }
+  ha-card.time-tooltip .apexcharts-tooltip-series-group:last-child {
+    padding-bottom: 8px;
+  }
+  ha-card.time-tooltip .apexcharts-tooltip-y-group {
+    padding: 0;
+  }
+  /* The name on the left of its row, the value on the right: the values of all the rows aligned */
+  ha-card.time-tooltip .apexcharts-tooltip-text {
+    flex: 1;
+  }
+  ha-card.time-tooltip .apexcharts-tooltip-y-group {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    column-gap: 16px;
+  }
+  ha-card.time-tooltip .apexcharts-tooltip-text-y-value {
+    margin-left: 0;
+    text-align: right;
+  }
+  /* Nothing to show at the time under the mouse, in a gap of every series: ApexCharts would show an empty box */
+  ha-card.time-tooltip .apexcharts-tooltip:empty {
+    display: none;
   }
   .card-tooltip-bar {
     filter: brightness(1.25);

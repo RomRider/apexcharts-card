@@ -471,6 +471,15 @@ describe('time tooltip', () => {
     expect(hover({ ...makeConfig(), chart_type: 'pie' } as ChartCardConfig)?.hover).toBeUndefined();
   });
 
+  it("turns off ApexCharts' hover effect on the column it finds nearest, which the highlight replaces", () => {
+    const states = (config: ChartCardConfig) =>
+      getLayoutConfig(config, () => hass, undefined, undefined, pointerX).states;
+    expect(states(makeConfig())?.hover?.filter?.type).toBe('none');
+    const own = { states: { hover: { filter: { type: 'darken' as const } } } };
+    expect(states({ ...makeConfig(), apex_config: own })?.hover?.filter?.type).toBe('darken');
+    expect(states({ ...makeConfig(), modern_tooltip: { enabled: false } })).toBeUndefined();
+  });
+
   it('follows the mouse, so it does not cover the highlight', () => {
     const tooltip = (config: ChartCardConfig) =>
       getLayoutConfig(config, () => hass, undefined, undefined, pointerX).tooltip;

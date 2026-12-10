@@ -205,7 +205,7 @@ The card strictly validates all the options available (but not for the `apex_con
 
 #### Series names
 
-Since NEXT_VERSION, the tooltip of a chart over time shows every series at the time under the mouse: for each, its point the nearest to that time. Over a column, it shows the column's value even when another series is drawn in front of it, and series with points at different times (eg. different `group_by` durations) show together. With `tooltip.custom` or `tooltip.x.format` in `apex_config`, or with `modern_tooltip.enabled: false`, the chart keeps ApexCharts' own tooltip (see [modern_tooltip](#modern_tooltip-options)).
+Since NEXT_VERSION, the tooltip of a chart over time shows every series at the time under the mouse: for each, its point the nearest to that time. Over a column, it shows the column's value even when another series is drawn in front of it, and series with points at different times (eg. different `group_by` durations) show together. A series without a value at that time is left out, and so is a column or a candle away from the mouse, in a hole of its data: it shows only within half the spacing of its points. Lines and areas, drawn across holes, show their nearest point. With no value at all, there is no tooltip. With `tooltip.custom` or `tooltip.x.format` in `apex_config`, or with `modern_tooltip.enabled: false`, the chart keeps ApexCharts' own tooltip (see [modern_tooltip](#modern_tooltip-options)).
 
 Since v2.4.0, when you don't set a `name`, a series is named the same way as in the Home Assistant cards (tile card, history graph, ...): from your entity, device and area names. The name follows them when you rename any of them. This shows in the header, the legend and the tooltip.
 

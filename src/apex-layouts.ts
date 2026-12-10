@@ -125,6 +125,8 @@ export function getLayoutConfig(
     noData: {
       text: 'Loading...',
     },
+    // ApexCharts lightens the column it finds nearest, which can be another one than the highlight's, or one in a gap
+    ...(getPointerX && timeTooltipOn(config) ? { states: { hover: { filter: { type: 'none' } } } } : {}),
   };
 
   return withLayoutAndApexConfig(config, def as unknown as ApexOptions);

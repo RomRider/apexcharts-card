@@ -63,7 +63,7 @@ import {
 import { gestureAction, TOGGLE_SERIES } from './series-toggle';
 import { HEADER_STAT_NAMES, HEADER_STAT_SYMBOLS, headerStats } from './header-stats';
 import { applyZIndex } from './z-index';
-import { clearHighlight, highlightPoints, HighlightW, pointerTime } from './time-tooltip';
+import { clearHighlight, highlightPoints, HighlightW, overPlot, placeTooltip, pointerTime } from './time-tooltip';
 import { headerIsLegend } from './layouts/modern';
 import {
   axisSeries,
@@ -328,6 +328,21 @@ class ChartsCard extends LitElement {
 
   // `show.header_stats` of each series, in the order it asks for them, computed at each update
   private _headerStats: (number | null)[][] = [];
+
+  // Places the tooltip by time, 12px from the pointer and inside the card (see placeTooltip). ApexCharts puts it on the
+  // right of the pointer in the left half of the chart, however wide it is, and the card cut off what ran past it.
+  // Its own position stays on the element but doesn't apply: the card's, in CSS variables, comes first (styles.ts)
+  private _placeTooltip(graph: Element, pointer: { x: number; y: number }): void {
+    const tooltip = graph.querySelector<HTMLElement>('.apexcharts-tooltip.apexcharts-active');
+    const card = this.shadowRoot?.querySelector('ha-card')?.getBoundingClientRect();
+    const parent = tooltip?.offsetParent?.getBoundingClientRect();
+    if (!tooltip || !card || !parent) return;
+    const size = { width: tooltip.offsetWidth, height: tooltip.offsetHeight };
+    const place = placeTooltip(size, card, pointer, 12);
+    tooltip.style.setProperty('--card-tooltip-left', `${place.left - parent.left}px`);
+    tooltip.style.setProperty('--card-tooltip-top', `${place.top - parent.top}px`);
+    tooltip.dataset.cardPlaced = '';
+  }
 
   // The positions in `series_in_graph` of the series hidden in the chart, from the legend or the header
   @property({ attribute: false }) private _hiddenInChart: number[] = [];
@@ -1098,13 +1113,17 @@ class ChartsCard extends LitElement {
       let frame = 0;
       const pointer = (ev: Event) => {
         const x = (this._pointerX = (ev as PointerEvent).clientX);
+        const y = (ev as PointerEvent).clientY;
         if (!this._config || !timeTooltipOn(this._config)) return;
         cancelAnimationFrame(frame);
         frame = requestAnimationFrame(() => {
           // ApexCharts' `w`, not typed by it
           const w = (this._apexChart as unknown as { w?: HighlightW } | undefined)?.w;
-          const time = w && pointerTime(w, x);
+          // Over the legend or an axis, ApexCharts shows no tooltip: no highlight either
+          const time = w && overPlot(w, x, y) ? pointerTime(w, x) : undefined;
           if (w && time !== undefined) highlightPoints(w, time);
+          else clearHighlight(graph.querySelector('.apexcharts-graphical'));
+          this._placeTooltip(graph, { x, y });
         });
       };
       graph.addEventListener('pointermove', pointer, { capture: true });

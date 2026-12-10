@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hoveredPoints, hoverTime, nearestIndex, nearestPoint, timeTooltip, TimeTooltipW } from './time-tooltip';
+import { hoveredPoints, placeTooltip, hoverTime, nearestIndex, nearestPoint, overPlot, timeTooltip, TimeTooltipW, HighlightW } from './time-tooltip';
 
 describe('nearestIndex', () => {
   it('is the point nearest in time', () => {
@@ -19,6 +19,53 @@ describe('hoverTime', () => {
     // plot from x=50 to x=250 (200px), from 1000 to 3000
     expect(hoverTime(150, 50, 200, 1000, 3000)).toBe(2000);
     expect(hoverTime(50, 50, 200, 1000, 3000)).toBe(1000);
+  });
+});
+
+describe('placeTooltip', () => {
+  // A card from (0, 0) to (400, 300), the tooltip 12px from the pointer
+  const card = { left: 0, right: 400, top: 0, bottom: 300 };
+  const size = (width: number, height = 80) => ({ width, height });
+
+  it('puts it on the right of the pointer in the left half, on its left in the right half, centered on it', () => {
+    expect(placeTooltip(size(100), card, { x: 100, y: 150 }, 12)).toEqual({ left: 112, top: 110 });
+    expect(placeTooltip(size(100), card, { x: 300, y: 150 }, 12)).toEqual({ left: 188, top: 110 });
+  });
+
+  it('puts it above the pointer, or below it, centered on it, when it fits on neither side', () => {
+    expect(placeTooltip(size(300), card, { x: 200, y: 200 }, 12)).toEqual({ left: 50, top: 108 });
+    expect(placeTooltip(size(300), card, { x: 200, y: 60 }, 12)).toEqual({ left: 50, top: 72 });
+    // centered, but inside the card
+    expect(placeTooltip(size(300), card, { x: 290, y: 200 }, 12)).toEqual({ left: 100, top: 108 });
+  });
+
+  it('keeps it inside the card at the top and the bottom', () => {
+    expect(placeTooltip(size(100), card, { x: 100, y: 10 }, 12)).toEqual({ left: 112, top: 0 });
+    expect(placeTooltip(size(100), card, { x: 100, y: 290 }, 12)).toEqual({ left: 112, top: 220 });
+  });
+});
+
+describe('overPlot', () => {
+  // The chart's svg at (100, 50) on the page, its plot 40px from its left and 20px from its top, 200 x 100
+  const w = (barPad = 0) =>
+    ({
+      globals: { seriesNames: [], colors: [], collapsedSeriesIndices: [], minX: 0, maxX: 1, barPadForNumericAxis: barPad },
+      seriesData: { seriesX: [], series: [] },
+      dom: { Paper: { node: { getBoundingClientRect: () => ({ left: 100, top: 50 }) } as Element } },
+      layout: { translateX: 40, translateY: 20, gridWidth: 200, gridHeight: 100 },
+    }) as HighlightW;
+
+  it('is over the plot, not over the legend above or below it, nor beside it', () => {
+    expect(overPlot(w(), 200, 120)).toBe(true);
+    expect(overPlot(w(), 200, 60)).toBe(false);
+    expect(overPlot(w(), 200, 180)).toBe(false);
+    expect(overPlot(w(), 130, 120)).toBe(false);
+    expect(overPlot(w(), 350, 120)).toBe(false);
+  });
+
+  it('takes in the half columns past the edges of the plot', () => {
+    expect(overPlot(w(10), 135, 120)).toBe(true);
+    expect(overPlot(w(10), 345, 120)).toBe(true);
   });
 });
 
@@ -70,6 +117,12 @@ describe('timeTooltip', () => {
     expect(html).toContain('>t30<');
   });
 
+  it('shows the name of a series without a colon after it: its value is aligned on the right', () => {
+    const html = timeTooltip(w(), 27, formatX, formatY);
+    expect(html).toContain('<span class="apexcharts-tooltip-text-y-label">Humidity</span>');
+    expect(html).not.toContain('Humidity:');
+  });
+
   it('leaves out the hidden series and the empty buckets', () => {
     const html = timeTooltip(w([1]), 27, formatX, formatY);
     expect(html).not.toContain('Power');
@@ -110,6 +163,44 @@ describe('timeTooltip', () => {
       config: { series: [{ data: [[0, 4]] }], tooltip: { marker: { fillColors: ['#ff0000'] } } },
     };
     expect(timeTooltip(threshold, 0, formatX, formatY)).toContain('background-color: #ff0000');
+  });
+
+  // A line and columns with the same points, every 30 min, and no point from 60 to 150
+  const holes = (type: string): TimeTooltipW => ({
+    globals: { seriesNames: ['Line', 'Power'], colors: ['orange', 'blue'], collapsedSeriesIndices: [] },
+    seriesData: {
+      seriesX: [
+        [0, 30, 60, 150, 180],
+        [0, 30, 60, 150, 180],
+      ],
+      series: [
+        [1, 2, 3, 4, 5],
+        [10, 20, 30, 40, 50],
+      ],
+    },
+    config: { series: [{ type: 'line' }, { type }] },
+  });
+
+  it('lists a column or a candle only in its slot: half the spacing of its points around it, not across a hole', () => {
+    for (const type of ['column', 'bar', 'candlestick']) {
+      // in the hole: the line goes across it, its nearest point is shown
+      expect(hoveredPoints(holes(type), 105)).toEqual([{ i: 0, j: 2 }]);
+      // in the slot of the column at 60
+      expect(hoveredPoints(holes(type), 75)).toEqual([
+        { i: 0, j: 2 },
+        { i: 1, j: 2 },
+      ]);
+    }
+    expect(hoveredPoints(holes('area'), 105)).toHaveLength(2);
+  });
+
+  it('lists a column alone in its series wherever the mouse is', () => {
+    const single: TimeTooltipW = {
+      globals: { seriesNames: ['Power'], colors: ['blue'], collapsedSeriesIndices: [] },
+      seriesData: { seriesX: [[60]], series: [[10]] },
+      config: { series: [{ type: 'column' }] },
+    };
+    expect(hoveredPoints(single, 500)).toEqual([{ i: 0, j: 0 }]);
   });
 
   it('is empty without a value to show', () => {
