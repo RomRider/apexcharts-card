@@ -9,6 +9,7 @@
   "header": { "label": "Header" },
   "header.show": { "label": "Show the header" },
   "header.title": { "label": "Title" },
+  "header.icon": { "label": "Icon", "helper": "Shown before the title" },
   "header.show_states": { "label": "Show the states", "helper": "The last value of each series, in the header" },
   "header.colorize_states": { "label": "Colour the states", "helper": "In the colour of their series" },
   "header.floating": { "label": "Header above the chart", "helper": "The header floats over the chart instead of taking its own space" },

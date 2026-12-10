@@ -902,7 +902,9 @@ class ChartsCard extends LitElement {
       floating: this._config?.header?.floating || false,
     };
     const title =
-      !this._config?.header?.standard_format && this._config?.header?.title ? this._renderTitle() : html``;
+      !this._config?.header?.standard_format && (this._config?.header?.title || this._config?.header?.icon)
+        ? this._renderTitle()
+        : html``;
     return html`
       <div id="header" class=${classMap(classes)}>
         ${withRange ? html`<div id="header__top">${title}${this._renderRangeSelector()}</div>` : title}
@@ -1005,7 +1007,7 @@ class ChartsCard extends LitElement {
       @action=${(ev: CustomEvent<ActionHandlerDetail | undefined>) => this._handleAction(ev, actions)}
       .actionHandler=${actionHandler(actionHandlerOptions(actions))}
     >
-      <span>${header?.title}</span>
+      ${header?.icon ? html`<ha-icon .icon=${header.icon}></ha-icon>` : ''}<span>${header?.title ?? ''}</span>
       ${disabled ? '' : html`<ha-ripple></ha-ripple>`}
     </div>`;
   }
