@@ -76,4 +76,11 @@ describe('legendStates', () => {
     >[0];
     expect(legendStates(candles, [14], {})).toEqual([14]);
   });
+
+  it("gives the last value of a column series: the chart's empty buckets after it don't count (#1210)", () => {
+    const columns = [{ entity: 'sensor.a', index: 0, type: 'column', show: { legend_value: true } }] as Parameters<
+      typeof legendStates
+    >[0];
+    expect(legendStates(columns, [1.2], {})).toEqual([1.2]);
+  });
 });

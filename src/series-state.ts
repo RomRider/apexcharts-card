@@ -34,7 +34,8 @@ export function rawState(
 /**
  * The values the legend shows for the series whose `legend_value` isn't `true`, by series index: the entity's
  * state for `raw`, `nowStates` (from `historyState`) for `before_now` and `after_now`, `undefined` otherwise.
- * A rangeArea series also takes its value from `nowStates` with `true`: the chart only has its band.
+ * A rangeArea series also takes its value from `nowStates` with `true`: the chart only has its band. So does a
+ * column series: its chart data ends with the empty buckets that fill the rest of the chart (#1210).
  */
 export function legendStates(
   series: {
@@ -52,7 +53,7 @@ export function legendStates(
     const source = serie.show.legend_value;
     if (source === 'raw') return rawState(states[serie.entity], serie.attribute, serie.float_precision);
     if (source === 'before_now' || source === 'after_now') return nowStates[serie.index];
-    if (source === true && (serie.type === 'rangeArea' || serie.type === 'candlestick')) return nowStates[serie.index];
+    if (source === true && ['rangeArea', 'candlestick', 'column'].includes(serie.type ?? '')) return nowStates[serie.index];
     return undefined;
   });
 }

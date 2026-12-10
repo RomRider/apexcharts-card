@@ -488,7 +488,7 @@ function getLegendFormatter(
     const source = serie.show.legend_value;
     if (!source) return [name];
     // `raw`, `before_now` and `after_now` show the series' own value, the way `in_header` does. So does `true`
-    // for a rangeArea series, whose chart data is only its band (see `legendStates`).
+    // for a rangeArea series, whose chart data is only its band, or a column series (see `legendStates`).
     const state = getLegendState?.(serie.index);
     if (state !== undefined) {
       const uom = computeUom(0, [serie], undefined, entity);
