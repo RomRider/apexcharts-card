@@ -552,9 +552,13 @@ describe('GraphEntry timeline states', () => {
 
 describe('GraphEntry statistics with missing periods', () => {
   // Hourly statistics [hour, mean, min, max] from T0: HA writes no row for an hour without a valid state
-  function gapEntry(rows: [number, number, number, number][], extra: Record<string, unknown> = {}) {
+  function gapEntry(
+    rows: [number, number, number, number][],
+    extra: Record<string, unknown> = {},
+    groupBy: Record<string, unknown> = { func: 'raw' },
+  ) {
     const entry = makeEntry(
-      { func: 'raw' },
+      groupBy,
       { statistics: { type: 'mean', period: 'hour', align: 'start' }, ...extra },
     );
     entry.hass = {
@@ -591,6 +595,7 @@ describe('GraphEntry statistics with missing periods', () => {
       [T0, 15],
       [T0 + HOUR, 18],
       [T0 + 2 * HOUR, null],
+      [T0 + 3 * HOUR, null],
       [T0 + 4 * HOUR, 20],
     ]);
   });
@@ -602,7 +607,49 @@ describe('GraphEntry statistics with missing periods', () => {
       [T0, 15],
       [T0 + HOUR, 18],
       [T0 + 2 * HOUR, 18],
+      [T0 + 3 * HOUR, 18],
       [T0 + 4 * HOUR, 20],
+    ]);
+  });
+
+  it('is a gap in every missing period with group_by fill: zero, not only the first', async () => {
+    const entry = gapEntry(rows, {}, { func: 'avg', fill: 'zero' });
+    await entry._updateHistory(new Date(T0), new Date(T0 + 5 * HOUR));
+    expect(entry.history.slice(0, 5)).toEqual([
+      [T0, 15],
+      [T0 + HOUR, 18],
+      [T0 + 2 * HOUR, null],
+      [T0 + 3 * HOUR, null],
+      [T0 + 4 * HOUR, 20],
+    ]);
+  });
+
+  it('counts missing months by the calendar', async () => {
+    const month = (m: number, mean: number) => ({
+      statistic_id: 'sensor.test',
+      start: new Date(Date.UTC(2024, m, 1)).toISOString(),
+      end: new Date(Date.UTC(2024, m + 1, 1)).toISOString(),
+      last_reset: null,
+      mean,
+      min: mean,
+      max: mean,
+      sum: null,
+      state: null,
+      change: null,
+    });
+    const entry = makeEntry({ func: 'raw' }, { statistics: { type: 'mean', period: 'month', align: 'start' } });
+    entry.hass = {
+      states: { 'sensor.test': { state: '1', attributes: {}, last_updated: '', last_changed: '' } },
+      config: { time_zone: 'UTC' },
+      locale: {},
+      callWS: async () => ({ 'sensor.test': [month(0, 1), month(3, 4)] }),
+    };
+    await entry._updateHistory(new Date(Date.UTC(2024, 0, 1)), new Date(Date.UTC(2024, 4, 1)));
+    expect(entry.history).toEqual([
+      [Date.UTC(2024, 0, 1), 1],
+      [Date.UTC(2024, 1, 1), null],
+      [Date.UTC(2024, 2, 1), null],
+      [Date.UTC(2024, 3, 1), 4],
     ]);
   });
 
@@ -613,6 +660,7 @@ describe('GraphEntry statistics with missing periods', () => {
       [T0, [10, 20]],
       [T0 + HOUR, [12, 25]],
       [T0 + 2 * HOUR, [null, null]],
+      [T0 + 3 * HOUR, [null, null]],
       [T0 + 4 * HOUR, [16, 24]],
     ]);
   });
