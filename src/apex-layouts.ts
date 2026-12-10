@@ -23,7 +23,7 @@ import {
   validateInterval,
 } from './utils';
 import { layoutMinimal } from './layouts/minimal';
-import { layoutModern, MODERN_AREA_OPACITY, MODERN_STROKE_WIDTH, modernBar } from './layouts/modern';
+import { headerIsLegend, layoutModern, MODERN_AREA_OPACITY, MODERN_STROKE_WIDTH, modernBar } from './layouts/modern';
 import { getLocales, getDefaultLocale, resolveLocaleName } from './locales';
 import GraphEntry from './graphEntry';
 import { legendClusterGroupedSeries } from './yaxis';
@@ -98,7 +98,7 @@ export function getLayoutConfig(
     },
     legend: {
       position: 'bottom',
-      show: true,
+      show: !headerIsLegend(config),
       formatter: getLegendFormatter(config, getHass, getLegendState),
       markers: getLegendMarkers(config),
       clusterGroupedSeries: legendClusterGroupedSeries(config),

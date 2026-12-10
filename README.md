@@ -285,6 +285,20 @@ Since v2.5.0, the card hands its actions to Home Assistant, which performs them 
 
 When an action needs an entity and doesn't set one, like `more-info` or `toggle`, it uses the series' entity in `header_actions`.
 
+Since NEXT_VERSION, the card has one action of its own for `header_actions`: `toggle-series` hides the series in the chart, or shows it again, like a click on its name in the legend. The header then shows the hidden series dimmed. With the [`modern` layout](#layouts), it is what a tap on a series in the header does by default, and a hold opens its more-info dialog.
+
+```yaml
+type: custom:apexcharts-card
+header:
+  show: true
+  show_states: true
+series:
+  - entity: sensor.indoor_temperature
+    header_actions:
+      tap_action:
+        action: toggle-series
+```
+
 Example:
 ```yaml
 type: custom:apexcharts-card
@@ -1097,7 +1111,7 @@ grid_options:
 
 A layout changes the look of the chart. You can still change anything with `apex_config`.
 
-* `modern` (since NEXT_VERSION): the look of Home Assistant's own charts. Thin lines, areas that fade out towards the bottom, rounded columns, faint horizontal grid lines and axes without borders or ticks, the legend at the top. The cards you add from the card picker use it. A series' own `stroke_width` and `opacity` still apply: with `opacity`, an area fades out from it.
+* `modern` (since NEXT_VERSION): the look of Home Assistant's own charts. Thin lines, areas that fade out towards the bottom, rounded columns, faint horizontal grid lines and axes without borders or ticks, the legend at the top. When the header shows the state of every series of the chart, the header is the legend: each name gets a dot of the series' color, and a tap on a series hides or shows it in the chart (see [`toggle-series`](#_action-options)). The cards you add from the card picker use it. A series' own `stroke_width` and `opacity` still apply: with `opacity`, an area fades out from it.
 
   ![modern](docs/modern.png)
 

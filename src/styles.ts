@@ -274,6 +274,20 @@ export const stylesApex: CSSResultGroup = css`
     text-overflow: ellipsis;
   }
 
+  /* layout: modern, when the header is the legend: a dot of the series' color before its name */
+  .legend-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-right: 4px;
+    vertical-align: middle;
+  }
+  /* A series hidden in the chart */
+  #states__state.hidden {
+    opacity: 0.4;
+  }
+
   #last_updated {
     font-size: 0.63em;
     font-weight: 300;

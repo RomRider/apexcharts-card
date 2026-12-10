@@ -1,3 +1,5 @@
+import { ChartCardConfig } from '../types';
+
 // `layout: modern`: the look of Home Assistant's own charts. Faint horizontal grid lines, axes without borders or
 // ticks, small grey labels. Its thin lines and faded areas are defaults of each series: see `apex-layouts.ts`.
 const labels = { style: { colors: 'var(--secondary-text-color)', fontSize: '11px' } };
@@ -36,3 +38,13 @@ export const layoutModern = {
     fontSize: '12px',
   },
 };
+
+// The header shows the value of every series of the chart, each with a dot of its color: the legend would repeat it
+export function headerIsLegend(config: ChartCardConfig): boolean {
+  return (
+    config.layout === 'modern' &&
+    !!config.header?.show &&
+    !!config.header.show_states &&
+    config.series_in_graph.every((serie) => serie.show.in_header)
+  );
+}

@@ -60,6 +60,8 @@ import {
   statisticIdsToLookUp,
   withStatisticEntities,
 } from './statistic-entity';
+import { gestureAction, TOGGLE_SERIES } from './series-toggle';
+import { headerIsLegend } from './layouts/modern';
 import {
   axisSeries,
   generateYAxes,
@@ -317,6 +319,9 @@ class ChartsCard extends LitElement {
 
   // The series that were hidden in the chart when the y-axes' automatic range was last computed
   private _rangeHiddenSeries: number[] = [];
+
+  // The positions in `series_in_graph` of the series hidden in the chart, from the legend or the header
+  @property({ attribute: false }) private _hiddenInChart: number[] = [];
 
   // Set when the user shows times in the server's time zone: see serverTimeToChartTime.
   private _toChartTime?: (ts: number) => number;
@@ -990,14 +995,20 @@ class ChartsCard extends LitElement {
               : (serie.show.null_in_header || this._headerState?.[index] !== null) &&
                 (serie.show.zero_in_header || this._headerState?.[index] !== 0))
           ) {
-            const actions = headerActions(serie.header_actions, !!this._statisticEntities[serie.entity]);
+            const actions = headerActions(
+              serie.header_actions,
+              !!this._statisticEntities[serie.entity],
+              this._config?.layout === 'modern',
+            );
+            const inChart = this._config?.series_in_graph.findIndex((graphSerie) => graphSerie.index === index) ?? -1;
+            const hidden = inChart >= 0 && this._hiddenInChart.includes(inChart);
             const disabled = this._config?.header?.disable_actions || noActions(actions);
             return html`
               <div
                 id="states__state"
-                class="${disabled ? 'disabled' : 'actions'}"
+                class="${disabled ? 'disabled' : 'actions'}${hidden ? ' hidden' : ''}"
                 @action=${(ev: CustomEvent<ActionHandlerDetail | undefined>) =>
-                  this._handleAction(ev, actions, serie.entity)}
+                  this._handleAction(ev, actions, serie.entity, inChart)}
                 .actionHandler=${actionHandler(actionHandlerOptions(actions))}
               >
                 ${timeline
@@ -1022,7 +1033,11 @@ class ChartsCard extends LitElement {
                     : ''}
                 </div>`}
                 ${serie.show.name_in_header
-                  ? html`<div id="state__name">${computeName(index, this._config?.series, this._hass, this._entities[index])}</div>`
+                  ? html`<div id="state__name">
+                      ${this._config && headerIsLegend(this._config)
+                        ? html`<span class="legend-dot" style="background: ${this._headerColors[index]}"></span>`
+                        : ''}${computeName(index, this._config?.series, this._hass, this._entities[index])}
+                    </div>`
                   : ''}
                 ${disabled ? '' : html`<ha-ripple></ha-ripple>`}
               </div>
@@ -1090,9 +1105,12 @@ class ChartsCard extends LitElement {
   // The y-axes' automatic range only counts the visible series: compute it again when they changed.
   // The update this sends fires `updated` too, with nothing changed this time.
   private _onChartUpdated(chart: ApexCharts) {
-    if (chart !== this._apexChart || !this._config || !this._yAxisConfig) return;
+    if (chart !== this._apexChart || !this._config) return;
     const names = this._seriesNames();
     const hidden = this._chartHiddenSeries(names);
+    // The header dims the hidden series
+    if (hidden.join() !== this._hiddenInChart.join()) this._hiddenInChart = hidden;
+    if (!this._yAxisConfig) return;
     if (
       hidden.length === this._rangeHiddenSeries.length &&
       hidden.every((index, i) => index === this._rangeHiddenSeries[i])
@@ -1835,14 +1853,26 @@ class ChartsCard extends LitElement {
   }
 
   // `entity`: the entity of the actions that don't set one (the series' entity in the header)
+  // `inChart`: for a series in the header, its position in `series_in_graph`, -1 when it isn't in the chart
   private _handleAction(
     ev: CustomEvent<ActionHandlerDetail | undefined>,
     actions: ActionsConfig | undefined,
     entity?: string,
+    inChart = -1,
   ) {
     const action = ev.detail?.action;
     if (!this._hass || (action !== 'tap' && action !== 'hold' && action !== 'double_tap')) return;
+    if (gestureAction(actions, action)?.action === TOGGLE_SERIES) {
+      this._toggleSeries(inChart);
+      return;
+    }
     fireEvent(this, 'hass-action', { config: { ...actions, entity }, action });
+  }
+
+  // Hides the series in the chart, or shows it again, like a click on its legend. `updated` follows
+  private _toggleSeries(inChart: number) {
+    const name = this._seriesNames()[inChart];
+    if (this._apexChart && name !== undefined) this._apexChart.toggleSeries(name);
   }
 
   public getCardSize(): number {

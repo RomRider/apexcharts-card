@@ -3539,6 +3539,17 @@ views:
               - entity: sensor.random0_100
                 show: { in_brush: true }
                 group_by: { func: avg, duration: 5min }
+          # toggle-series on the default layout: a tap on a header state hides/shows the series, the legend stays
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'toggle-series, default layout', show_states: true, colorize_states: true }
+            graph_span: 3h
+            all_series_config:
+              header_actions:
+                tap_action: { action: toggle-series }
+            series:
+              - entity: sensor.random0_100
+              - entity: sensor.random_0_1000
+                transform: 'return x / 10;'
           - type: custom:apexcharts-card
             layout: modern
             chart_type: donut
