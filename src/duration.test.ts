@@ -248,7 +248,7 @@ describe('offsetWindow', () => {
     const res = offsetWindow(paris('2025-01-01 00:00'), paris('2026-01-01 00:00'), parseDuration('-1y', 'p'), TZ);
     const starts = bucketStarts(res.start, res.end, parseDuration('1month', 'p'), TZ).map(isoParis);
     expect(starts.slice(0, 4)).toEqual(['2024-01-01 00:00', '2024-02-01 00:00', '2024-03-01 00:00', '2024-04-01 00:00']);
-    expect(starts.at(-1)).toBe('2025-01-01 00:00');
+    expect(starts[starts.length - 1]).toBe('2025-01-01 00:00');
     // The February bucket is drawn on the 1st, a date every year has
     expect(offsetPointTime(paris(starts[1]), parseDuration('-1y', 'p'), TZ)).toBe(paris('2025-02-01 00:00'));
   });
