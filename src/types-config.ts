@@ -136,11 +136,7 @@ export interface ChartCardAllSeriesExternalConfig {
   unit?: string;
   invert?: boolean;
   data_generator?: string;
-  statistics?: {
-    type?: 'mean' | 'max' | 'min' | 'sum' | 'state' | 'change';
-    period?: StatisticsPeriod;
-    align?: 'start' | 'end' | 'middle';
-  };
+  statistics?: ChartCardStatisticsConfig;
   float_precision?: number;
   min?: number;
   max?: number;
@@ -160,6 +156,23 @@ export interface ChartCardAllSeriesExternalConfig {
   state_map?: ChartCardStateMap;
   yaxis_id?: string;
   header_actions?: ActionsConfig;
+  range?: {
+    low?: ChartCardRangeEdgeConfig;
+    high?: ChartCardRangeEdgeConfig;
+  };
+}
+
+// An edge of the band of a rangeArea series
+export interface ChartCardRangeEdgeConfig {
+  entity?: string;
+  attribute?: string;
+  statistics?: ChartCardStatisticsConfig;
+}
+
+export interface ChartCardStatisticsConfig {
+  type?: 'mean' | 'max' | 'min' | 'sum' | 'state' | 'change';
+  period?: StatisticsPeriod;
+  align?: 'start' | 'end' | 'middle';
 }
 
 export interface ActionsConfig {
@@ -188,7 +201,8 @@ export interface ChartCardSeriesShowConfigExt {
 }
 
 export interface ChartCardSeriesExternalConfig extends ChartCardAllSeriesExternalConfig {
-  entity: string;
+  // Optional only for a rangeArea series whose range has both edges' entities (see rangeAreaConfigError)
+  entity?: string;
 }
 
 export type ChartCardPrettyTime = 'millisecond' | 'second' | 'minute' | 'hour' | 'day' | 'week' | 'month' | 'year';

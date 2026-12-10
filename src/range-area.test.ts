@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { invertRange, rangeAreaConfigError, rangePoints, splitGeneratedRange } from './range-area';
+import { edgeConfig, invertRange, mergeEdges, rangeAreaConfigError, rangePoints, splitGeneratedRange } from './range-area';
+import { ChartCardSeriesConfig, EntityCachePoints } from './types';
 import { ChartCardExternalConfig } from './types-config';
 
 describe('rangePoints', () => {
@@ -83,9 +84,9 @@ describe('rangeAreaConfigError', () => {
     expect(rangeAreaConfigError(config({ type: 'area' }, { stacked: true, chart_type: 'scatter' }))).toBeUndefined();
   });
 
-  it('needs statistics or a data_generator', () => {
+  it('needs statistics, range or a data_generator', () => {
     expect(rangeAreaConfigError(config({ type: 'rangeArea' }))).toBe(
-      'series[1]: type: rangeArea needs statistics (the band goes from their min to their max) or a data_generator',
+      'series[1]: type: rangeArea needs statistics (the band goes from their min to their max), range (its low and high edges) or a data_generator',
     );
   });
 
@@ -144,5 +145,174 @@ describe('splitGeneratedRange', () => {
     expect(() => splitGeneratedRange([[1, 15]])).toThrow(message);
     expect(() => splitGeneratedRange([[1, [15]]])).toThrow(message);
     expect(() => splitGeneratedRange(undefined)).toThrow(message);
+  });
+});
+
+describe('mergeEdges', () => {
+  it('keeps edges that share their timestamps as they are', () => {
+    const low: EntityCachePoints = [
+      [1, 10],
+      [2, 12],
+    ];
+    const high: EntityCachePoints = [
+      [1, 20],
+      [2, 25],
+    ];
+    expect(mergeEdges(low, high)).toEqual({ low, high });
+  });
+
+  it('interpolates an edge at the timestamps of the other one', () => {
+    expect(
+      mergeEdges(
+        [
+          [0, 12],
+          [30, 15],
+        ],
+        [[10, 20]],
+      ),
+    ).toEqual({
+      low: [
+        [0, 12],
+        [10, 13],
+        [30, 15],
+      ],
+      high: [
+        [0, null], // before the first point of the edge: a gap
+        [10, 20],
+        [30, 20], // after its last point: the state holds
+      ],
+    });
+  });
+
+  it('is a gap between an edge point and a null one', () => {
+    expect(
+      mergeEdges(
+        [
+          [0, 10],
+          [20, null],
+        ],
+        [
+          [0, 20],
+          [10, 22],
+          [20, 24],
+        ],
+      ).low,
+    ).toEqual([
+      [0, 10],
+      [10, null],
+      [20, null],
+    ]);
+  });
+
+  it('is empty when an edge has no data', () => {
+    expect(mergeEdges([], [[1, 20]])).toEqual({ low: [[1, null]], high: [[1, 20]] });
+    expect(mergeEdges([], [])).toEqual({ low: [], high: [] });
+  });
+});
+
+describe('edgeConfig', () => {
+  const serie = (extra: Record<string, unknown> = {}) =>
+    ({
+      index: 1,
+      entity: 'sensor.temp',
+      attribute: 'value',
+      type: 'rangeArea',
+      transform: 'return x * 2;',
+      group_by: { func: 'raw', duration: '1h', fill: 'last' },
+      range: { low: { entity: 'sensor.temp_min' }, high: { attribute: 'max' } },
+      ...extra,
+    }) as unknown as ChartCardSeriesConfig;
+
+  it('reads the entity of the edge, the series one by default, and only the attribute of the edge', () => {
+    const low = edgeConfig(serie(), 'low');
+    expect(low.entity).toBe('sensor.temp_min');
+    expect(low.attribute).toBeUndefined();
+    const high = edgeConfig(serie(), 'high');
+    expect(high.entity).toBe('sensor.temp');
+    expect(high.attribute).toBe('max');
+  });
+
+  it('is a line keeping the transform of the series, without range', () => {
+    const low = edgeConfig(serie(), 'low');
+    expect(low.type).toBe('line');
+    expect(low.range).toBeUndefined();
+    expect(low.transform).toBe('return x * 2;');
+  });
+
+  it('takes the min of the statistics for the low edge and the max for the high one', () => {
+    const stats = { statistics: { type: 'mean', period: 'day', align: 'start' } };
+    expect(edgeConfig(serie(stats), 'low').statistics).toEqual({ type: 'min', period: 'day', align: 'start' });
+    expect(edgeConfig(serie(stats), 'high').statistics).toEqual({ type: 'max', period: 'day', align: 'start' });
+    expect(edgeConfig(serie(), 'low').statistics).toBeUndefined();
+  });
+
+  it('uses the statistics of the edge over the series ones', () => {
+    const own = serie({
+      statistics: { period: 'day' },
+      range: { low: { statistics: { period: 'hour', type: 'mean' } }, high: { statistics: { period: 'week' } } },
+    });
+    expect(edgeConfig(own, 'low').statistics).toEqual({ period: 'hour', type: 'mean' });
+    expect(edgeConfig(own, 'high').statistics).toEqual({ period: 'week', type: 'max' });
+  });
+
+  it('groups each bucket by its lowest low and its highest high', () => {
+    const grouped = serie({ group_by: { func: 'avg', duration: '1h', fill: 'last' } });
+    expect(edgeConfig(grouped, 'low').group_by).toEqual({ func: 'min', duration: '1h', fill: 'last' });
+    expect(edgeConfig(grouped, 'high').group_by.func).toBe('max');
+    expect(edgeConfig(serie(), 'low').group_by.func).toBe('raw');
+  });
+});
+
+describe('rangeAreaConfigError with range', () => {
+  const config = (serie: Record<string, unknown>) =>
+    ({ type: 'custom:apexcharts-card', series: [{ entity: 'sensor.a' }, serie] }) as unknown as ChartCardExternalConfig;
+  const RANGE = { low: { entity: 'sensor.min' }, high: { entity: 'sensor.max' } };
+
+  it('accepts range as the source of the band, with or without the entity of the series', () => {
+    expect(rangeAreaConfigError(config({ entity: 'sensor.b', type: 'rangeArea', range: RANGE }))).toBeUndefined();
+    expect(rangeAreaConfigError(config({ type: 'rangeArea', range: RANGE }))).toBeUndefined();
+  });
+
+  it('needs the entity of the series, unless both edges have one', () => {
+    expect(rangeAreaConfigError(config({ type: 'line' }))).toBe(
+      'series[1]: entity is required, unless range.low.entity and range.high.entity are both set',
+    );
+    expect(rangeAreaConfigError(config({ type: 'rangeArea', range: { ...RANGE, high: { attribute: 'x' } } }))).toBe(
+      'series[1]: entity is required, unless range.low.entity and range.high.entity are both set',
+    );
+  });
+
+  it('needs both edges', () => {
+    expect(rangeAreaConfigError(config({ entity: 'sensor.b', type: 'rangeArea', range: { low: RANGE.low } }))).toBe(
+      'series[1]: range needs both low and high',
+    );
+  });
+
+  it('is only for rangeArea series', () => {
+    expect(rangeAreaConfigError(config({ entity: 'sensor.b', type: 'line', range: RANGE }))).toBe(
+      'series[1]: range is only supported with type: rangeArea',
+    );
+  });
+
+  it('is not for a data_generator, which returns the band', () => {
+    expect(
+      rangeAreaConfigError(config({ entity: 'sensor.b', type: 'rangeArea', range: RANGE, data_generator: 'return [];' })),
+    ).toBe('series[1]: range can not be used with a data_generator, which already returns the band');
+  });
+
+  it('refuses an attribute with statistics, its own or the series ones', () => {
+    const error =
+      'series[1]: range.high.attribute can not be used with statistics: Home Assistant keeps no statistics of attributes';
+    const high = { entity: 'sensor.max', attribute: 'x' };
+    expect(
+      rangeAreaConfigError(
+        config({ entity: 'sensor.b', type: 'rangeArea', range: { ...RANGE, high: { ...high, statistics: {} } } }),
+      ),
+    ).toBe(error);
+    expect(
+      rangeAreaConfigError(
+        config({ entity: 'sensor.b', type: 'rangeArea', statistics: {}, range: { ...RANGE, high } }),
+      ),
+    ).toBe(error);
   });
 });

@@ -170,7 +170,7 @@ The card strictly validates all the options available (but not for the `apex_con
 
 | Name | Type | Default | Since | Description |
 | ---- | :--: | :-----: | :---: | ----------- |
-| :white_check_mark: `entity` | string | | v1.0.0 | The `entity_id` of the sensor to display. With [`statistics`](#statistics-options), it can also be the id of a statistic that has no entity (since NEXT_VERSION) |
+| :white_check_mark: `entity` | string | | v1.0.0 | The `entity_id` of the sensor to display. With [`statistics`](#statistics-options), it can also be the id of a statistic that has no entity (since NEXT_VERSION). Optional for a `rangeArea` series whose [`range`](#band-from-two-entities-or-attributes) gives both edges an entity (since NEXT_VERSION) |
 | `attribute` | string | | v1.4.0 | Instead of retrieving the state, it will retrieve an `attribute` of the entity. Make sure you increase `update_delay` if the chart doesn't reflect the last value of the attribute |
 | `name` | string or list | | v1.0.0 | Override the name of the entity. Since NEXT_VERSION, it defaults to the name the Home Assistant cards show, and it can be built from the entity, device, area or floor names, see [Series names](#series-names) |
 | `stack_group` | string | | v2.1.0 | When `stacked` is `true`, groups the different series with the name `stack_group` together. Only works for `type: column`. |
@@ -178,7 +178,7 @@ The card strictly validates all the options available (but not for the `apex_con
 | `opacity` | number | `0.7` for `area` and `rangeArea`<br/>else `1` | v1.6.0 | The opacity of the line or filled area, between `0` and `1` |
 | `stroke_width` | number | `5` for `line` and `area`<br/>else `0` | v1.6.0 | Change the width of the line. Only works for `area`, `line` and `rangeArea` (the edges of the band) |
 | `stroke_dash` | number or array | `0` | v2.1.0 | Creates a dashed line. The higher the number, the bigger the dash. An array can be used to specify more complex patterns. |
-| `type` | string | `line` | v1.0.0 | `line`, `area` or `column` are supported for now. Since NEXT_VERSION, `rangeArea` draws a band from the min to the max of [statistics](#minmax-band-rangearea) |
+| `type` | string | `line` | v1.0.0 | `line`, `area` or `column` are supported for now. Since NEXT_VERSION, `rangeArea` draws a band from the min to the max of [statistics](#minmax-band-rangearea), or between two entities or attributes |
 | `curve` | string | `smooth` | v1.0.0 | `smooth` (nice curve),  `straight` (direct line between points) or `stepline` (flat line until next point then straight up or down), `monotoneCubic` (create a monotone cubic spline) |
 | ~~`extend_to_end`~~ | ~~boolean~~ | ~~`true`~~ | ~~v1.0.0~~ | **DEPRECATED since v2.0.0** ~~If the last data is older than the end time displayed on the graph, setting to true will extend the value until the end of the timeline. Only works for `line` and `area` types.~~ |
 | `extend_to` | boolean or string | `end` | v2.0.0 | If the value is `end`, it will extend the line/area to the end of the chart. With `now`, it will extend it to the current time (usefull for chart showing current and future data). If `false` it will not do anything. Only available for `line` and `area` types, and for [timeline](#timeline-chart) charts, where the default is `now`. |
@@ -375,7 +375,44 @@ series:
 * With `group_by`, each bucket goes from the lowest minimum to the highest maximum of the statistics in it.
 * `invert`, `color_threshold`, `transform` (applied to both edges), `fill_raw` and the brush all work with a band.
 * The band has no edge lines by default: set `stroke_width` to draw them.
-* A `rangeArea` series needs `statistics` or a [`data_generator`](#data_generator-option), only works with `chart_type: line` (the default) and not with `stacked: true`.
+* A `rangeArea` series needs `statistics`, a [`range`](#band-from-two-entities-or-attributes) or a [`data_generator`](#data_generator-option), only works with `chart_type: line` (the default) and not with `stacked: true`.
+
+##### Band from two entities or attributes
+
+Since NEXT_VERSION, `range` takes the low and the high edges of the band from other entities or attributes, for example a min and a max sensor, or the `templow` and `temperature` of a forecast:
+
+```yaml
+type: custom:apexcharts-card
+series:
+  # The series' entity can be left out: the band then has no value of its own
+  - type: rangeArea
+    name: Min/max
+    range:
+      low:
+        entity: sensor.outside_temperature_min
+      high:
+        entity: sensor.outside_temperature_max
+  - entity: weather.home
+    attribute: temperature
+    type: rangeArea
+    range:
+      low:
+        attribute: templow
+      high:
+        attribute: temperature
+```
+
+| Name | Type | Default | Description |
+| ---- | :--: | :-----: | ----------- |
+| `entity` | string | the series' `entity` | The entity of this edge |
+| `attribute` | string | | Read this attribute of the entity instead of its state. An edge never uses the series' `attribute` |
+| `statistics` | object | the series' `statistics` | Draw this edge from [statistics](#statistics-options). Their `type` is `min` for `low` and `max` for `high` by default. Not with `attribute`: Home Assistant keeps no statistics of attributes |
+
+* The series' `entity` is the value shown in the header and the legend. Without it (both edges need an `entity` then), the band has no value: the header and the legend only show its name by default, and its name, unit and tap action come from the `low` entity.
+* When the edges change at different times, each edge is drawn in a straight line between its own changes. An edge starts at its first state, and keeps its last state until the end of the band.
+* `transform`, `fill_raw` and `group_by` apply to both edges. With `group_by`, each bucket goes from the lowest low to the highest high in it.
+* An edge can come from statistics and the other one from the history, or both from statistics of different periods.
+* Not with a `data_generator`, which already returns the band.
 
 A band can also come from a `data_generator`, for example a forecast with a low and a high. Each point is `[timestamp, [low, high], value]`: `value`, optional, is the value the header and the legend show. A `null` low or high leaves a gap in the band.
 

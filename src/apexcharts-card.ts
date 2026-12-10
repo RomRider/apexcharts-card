@@ -83,6 +83,7 @@ import {
   ActionsConfig,
   ChartCardExternalConfig,
   ChartCardSeriesExternalConfig,
+  ChartCardSeriesShowConfigExt,
 } from './types-config';
 import exportedTypeSuite from './types-config-ti';
 import { entityNameFormatterChanged, withSeriesName } from './entity-name';
@@ -422,7 +423,13 @@ class ChartsCard extends LitElement {
       const entityState = hass.states[serie.entity];
       if (!entityState) {
         this._entities[index] = entityState;
-      } else if (this._entities[index] !== entityState) {
+      } else if (
+        this._entities[index] !== entityState ||
+        // The band of a range follows the states of its edges
+        [serie.range?.low?.entity, serie.range?.high?.entity].some(
+          (edge) => edge && previousStates?.[edge] !== hass.states[edge],
+        )
+      ) {
         this._entities[index] = entityState;
         updated = true;
         if (serie.show.in_header === 'raw') {
@@ -667,7 +674,14 @@ class ChartsCard extends LitElement {
         func: serie.group_by?.func || DEFAULT_FUNC,
         fill: serie.group_by?.fill || DEFAULT_GROUP_BY_FILL,
       };
-      serie.show = seriesShowWithDefaults(serie.show);
+      if (!serie.entity && serie.range?.low?.entity) {
+        // No value of its own: the low edge's entity gives its name, unit and actions
+        serie.entity = serie.range.low.entity;
+        serie.band_only = true;
+      }
+      serie.show = seriesShowWithDefaults(
+        serie.band_only ? { in_header: false, legend_value: false, ...(serie.show as ChartCardSeriesShowConfigExt) } : serie.show,
+      );
       validateInterval(serie.group_by.duration, `series[${index}].group_by.duration`);
       if (!serie.entity) return undefined;
       const graphEntry = new GraphEntry(index, this._graphSpan, caching, serie, config.span);

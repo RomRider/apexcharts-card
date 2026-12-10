@@ -817,3 +817,95 @@ describe('GraphEntry updates that overlap', () => {
     expect(entry.history).toEqual([[T0, 3]]);
   });
 });
+
+describe('GraphEntry rangeArea from range', () => {
+  const iso = (t: number) => new Date(t).toISOString();
+  const entityState = { state: '1', attributes: {}, last_updated: '', last_changed: '' };
+
+  // Each entity's raw history, as [timestamp, state, attributes?]
+  function rangeEntry(histories: Record<string, [number, string, Record<string, unknown>?][]>, extra = {}) {
+    const entry = makeEntry(
+      { func: 'raw' },
+      {
+        type: 'rangeArea',
+        range: { low: { entity: 'sensor.min' }, high: { entity: 'sensor.max' } },
+        ...extra,
+      },
+    );
+    const calls: string[] = [];
+    entry.hass = {
+      states: { 'sensor.test': entityState, 'sensor.min': entityState, 'sensor.max': entityState },
+      config: { time_zone: 'UTC' },
+      locale: {},
+      callApi: async (_method: string, url: string) => {
+        calls.push(url);
+        const entity = new URL(url, 'http://x').searchParams.get('filter_entity_id') || '';
+        return [
+          (histories[entity] || []).map(([t, state, attributes]) => ({
+            state,
+            attributes: attributes || {},
+            last_changed: iso(t),
+            last_updated: iso(t),
+          })),
+        ];
+      },
+    };
+    return { entry, calls };
+  }
+
+  it('draws the band from the history of each edge, interpolated where only the other one changes', async () => {
+    const { entry } = rangeEntry({
+      'sensor.test': [[T0, '15']],
+      'sensor.min': [
+        [T0, '10'],
+        [T0 + 2 * HOUR, '14'],
+      ],
+      'sensor.max': [
+        [T0, '20'],
+        [T0 + HOUR, '22'],
+      ],
+    });
+    expect(await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR))).toBe(true);
+    expect(entry.range).toEqual([
+      [T0, [10, 20]],
+      [T0 + HOUR, [12, 22]],
+      [T0 + 2 * HOUR, [14, 22]],
+    ]);
+    expect(entry.history).toEqual([[T0, 15]]);
+  });
+
+  it('reads the attributes of the edges', async () => {
+    const { entry, calls } = rangeEntry(
+      { 'weather.home': [[T0, 'sunny', { templow: 8, temperature: 17 }]] },
+      { entity: 'weather.home', range: { low: { attribute: 'templow' }, high: { attribute: 'temperature' } } },
+    );
+    entry.hass = { ...entry._hass, states: { 'weather.home': entityState } };
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    expect(entry.range).toEqual([[T0, [8, 17]]]);
+    expect(calls.filter((url) => url.includes('weather.home') && !url.includes('no_attributes'))).toHaveLength(2);
+  });
+
+  it('has no value of its own without an entity: the band still sizes the chart', async () => {
+    const { entry, calls } = rangeEntry(
+      {
+        'sensor.min': [[T0, '10']],
+        'sensor.max': [[T0, '20']],
+      },
+      { entity: 'sensor.min', band_only: true },
+    );
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    expect(entry.range).toEqual([[T0, [10, 20]]]);
+    expect(entry.history).toEqual([[T0, null]]);
+    expect(entry.lastState).toBeNull();
+    const minMax = entry.minMaxWithTimestamp(T0, T0 + 4 * HOUR, 0);
+    expect([minMax.min[1], minMax.max[1]]).toEqual([10, 20]);
+    // Only the edges are fetched
+    expect(calls).toHaveLength(2);
+  });
+
+  it('is false without any data', async () => {
+    const { entry } = rangeEntry({});
+    expect(await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR))).toBe(false);
+    expect(entry.range).toEqual([]);
+  });
+});
