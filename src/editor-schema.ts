@@ -1,15 +1,16 @@
-// The card's visual editor: a form that Home Assistant draws itself (`getConfigForm`). Every option of
+// The card's visual editor: Home Assistant's form (`ha-form`), in editor.ts. Every option of
 // types-config.ts is in the form, unless NOT_IN_FORM lists it (see editor-schema.test.ts). The form keeps the
 // options it doesn't show as they are.
 //
 // - Sections (`expandable`) edit an object option field by field. A cleared field removes its option.
 // - Lists (`object` with `fields` and `multiple`) edit a list of objects in a dialog per entry.
 // - Single objects (`object` with `fields`) edit an object option of a dialog in its own dialog. Their delete
-//   button sets the option to "": the editor (editor.ts) removes it, see cleanEditorConfig.
+//   button sets the option to "": configFromForm removes it.
 // - YAML boxes (`object` without `fields`) edit the options that are free-form or take more than one kind of value
 //   (`number | number[]`…). Emptied, a box gives `{}`.
 // - Text fields: also for the options that take a number or `EVAL:`, a duration, an entity id or a CSS colour,
-//   which no picker shows. The card reads a number in text as that number.
+//   which no picker shows. A field marked `numeric` gives a number back as a number (see configFromForm).
+// - Selects: `true` and `false` among their options are the booleans of `boolean | 'raw' | …` options.
 
 // The part of Home Assistant's `ha-form` schema the card uses
 export interface FormField {
@@ -20,6 +21,10 @@ export interface FormField {
   // Shown when the option is not set (the card's default); a list writes it into the entries it adds
   default?: unknown;
   schema?: FormField[];
+  // Only for the editor, which Home Assistant ignores: see configToForm and configFromForm
+  numeric?: boolean;
+  toForm?: (value: unknown) => unknown;
+  fromForm?: (value: unknown) => unknown;
 }
 
 const text = { text: {} };
@@ -66,20 +71,19 @@ const actions = single([
   { name: 'entity', selector: { entity: {} } },
 ]);
 
-// `boolean | 'raw' | …` options are YAML boxes: a select only gives text
 const show = single([
   { name: 'in_chart', selector: boolean, default: true },
   { name: 'in_legend', selector: boolean, default: true },
-  { name: 'legend_value', selector: yaml },
-  { name: 'in_header', selector: yaml },
+  { name: 'legend_value', selector: select('true', 'false', 'raw', 'before_now', 'after_now') },
+  { name: 'in_header', selector: select('true', 'false', 'raw', 'before_now', 'after_now') },
   { name: 'name_in_header', selector: boolean, default: true },
   { name: 'null_in_header', selector: boolean, default: true },
   { name: 'zero_in_header', selector: boolean, default: true },
   { name: 'header_color_threshold', selector: boolean },
-  { name: 'unit', selector: yaml },
+  { name: 'unit', selector: select('true', 'false', 'before_value') },
   { name: 'as_duration', selector: select('millisecond', 'second', 'minute', 'hour', 'day', 'week', 'month', 'year') },
-  { name: 'datalabels', selector: yaml },
-  { name: 'extremas', selector: yaml },
+  { name: 'datalabels', selector: select('true', 'false', 'total', 'percent') },
+  { name: 'extremas', selector: select('true', 'false', 'time', 'min', 'max', 'min+time', 'max+time') },
   { name: 'hidden_by_default', selector: boolean },
   { name: 'in_brush', selector: boolean },
   { name: 'offset_in_name', selector: boolean, default: true },
@@ -96,8 +100,7 @@ const seriesFields: FormField[] = [
   { name: 'curve', selector: select('smooth', 'straight', 'stepline', 'monotoneCubic') },
   { name: 'stroke_width', selector: number },
   { name: 'stroke_dash', selector: yaml },
-  // `false` stays in the YAML: a select only gives text
-  { name: 'extend_to', selector: select('end', 'now') },
+  { name: 'extend_to', selector: select('end', 'now', 'false') },
   { name: 'unit', selector: text },
   { name: 'float_precision', selector: number },
   { name: 'invert', selector: boolean },
@@ -116,7 +119,7 @@ const seriesFields: FormField[] = [
     name: 'color_threshold',
     selector: list(
       [
-        { name: 'value', required: true, selector: text },
+        { name: 'value', required: true, selector: text, numeric: true },
         { name: 'color', selector: text },
         { name: 'opacity', selector: { number: { mode: 'box', min: 0, max: 1, step: 0.05 } } },
       ],
@@ -157,8 +160,8 @@ export const configForm = {
           { name: 'id', selector: text },
           { name: 'show', selector: boolean, default: true },
           { name: 'opposite', selector: boolean },
-          { name: 'min', selector: text },
-          { name: 'max', selector: text },
+          { name: 'min', selector: text, numeric: true },
+          { name: 'max', selector: text, numeric: true },
           { name: 'decimals', selector: number },
           { name: 'align_to', selector: number },
           { name: 'apex_config', selector: yaml },
@@ -172,8 +175,36 @@ export const configForm = {
       { name: 'align', selector: select('start', 'center', 'end') },
       { name: 'default', selector: text },
       { name: 'adapt_period', selector: boolean, default: true },
-      { name: 'navigation', selector: yaml },
-      { name: 'presets', selector: yaml },
+      {
+        name: 'navigation',
+        selector: single([
+          { name: 'step', selector: text },
+          { name: 'show_range', selector: boolean, default: true },
+          { name: 'max', selector: { number: { mode: 'box', min: 0, step: 1 } } },
+        ]),
+        // `true` is the arrows with their default options
+        toForm: (value) => (value === true ? {} : value),
+        fromForm: (value) => (isObject(value) && !Object.keys(value).length ? true : value),
+      },
+      {
+        name: 'presets',
+        selector: list(
+          [
+            { name: 'name', required: true, selector: text },
+            { name: 'label', selector: text },
+            { name: 'icon', selector: { icon: {} } },
+            { name: 'range_label', selector: text },
+            { name: 'config', selector: yaml },
+          ],
+          'name',
+        ),
+        // A built-in preset is its name alone
+        toForm: (value) => (Array.isArray(value) ? value.map((p) => (typeof p === 'string' ? { name: p } : p)) : value),
+        fromForm: (value) =>
+          Array.isArray(value)
+            ? value.map((p) => (isObject(p) && Object.keys(p).length === 1 && typeof p.name === 'string' ? p.name : p))
+            : value,
+      },
     ]),
     section('now', [
       { name: 'show', selector: boolean },
@@ -238,18 +269,46 @@ export function subFields(field: FormField): FormField[] | undefined {
   return fields && Object.entries(fields).map(([name, f]) => ({ name, ...f }));
 }
 
-// The config the editor gives the card: without the "" that the delete button of a single object leaves.
-// A "" in any other option is the user's, and stays.
-export function cleanEditorConfig<T>(config: T, fields: FormField[] = configForm.schema): T {
-  if (typeof config !== 'object' || config === null || Array.isArray(config)) return config;
-  const result = { ...(config as Record<string, unknown>) };
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const NUMBER = /^[+-]?(\d+(\.\d*)?|\.\d+)$/;
+
+// A value of the card's config as the form shows it
+function toFormValue(field: FormField, value: unknown): unknown {
+  if (field.toForm) return field.toForm(value);
+  return field.selector?.select && typeof value === 'boolean' ? String(value) : value;
+}
+
+// A value the form gives, as the card's config has it
+function fromFormValue(field: FormField, value: unknown): unknown {
+  // The delete button of a single object
+  if (value === '' && field.selector?.object?.fields && !field.selector.object.multiple) return undefined;
+  if (field.fromForm) return field.fromForm(value);
+  if (field.selector?.select && (value === 'true' || value === 'false')) return value === 'true';
+  // A text field gives text, also for the number it showed
+  if (field.numeric && typeof value === 'string' && NUMBER.test(value.trim())) return Number(value);
+  return value;
+}
+
+function convert<T>(config: T, fields: FormField[], toForm: boolean): T {
+  if (!isObject(config)) return config;
+  const result: Record<string, unknown> = { ...config };
   for (const field of fields) {
-    const value = result[field.name];
+    let value = result[field.name];
+    if (value === undefined) continue;
+    if (toForm) value = toFormValue(field, value);
     const sub = subFields(field);
-    if (!sub || value === undefined) continue;
-    if (value === '' && !field.schema && !field.selector?.object?.multiple) delete result[field.name];
-    else if (Array.isArray(value)) result[field.name] = value.map((item) => cleanEditorConfig(item, sub));
-    else result[field.name] = cleanEditorConfig(value, sub);
+    if (sub) value = Array.isArray(value) ? value.map((item) => convert(item, sub, toForm)) : convert(value, sub, toForm);
+    if (!toForm) value = fromFormValue(field, value);
+    if (value === undefined) delete result[field.name];
+    else result[field.name] = value;
   }
   return result as T;
 }
+
+// The card's config as the form shows it
+export const configToForm = <T>(config: T): T => convert(config, configForm.schema, true);
+
+// What the form gives, as the card's config. An option the user wrote stays as written.
+export const configFromForm = <T>(config: T): T => convert(config, configForm.schema, false);

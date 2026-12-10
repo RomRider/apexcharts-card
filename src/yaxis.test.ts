@@ -541,9 +541,7 @@ describe('an entity as y-axis bound', () => {
   });
 
   it('does not take numbers or other strings for entities', () => {
-    // A number as text, as the visual editor's text field gives it, is that number
-    expect(parseYAxisBound('12.5', tracked.hass)).toEqual({ value: 12.5, type: minmax_type.FIXED });
-    expect(parseYAxisBound(' -3 ', tracked.hass)).toEqual({ value: -3, type: minmax_type.FIXED });
+    expect(() => parseYAxisBound('12.5', tracked.hass)).toThrow('Bad yaxis min/max format: 12.5');
     expect(() => parseYAxisBound('sensor', tracked.hass)).toThrow('Bad yaxis min/max format: sensor');
     expect(parseYAxisBound('sensor.power_2', tracked.hass).type).toBe(minmax_type.ENTITY);
   });

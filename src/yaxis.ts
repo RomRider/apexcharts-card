@@ -196,7 +196,7 @@ export function niceMinMax(
 }
 
 // A y-axis `min` or `max` as the card's config gives it:
-// - a number, or a string of one: that number,
+// - not set or `auto`: the bound of the data,
 // - a number: that number,
 // - `~90`: at least down to (`min`) or up to (`max`) 90, further if the data goes further,
 // - `|+10|`: the bound of the data, plus 10,
@@ -221,8 +221,6 @@ export function parseYAxisBound(value: 'auto' | number | string | undefined, has
       const state = toNumber(hass.states?.[entity]?.state);
       return state === undefined ? undefined : sign === '-' ? -state : state;
     };
-    // A number as text, as the visual editor's text field gives it
-    if (/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(text)) return { value: Number(text), type: minmax_type.FIXED };
     if (new RegExp(`^${ENTITY}$`).test(text)) return { type: minmax_type.ENTITY, read: read('', text) };
     const soft = text.match(new RegExp(`^~([+-]?)(${ENTITY})$`));
     if (soft) return { type: minmax_type.SOFT, read: read(soft[1], soft[2]) };
