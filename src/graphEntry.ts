@@ -581,6 +581,8 @@ export default class GraphEntry {
     // Each entry goes into the last bucket starting at or before it. Entries before the first
     // bucket or at/after the start of the last one are dropped. Bucket timestamps are sorted,
     // so a binary search keeps this fast with many points and small group_by durations.
+    // `before[i]`: the last real state strictly before bucket i starts, for start_with_last
+    const before: (EntityCachePoints[number] | undefined)[] = [];
     history?.data.forEach((entry) => {
       let lo = 0;
       let hi = buckets.length;
@@ -591,11 +593,18 @@ export default class GraphEntry {
         else lo = mid + 1;
       }
       if (lo > 0 && lo < buckets.length) buckets[lo - 1].data.push(entry);
+      if (entry[1] !== null && lo < buckets.length && (before[lo]?.[0] ?? -Infinity) <= entry[0]) before[lo] = entry;
     });
+    for (let i = 1; i < buckets.length; i++) before[i] ??= before[i - 1];
     let lastNonNullBucketValue: number | null = null;
     const now = new Date().getTime();
     const fill = this._config.group_by.fill;
     buckets.forEach((bucket, index) => {
+      // An empty bucket keeps its fill value: starting it too would turn `fill: zero` into a drop
+      const start = before[index];
+      if (this._config.group_by.start_with_last && start && bucket.data.length > 0) {
+        bucket.data.unshift([bucket.timestamp, start[1]]);
+      }
       if (bucket.data.length === 0) {
         // `last` and `zero` don't fill the future, unless the data is generated
         const past = bucket.timestamp <= now || !!this._config.data_generator;
@@ -608,19 +617,6 @@ export default class GraphEntry {
         }
       } else {
         lastNonNullBucketValue = bucket.data[bucket.data.length - 1][1];
-      }
-      if (this._config.group_by.start_with_last) {
-        if (index > 0) {
-          if (bucket.data.length === 0 || bucket.data[0][0] !== bucket.timestamp) {
-            const prevBucketData = buckets[index - 1].data;
-            bucket.data.unshift([bucket.timestamp, prevBucketData[prevBucketData.length - 1][1]]);
-          }
-        } else {
-          const firstIndexAfter = history.data.findIndex((entry) => entry[0] > bucket.timestamp);
-          if (firstIndexAfter > 0) {
-            bucket.data.unshift([bucket.timestamp, history.data[firstIndexAfter - 1][1]]);
-          }
-        }
       }
     });
     buckets.shift();

@@ -136,7 +136,7 @@ describe('GraphEntry._dataBucketer', () => {
     const buckets = bucketize(makeEntry({ start_with_last: true }), [
       [T0 + 1, 1],
       [T0 + HOUR + 1, 2],
-      [T0 + 2 * HOUR, 3], // already on the bucket start: nothing added
+      [T0 + 2 * HOUR, 3], // on the bucket start: still starts from the state before it
       [T0 + 3 * HOUR + 1, 4],
     ]);
     expect(buckets).toEqual([
@@ -147,7 +147,13 @@ describe('GraphEntry._dataBucketer', () => {
           [T0 + HOUR + 1, 2],
         ],
       },
-      { timestamp: T0 + 2 * HOUR, data: [[T0 + 2 * HOUR, 3]] },
+      {
+        timestamp: T0 + 2 * HOUR,
+        data: [
+          [T0 + 2 * HOUR, 2],
+          [T0 + 2 * HOUR, 3],
+        ],
+      },
       {
         timestamp: T0 + 3 * HOUR,
         data: [
@@ -157,6 +163,35 @@ describe('GraphEntry._dataBucketer', () => {
       },
     ]);
   });
+
+  it('counts a change right on the bucket start with start_with_last (#340)', () => {
+    const e = makeEntry({ func: 'diff', start_with_last: true });
+    const buckets = bucketize(e, [
+      [T0 + 0.5 * HOUR, 0],
+      [T0 + HOUR, 1], // the counter steps exactly on the hour
+      [T0 + 1.5 * HOUR, 6],
+      [T0 + 2 * HOUR, 7],
+      [T0 + 2.5 * HOUR, 10],
+    ]);
+    expect(buckets.slice(0, 2).map((b) => e._diff(b.data))).toEqual([6, 4]);
+  });
+
+  it.each(['zero', 'null', 'last'])(
+    'starts after an empty bucket from the last real state, not the fill value (fill: %s)',
+    (fill) => {
+      const data: EntityCachePoints = [
+        [T0 + 0.5 * HOUR, 2],
+        [T0 + HOUR + 1, 5],
+        // nothing in the second bucket
+        [T0 + 3 * HOUR + 1, 8],
+      ];
+      const diff = makeEntry({ func: 'diff', fill, start_with_last: true });
+      const filled = { zero: 0, null: null, last: 0 }[fill];
+      expect(bucketize(diff, data).map((b) => diff._diff(b.data))).toEqual([3, filled, 3]);
+      const increase = makeEntry({ func: 'increase', fill, start_with_last: true });
+      expect(bucketize(increase, data).map((b) => increase._increase(b.data))[2]).toBe(3);
+    },
+  );
 
   it('assigns points exactly like the previous implementation', () => {
     const rand = mulberry32(42);
