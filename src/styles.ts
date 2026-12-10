@@ -40,6 +40,14 @@ export const stylesApex: CSSResultGroup = css`
   }
   ha-card.section #graph-wrapper {
     min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  /* The chart's height of 100% is that of its parent: the room the brush leaves, not the whole wrapper,
+     which pushed the brush out of the card */
+  ha-card.section #graph-box {
+    flex: 1;
+    min-height: 0;
   }
 
   #brush {
