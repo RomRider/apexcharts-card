@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hoverTime, nearestIndex, timeTooltip, TimeTooltipW } from './time-tooltip';
+import { hoveredPoints, hoverTime, nearestIndex, nearestPoint, timeTooltip, TimeTooltipW } from './time-tooltip';
 
 describe('nearestIndex', () => {
   it('is the point nearest in time', () => {
@@ -25,7 +25,11 @@ describe('hoverTime', () => {
 describe('timeTooltip', () => {
   // An area every 15 min and a column every 30 min: ApexCharts shows them together only at the same times
   const w = (collapsed: number[] = []): TimeTooltipW => ({
-    globals: { seriesNames: ['Humidity', 'Power', 'Empty'], colors: ['orange', 'blue', 'red'], collapsedSeriesIndices: collapsed },
+    globals: {
+      seriesNames: ['Humidity', 'Power', 'Empty'],
+      colors: ['orange', 'blue', 'red'],
+      collapsedSeriesIndices: collapsed,
+    },
     seriesData: {
       seriesX: [
         [0, 15, 30, 45],
@@ -41,6 +45,20 @@ describe('timeTooltip', () => {
   });
   const formatY = (value: number) => [`<strong>${value}</strong>`];
   const formatX = (time: number) => `t${time}`;
+
+  it('picks the point of each visible series with a value, the nearest the hovered time', () => {
+    expect(hoveredPoints(w(), 27)).toEqual([
+      { i: 0, j: 2 },
+      { i: 1, j: 1 },
+    ]);
+    expect(hoveredPoints(w([0]), 27)).toEqual([{ i: 1, j: 1 }]);
+  });
+
+  it('moves the crosshair to the point nearest the hovered time, the first series on a tie', () => {
+    expect(nearestPoint(w(), hoveredPoints(w(), 27), 27)).toEqual({ i: 0, j: 2 });
+    expect(nearestPoint(w(), hoveredPoints(w(), 8), 8)).toEqual({ i: 0, j: 1 });
+    expect(nearestPoint(w(), [], 8)).toBeUndefined();
+  });
 
   it('shows every series at the hovered time: the nearest point of each, over a column its own value', () => {
     const html = timeTooltip(w(), 27, formatX, formatY);
@@ -62,7 +80,16 @@ describe('timeTooltip', () => {
     const band: TimeTooltipW = {
       globals: { seriesNames: ['Range'], colors: ['orange'], collapsedSeriesIndices: [] },
       seriesData: { seriesX: [[0, 30]], series: [[1, 2]] },
-      config: { series: [{ data: [[0, [1, 5]], [30, [2, 6]]] }] },
+      config: {
+        series: [
+          {
+            data: [
+              [0, [1, 5]],
+              [30, [2, 6]],
+            ],
+          },
+        ],
+      },
     };
     expect(timeTooltip(band, 27, formatX, formatY)).toContain('<strong>2</strong> – <strong>6</strong>');
   });

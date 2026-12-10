@@ -274,6 +274,28 @@ export const stylesApex: CSSResultGroup = css`
     text-overflow: ellipsis;
   }
 
+  /* The points the tooltip lists: a dot on a line or an area, a brighter column or candle */
+  .card-tooltip-points {
+    pointer-events: none;
+  }
+  .card-tooltip-points circle {
+    stroke: var(--card-background-color);
+    stroke-width: 2;
+  }
+  .card-tooltip-on .apexcharts-xcrosshairs {
+    display: none;
+  }
+  /* The time tooltip follows the mouse, its corner right on the pointer: a gap on the side ApexCharts put it */
+  ha-card.time-tooltip .apexcharts-tooltip[data-placement='right'] {
+    margin-left: 12px;
+  }
+  ha-card.time-tooltip .apexcharts-tooltip[data-placement='left'] {
+    margin-left: -12px;
+  }
+  .card-tooltip-bar {
+    filter: brightness(1.25);
+  }
+
   /* show.header_stats: a small line under the name */
   #state__stats {
     display: flex;

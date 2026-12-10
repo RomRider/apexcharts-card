@@ -23,7 +23,7 @@ import {
   validateInterval,
 } from './utils';
 import { layoutMinimal } from './layouts/minimal';
-import { hoverTime, timeTooltip } from './time-tooltip';
+import { pointerTime, timeTooltip } from './time-tooltip';
 import { headerIsLegend, layoutModern, MODERN_AREA_OPACITY, MODERN_STROKE_WIDTH, modernBar } from './layouts/modern';
 import { getLocales, getDefaultLocale, resolveLocaleName } from './locales';
 import GraphEntry from './graphEntry';
@@ -89,6 +89,8 @@ export function getLayoutConfig(
         formatter: getYTooltipFormatter(config, getHass),
       },
       custom: getTimeTooltip(config, getPointerX),
+      // Next to the nearest point, as ApexCharts places it, it can cover the points its highlight shows
+      ...(getTimeTooltip(config, getPointerX) ? { followCursor: true } : {}),
     },
     dataLabels: {
       enabled: getDataLabelsEnabled(config),
@@ -116,6 +118,8 @@ export function getLayoutConfig(
     },
     markers: {
       showNullDataPoints: false,
+      // ApexCharts' hover marker sits on the point nearest the mouse, which the time tooltip's highlight replaces
+      ...(getTimeTooltip(config, getPointerX) ? { hover: { size: 0 } } : {}),
     },
     noData: {
       text: 'Loading...',
@@ -359,18 +363,23 @@ function getXTooltipFormatter(
 // Time charts: a tooltip with every series at the hovered time (see time-tooltip.ts), formatted by the tooltip's
 // formatters, apex_config's included. Not when apex_config sets its own tooltip, or the format of its time.
 // `getPointerX`: the x of the pointer on the page, undefined when it's not known (then the hovered point's time)
+export function timeTooltipOn(config: ChartCardConfig): boolean {
+  return (
+    TIMESERIES_TYPES.includes(config.chart_type) &&
+    !config.apex_config?.tooltip?.custom &&
+    !config.apex_config?.tooltip?.x?.format
+  );
+}
+
 function getTimeTooltip(config: ChartCardConfig, getPointerX: (() => number | undefined) | undefined) {
-  if (!getPointerX || !TIMESERIES_TYPES.includes(config.chart_type)) return undefined;
-  if (config.apex_config?.tooltip?.custom || config.apex_config?.tooltip?.x?.format) return undefined;
+  if (!getPointerX || !timeTooltipOn(config)) return undefined;
   // ApexCharts' `w`, not typed by it
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return ({ w, seriesIndex, dataPointIndex }: { w: any; seriesIndex: number; dataPointIndex: number }) => {
     const pointerX = getPointerX();
-    const svg = w.dom?.Paper?.node?.getBoundingClientRect();
     const time =
-      pointerX !== undefined && svg && w.layout?.gridWidth
-        ? hoverTime(pointerX, svg.left + w.layout.translateX, w.layout.gridWidth, w.globals.minX, w.globals.maxX)
-        : w.seriesData.seriesX[seriesIndex]?.[dataPointIndex];
+      (pointerX !== undefined ? pointerTime(w, pointerX) : undefined) ??
+      w.seriesData.seriesX[seriesIndex]?.[dataPointIndex];
     const tooltip = w.config.tooltip;
     const formatX = tooltip.x?.formatter ?? ((value: number) => new Date(value).toLocaleString());
     return timeTooltip(w, time, formatX, (value, i, j) => {

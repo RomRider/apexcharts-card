@@ -456,6 +456,21 @@ describe('time tooltip', () => {
     expect(custom({ ...makeConfig(), apex_config: { tooltip: { x: { format: 'HH:mm' } } } })).toBeUndefined();
   });
 
+  it("hides ApexCharts' hover marker, which the highlight replaces, unless apex_config sets it", () => {
+    const hover = (config: ChartCardConfig) =>
+      getLayoutConfig(config, () => hass, undefined, undefined, pointerX).markers;
+    expect(hover(makeConfig())?.hover?.size).toBe(0);
+    expect(hover({ ...makeConfig(), apex_config: { markers: { hover: { size: 6 } } } })?.hover?.size).toBe(6);
+    expect(hover({ ...makeConfig(), chart_type: 'pie' } as ChartCardConfig)?.hover).toBeUndefined();
+  });
+
+  it('follows the mouse, so it does not cover the highlight', () => {
+    const tooltip = (config: ChartCardConfig) =>
+      getLayoutConfig(config, () => hass, undefined, undefined, pointerX).tooltip;
+    expect(tooltip(makeConfig())?.followCursor).toBe(true);
+    expect(tooltip({ ...makeConfig(), apex_config: { tooltip: { followCursor: false } } })?.followCursor).toBe(false);
+  });
+
   it('is only for time charts', () => {
     expect(custom({ ...makeConfig(), chart_type: 'pie' } as ChartCardConfig)).toBeUndefined();
     expect(custom(makeConfig(), 'none')).toBeUndefined();

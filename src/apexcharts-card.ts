@@ -46,7 +46,7 @@ import {
 import ApexCharts from 'apexcharts';
 import { stylesApex } from './styles';
 import { HassEntityState } from 'home-assistant-js-websocket';
-import { evalApexConfig, getBrushLayoutConfig, getLayoutConfig } from './apex-layouts';
+import { evalApexConfig, getBrushLayoutConfig, getLayoutConfig, timeTooltipOn } from './apex-layouts';
 import { historyState, legendStates, rawState } from './series-state';
 import { deepEqual } from './deep-equal';
 import { nextUpdate } from './next-update';
@@ -63,6 +63,7 @@ import {
 import { gestureAction, TOGGLE_SERIES } from './series-toggle';
 import { HEADER_STAT_NAMES, HEADER_STAT_SYMBOLS, headerStats } from './header-stats';
 import { applyZIndex } from './z-index';
+import { clearHighlight, highlightPoints, HighlightW, pointerTime } from './time-tooltip';
 import { headerIsLegend } from './layouts/modern';
 import {
   axisSeries,
@@ -826,7 +827,11 @@ class ChartsCard extends LitElement {
     }
 
     const spinnerClass: ClassInfo = { 'lds-ring': !!this._config.show?.loading && this._updating };
-    const haCardClasses: ClassInfo = { section: !!this._config.section_mode, modern: this._config.layout === 'modern' };
+    const haCardClasses: ClassInfo = {
+      section: !!this._config.section_mode,
+      modern: this._config.layout === 'modern',
+      'time-tooltip': timeTooltipOn(this._config),
+    };
 
     const standardHeaderTitle = this._config.header?.standard_format ? this._config.header?.title : undefined;
     const headerShown =
@@ -1088,10 +1093,37 @@ class ChartsCard extends LitElement {
         (index) => this._legendState[index],
         () => this._pointerX,
       );
-      // The tooltip shows the series at the time under the pointer: before ApexCharts handles the move
-      const pointer = (ev: Event) => (this._pointerX = (ev as PointerEvent).clientX);
+      // The tooltip shows the series at the time under the pointer: before ApexCharts handles the move.
+      // The highlight of those points is drawn after it, on the next frame, so ApexCharts' crosshair doesn't undo it
+      let frame = 0;
+      const pointer = (ev: Event) => {
+        const x = (this._pointerX = (ev as PointerEvent).clientX);
+        if (!this._config || !timeTooltipOn(this._config)) return;
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => {
+          // ApexCharts' `w`, not typed by it
+          const w = (this._apexChart as unknown as { w?: HighlightW } | undefined)?.w;
+          const time = w && pointerTime(w, x);
+          if (w && time !== undefined) highlightPoints(w, time);
+        });
+      };
       graph.addEventListener('pointermove', pointer, { capture: true });
       graph.addEventListener('pointerdown', pointer, { capture: true });
+      // ApexCharts hides its tooltip at any mouseout, even from a column to the plot under it: at each column's edge
+      // the tooltip went and came back at the next move. Only a mouseout out of the chart reaches it then
+      graph.addEventListener(
+        'mouseout',
+        (ev) => {
+          const svg = graph.querySelector('.apexcharts-svg');
+          const to = (ev as MouseEvent).relatedTarget as Node | null;
+          if (this._config && timeTooltipOn(this._config) && svg && to && svg.contains(to)) ev.stopPropagation();
+        },
+        { capture: true },
+      );
+      graph.addEventListener('pointerleave', () => {
+        cancelAnimationFrame(frame);
+        clearHighlight(graph.querySelector('.apexcharts-graphical'));
+      });
       if (this._yAxisConfig && Array.isArray(layout.yaxis)) {
         layout.yaxis = withSeriesNames(layout.yaxis, this._yAxisConfig, this._seriesNames());
       }
