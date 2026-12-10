@@ -1,5 +1,6 @@
 import { ChartCardSeriesConfig, EntityCachePoints, RangePoint } from './types';
 import { ChartCardExternalConfig } from './types-config';
+import { validateInterval } from './utils';
 
 /**
  * The points of a band from its low and high edges, which share their timestamps.
@@ -42,6 +43,8 @@ export function rangeAreaConfigError(config: ChartCardExternalConfig): string | 
       return `series[${index}]: range can not be used with a data_generator, which already returns the band`;
     }
     for (const edge of ['low', 'high'] as const) {
+      const duration = range[edge]?.group_by?.duration;
+      if (duration) validateInterval(duration, `series[${index}].range.${edge}.group_by.duration`);
       if (range[edge]?.attribute && (range[edge]?.statistics || serie.statistics)) {
         return `series[${index}]: range.${edge}.attribute can not be used with statistics: Home Assistant keeps no statistics of attributes`;
       }
@@ -53,7 +56,7 @@ export function rangeAreaConfigError(config: ChartCardExternalConfig): string | 
 /**
  * The config of the hidden series that fetches an edge of a `range`: the edge's entity (the series' one by default)
  * and attribute, and its statistics (the series' ones by default) with their min for the low edge and their max for
- * the high one. Like a statistics band, a group_by bucket goes from its lowest low to its highest high.
+ * the high one. Its group_by is the series' one, with the edge's own on top.
  */
 export function edgeConfig(serie: ChartCardSeriesConfig, edge: 'low' | 'high'): ChartCardSeriesConfig {
   const config = serie.range?.[edge] || {};
@@ -67,7 +70,7 @@ export function edgeConfig(serie: ChartCardSeriesConfig, edge: 'low' | 'high'): 
     type: 'line',
     range: undefined,
     band_only: undefined,
-    group_by: { ...serie.group_by, func: serie.group_by.func === 'raw' ? 'raw' : func },
+    group_by: { ...serie.group_by, ...config.group_by },
   };
 }
 
