@@ -294,6 +294,18 @@ export const stylesApex: CSSResultGroup = css`
     --apx-tt-color-muted: var(--secondary-text-color);
   }
 
+  /* The open, high, low and close of a candle: one per row, the labels not bold like the values */
+  .candle-tooltip {
+    display: inline-grid;
+    grid-template-columns: auto auto;
+    column-gap: 6px;
+    vertical-align: top;
+  }
+
+  .candle-tooltip > span {
+    font-weight: normal;
+  }
+
   .apexcharts-xaxistooltip,
   .apexcharts-yaxistooltip {
     --apx-axt-bg: var(--card-background-color);

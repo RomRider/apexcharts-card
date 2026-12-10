@@ -408,10 +408,11 @@ function candleTooltip(serie: ChartCardSeriesConfig, hass: HomeAssistant | undef
     ['Low', at(low)],
     ['Close', at(data?.seriesCandleC)],
   ];
-  return values
+  // One row per value (see .candle-tooltip in styles.ts): on one line, the tooltip overflows the chart
+  const rows = values
     .filter(([, value]) => value !== undefined && value !== null)
-    .map(([label, value]) => `${label} ${formatValue(value as number, serie, hass)}`)
-    .join(', ');
+    .map(([label, value]) => `<span>${label}</span>${formatValue(value as number, serie, hass)}`);
+  return `<span class="candle-tooltip">${rows.join('')}</span>`;
 }
 
 function getDataLabelsEnabled(config: ChartCardConfig): boolean {
