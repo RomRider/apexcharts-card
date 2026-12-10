@@ -10,6 +10,7 @@ import {
   localizedGroups,
   localizedSchema,
   NOT_IN_FORM,
+  seriesSummary,
   subFields,
 } from './editor-schema';
 import en from './translations/editor/en.json';
@@ -33,7 +34,7 @@ function compare(iface: TIface, fields: FormField[], path: string): { missing: s
   const props = propsOf(iface);
   const result = {
     missing: [] as string[],
-    unknown: fields.filter((f) => !props.some((p) => p.name === f.name)).map((f) => path + f.name),
+    unknown: fields.filter((f) => !f.display && !props.some((p) => p.name === f.name)).map((f) => path + f.name),
   };
   for (const prop of new Map(props.map((p) => [p.name, p])).values()) {
     const field = fields.find((f) => f.name === prop.name);
@@ -193,11 +194,12 @@ describe('configToForm and configFromForm', () => {
     range_selector: { navigation: {}, presets: [{ name: 'last_24h' }, { name: 'week', label: 'W', config: { graph_span: '7d' } }] },
     series: [
       {
+        summary: '',
         entity: 'sensor.a',
         extend_to: 'false',
         show: { legend_value: 'false', in_header: 'raw', unit: 'true', datalabels: 'total', extremas: 'true' },
       },
-      { entity: 'sensor.b', extend_to: 'now' },
+      { summary: '', entity: 'sensor.b', extend_to: 'now' },
     ],
   };
 
@@ -215,6 +217,36 @@ describe('configToForm and configFromForm', () => {
   });
 });
 
+describe('the summary of each series in the list of series', () => {
+  it('says what draws the series: its type, group_by, statistics, data_generator', () => {
+    expect(seriesSummary({ entity: 'sensor.a' })).toBe('');
+    expect(seriesSummary({ entity: 'sensor.a', type: 'column', group_by: { func: 'avg', duration: '2h' } })).toBe(
+      'column · avg 2h',
+    );
+    expect(seriesSummary({ entity: 'sensor.a', group_by: { func: 'max' } })).toBe('max 1h');
+    expect(seriesSummary({ entity: 'sensor.a', group_by: { func: 'raw', duration: '2h' } })).toBe('');
+    expect(seriesSummary({ entity: 'sensor.a', statistics: { type: 'max', period: 'day' } })).toBe('statistics: max day');
+    expect(seriesSummary({ entity: 'sensor.a', statistics: {} })).toBe('statistics: mean hour');
+    expect(seriesSummary({ type: 'area', name: 'Forecast', data_generator: 'return [];' })).toBe(
+      'Forecast · area · data_generator',
+    );
+  });
+
+  it('is in the form only: shown under each series, and never given back to the card', () => {
+    const config = {
+      type: 'custom:apexcharts-card',
+      all_series_config: { type: 'column' },
+      series: [{ entity: 'sensor.a', type: 'column', group_by: { func: 'avg' } }, { entity: 'sensor.b' }],
+    };
+    const form = configToForm(config);
+    expect(form.series.map((s) => (s as { summary?: string }).summary)).toEqual(['column · avg 1h', '']);
+    expect(form.all_series_config).toEqual({ type: 'column' });
+    expect(configFromForm(form)).toEqual(config);
+    const series = localizedSchema('en').find((f) => f.name === 'series') as FormField;
+    expect(series.selector?.object).toMatchObject({ label_field: 'entity', description_field: 'summary' });
+  });
+});
+
 describe('the labels and help texts of the form', () => {
   // The path of every field of the form, as the strings name them: `series.group_by.func`
   const paths = (fields: FormField[], path = ''): string[] =>
@@ -223,7 +255,10 @@ describe('the labels and help texts of the form', () => {
 
   it('has an English label for every field, and no string for a field that is not there', () => {
     const unlabelled = (fields: FormField[], path = ''): string[] =>
-      fields.flatMap((f) => [...(f.label ? [] : [path + f.name]), ...unlabelled(subFields(f) ?? [], `${path}${f.name}.`)]);
+      fields.flatMap((f) => [
+        ...(f.label || f.display ? [] : [path + f.name]),
+        ...unlabelled(subFields(f) ?? [], `${path}${f.name}.`),
+      ]);
     expect(unlabelled(localizedSchema('en'))).toEqual([]);
     const groupKeys = GROUPS.map((g) => `group.${g.id}`);
     expect(Object.keys(en).filter((key) => !all.includes(key) && !groupKeys.includes(key))).toEqual([]);

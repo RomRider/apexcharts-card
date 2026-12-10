@@ -11,6 +11,7 @@
 // - Text fields: also for the options that take a number or `EVAL:`, a duration, an entity id or a CSS colour,
 //   which no picker shows. A field marked `numeric` gives a number back as a number (see configFromForm).
 // - Selects: `true` and `false` among their options are the booleans of `boolean | 'raw' | …` options.
+// - Display fields (`display`) are not options: the form shows what they compute, and the card never gets them.
 
 // The part of Home Assistant's `ha-form` schema the card uses
 export interface FormField {
@@ -30,6 +31,8 @@ export interface FormField {
   numeric?: boolean;
   toForm?: (value: unknown) => unknown;
   fromForm?: (value: unknown) => unknown;
+  // A field that only shows something about the object it is in, computed from it
+  display?: (object: Record<string, unknown>) => string;
 }
 
 import en from './translations/editor/en.json';
@@ -41,9 +44,27 @@ const number = { number: { mode: 'box', step: 'any' } };
 const yaml = { object: {} };
 const select = (...options: string[]) => ({ select: { mode: 'dropdown', options } });
 const byName = (fields: FormField[]) => Object.fromEntries(fields.map(({ name, ...f }) => [name, f]));
-const list = (fields: FormField[], label_field: string) => ({ object: { multiple: true, label_field, fields: byName(fields) } });
+const list = (fields: FormField[], label_field: string, description_field?: string) => ({
+  object: { multiple: true, label_field, description_field, fields: byName(fields) },
+});
 const single = (fields: FormField[]) => ({ object: { fields: byName(fields) } });
 const section = (name: string, schema: FormField[]): FormField => ({ name, type: 'expandable', schema });
+
+// What draws a series, under its entity in the list of series: `column · avg 1h`, `statistics: max day`
+export function seriesSummary(series: Record<string, unknown>): string {
+  const obj = (value: unknown) => (isObject(value) ? value : undefined);
+  const groupBy = obj(series.group_by);
+  const statistics = obj(series.statistics);
+  return [
+    !series.entity && typeof series.name === 'string' ? series.name : undefined,
+    series.type,
+    groupBy?.func && groupBy.func !== 'raw' ? `${groupBy.func} ${groupBy.duration ?? '1h'}` : undefined,
+    statistics ? `statistics: ${statistics.type ?? 'mean'} ${statistics.period ?? 'hour'}` : undefined,
+    series.data_generator ? 'data_generator' : undefined,
+  ]
+    .filter((part) => typeof part === 'string' && part)
+    .join(' · ');
+}
 
 const startEnd = select('minute', 'hour', 'day', 'week', 'month', 'year', 'isoWeek');
 
@@ -158,7 +179,16 @@ export const configForm = {
       { name: 'disable_actions', selector: boolean },
       { name: 'title_actions', selector: actions },
     ]),
-    { name: 'series', required: true, selector: list(seriesFields, 'entity') },
+    {
+      name: 'series',
+      required: true,
+      selector: list(
+        // A field without a label that shows nothing in the dialog, for the second line of the entry in the list
+        [{ name: 'summary', selector: { constant: { value: '', label: '' } }, display: seriesSummary }, ...seriesFields],
+        'entity',
+        'summary',
+      ),
+    },
     section('all_series_config', seriesFields),
     {
       name: 'yaxis',
@@ -318,6 +348,11 @@ function convert<T>(config: T, fields: FormField[], toForm: boolean): T {
   if (!isObject(config)) return config;
   const result: Record<string, unknown> = { ...config };
   for (const field of fields) {
+    if (field.display) {
+      if (toForm) result[field.name] = field.display(config);
+      else delete result[field.name];
+      continue;
+    }
     let value = result[field.name];
     if (value === undefined) continue;
     if (toForm) value = toFormValue(field, value);
@@ -363,6 +398,7 @@ export function localizedSchema(language: string, translations = TRANSLATIONS): 
   const localize = (fields: FormField[], path: string): FormField[] =>
     fields.map((field) => {
       const key = path + field.name;
+      if (field.display) return { ...field, label: '' };
       const label = lookup(strings, key)?.label ?? lookup(en, key)?.label;
       const helper = lookup(strings, key)?.helper ?? lookup(en, key)?.helper;
       const result: FormField = { ...field, label, helper, description: helper };
