@@ -34,6 +34,9 @@ export const stylesApex: CSSResultGroup = css`
     /* A grid item doesn't shrink below its content by default: without this, a chart drawn wider once
        keeps that width and the card cuts off its right side */
     min-width: 0;
+    /* The chart's width must not count in the width of a column sized by its content (sidebar view): ApexCharts
+       empties the chart at every redraw, so that column would shrink and grow back at every update (#1213) */
+    contain: inline-size;
   }
   ha-card.section #graph-wrapper {
     min-height: 0;
