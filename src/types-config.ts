@@ -22,6 +22,7 @@ export interface ChartCardOptionsExternalConfig {
   cache?: boolean;
   stacked?: boolean;
   layout?: string;
+  modern_tooltip?: ChartCardModernTooltipExtConfig;
   apex_config?: unknown;
   header?: ChartCardHeaderExternalConfig;
   brush?: ChartCardBrushExtConfig;
@@ -57,6 +58,14 @@ export interface ChartCardExternalConfig extends ChartCardOptionsExternalConfig 
   ll_priority?: number;
   index?: number;
   view_index?: number;
+}
+
+// The tooltip with every series at the time under the mouse
+export interface ChartCardModernTooltipExtConfig {
+  // Unset: on in charts over time, unless apex_config sets the tooltip's `custom` or `x.format`
+  enabled?: boolean;
+  // The time in its title: a moment format, or EVAL: a function of the time and hass
+  time_format?: string;
 }
 
 // Buttons or a dropdown that switch the chart between presets, and arrows that move it back and forth in time

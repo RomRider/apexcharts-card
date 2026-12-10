@@ -259,6 +259,10 @@ export const configForm = {
     { name: 'layout', selector: select('minimal', 'modern') },
     { name: 'locale', selector: text },
     { name: 'hours_12', selector: boolean },
+    section('modern_tooltip', [
+      { name: 'enabled', selector: boolean },
+      { name: 'time_format', selector: text },
+    ]),
     { name: 'update_interval', selector: text },
     { name: 'update_delay', selector: text },
     { name: 'cache', selector: boolean, default: true },
@@ -287,7 +291,7 @@ export const GROUPS: { id: string; fields: string[] }[] = [
   { id: 'chart', fields: ['chart_type', 'graph_span', 'span'] },
   { id: 'series', fields: ['stacked', 'series', 'all_series_config', 'yaxis'] },
   { id: 'header', fields: ['header', 'range_selector', 'now', 'brush'] },
-  { id: 'appearance', fields: ['layout', 'color_list', 'show', 'locale', 'hours_12', 'section_mode'] },
+  { id: 'appearance', fields: ['layout', 'color_list', 'show', 'locale', 'hours_12', 'modern_tooltip', 'section_mode'] },
   { id: 'updates', fields: ['update_interval', 'update_delay', 'cache'] },
   { id: 'advanced', fields: ['config_templates', 'experimental', 'apex_config'] },
 ];

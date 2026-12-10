@@ -3560,6 +3560,7 @@ views:
             layout: modern
             header: { show: true, title: 'z_index: area > columns > line' }
             graph_span: 6h
+            modern_tooltip: { time_format: 'ddd D MMM, HH:mm' }
             update_interval: 10s
             series:
               - entity: sensor.random0_100
@@ -3577,6 +3578,43 @@ views:
                 stroke_width: 6
                 transform: 'return parseFloat(x) + 10;'
                 group_by: { func: avg, duration: 15min }
+          # Gaps in the tooltip: the line has no value 155 to 220 min ago, the columns have no point 150 to 210 min ago
+          - type: custom:apexcharts-card
+            layout: modern
+            header: { show: true, title: 'Gaps: empty line, hole in columns' }
+            graph_span: 6h
+            series:
+              - entity: sensor.random0_100
+                name: line with an empty run
+                data_generator: |
+                  const out = [];
+                  for (let i = 72; i >= 0; i--) {
+                    out.push([end - i * 5 * 60000, i > 30 && i < 45 ? null : 50 + 20 * Math.sin(i / 6)]);
+                  }
+                  return out;
+              - entity: sensor.random0_100
+                name: columns with a hole
+                type: column
+                data_generator: |
+                  const out = [];
+                  for (let i = 12; i >= 0; i--) {
+                    if (i < 5 || i > 7) out.push([end - i * 30 * 60000, 30 + i]);
+                  }
+                  return out;
+          # modern_tooltip.enabled: false, ApexCharts' own tooltip: over a column, the series nearest the mouse only
+          - type: custom:apexcharts-card
+            layout: modern
+            header: { show: true, title: 'modern_tooltip: off' }
+            graph_span: 6h
+            modern_tooltip: { enabled: false }
+            series:
+              - entity: sensor.random0_100
+                type: area
+                group_by: { func: avg, duration: 15min }
+              - entity: sensor.random_0_1000
+                type: column
+                transform: 'return x / 10;'
+                group_by: { func: avg, duration: 30min }
           # toggle-series on the default layout: a tap on a header state hides/shows the series, the legend stays
           - type: custom:apexcharts-card
             header: { show: true, title: 'toggle-series, default layout', show_states: true, colorize_states: true }

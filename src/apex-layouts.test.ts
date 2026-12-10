@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { HomeAssistant } from 'custom-card-helpers';
-import { evalApexConfig, EXTREMA_TIME_PADDING, getBrushLayoutConfig, getLayoutConfig } from './apex-layouts';
+import {
+  evalApexConfig,
+  EXTREMA_TIME_PADDING,
+  getBrushLayoutConfig,
+  getLayoutConfig,
+  timeTooltipOn,
+  tooltipTimeFormatter,
+} from './apex-layouts';
 import { liveHass } from './eval-hass';
 import { TIMELINE_ROW_HEIGHT } from './timeline';
 import { DEFAULT_AREA_OPACITY } from './const';
@@ -437,5 +444,84 @@ describe('modern layout', () => {
     expect(layout(config).stroke?.width).toEqual([5, 5]);
     expect(layout(config).fill?.type).toBe('solid');
     expect(layout(config).grid?.strokeDashArray).toBe(3);
+  });
+});
+
+describe('time tooltip', () => {
+  const pointerX = () => 100;
+  const custom = (config: ChartCardConfig, getPointerX: (() => number | undefined) | 'none' = pointerX) =>
+    getLayoutConfig(config, () => hass, undefined, undefined, getPointerX === 'none' ? undefined : getPointerX).tooltip
+      ?.custom;
+
+  it('shows every series at the hovered time on a time chart', () => {
+    expect(custom(makeConfig())).toBeTypeOf('function');
+  });
+
+  it('keeps the tooltip of ApexCharts when apex_config sets its own, or the format of its time', () => {
+    const own = () => 'mine';
+    expect(custom({ ...makeConfig(), apex_config: { tooltip: { custom: own } } })).toBe(own);
+    expect(custom({ ...makeConfig(), apex_config: { tooltip: { x: { format: 'HH:mm' } } } })).toBeUndefined();
+  });
+
+  it("hides ApexCharts' hover marker, which the highlight replaces, unless apex_config sets it", () => {
+    const hover = (config: ChartCardConfig) =>
+      getLayoutConfig(config, () => hass, undefined, undefined, pointerX).markers;
+    expect(hover(makeConfig())?.hover?.size).toBe(0);
+    expect(hover({ ...makeConfig(), apex_config: { markers: { hover: { size: 6 } } } })?.hover?.size).toBe(6);
+    expect(hover({ ...makeConfig(), chart_type: 'pie' } as ChartCardConfig)?.hover).toBeUndefined();
+  });
+
+  it("turns off ApexCharts' hover effect on the column it finds nearest, which the highlight replaces", () => {
+    const states = (config: ChartCardConfig) =>
+      getLayoutConfig(config, () => hass, undefined, undefined, pointerX).states;
+    expect(states(makeConfig())?.hover?.filter?.type).toBe('none');
+    const own = { states: { hover: { filter: { type: 'darken' as const } } } };
+    expect(states({ ...makeConfig(), apex_config: own })?.hover?.filter?.type).toBe('darken');
+    expect(states({ ...makeConfig(), modern_tooltip: { enabled: false } })).toBeUndefined();
+  });
+
+  it('follows the mouse, so it does not cover the highlight', () => {
+    const tooltip = (config: ChartCardConfig) =>
+      getLayoutConfig(config, () => hass, undefined, undefined, pointerX).tooltip;
+    expect(tooltip(makeConfig())?.followCursor).toBe(true);
+    expect(tooltip({ ...makeConfig(), apex_config: { tooltip: { followCursor: false } } })?.followCursor).toBe(false);
+  });
+
+  it('modern_tooltip.enabled: false keeps the tooltip of ApexCharts, true shows it even with a time format in apex_config', () => {
+    const off = { ...makeConfig(), modern_tooltip: { enabled: false } };
+    expect(custom(off)).toBeUndefined();
+    const layout = getLayoutConfig(off, () => hass, undefined, undefined, pointerX);
+    expect(layout.tooltip?.followCursor).toBeUndefined();
+    expect(layout.markers?.hover).toBeUndefined();
+    const format = { tooltip: { x: { format: 'HH:mm' } } };
+    const on = { ...makeConfig(), modern_tooltip: { enabled: true }, apex_config: format };
+    expect(custom(on)).toBeTypeOf('function');
+    expect(timeTooltipOn(off)).toBe(false);
+    expect(timeTooltipOn(on)).toBe(true);
+    // unset, or only other options: as without modern_tooltip
+    expect(timeTooltipOn({ ...makeConfig(), modern_tooltip: { time_format: 'HH:mm' } })).toBe(true);
+  });
+
+  it("modern_tooltip.enabled: true leaves apex_config's own tooltip.custom, and non-time charts, alone", () => {
+    const own = () => 'mine';
+    const on = { modern_tooltip: { enabled: true } };
+    expect(timeTooltipOn({ ...makeConfig(), ...on, apex_config: { tooltip: { custom: own } } })).toBe(false);
+    expect(timeTooltipOn({ ...makeConfig(), ...on, chart_type: 'pie' } as ChartCardConfig)).toBe(false);
+  });
+
+  it('modern_tooltip.time_format: a moment format of the time, or EVAL: a function of it and hass', () => {
+    const time = new Date(2026, 2, 5, 14, 7, 9).getTime();
+    const format = (time_format?: string) =>
+      tooltipTimeFormatter({ ...makeConfig(), modern_tooltip: { time_format } }, () => hass);
+    expect(format()).toBeUndefined();
+    expect(format('ddd D MMM, HH:mm')?.(time)).toBe('Thu 5 Mar, 14:07');
+    expect(format('EVAL:(time, hass) => `${time.getHours()}h ${hass ? "with" : "without"} hass`')?.(time)).toBe(
+      '14h with hass',
+    );
+  });
+
+  it('is only for time charts', () => {
+    expect(custom({ ...makeConfig(), chart_type: 'pie' } as ChartCardConfig)).toBeUndefined();
+    expect(custom(makeConfig(), 'none')).toBeUndefined();
   });
 });

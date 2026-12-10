@@ -46,7 +46,7 @@ import {
 import ApexCharts from 'apexcharts';
 import { stylesApex } from './styles';
 import { HassEntityState } from 'home-assistant-js-websocket';
-import { evalApexConfig, getBrushLayoutConfig, getLayoutConfig } from './apex-layouts';
+import { evalApexConfig, getBrushLayoutConfig, getLayoutConfig, timeTooltipOn } from './apex-layouts';
 import { historyState, legendStates, rawState } from './series-state';
 import { deepEqual } from './deep-equal';
 import { nextUpdate } from './next-update';
@@ -63,6 +63,7 @@ import {
 import { gestureAction, TOGGLE_SERIES } from './series-toggle';
 import { HEADER_STAT_NAMES, HEADER_STAT_SYMBOLS, headerStats } from './header-stats';
 import { applyZIndex } from './z-index';
+import { clearHighlight, highlightPoints, HighlightW, overPlot, placeTooltip, pointerTime } from './time-tooltip';
 import { headerIsLegend } from './layouts/modern';
 import {
   axisSeries,
@@ -322,8 +323,26 @@ class ChartsCard extends LitElement {
   // The series that were hidden in the chart when the y-axes' automatic range was last computed
   private _rangeHiddenSeries: number[] = [];
 
+  // The x of the pointer on the page, last seen over the chart: see the time tooltip
+  private _pointerX?: number;
+
   // `show.header_stats` of each series, in the order it asks for them, computed at each update
   private _headerStats: (number | null)[][] = [];
+
+  // Places the tooltip by time, 12px from the pointer and inside the card (see placeTooltip). ApexCharts puts it on the
+  // right of the pointer in the left half of the chart, however wide it is, and the card cut off what ran past it.
+  // Its own position stays on the element but doesn't apply: the card's, in CSS variables, comes first (styles.ts)
+  private _placeTooltip(graph: Element, pointer: { x: number; y: number }): void {
+    const tooltip = graph.querySelector<HTMLElement>('.apexcharts-tooltip.apexcharts-active');
+    const card = this.shadowRoot?.querySelector('ha-card')?.getBoundingClientRect();
+    const parent = tooltip?.offsetParent?.getBoundingClientRect();
+    if (!tooltip || !card || !parent) return;
+    const size = { width: tooltip.offsetWidth, height: tooltip.offsetHeight };
+    const place = placeTooltip(size, card, pointer, 12);
+    tooltip.style.setProperty('--card-tooltip-left', `${place.left - parent.left}px`);
+    tooltip.style.setProperty('--card-tooltip-top', `${place.top - parent.top}px`);
+    tooltip.dataset.cardPlaced = '';
+  }
 
   // The positions in `series_in_graph` of the series hidden in the chart, from the legend or the header
   @property({ attribute: false }) private _hiddenInChart: number[] = [];
@@ -823,7 +842,11 @@ class ChartsCard extends LitElement {
     }
 
     const spinnerClass: ClassInfo = { 'lds-ring': !!this._config.show?.loading && this._updating };
-    const haCardClasses: ClassInfo = { section: !!this._config.section_mode, modern: this._config.layout === 'modern' };
+    const haCardClasses: ClassInfo = {
+      section: !!this._config.section_mode,
+      modern: this._config.layout === 'modern',
+      'time-tooltip': timeTooltipOn(this._config),
+    };
 
     const standardHeaderTitle = this._config.header?.standard_format ? this._config.header?.title : undefined;
     const headerShown =
@@ -1083,7 +1106,43 @@ class ChartsCard extends LitElement {
         () => this._hass,
         this._graphs,
         (index) => this._legendState[index],
+        () => this._pointerX,
       );
+      // The tooltip shows the series at the time under the pointer: before ApexCharts handles the move.
+      // The highlight of those points is drawn after it, on the next frame, so ApexCharts' crosshair doesn't undo it
+      let frame = 0;
+      const pointer = (ev: Event) => {
+        const x = (this._pointerX = (ev as PointerEvent).clientX);
+        const y = (ev as PointerEvent).clientY;
+        if (!this._config || !timeTooltipOn(this._config)) return;
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => {
+          // ApexCharts' `w`, not typed by it
+          const w = (this._apexChart as unknown as { w?: HighlightW } | undefined)?.w;
+          // Over the legend or an axis, ApexCharts shows no tooltip: no highlight either
+          const time = w && overPlot(w, x, y) ? pointerTime(w, x) : undefined;
+          if (w && time !== undefined) highlightPoints(w, time);
+          else clearHighlight(graph.querySelector('.apexcharts-graphical'));
+          this._placeTooltip(graph, { x, y });
+        });
+      };
+      graph.addEventListener('pointermove', pointer, { capture: true });
+      graph.addEventListener('pointerdown', pointer, { capture: true });
+      // ApexCharts hides its tooltip at any mouseout, even from a column to the plot under it: at each column's edge
+      // the tooltip went and came back at the next move. Only a mouseout out of the chart reaches it then
+      graph.addEventListener(
+        'mouseout',
+        (ev) => {
+          const svg = graph.querySelector('.apexcharts-svg');
+          const to = (ev as MouseEvent).relatedTarget as Node | null;
+          if (this._config && timeTooltipOn(this._config) && svg && to && svg.contains(to)) ev.stopPropagation();
+        },
+        { capture: true },
+      );
+      graph.addEventListener('pointerleave', () => {
+        cancelAnimationFrame(frame);
+        clearHighlight(graph.querySelector('.apexcharts-graphical'));
+      });
       if (this._yAxisConfig && Array.isArray(layout.yaxis)) {
         layout.yaxis = withSeriesNames(layout.yaxis, this._yAxisConfig, this._seriesNames());
       }
