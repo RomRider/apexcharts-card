@@ -23,6 +23,7 @@ import {
   validateInterval,
 } from './utils';
 import { layoutMinimal } from './layouts/minimal';
+import { headerIsLegend, layoutModern, MODERN_AREA_OPACITY, MODERN_STROKE_WIDTH, modernBar } from './layouts/modern';
 import { getLocales, getDefaultLocale, resolveLocaleName } from './locales';
 import GraphEntry from './graphEntry';
 import { legendClusterGroupedSeries } from './yaxis';
@@ -72,6 +73,7 @@ export function getLayoutConfig(
     fill: {
       opacity: getFillOpacity(config, false),
       type: getFillType(config, false),
+      ...getModernAreaGradient(config, false),
     },
     series: getSeries(config, hass, false),
     labels: getLabels(config, hass),
@@ -92,10 +94,11 @@ export function getLayoutConfig(
     },
     plotOptions: {
       radialBar: getPlotOptions_radialBar(config, getHass),
+      ...(config.layout === 'modern' ? { bar: modernBar } : {}),
     },
     legend: {
       position: 'bottom',
-      show: true,
+      show: !headerIsLegend(config),
       formatter: getLegendFormatter(config, getHass, getLegendState),
       markers: getLegendMarkers(config),
       clusterGroupedSeries: legendClusterGroupedSeries(config),
@@ -135,7 +138,8 @@ function baseChart(config: ChartCardConfig, hass: HomeAssistant | undefined) {
 // The card's options, then the `layout`'s, then the user's `apex_config`.
 function withLayoutAndApexConfig(config: ChartCardConfig, def: ApexOptions): ApexOptions {
   const defaultLocales = def.chart?.locales || [];
-  const merged = mergeDeep(def, config.layout === 'minimal' ? layoutMinimal : {}) as ApexOptions;
+  const layout = { minimal: layoutMinimal, modern: layoutModern }[config.layout ?? ''] ?? {};
+  const merged = mergeDeep(def, layout) as ApexOptions;
   return config.apex_config
     ? keepDefaultLocale(mergeDeep(merged, config.apex_config) as ApexOptions, defaultLocales)
     : merged;
@@ -229,6 +233,7 @@ export function getBrushLayoutConfig(
     fill: {
       opacity: getFillOpacity(config, true),
       type: getFillType(config, true),
+      ...getModernAreaGradient(config, true),
     },
     series: getSeries(config, hass, true),
     xaxis: getXAxis(config, hass),
@@ -527,7 +532,9 @@ function getStrokeWidth(config: ChartCardConfig, brush: boolean) {
     serie.stroke_width !== undefined
       ? serie.stroke_width
       : [undefined, 'line', 'area'].includes(serie.type)
-        ? 5
+        ? config.layout === 'modern'
+          ? MODERN_STROKE_WIDTH
+          : 5
         : serie.type === 'candlestick'
           ? 1 // the wick of the candles
           : 0,
@@ -540,12 +547,16 @@ function getStrokeDash(config: ChartCardConfig, brush: boolean) {
 }
 
 function getFillType(config: ChartCardConfig, brush: boolean) {
-  if (!config.experimental?.color_threshold) {
+  const modern = config.layout === 'modern';
+  if (!config.experimental?.color_threshold && !modern) {
     return brush ? config.brush?.apex_config?.fill?.type || 'solid' : config.apex_config?.fill?.type || 'solid';
   } else {
     const series = brush ? config.series_in_brush : config.series_in_graph;
     return series.map((serie) => {
+      // The modern layout fades areas out, see `getModernAreaGradient`
+      if (modern && serie.type === 'area') return 'gradient';
       if (
+        config.experimental?.color_threshold &&
         !(config.chart_type && PLAIN_COLOR_TYPES.includes(config.chart_type)) &&
         serie.type !== 'column' &&
         serie.color_threshold &&
@@ -556,6 +567,23 @@ function getFillType(config: ChartCardConfig, brush: boolean) {
       return 'solid';
     });
   }
+}
+
+// With `layout: modern`, areas fade out from their opacity at the top to nothing at the bottom, in their own color
+function getModernAreaGradient(config: ChartCardConfig, brush: boolean): { gradient?: ApexCharts.ApexFill['gradient'] } {
+  if (config.layout !== 'modern') return {};
+  const series = brush ? config.series_in_brush : config.series_in_graph;
+  return {
+    gradient: {
+      type: 'vertical',
+      shadeIntensity: 0,
+      opacityFrom: series.map((serie) =>
+        serie.opacity !== undefined ? serie.opacity : serie.type === 'area' ? MODERN_AREA_OPACITY : 1,
+      ),
+      opacityTo: 0,
+      stops: [0, 100],
+    },
+  };
 }
 
 // Returns a copy of an `apex_config` with its `EVAL:` strings replaced by their result. The card calls it

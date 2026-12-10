@@ -13,6 +13,8 @@ export function stubConfig(hass: HomeAssistant, entities: string[], entitiesFall
   if (first) series.push({ entity: first });
   if (second) series.push({ entity: second, type: 'column' });
   return {
+    // New cards get the modern look, existing ones keep theirs
+    layout: 'modern',
     header: { show: true, title: 'ApexCharts-Card', show_states: true, colorize_states: true },
     series,
   };

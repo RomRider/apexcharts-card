@@ -1,6 +1,7 @@
 import { HomeAssistant } from 'custom-card-helpers';
 import { HassEntityStates, HassEntityState } from 'home-assistant-js-websocket';
 import { ActionsConfig } from './types-config';
+import { TOGGLE_SERIES } from './series-toggle';
 
 /**
  * Statistics without an entity: the ones integrations import from outside (`gazpar:consumption`,
@@ -83,11 +84,18 @@ export function refreshInterval(updateInterval: number | undefined, hasStatistic
   return hasStatisticEntity ? STATISTICS_REFRESH_INTERVAL : undefined;
 }
 
-// The header actions of a series: a statistic without an entity has no more-info to open on a tap
+// The header actions of a series, when it sets none. A statistic without an entity has no more-info to open
 export function headerActions(
   actions: ActionsConfig | undefined,
   isStatisticEntity: boolean,
+  modern = false,
 ): ActionsConfig | undefined {
-  if (actions || !isStatisticEntity) return actions;
-  return { tap_action: { action: 'none' } };
+  if (actions) return actions;
+  // With layout: modern, the header is the legend: a tap hides or shows the series
+  if (modern) {
+    return isStatisticEntity
+      ? { tap_action: { action: TOGGLE_SERIES } }
+      : { tap_action: { action: TOGGLE_SERIES }, hold_action: { action: 'more-info' } };
+  }
+  return isStatisticEntity ? { tap_action: { action: 'none' } } : undefined;
 }

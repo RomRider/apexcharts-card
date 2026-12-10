@@ -60,6 +60,10 @@ import {
   statisticIdsToLookUp,
   withStatisticEntities,
 } from './statistic-entity';
+import { gestureAction, TOGGLE_SERIES } from './series-toggle';
+import { HEADER_STAT_NAMES, HEADER_STAT_SYMBOLS, headerStats } from './header-stats';
+import { applyZIndex } from './z-index';
+import { headerIsLegend } from './layouts/modern';
 import {
   axisSeries,
   generateYAxes,
@@ -317,6 +321,12 @@ class ChartsCard extends LitElement {
 
   // The series that were hidden in the chart when the y-axes' automatic range was last computed
   private _rangeHiddenSeries: number[] = [];
+
+  // `show.header_stats` of each series, in the order it asks for them, computed at each update
+  private _headerStats: (number | null)[][] = [];
+
+  // The positions in `series_in_graph` of the series hidden in the chart, from the legend or the header
+  @property({ attribute: false }) private _hiddenInChart: number[] = [];
 
   // Set when the user shows times in the server's time zone: see serverTimeToChartTime.
   private _toChartTime?: (ts: number) => number;
@@ -813,7 +823,7 @@ class ChartsCard extends LitElement {
     }
 
     const spinnerClass: ClassInfo = { 'lds-ring': !!this._config.show?.loading && this._updating };
-    const haCardClasses: ClassInfo = { section: !!this._config.section_mode };
+    const haCardClasses: ClassInfo = { section: !!this._config.section_mode, modern: this._config.layout === 'modern' };
 
     const standardHeaderTitle = this._config.header?.standard_format ? this._config.header?.title : undefined;
     const headerShown =
@@ -990,14 +1000,20 @@ class ChartsCard extends LitElement {
               : (serie.show.null_in_header || this._headerState?.[index] !== null) &&
                 (serie.show.zero_in_header || this._headerState?.[index] !== 0))
           ) {
-            const actions = headerActions(serie.header_actions, !!this._statisticEntities[serie.entity]);
+            const actions = headerActions(
+              serie.header_actions,
+              !!this._statisticEntities[serie.entity],
+              this._config?.layout === 'modern',
+            );
+            const inChart = this._config?.series_in_graph.findIndex((graphSerie) => graphSerie.index === index) ?? -1;
+            const hidden = inChart >= 0 && this._hiddenInChart.includes(inChart);
             const disabled = this._config?.header?.disable_actions || noActions(actions);
             return html`
               <div
                 id="states__state"
-                class="${disabled ? 'disabled' : 'actions'}"
+                class="${disabled ? 'disabled' : 'actions'}${hidden ? ' hidden' : ''}"
                 @action=${(ev: CustomEvent<ActionHandlerDetail | undefined>) =>
-                  this._handleAction(ev, actions, serie.entity)}
+                  this._handleAction(ev, actions, serie.entity, inChart)}
                 .actionHandler=${actionHandler(actionHandlerOptions(actions))}
               >
                 ${timeline
@@ -1022,8 +1038,13 @@ class ChartsCard extends LitElement {
                     : ''}
                 </div>`}
                 ${serie.show.name_in_header
-                  ? html`<div id="state__name">${computeName(index, this._config?.series, this._hass, this._entities[index])}</div>`
+                  ? html`<div id="state__name">
+                      ${this._config && headerIsLegend(this._config)
+                        ? html`<span class="legend-dot" style="background: ${this._headerColors[index]}"></span>`
+                        : ''}${computeName(index, this._config?.series, this._hass, this._entities[index])}
+                    </div>`
                   : ''}
+                ${this._renderHeaderStats(serie, index)}
                 ${disabled ? '' : html`<ha-ripple></ha-ripple>`}
               </div>
             `;
@@ -1074,11 +1095,15 @@ class ChartsCard extends LitElement {
       const apexChart = new ApexCharts(graph as HTMLElement, layout);
       this._apexChart = apexChart;
       // Hiding or showing a series from the legend changes the automatic range of its y-axis
-      apexChart.addEventListener('updated', () => this._onChartUpdated(apexChart));
+      apexChart.addEventListener('updated', () => {
+        this._applyZIndex(graph, this._config?.series_in_graph);
+        this._onChartUpdated(apexChart);
+      });
       const promises: Promise<unknown>[] = [];
       promises.push(this._apexChart.render());
       if (this._config.series_in_brush.length && brush) {
         this._apexBrush = new ApexCharts(brush as HTMLElement, getBrushLayoutConfig(this._config, this._hass, chartId));
+        this._apexBrush.addEventListener('updated', () => this._applyZIndex(brush, this._config?.series_in_brush));
         promises.push(this._apexBrush.render());
       }
       await Promise.all(promises);
@@ -1086,13 +1111,22 @@ class ChartsCard extends LitElement {
     }
   }
 
+  // `z_index`: after each draw, the series in its order. Only when a series sets one: the chart is left as drawn
+  private _applyZIndex(host: Element, series: ChartCardSeriesConfig[] | undefined) {
+    if (!series?.some((serie) => serie.z_index !== undefined)) return;
+    applyZIndex(host.querySelector('.apexcharts-graphical'), (index) => series[index]?.z_index ?? 0);
+  }
+
   // ApexCharts fires `updated` after every redraw, also when a series is hidden or shown from the legend.
   // The y-axes' automatic range only counts the visible series: compute it again when they changed.
   // The update this sends fires `updated` too, with nothing changed this time.
   private _onChartUpdated(chart: ApexCharts) {
-    if (chart !== this._apexChart || !this._config || !this._yAxisConfig) return;
+    if (chart !== this._apexChart || !this._config) return;
     const names = this._seriesNames();
     const hidden = this._chartHiddenSeries(names);
+    // The header dims the hidden series
+    if (hidden.join() !== this._hiddenInChart.join()) this._hiddenInChart = hidden;
+    if (!this._yAxisConfig) return;
     if (
       hidden.length === this._rangeHiddenSeries.length &&
       hidden.every((index, i) => index === this._rangeHiddenSeries[i])
@@ -1248,6 +1282,11 @@ class ChartsCard extends LitElement {
       const brushIsAtEnd = this._apexBrush && this._brushInit && chartState?.maxX === this._apexBrush.getState().maxX;
       const currentMin = chartState?.minX;
       const currentMax = chartState?.maxX;
+      this._headerStats = this._config.series.map((serie, index) => {
+        const graph = this._graphs?.[index];
+        if (!graph || !serie.show.header_stats?.length || this._config?.chart_type === 'timeline') return [];
+        return headerStats(graph.history, ...this._seriesWindow(index, start, end), serie.show.header_stats);
+      });
       this._headerState = [...this._headerState];
       if (this._apexBrush) {
         const newMin = this._chartTime(start.getTime());
@@ -1773,6 +1812,26 @@ class ChartsCard extends LitElement {
     return color ? `color: ${color};` : '';
   }
 
+  // `show.header_stats`: a small line under the series' value, `↓ 31.2  ⌀ 48.7  ↑ 64`
+  private _renderHeaderStats(serie: ChartCardSeriesConfig, index: number): TemplateResult | string {
+    const stats = serie.show.header_stats;
+    const values = this._headerStats[index];
+    if (!stats?.length || !values?.length) return '';
+    return html`<div id="state__stats">
+      ${stats.map(
+        (stat, i) =>
+          html`<span title="${HEADER_STAT_NAMES[stat]}"
+            >${HEADER_STAT_SYMBOLS[stat]}
+            ${values[i] === null
+              ? NO_VALUE
+              : serie.show.as_duration
+                ? prettyPrintTime(values[i], serie.show.as_duration)
+                : this._computeLastState(values[i], index)}</span
+          >`,
+      )}
+    </div>`;
+  }
+
   private _computeLastState(value: number | null, index: number): string | number | null {
     if (value === null) return value;
     return myFormatNumber(value, this._hass?.locale, this._config?.series[index].float_precision);
@@ -1835,14 +1894,26 @@ class ChartsCard extends LitElement {
   }
 
   // `entity`: the entity of the actions that don't set one (the series' entity in the header)
+  // `inChart`: for a series in the header, its position in `series_in_graph`, -1 when it isn't in the chart
   private _handleAction(
     ev: CustomEvent<ActionHandlerDetail | undefined>,
     actions: ActionsConfig | undefined,
     entity?: string,
+    inChart = -1,
   ) {
     const action = ev.detail?.action;
     if (!this._hass || (action !== 'tap' && action !== 'hold' && action !== 'double_tap')) return;
+    if (gestureAction(actions, action)?.action === TOGGLE_SERIES) {
+      this._toggleSeries(inChart);
+      return;
+    }
     fireEvent(this, 'hass-action', { config: { ...actions, entity }, action });
+  }
+
+  // Hides the series in the chart, or shows it again, like a click on its legend. `updated` follows
+  private _toggleSeries(inChart: number) {
+    const name = this._seriesNames()[inChart];
+    if (this._apexChart && name !== undefined) this._apexChart.toggleSeries(name);
   }
 
   public getCardSize(): number {

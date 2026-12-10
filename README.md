@@ -174,6 +174,7 @@ The card strictly validates all the options available (but not for the `apex_con
 | `attribute` | string | | v1.4.0 | Instead of retrieving the state, it will retrieve an `attribute` of the entity. Make sure you increase `update_delay` if the chart doesn't reflect the last value of the attribute |
 | `name` | string or list | | v1.0.0 | Override the name of the entity. Since v2.4.0, it defaults to the name the Home Assistant cards show, and it can be built from the entity, device, area or floor names, see [Series names](#series-names) |
 | `stack_group` | string | | v2.1.0 | When `stacked` is `true`, groups the different series with the name `stack_group` together. Only works for `type: column`. |
+| `z_index` | number | `0` | NEXT_VERSION | Which series is drawn in front of the others: a higher `z_index` in front of a lower one, whatever their `type`. Without it, the chart draws the areas at the back, then the columns, the `rangeArea` bands, the lines and the candlesticks on top, and series of the same type in the order of `series`. Series with the same `z_index` keep that order. Eg. `z_index: 1` on an area draws it in front of the columns |
 | `color` | string | | v1.1.0 | Color of the serie. Supported formats: `yellow`, `#aabbcc`, `rgb(128, 128, 128)` or `var(--css-color-variable)` |
 | `opacity` | number | `0.7` for `area` and `rangeArea`<br/>else `1` | v1.6.0 | The opacity of the line or filled area, between `0` and `1` |
 | `stroke_width` | number | `5` for `line` and `area`<br/>else `0` | v1.6.0 | Change the width of the line. Only works for `area`, `line` and `rangeArea` (the edges of the band) |
@@ -261,6 +262,7 @@ A `name` in a series replaces the one from `all_series_config`.
 | `name_in_header` | boolean | `true` | v1.8.0 | Only valid if `in_header: true`. If `false`, it will hide the name of the series under its state in the header |
 | `null_in_header` | boolean | `true` | v2.2.0 | Only valid if `in_header: true`. If `false`, it will hide the name of the series in the header if the value is null |
 | `zero_in_header` | boolean | `true` | v2.2.0 | Only valid if `in_header: true`. If `false`, it will hide the name of the series in the header if the value is zero |
+| `header_stats` | array | | NEXT_VERSION | Only valid if `in_header` is enabled. Stats shown in a small line under the state in the header, in this order: `min` (↓), `avg` (⌀), `max` (↑), `sum` (Σ) and `diff` (Δ, the last value minus the first). They are computed over the points the chart shows: after `group_by` and `transform`, between the start and the end of the chart. `avg` is the mean of those points. Eg. `header_stats: [min, avg, max]` |
 | `header_color_threshold` | boolean | `false` | v1.7.0 | If `true` and `color_threshold` experimental mode is enabled, it will colorize the header's state based on the threshold (ignoring opacity). |
 | `in_chart` | boolean | `true` | v1.4.0 | If `false`, hides the series from the chart |
 | `datalabels` | boolean or string | `false` | v1.5.0 | If `true` will show the value of each point for this series directly in the chart. Don't use it if you have a lot of points displayed, it will be a mess. If you set it to `total` (introduced in v1.7.0), it will display the stacked total value (only works when `stacked: true`). If you set it to `percent`, it will display the percentage of the series instead of the value in the case of a `pie` or `donut` chart. With `chart_type: timeline`, it writes the state on each bar that is wide enough (see [timeline](#timeline-chart)). |
@@ -284,6 +286,20 @@ A `name` in a series replaces the one from `all_series_config`.
 Since v2.5.0, the card hands its actions to Home Assistant, which performs them the same way as for its own cards: any of [Home Assistant's actions](https://www.home-assistant.io/dashboards/actions/) works, with all its options, including `confirmation`. You can also set them up in the visual editor.
 
 When an action needs an entity and doesn't set one, like `more-info` or `toggle`, it uses the series' entity in `header_actions`.
+
+Since NEXT_VERSION, the card has one action of its own for `header_actions`: `toggle-series` hides the series in the chart, or shows it again, like a click on its name in the legend. The header then shows the hidden series dimmed. With the [`modern` layout](#layouts), it is what a tap on a series in the header does by default, and a hold opens its more-info dialog.
+
+```yaml
+type: custom:apexcharts-card
+header:
+  show: true
+  show_states: true
+series:
+  - entity: sensor.indoor_temperature
+    header_actions:
+      tap_action:
+        action: toggle-series
+```
 
 Example:
 ```yaml
@@ -1095,9 +1111,13 @@ grid_options:
 
 ### Layouts
 
-For now, only `minimal` is supported: It will remove the grid, and the axis, and display the legend at the top. But you can use the `apex_config` to do whatever you want.
+A layout changes the look of the chart. You can still change anything with `apex_config`.
 
-* `minimal`
+* `modern` (since NEXT_VERSION): the look of Home Assistant's own charts. Thin lines, areas that fade out towards the bottom, rounded columns, faint horizontal grid lines and axes without borders or ticks, the legend at the top. When the header shows the state of every series of the chart, the header is the legend: each name gets a dot of the series' color, and a tap on a series hides or shows it in the chart (see [`toggle-series`](#_action-options)). The cards you add from the card picker use it. A series' own `stroke_width` and `opacity` still apply: with `opacity`, an area fades out from it.
+
+  ![modern](docs/modern.png)
+
+* `minimal`: removes the grid and the axes, and shows the legend at the top.
 
   ![minimal](docs/minimal.png)
 

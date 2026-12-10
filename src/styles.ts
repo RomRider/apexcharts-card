@@ -54,6 +54,11 @@ export const stylesApex: CSSResultGroup = css`
     margin-top: -30px;
   }
 
+  /* The modern layout's grid: thinner than the 1px ApexCharts draws, which it has no option for */
+  ha-card.modern .apexcharts-gridline {
+    stroke-width: 0.5;
+  }
+
   /* Needed for minimal layout */
   svg:not(:root) {
     overflow: visible !important;
@@ -267,6 +272,29 @@ export const stylesApex: CSSResultGroup = css`
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
+  }
+
+  /* show.header_stats: a small line under the name */
+  #state__stats {
+    display: flex;
+    column-gap: 8px;
+    font-size: 0.75em;
+    color: var(--secondary-text-color);
+    white-space: nowrap;
+  }
+
+  /* layout: modern, when the header is the legend: a dot of the series' color before its name */
+  .legend-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-right: 4px;
+    vertical-align: middle;
+  }
+  /* A series hidden in the chart */
+  #states__state.hidden {
+    opacity: 0.4;
   }
 
   #last_updated {

@@ -144,4 +144,20 @@ describe('headerActions', () => {
   it('keeps the default of a series with an entity', () => {
     expect(headerActions(undefined, false)).toBeUndefined();
   });
+
+  it('with layout: modern, hides or shows the series on a tap, and opens more-info on a hold', () => {
+    expect(headerActions(undefined, false, true)).toEqual({
+      tap_action: { action: 'toggle-series' },
+      hold_action: { action: 'more-info' },
+    });
+  });
+
+  it('with layout: modern, has no more-info for a statistic without an entity', () => {
+    expect(headerActions(undefined, true, true)).toEqual({ tap_action: { action: 'toggle-series' } });
+  });
+
+  it('with layout: modern, keeps the actions the series sets', () => {
+    const actions = { tap_action: { action: 'more-info' as const } };
+    expect(headerActions(actions, false, true)).toBe(actions);
+  });
 });

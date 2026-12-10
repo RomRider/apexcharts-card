@@ -3374,3 +3374,225 @@ views:
             series:
               - entity: sensor.random0_100
                 group_by: { func: avg, duration: 5min }
+  # layout: modern, the look of Home Assistant's own charts, on every kind of chart.
+  # Thin lines, faded areas, rounded columns, faint horizontal 0.5px grid, axes without borders or ticks.
+  - title: Modern
+    path: modern
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Lines & areas
+          # What the card picker adds: a line and columns, header states
+          - type: custom:apexcharts-card
+            layout: modern
+            header: { show: true, title: 'Line + columns (the card picker one)', show_states: true, colorize_states: true }
+            series:
+              - entity: sensor.random0_100
+              - entity: sensor.random_0_1000
+                type: column
+                group_by: { func: avg, duration: 1h }
+          # show.header_stats: min/avg/max under each value, over what the chart shows; Δ and Σ on the second
+          - type: custom:apexcharts-card
+            layout: modern
+            header: { show: true, title: 'Header stats', show_states: true, colorize_states: true }
+            graph_span: 6h
+            series:
+              - entity: sensor.random0_100
+                type: area
+                unit: '%'
+                group_by: { func: avg, duration: 10min }
+                show: { header_stats: [min, avg, max] }
+              - entity: sensor.random_0_1000
+                type: column
+                unit: W
+                group_by: { func: avg, duration: 30min }
+                show: { header_stats: [diff, sum] }
+          # Areas fade out from 0.5 at their top; opacity: 0.9 fades from 0.9
+          - type: custom:apexcharts-card
+            layout: modern
+            header: { show: true, title: 'Areas: default fade, opacity 0.9' }
+            graph_span: 6h
+            series:
+              - entity: sensor.random0_100
+                type: area
+                group_by: { func: avg, duration: 10min }
+              - entity: sensor.random_0_1000
+                name: random / 20, opacity 0.9
+                type: area
+                opacity: 0.9
+                transform: 'return x / 20;'
+                group_by: { func: avg, duration: 10min }
+          # stroke_width and curve of the series still apply
+          - type: custom:apexcharts-card
+            layout: modern
+            header: { show: true, title: 'stroke_width 4, stepline, dashed' }
+            graph_span: 2h
+            series:
+              - entity: sensor.random0_100
+                stroke_width: 4
+                group_by: { func: avg, duration: 5min }
+              - entity: sensor.random_0_1000
+                curve: stepline
+                stroke_dash: 4
+                transform: 'return x / 10;'
+                group_by: { func: avg, duration: 5min }
+          # The labels of both axes are styled, not only the chart's single y axis
+          - type: custom:apexcharts-card
+            layout: modern
+            header: { show: true, title: 'Two y axes', show_states: true }
+            graph_span: 6h
+            yaxis:
+              - id: small
+                decimals: 0
+              - id: big
+                opposite: true
+                decimals: 0
+            series:
+              - entity: sensor.random0_100
+                yaxis_id: small
+                type: area
+                group_by: { func: avg, duration: 10min }
+              - entity: sensor.random_0_1000
+                yaxis_id: big
+                group_by: { func: avg, duration: 10min }
+      - type: grid
+        cards:
+          - type: heading
+            heading: Columns & statistics
+          # Only the top of each stack is rounded
+          - type: custom:apexcharts-card
+            layout: modern
+            header: { show: true, title: 'Stacked columns' }
+            graph_span: 12h
+            stacked: true
+            all_series_config:
+              type: column
+              group_by: { func: avg, duration: 1h }
+            series:
+              - entity: sensor.random0_100
+              - entity: sensor.random_0_1000
+                transform: 'return x / 10;'
+          # Columns going down: rounded at their bottom end
+          - type: custom:apexcharts-card
+            layout: modern
+            header: { show: true, title: 'Inverted columns' }
+            graph_span: 12h
+            series:
+              - entity: sensor.random0_100
+                type: column
+                group_by: { func: avg, duration: 1h }
+              - entity: sensor.random_0_1000
+                type: column
+                invert: true
+                transform: 'return x / 10;'
+                group_by: { func: avg, duration: 1h }
+          # Statistics band + mean, with range_selector
+          - type: custom:apexcharts-card
+            layout: modern
+            header: { show: true, title: 'Statistics band + mean, range_selector', show_states: true }
+            graph_span: 2d
+            range_selector:
+              presets: [last_2d, last_7d]
+              navigation: true
+            series:
+              - entity: apexcharts:outside_temperature
+                name: Range
+                type: rangeArea
+                statistics: { period: hour }
+              - entity: apexcharts:outside_temperature
+                name: Mean
+                statistics: { type: mean, period: hour }
+          - type: custom:apexcharts-card
+            layout: modern
+            header: { show: true, title: 'Candlestick, daily', show_states: true }
+            graph_span: 14d
+            series:
+              - entity: apexcharts:outside_temperature
+                type: candlestick
+                statistics: { period: hour }
+                group_by: { duration: 1d }
+      - type: grid
+        cards:
+          - type: heading
+            heading: Others
+          # Timeline bars stay square
+          - type: custom:apexcharts-card
+            layout: modern
+            chart_type: timeline
+            graph_span: 6h
+            header: { show: true, title: 'Timeline: square bars' }
+            series:
+              - entity: input_boolean.test_boolean
+              - entity: binary_sensor.movement_backyard
+              - entity: sun.sun
+          # color_threshold keeps its gradient on a modern area
+          - type: custom:apexcharts-card
+            layout: modern
+            header: { show: true, title: 'color_threshold, extremas, now' }
+            graph_span: 3h
+            now: { show: true, label: Now }
+            experimental: { color_threshold: true }
+            series:
+              - entity: sensor.random0_100
+                type: area
+                show: { extremas: true }
+                group_by: { func: avg, duration: 10min }
+                color_threshold:
+                  - { value: 0, color: '#2196f3' }
+                  - { value: 50, color: '#ff9800' }
+                  - { value: 80, color: '#f44336' }
+          # The brush under the chart gets the thin lines too
+          - type: custom:apexcharts-card
+            layout: modern
+            header: { show: true, title: 'Brush' }
+            graph_span: 6h
+            experimental: { brush: true }
+            brush: { selection_span: 1h }
+            series:
+              - entity: sensor.random0_100
+                show: { in_brush: true }
+                group_by: { func: avg, duration: 5min }
+          # z_index: the area in front of the columns, the line behind both (ApexCharts: area, columns, line)
+          - type: custom:apexcharts-card
+            layout: modern
+            header: { show: true, title: 'z_index: area > columns > line' }
+            graph_span: 6h
+            update_interval: 10s
+            series:
+              - entity: sensor.random0_100
+                type: area
+                opacity: 0.9
+                z_index: 2
+                group_by: { func: avg, duration: 15min }
+              - entity: sensor.random_0_1000
+                type: column
+                transform: 'return x / 10;'
+                z_index: 1
+                group_by: { func: avg, duration: 30min }
+              - entity: sensor.random0_100
+                name: line behind
+                stroke_width: 6
+                transform: 'return parseFloat(x) + 10;'
+                group_by: { func: avg, duration: 15min }
+          # toggle-series on the default layout: a tap on a header state hides/shows the series, the legend stays
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'toggle-series, default layout', show_states: true, colorize_states: true }
+            graph_span: 3h
+            all_series_config:
+              header_actions:
+                tap_action: { action: toggle-series }
+            series:
+              - entity: sensor.random0_100
+              - entity: sensor.random_0_1000
+                transform: 'return x / 10;'
+          - type: custom:apexcharts-card
+            layout: modern
+            chart_type: donut
+            header: { show: true, title: 'Donut' }
+            series:
+              - entity: sensor.random0_100
+              - entity: sensor.random_0_1000
+                transform: 'return x / 10;'
