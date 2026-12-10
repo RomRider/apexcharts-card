@@ -408,10 +408,26 @@ series:
 | `entity` | string | the series' `entity` | The entity of this edge |
 | `attribute` | string | | Read this attribute of the entity instead of its state. An edge never uses the series' `attribute` |
 | `statistics` | object | the series' `statistics` | Draw this edge from [statistics](#statistics-options). Their `type` is `min` for `low` and `max` for `high` by default. Not with `attribute`: Home Assistant keeps no statistics of attributes |
+| `group_by` | object | the series' `group_by` | Since NEXT_VERSION. Group this edge differently: its `duration`, `func`, `fill` and `start_with_last` replace the series' ones, see [group_by](#group_by-options). `align` is always the series' one |
 
 * The series' `entity` is the value shown in the header and the legend. Without it (both edges need an `entity` then), the band has no value: the header and the legend only show its name by default, and its name, unit and tap action come from the `low` entity.
 * When the edges change at different times, each edge is drawn in a straight line between its own changes. An edge starts at its first state, and keeps its last state until the end of the band.
-* `transform`, `fill_raw` and `group_by` apply to both edges. With `group_by`, each bucket goes from the lowest low to the highest high in it.
+* `transform`, `fill_raw` and `group_by` apply to both edges. With `group_by: {func: last, duration: 1d}`, the band goes from the last low to the last high of each day, like the line series of the same entities would. Since NEXT_VERSION, for a band from the lowest low to the highest high of each bucket instead, give each edge its own `func`:
+
+  ```yaml
+  - type: rangeArea
+    group_by:
+      duration: 1d
+    range:
+      low:
+        entity: sensor.outside_temperature
+        group_by:
+          func: min
+      high:
+        entity: sensor.outside_temperature
+        group_by:
+          func: max
+  ```
 * An edge can come from statistics and the other one from the history, or both from statistics of different periods.
 * Not with a `data_generator`, which already returns the band.
 

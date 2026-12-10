@@ -90,6 +90,17 @@ describe('rangeAreaConfigError', () => {
     );
   });
 
+  it('checks the group_by duration of an edge', () => {
+    const edges = (duration: string) => ({
+      type: 'rangeArea',
+      range: { low: { entity: 'sensor.min', group_by: { duration } }, high: { entity: 'sensor.max' } },
+    });
+    expect(rangeAreaConfigError(config(edges('1d')))).toBeUndefined();
+    expect(() => rangeAreaConfigError(config(edges('soon')))).toThrow(
+      "'series[1].range.low.group_by.duration: soon' is not a valid range of time",
+    );
+  });
+
   it('accepts a data_generator instead of statistics', () => {
     expect(rangeAreaConfigError(config({ type: 'rangeArea', data_generator: 'return [];' }))).toBeUndefined();
   });
@@ -255,11 +266,23 @@ describe('edgeConfig', () => {
     expect(edgeConfig(own, 'high').statistics).toEqual({ period: 'week', type: 'max' });
   });
 
-  it('groups each bucket by its lowest low and its highest high', () => {
-    const grouped = serie({ group_by: { func: 'avg', duration: '1h', fill: 'last' } });
-    expect(edgeConfig(grouped, 'low').group_by).toEqual({ func: 'min', duration: '1h', fill: 'last' });
-    expect(edgeConfig(grouped, 'high').group_by.func).toBe('max');
+  it('groups the edges like the series by default', () => {
+    const grouped = serie({ group_by: { func: 'last', duration: '1d', fill: 'last' } });
+    expect(edgeConfig(grouped, 'low').group_by).toEqual({ func: 'last', duration: '1d', fill: 'last' });
+    expect(edgeConfig(grouped, 'high').group_by).toEqual({ func: 'last', duration: '1d', fill: 'last' });
     expect(edgeConfig(serie(), 'low').group_by.func).toBe('raw');
+  });
+
+  it('uses the group_by of the edge over the series one', () => {
+    const grouped = serie({
+      group_by: { func: 'avg', duration: '1h', fill: 'last' },
+      range: {
+        low: { entity: 'sensor.temp_min', group_by: { func: 'min' } },
+        high: { group_by: { func: 'max', duration: '1d', start_with_last: true } },
+      },
+    });
+    expect(edgeConfig(grouped, 'low').group_by).toEqual({ func: 'min', duration: '1h', fill: 'last' });
+    expect(edgeConfig(grouped, 'high').group_by).toEqual({ func: 'max', duration: '1d', fill: 'last', start_with_last: true });
   });
 });
 

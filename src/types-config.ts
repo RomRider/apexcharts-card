@@ -167,6 +167,13 @@ export interface ChartCardRangeEdgeConfig {
   entity?: string;
   attribute?: string;
   statistics?: ChartCardStatisticsConfig;
+  // Over the series' group_by; align follows the series, which places the whole band
+  group_by?: {
+    duration?: string;
+    func?: GroupByFunc;
+    fill?: GroupByFill;
+    start_with_last?: boolean;
+  };
 }
 
 export interface ChartCardStatisticsConfig {
