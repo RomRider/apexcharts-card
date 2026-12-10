@@ -21,11 +21,18 @@ export interface FormField {
   // Shown when the option is not set (the card's default); a list writes it into the entries it adds
   default?: unknown;
   schema?: FormField[];
+  // The text of the field, in the user's language (see localizedSchema). A field of a dialog has them as `label`
+  // and `description`, where Home Assistant reads them.
+  label?: string;
+  helper?: string;
+  description?: string;
   // Only for the editor, which Home Assistant ignores: see configToForm and configFromForm
   numeric?: boolean;
   toForm?: (value: unknown) => unknown;
   fromForm?: (value: unknown) => unknown;
 }
+
+import en from './translations/editor/en.json';
 
 const text = { text: {} };
 const multiline = { text: { multiline: true } };
@@ -239,8 +246,8 @@ export const configForm = {
     // Where `EVAL:` works as in the card's YAML
     { name: 'apex_config', selector: yaml },
   ] as FormField[],
-  // The names of the YAML, which the README uses
-  computeLabel: (field: FormField) => field.name,
+  computeLabel: (field: FormField) => field.label ?? field.name,
+  computeHelper: (field: FormField) => field.helper,
 };
 
 export const NOT_IN_FORM = [
@@ -315,3 +322,44 @@ export const configToForm = <T>(config: T): T => convert(config, configForm.sche
 
 // What the form gives, as the card's config. An option the user wrote stays as written.
 export const configFromForm = <T>(config: T): T => convert(config, configForm.schema, false);
+
+// The label and help text of each field, by its path in the config: `series.group_by.func`. Every field has an
+// English label; a translation can have any part of them, English fills in the rest.
+export type EditorStrings = Record<string, { label?: string; helper?: string }>;
+
+const TRANSLATIONS: Record<string, EditorStrings> = { en };
+
+// Fields that are the options of others, and have their strings
+const SAME_AS: [string, string][] = [
+  ['all_series_config.', 'series.'],
+  ['series.range.high.', 'series.range.low.'],
+  ['series.range.low.group_by.', 'series.group_by.'],
+  ['series.range.low.statistics.', 'series.statistics.'],
+  ['header.title_actions.', 'series.header_actions.'],
+];
+
+function lookup(strings: EditorStrings, key: string): EditorStrings[string] | undefined {
+  if (strings[key]) return strings[key];
+  const same = SAME_AS.find(([prefix]) => key.startsWith(prefix));
+  return same && lookup(strings, same[1] + key.slice(same[0].length));
+}
+
+// The form, with the text of its fields in this language (Home Assistant's `hass.locale.language`)
+export function localizedSchema(language: string, translations = TRANSLATIONS): FormField[] {
+  const strings = translations[language] ?? translations[language.split('-')[0]] ?? {};
+  const localize = (fields: FormField[], path: string): FormField[] =>
+    fields.map((field) => {
+      const key = path + field.name;
+      const label = lookup(strings, key)?.label ?? lookup(en, key)?.label;
+      const helper = lookup(strings, key)?.helper ?? lookup(en, key)?.helper;
+      const result: FormField = { ...field, label, helper, description: helper };
+      if (field.schema) result.schema = localize(field.schema, `${key}.`);
+      const object = field.selector?.object;
+      if (object?.fields) {
+        const fields = localize(subFields(field) as FormField[], `${key}.`);
+        result.selector = { ...field.selector, object: { ...object, fields: byName(fields) } };
+      }
+      return result;
+    });
+  return localize(configForm.schema, '');
+}

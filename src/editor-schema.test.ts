@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { TArray, TIface, TName, TProp, TType, TUnion } from 'ts-interface-checker';
 import exportedTypeSuite from './types-config-ti';
-import { configForm, configFromForm, configToForm, FormField, NOT_IN_FORM, subFields } from './editor-schema';
+import { configForm, configFromForm, configToForm, FormField, localizedSchema, NOT_IN_FORM, subFields } from './editor-schema';
+import en from './translations/editor/en.json';
 
 // The interface a type of types-config.ts is, or is a list of
 function ifaceOf(type: TType): TIface | undefined {
@@ -165,5 +166,55 @@ describe('configToForm and configFromForm', () => {
   it('keeps navigation: false, which the form shows as not set', () => {
     const config = { type: 'custom:apexcharts-card', range_selector: { navigation: false, presets: ['last_24h'] } };
     expect(configFromForm(configToForm(config))).toEqual(config);
+  });
+});
+
+describe('the labels and help texts of the form', () => {
+  // The path of every field of the form, as the strings name them: `series.group_by.func`
+  const paths = (fields: FormField[], path = ''): string[] =>
+    fields.flatMap((f) => [path + f.name, ...paths(subFields(f) ?? [], `${path}${f.name}.`)]);
+  const all = paths(configForm.schema);
+
+  it('has an English label for every field, and no string for a field that is not there', () => {
+    const unlabelled = (fields: FormField[], path = ''): string[] =>
+      fields.flatMap((f) => [...(f.label ? [] : [path + f.name]), ...unlabelled(subFields(f) ?? [], `${path}${f.name}.`)]);
+    expect(unlabelled(localizedSchema('en'))).toEqual([]);
+    expect(Object.keys(en).filter((key) => !all.includes(key))).toEqual([]);
+  });
+
+  const field = (fields: FormField[], ...names: string[]): FormField => {
+    const found = fields.find((f) => f.name === names[0]) as FormField;
+    return names.length === 1 ? found : field(subFields(found) as FormField[], ...names.slice(1));
+  };
+
+  it('labels each field by where it is: the type of a series is not the type of the range selector', () => {
+    const schema = localizedSchema('en');
+    expect(field(schema, 'series', 'type').label).toBe(en['series.type'].label);
+    expect(field(schema, 'range_selector', 'type').label).toBe(en['range_selector.type'].label);
+    expect(en['series.type'].label).not.toBe(en['range_selector.type'].label);
+    expect(configForm.computeLabel(field(schema, 'graph_span'))).toBe(en.graph_span.label);
+    expect(configForm.computeHelper(field(schema, 'graph_span'))).toBe(en.graph_span.helper);
+  });
+
+  it('gives the fields of a dialog the label and description Home Assistant shows there', () => {
+    const series = field(localizedSchema('en'), 'series');
+    const groupBy = series.selector?.object?.fields?.group_by as FormField;
+    expect(groupBy.label).toBe(en['series.group_by'].label);
+    expect(groupBy.selector?.object?.fields?.func).toMatchObject({
+      label: en['series.group_by.func'].label,
+      description: en['series.group_by.func'].helper,
+    });
+  });
+
+  it('falls back to English, string by string', () => {
+    const schema = localizedSchema('xx', { xx: { graph_span: { label: 'Période' } } });
+    expect(field(schema, 'graph_span').label).toBe('Période');
+    expect(field(schema, 'graph_span').helper).toBe(en.graph_span.helper);
+    expect(field(schema, 'chart_type').label).toBe(en.chart_type.label);
+    expect(field(localizedSchema('pt-BR'), 'chart_type').label).toBe(en.chart_type.label);
+  });
+
+  it('keeps the name of the option as the label of a field without one', () => {
+    expect(configForm.computeLabel({ name: 'graph_span' })).toBe('graph_span');
   });
 });
