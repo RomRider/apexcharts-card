@@ -1,3 +1,9 @@
+## [2.5.0-dev.2](https://github.com/RomRider/apexcharts-card/compare/v2.5.0-dev.1...v2.5.0-dev.2) (2026-12-10)
+
+### Bug Fixes
+
+* **actions:** Home Assistant performs the card's actions, so all of its actions and options work ([#1220](https://github.com/RomRider/apexcharts-card/issues/1220)) ([bcacd1b](https://github.com/RomRider/apexcharts-card/commit/bcacd1b9b491a6cd8ca4f9ad84c04a5f2b734cde))
+
 ## [2.5.0-dev.1](https://github.com/RomRider/apexcharts-card/compare/v2.4.1-dev.1...v2.5.0-dev.1) (2026-12-10)
 
 ### Features
