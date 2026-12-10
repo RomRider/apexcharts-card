@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { invertRange, rangeAreaConfigError, rangePoints } from './range-area';
+import { invertRange, rangeAreaConfigError, rangePoints, splitGeneratedRange } from './range-area';
 import { ChartCardExternalConfig } from './types-config';
 
 describe('rangePoints', () => {
@@ -83,16 +83,14 @@ describe('rangeAreaConfigError', () => {
     expect(rangeAreaConfigError(config({ type: 'area' }, { stacked: true, chart_type: 'scatter' }))).toBeUndefined();
   });
 
-  it('needs statistics: the band goes from their min to their max', () => {
+  it('needs statistics or a data_generator', () => {
     expect(rangeAreaConfigError(config({ type: 'rangeArea' }))).toBe(
-      'series[1]: type: rangeArea needs statistics (the band goes from their min to their max)',
+      'series[1]: type: rangeArea needs statistics (the band goes from their min to their max) or a data_generator',
     );
   });
 
-  it('does not take a data_generator', () => {
-    expect(rangeAreaConfigError(config({ type: 'rangeArea', ...STATS, data_generator: 'return [];' }))).toBe(
-      'series[1].data_generator is not supported with type: rangeArea',
-    );
+  it('accepts a data_generator instead of statistics', () => {
+    expect(rangeAreaConfigError(config({ type: 'rangeArea', data_generator: 'return [];' }))).toBeUndefined();
   });
 
   it('is only for line charts, and not stacked', () => {
@@ -102,5 +100,49 @@ describe('rangeAreaConfigError', () => {
     expect(rangeAreaConfigError(config({ type: 'rangeArea', ...STATS }, { stacked: true }))).toBe(
       'series[1]: type: rangeArea is not supported with stacked: true',
     );
+  });
+});
+
+describe('splitGeneratedRange', () => {
+  it('splits [timestamp, [low, high], value] points into the value and the edges of the band', () => {
+    expect(
+      splitGeneratedRange([
+        [1, [10, 20], 15],
+        [2, [12, 25], 18],
+      ]),
+    ).toEqual({
+      history: [
+        [1, 15],
+        [2, 18],
+      ],
+      low: [
+        [1, 10],
+        [2, 12],
+      ],
+      high: [
+        [1, 20],
+        [2, 25],
+      ],
+    });
+  });
+
+  it('has no value without the third element', () => {
+    expect(splitGeneratedRange([[1, [10, 20]]]).history).toEqual([[1, null]]);
+  });
+
+  it('keeps missing edges as null: a gap in the band', () => {
+    expect(splitGeneratedRange([[1, [null, 20], 15]])).toEqual({
+      history: [[1, 15]],
+      low: [[1, null]],
+      high: [[1, 20]],
+    });
+  });
+
+  it('throws when the points are not [timestamp, [low, high]]', () => {
+    const message =
+      'data_generator of a rangeArea series must return [timestamp, [low, high]] or [timestamp, [low, high], value] points';
+    expect(() => splitGeneratedRange([[1, 15]])).toThrow(message);
+    expect(() => splitGeneratedRange([[1, [15]]])).toThrow(message);
+    expect(() => splitGeneratedRange(undefined)).toThrow(message);
   });
 });

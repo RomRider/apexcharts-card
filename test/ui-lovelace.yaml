@@ -2888,12 +2888,74 @@ views:
               - entity: apexcharts:outside_temperature
                 statistics: { period: hour }
                 show: { in_brush: true }
-          # Not supported: no statistics
+          # Not supported: no statistics and no data_generator
           - type: custom:apexcharts-card
-            header: { show: true, title: 'Error: no statistics' }
+            header: { show: true, title: 'Error: no statistics or data_generator' }
             series:
               - entity: sensor.outside_temperature
                 type: rangeArea
+      # data_generator: [timestamp, [low, high], value] points. Generated data: the same on every reload.
+      - type: vertical-stack
+        cards:
+          # A forecast into the future: band + value (third element) in the header (after_now) and the legend,
+          # extremas on the band
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'Generator: forecast, value in header', show_states: true }
+            graph_span: 1d
+            span: { start: hour }
+            now: { show: true }
+            series:
+              - entity: sun.sun
+                name: Forecast
+                type: rangeArea
+                opacity: 0.4
+                stroke_width: 1
+                show: { extremas: true, in_header: after_now }
+                data_generator: |
+                  const first = moment().startOf('hour').valueOf();
+                  return [...Array(25).keys()].map((i) => {
+                    const value = Math.sin(i / 4) * 5 + 15;
+                    return [first + i * 3600000, [value - 1 - i / 6, value + 1 + i / 6], value];
+                  });
+          # No value: the header and legend have nothing to show. A null edge leaves a gap. Line through the middle.
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'Generator: no value, gap at -6h', show_states: true }
+            graph_span: 12h
+            series:
+              - entity: sun.sun
+                name: Band
+                type: rangeArea
+                data_generator: |
+                  const last = moment().startOf('hour').valueOf();
+                  return [...Array(13).keys()].map((i) => {
+                    const t = last - (12 - i) * 3600000;
+                    return [t, i === 6 ? [null, 20] : [10 + Math.cos(i / 3) * 3, 20 + Math.cos(i / 3) * 3]];
+                  });
+              - entity: sun.sun
+                name: Middle
+                data_generator: |
+                  const last = moment().startOf('hour').valueOf();
+                  return [...Array(13).keys()].map((i) => [last - (12 - i) * 3600000, 15 + Math.cos(i / 3) * 3]);
+          # group_by 3h: each bucket from its lowest low to its highest high, inverted
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'Generator: group_by 3h max, invert', show_states: true }
+            graph_span: 12h
+            series:
+              - entity: sun.sun
+                type: rangeArea
+                invert: true
+                group_by: { func: max, duration: 3h }
+                data_generator: |
+                  const last = moment().startOf('hour').valueOf();
+                  return [...Array(13).keys()].map((i) => [last - (12 - i) * 3600000, [i, i + 5], i + 2]);
+          # Error (in the browser console, like any data_generator error): plain [timestamp, value] points
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'Error: generator without a band' }
+            series:
+              - entity: sun.sun
+                type: rangeArea
+                data_generator: |
+                  return [[Date.now(), 1]];
   - title: Extremas
     path: extremas
     cards:

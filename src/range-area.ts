@@ -28,12 +28,35 @@ export function rangeAreaConfigError(config: ChartCardExternalConfig): string | 
       return `series[${index}]: type: rangeArea is only supported with chart_type: line`;
     }
     if (config.stacked) return `series[${index}]: type: rangeArea is not supported with stacked: true`;
-    if (serie.data_generator !== undefined) {
-      return `series[${index}].data_generator is not supported with type: rangeArea`;
-    }
-    if (!serie.statistics) {
-      return `series[${index}]: type: rangeArea needs statistics (the band goes from their min to their max)`;
+    if (!serie.statistics && serie.data_generator === undefined) {
+      return `series[${index}]: type: rangeArea needs statistics (the band goes from their min to their max) or a data_generator`;
     }
   }
   return undefined;
 }
+
+/**
+ * The value and the edges of the band a rangeArea series' data_generator returns, as `[timestamp, [low, high], value]`
+ * points (`value`, shown in the header and legend, is optional)
+ */
+export function splitGeneratedRange(data: unknown): {
+  history: EntityCachePoints;
+  low: EntityCachePoints;
+  high: EntityCachePoints;
+} {
+  const result = { history: [] as EntityCachePoints, low: [] as EntityCachePoints, high: [] as EntityCachePoints };
+  if (!Array.isArray(data)) throw new Error(GENERATED_RANGE_ERROR);
+  for (const point of data) {
+    if (!Array.isArray(point) || !Array.isArray(point[1]) || point[1].length !== 2) {
+      throw new Error(GENERATED_RANGE_ERROR);
+    }
+    const [x, [lo, hi], value] = point;
+    result.history.push([x, value ?? null]);
+    result.low.push([x, lo]);
+    result.high.push([x, hi]);
+  }
+  return result;
+}
+
+const GENERATED_RANGE_ERROR =
+  'data_generator of a rangeArea series must return [timestamp, [low, high]] or [timestamp, [low, high], value] points';
