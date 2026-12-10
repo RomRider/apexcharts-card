@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest';
+import { sectionGridOptions, sectionMode } from './section-mode';
+
+describe('sectionMode', () => {
+  it('is on in a sections view, where Home Assistant gives the card the grid layout', () => {
+    expect(sectionMode(undefined, 'grid')).toBe(true);
+  });
+
+  it('is off elsewhere: masonry, panel, inside a stack', () => {
+    expect(sectionMode(undefined, undefined)).toBe(false);
+    expect(sectionMode(undefined, 'panel')).toBe(false);
+  });
+
+  it('follows section_mode when it is set', () => {
+    expect(sectionMode(false, 'grid')).toBe(false);
+    expect(sectionMode(true, undefined)).toBe(true);
+  });
+});
+
+describe('sectionGridOptions, the size the card asks for in a section', () => {
+  // Home Assistant asks before it gives the card its layout: only a grid asks
+  it('is the full width and 6 rows, unless section_mode is false', () => {
+    const size = { rows: 6, columns: 12, min_rows: 2, min_columns: 6 };
+    expect(sectionGridOptions(undefined)).toEqual(size);
+    expect(sectionGridOptions(true)).toEqual(size);
+    expect(sectionGridOptions(false)).toEqual({});
+  });
+});

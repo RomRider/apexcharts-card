@@ -141,7 +141,7 @@ The card strictly validates all the options available (but not for the `apex_con
 | ---- | :--: | :-----: | :---: | ----------- |
 | :white_check_mark: `type` | string | | v1.0.0 | `custom:apexcharts-card` |
 | :white_check_mark: `series` | array | | v1.0.0 | See [series](#series-options) |
-| `section_mode` | boolean | `false` | v2.2.0 | Set to `true` when the card is used in a section view (sets CSS height to `100%`). See [Sections Views](#sections-views) |
+| `section_mode` | boolean | `true` in a sections view, else `false` | v2.2.0 | The chart fills the height of its cell (sets CSS height to `100%`). Automatic in a sections view since NEXT_VERSION. See [Sections Views](#sections-views) |
 | `config_templates` | array | | v1.6.0 | Define a configuration once and reuse it multiple times. See [config_templates](#configuration-templates) |
 | `color_list` | array | | v1.6.0 | Define the array of colors applied to the series. Will be overridden by each series's color if defined. Useful for `config_templates` mainly. |
 | `all_series_config` | object | | v1.6.0 | If something is defined here it will apply this config to all the series. It accepts the same options as a series minus `entity`. It is useful to avoid repetition but the same thing can be achieved in each series individually. See [series](#series-options) and [all_series_config](#all_series_config-options) for an example |
@@ -1109,12 +1109,12 @@ apex_config:
 
 ### Sections Views
 
-When the card is used in a Home Assistant sections view, `section_mode: true` should be set to align with the grid provided by the sections view. If not, then the card will not align with the grid.
-You can also define the `grid_options` manually as with any other card and it will change the size of the card in the dashboard. This only works if `section_mode` is `true`.
+In a Home Assistant sections view, the card aligns with the grid of the section: it takes the full width and 6 rows, and the chart fills that height. Since NEXT_VERSION, this is automatic. Before, it needed `section_mode: true`.
+You can also define the `grid_options` manually as with any other card and it will change the size of the card in the dashboard.
+With `section_mode: false`, the card keeps the height of its content instead, as before NEXT_VERSION.
 
 ```yaml
 type: custom:apexcharts-card
-section_mode: true
 grid_options:
   rows: 4 # default is 6
   columns: 6 # default is 12

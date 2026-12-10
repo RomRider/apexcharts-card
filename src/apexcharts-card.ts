@@ -77,6 +77,7 @@ import { columnBucketDuration, padColumnBuckets } from './column-buckets';
 import { alignBuckets, groupedChartEnd } from './bucket-align';
 import { Duration, offsetPointTime, offsetWindow, parseDuration, parseOffset } from './duration';
 import { spanDates } from './span';
+import { sectionGridOptions, sectionMode } from './section-mode';
 import { parseRangeSelector, presetConfig, RangePreset, rangeLabel, rangeNow, RangeSelector } from './range-selector';
 import { createCheckers } from 'ts-interface-checker';
 import {
@@ -330,6 +331,11 @@ class ChartsCard extends LitElement {
   // The config as setConfig got it, templates merged: a `range_selector` preset is applied to it
   private _rawConfig?: ChartCardExternalConfig;
 
+  // The config as Home Assistant gave it, to apply again when the layout changes
+  private _givenConfig?: ChartCardExternalConfig;
+
+  private _layout?: string;
+
   private _rangeSelector?: RangeSelector;
 
   // The name of the preset shown, and how many steps the arrows moved the chart from now (back when negative)
@@ -568,6 +574,7 @@ class ChartsCard extends LitElement {
         this._rangePreset = undefined;
         this._applyConfig(configDup);
       }
+      this._givenConfig = config;
     } catch (e) {
       throw new Error(`/// apexcharts-card version ${pjson.version} /// ${e instanceof Error ? e.message : e}`);
     }
@@ -652,6 +659,7 @@ class ChartsCard extends LitElement {
       },
       configDup,
     ) as ChartCardConfig;
+    config.section_mode = sectionMode(configDup.section_mode, this._layout);
     this._config = config;
 
     const defColors = config.color_list || DEFAULT_COLORS;
@@ -1845,15 +1853,18 @@ class ChartsCard extends LitElement {
   }
 
   public getGridOptions() {
-    if (!this._config?.section_mode) {
-      return {};
-    }
-    return {
-      rows: 6,
-      columns: 12,
-      min_rows: 2,
-      min_columns: 6,
-    };
+    return sectionGridOptions(this._rawConfig?.section_mode);
+  }
+
+  // Home Assistant's layout for the card: `grid` in a section, given after the config
+  public set layout(layout: string | undefined) {
+    if (layout === this._layout) return;
+    this._layout = layout;
+    if (this._givenConfig && this._rawConfig?.section_mode === undefined) this.setConfig(this._givenConfig);
+  }
+
+  public get layout() {
+    return this._layout;
   }
 
   // The card the card picker adds: the first two numeric sensors, from the entities on the dashboard first
