@@ -122,7 +122,7 @@
   "brush.apex_config": { "label": "ApexCharts options", "helper": "Options of the brush chart" },
 
   "stacked": { "label": "Stacked", "helper": "Stacks the values of the series of the same type" },
-  "color_list": { "label": "Colours", "helper": "The colours of the series, in order. A series' own colour comes first" },
+  "color_list": { "label": "Colours", "helper": "The colours given to the series, in order. A series can also have its own, with its Colour option, which comes first" },
   "layout": { "label": "Layout" },
   "locale": { "label": "Language", "helper": "Default: the language of Home Assistant, eg. en, fr" },
   "hours_12": { "label": "12-hour time", "helper": "Default: as in your Home Assistant profile" },
@@ -140,5 +140,11 @@
   "experimental.brush": { "label": "Brush" },
   "experimental.hidden_by_default": { "label": "Hidden at first" },
   "experimental.disable_config_validation": { "label": "No config validation", "helper": "At your own risk" },
-  "apex_config": { "label": "ApexCharts options", "helper": "Any option of ApexCharts. EVAL: code works here" }
+  "apex_config": { "label": "ApexCharts options", "helper": "Any option of ApexCharts. EVAL: code works here" },
+  "group.chart": { "label": "Chart" },
+  "group.series": { "label": "Series" },
+  "group.header": { "label": "Header and controls" },
+  "group.appearance": { "label": "Appearance" },
+  "group.updates": { "label": "Updates" },
+  "group.advanced": { "label": "Advanced" }
 }

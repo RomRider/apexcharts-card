@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { TArray, TIface, TName, TProp, TType, TUnion } from 'ts-interface-checker';
 import exportedTypeSuite from './types-config-ti';
-import { configForm, configFromForm, configToForm, FormField, localizedSchema, NOT_IN_FORM, subFields } from './editor-schema';
+import {
+  configForm,
+  configFromForm,
+  configToForm,
+  FormField,
+  GROUPS,
+  localizedGroups,
+  localizedSchema,
+  NOT_IN_FORM,
+  subFields,
+} from './editor-schema';
 import en from './translations/editor/en.json';
 
 // The interface a type of types-config.ts is, or is a list of
@@ -54,6 +64,27 @@ describe('config editor form', () => {
 
   it('has no field that is not an option of the card', () => {
     expect(unknown).toEqual([]);
+  });
+
+  it('shows every field of the form in one group, once', () => {
+    const grouped = GROUPS.flatMap((g) => g.fields);
+    expect([...grouped].sort()).toEqual(configForm.schema.map((f) => f.name).sort());
+  });
+});
+
+describe('localizedGroups', () => {
+  it('gives each group its title and its fields, labelled, in the order of the group', () => {
+    const groups = localizedGroups('en');
+    expect(groups.map((g) => g.title)).toEqual(GROUPS.map((g) => en[`group.${g.id}` as keyof typeof en].label));
+    expect(groups[0].fields.map((f) => f.name)).toEqual(GROUPS[0].fields);
+    expect(groups[0].fields[0].label).toBe(en[GROUPS[0].fields[0] as keyof typeof en].label);
+  });
+
+  it('falls back to English for the title of a group', () => {
+    expect(localizedGroups('xx', { xx: { 'group.chart': { label: 'Graphique' } } }).map((g) => g.title)).toEqual([
+      'Graphique',
+      ...localizedGroups('en').slice(1).map((g) => g.title),
+    ]);
   });
 });
 
@@ -194,7 +225,8 @@ describe('the labels and help texts of the form', () => {
     const unlabelled = (fields: FormField[], path = ''): string[] =>
       fields.flatMap((f) => [...(f.label ? [] : [path + f.name]), ...unlabelled(subFields(f) ?? [], `${path}${f.name}.`)]);
     expect(unlabelled(localizedSchema('en'))).toEqual([]);
-    expect(Object.keys(en).filter((key) => !all.includes(key))).toEqual([]);
+    const groupKeys = GROUPS.map((g) => `group.${g.id}`);
+    expect(Object.keys(en).filter((key) => !all.includes(key) && !groupKeys.includes(key))).toEqual([]);
   });
 
   const field = (fields: FormField[], ...names: string[]): FormField => {

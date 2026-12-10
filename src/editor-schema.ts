@@ -250,6 +250,16 @@ export const configForm = {
   computeHelper: (field: FormField) => field.helper,
 };
 
+// The headings of the editor, and the fields under each, in the order shown
+export const GROUPS: { id: string; fields: string[] }[] = [
+  { id: 'chart', fields: ['chart_type', 'graph_span', 'span'] },
+  { id: 'series', fields: ['stacked', 'series', 'all_series_config', 'yaxis'] },
+  { id: 'header', fields: ['header', 'range_selector', 'now', 'brush'] },
+  { id: 'appearance', fields: ['layout', 'color_list', 'show', 'locale', 'hours_12', 'section_mode'] },
+  { id: 'updates', fields: ['update_interval', 'update_delay', 'cache'] },
+  { id: 'advanced', fields: ['config_templates', 'experimental', 'apex_config'] },
+];
+
 export const NOT_IN_FORM = [
   // Home Assistant's, and the keys of other cards or integrations
   'type',
@@ -365,4 +375,14 @@ export function localizedSchema(language: string, translations = TRANSLATIONS): 
       return result;
     });
   return localize(configForm.schema, '');
+}
+
+// The groups of the editor, with their title and fields in this language
+export function localizedGroups(language: string, translations = TRANSLATIONS): { title: string; fields: FormField[] }[] {
+  const strings = translations[language] ?? translations[language.split('-')[0]] ?? {};
+  const fields = localizedSchema(language, translations);
+  return GROUPS.map((group) => ({
+    title: strings[`group.${group.id}`]?.label ?? en[`group.${group.id}` as keyof typeof en]?.label ?? group.id,
+    fields: group.fields.map((name) => fields.find((f) => f.name === name) as FormField),
+  }));
 }

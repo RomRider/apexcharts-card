@@ -1,45 +1,67 @@
-import { LitElement, html } from 'lit';
+import { LitElement, css, html } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { HomeAssistant } from 'custom-card-helpers';
 import { ChartCardExternalConfig } from './types-config';
-import { configForm, configFromForm, configToForm, FormField, localizedSchema } from './editor-schema';
+import { configForm, configFromForm, configToForm, FormField, localizedGroups } from './editor-schema';
 import { fireEvent } from './fire-event';
 
-// The card's visual editor: Home Assistant's own form (`ha-form`), drawn from editor-schema.ts. It is the form
-// `getConfigForm` would give, except that the config goes through configToForm on its way to the form, and
-// through configFromForm on its way back to the card.
+// The card's visual editor: Home Assistant's own form (`ha-form`), drawn from editor-schema.ts, one form per group
+// of options under its heading. The config goes through configToForm on its way to the forms, and through
+// configFromForm on its way back to the card.
 @customElement('apexcharts-card-editor')
 export class ApexChartsCardEditor extends LitElement {
   @property({ attribute: false }) public hass?: HomeAssistant;
 
   @state() private _config?: ChartCardExternalConfig;
 
-  private _schema?: { language: string; fields: FormField[] };
+  private _groups?: { language: string; groups: { title: string; fields: FormField[] }[] };
+
+  static styles = css`
+    h3 {
+      margin: 24px 0 12px;
+      padding-top: 16px;
+      border-top: 1px solid var(--divider-color);
+      font-size: var(--ha-font-size-xl, 20px);
+      font-weight: var(--ha-font-weight-normal, 400);
+      color: var(--primary-text-color);
+    }
+    h3:first-child {
+      margin-top: 0;
+      padding-top: 0;
+      border-top: none;
+    }
+  `;
 
   public setConfig(config: ChartCardExternalConfig): void {
     this._config = configToForm(config);
   }
 
   protected render() {
-    return html`<ha-form
-      .hass=${this.hass}
-      .data=${this._config}
-      .schema=${this._localizedSchema()}
-      .computeLabel=${configForm.computeLabel}
-      .computeHelper=${configForm.computeHelper}
-      @value-changed=${this._valueChanged}
-    ></ha-form>`;
+    return this._localizedGroups().map(
+      (group) =>
+        html`<h3>${group.title}</h3>
+          <ha-form
+            .hass=${this.hass}
+            .data=${this._config}
+            .schema=${group.fields}
+            .computeLabel=${configForm.computeLabel}
+            .computeHelper=${configForm.computeHelper}
+            @value-changed=${this._valueChanged}
+          ></ha-form>`,
+    );
   }
 
-  // The form in the user's language, built again only when it changes
-  private _localizedSchema(): FormField[] {
+  // The groups in the user's language, built again only when it changes
+  private _localizedGroups() {
     const language = this.hass?.locale?.language ?? this.hass?.language ?? 'en';
-    if (this._schema?.language !== language) this._schema = { language, fields: localizedSchema(language) };
-    return this._schema.fields;
+    if (this._groups?.language !== language) this._groups = { language, groups: localizedGroups(language) };
+    return this._groups.groups;
   }
 
   private _valueChanged(ev: CustomEvent<{ value: ChartCardExternalConfig }>): void {
     ev.stopPropagation();
+    // Each form gives back the whole config: the other forms see the change before Home Assistant sends it back
+    this._config = ev.detail.value;
     fireEvent(this, 'config-changed', { config: configFromForm(ev.detail.value) });
   }
 }
