@@ -379,11 +379,39 @@ function formatState(
 }
 
 function getYTooltipFormatter(config: ChartCardConfig, getHass: () => HomeAssistant | undefined) {
-  return function (value: number | null | undefined, opts: { seriesIndex: number }) {
+  return function (value: number | null | undefined, opts: CandleTooltipOptions) {
     // An empty bucket, such as the ones that fill the rest of a column chart (#1130): no value to show
     if (value === null || value === undefined) return [''];
-    return [formatValue(value, config.series_in_graph[opts.seriesIndex], getHass())];
+    const serie = config.series_in_graph[opts.seriesIndex];
+    if (serie.type === 'candlestick') return [candleTooltip(serie, getHass(), opts)];
+    return [formatValue(value, serie, getHass())];
   };
+}
+
+// What ApexCharts gives the tooltip formatter of a candlestick series: the drawn values of every candle
+interface CandleTooltipOptions {
+  seriesIndex: number;
+  dataPointIndex: number;
+  w?: { candleData: Record<'seriesCandleO' | 'seriesCandleH' | 'seriesCandleL' | 'seriesCandleC', number[][]> };
+}
+
+// The open, high, low and close of a candle. The card draws candles in a line chart, where ApexCharts' own
+// candlestick tooltip doesn't run: its formatter only gets the close.
+function candleTooltip(serie: ChartCardSeriesConfig, hass: HomeAssistant | undefined, opts: CandleTooltipOptions): string {
+  const data = opts.w?.candleData;
+  const at = (values?: number[][]) => values?.[opts.seriesIndex]?.[opts.dataPointIndex];
+  // An inverted candle is drawn [-o, -l, -h, -c]: its drawn low is its high
+  const [high, low] = serie.invert ? [data?.seriesCandleL, data?.seriesCandleH] : [data?.seriesCandleH, data?.seriesCandleL];
+  const values: [string, number | undefined][] = [
+    ['Open', at(data?.seriesCandleO)],
+    ['High', at(high)],
+    ['Low', at(low)],
+    ['Close', at(data?.seriesCandleC)],
+  ];
+  return values
+    .filter(([, value]) => value !== undefined && value !== null)
+    .map(([label, value]) => `${label} ${formatValue(value as number, serie, hass)}`)
+    .join(', ');
 }
 
 function getDataLabelsEnabled(config: ChartCardConfig): boolean {

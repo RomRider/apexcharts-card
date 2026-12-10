@@ -44,6 +44,42 @@ describe('tooltip value', () => {
   });
 });
 
+describe('candlestick tooltip', () => {
+  // What ApexCharts gives the formatter: the drawn open, high, low and close of each candle
+  function candleTooltip(invert = false): string {
+    const config = makeConfig({ unit: true });
+    config.series[0].type = 'candlestick';
+    config.series[0].invert = invert;
+    const formatter = getLayoutConfig(config, () => hass, undefined).tooltip?.y as unknown as {
+      formatter: (value: number | null, opts: unknown) => string[];
+    };
+    const sign = invert ? -1 : 1;
+    // An inverted candle is drawn [-o, -l, -h, -c]
+    const [o, h, l, c] = invert ? [10, 8, 20, 14] : [10, 20, 8, 14];
+    const w = {
+      candleData: {
+        seriesCandleO: [[0, sign * o]],
+        seriesCandleH: [[0, sign * h]],
+        seriesCandleL: [[0, sign * l]],
+        seriesCandleC: [[0, sign * c]],
+      },
+    };
+    return formatter.formatter(sign * c, { seriesIndex: 0, dataPointIndex: 1, w }).join('');
+  }
+
+  it('names the open, high, low and close of the candle', () => {
+    expect(candleTooltip()).toBe(
+      'Open <strong>10 kWh</strong>, High <strong>20 kWh</strong>, Low <strong>8 kWh</strong>, Close <strong>14 kWh</strong>',
+    );
+  });
+
+  it('shows the real values of an inverted candle, its high above its low', () => {
+    expect(candleTooltip(true)).toBe(
+      'Open <strong>10 kWh</strong>, High <strong>20 kWh</strong>, Low <strong>8 kWh</strong>, Close <strong>14 kWh</strong>',
+    );
+  });
+});
+
 describe('evalApexConfig and hass', () => {
   const hassWith = (state: string) =>
     ({ states: { 'sensor.daylight': { state } }, language: 'en' }) as unknown as HomeAssistant;
