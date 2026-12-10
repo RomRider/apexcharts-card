@@ -3,7 +3,7 @@ import { HomeAssistant } from 'custom-card-helpers';
 /**
  * Home Assistant 2026.6+ asks custom cards, through `getEntitySuggestion` on their `window.customCards`
  * entry, which cards to suggest when the user picks an entity in the card picker. The card suggests
- * itself for numeric entities, with charts tuned to the kind of entity.
+ * charts tuned to the kind of entity for numeric entities, and a timeline for entities with states.
  * https://developers.home-assistant.io/docs/frontend/custom-ui/custom-card#suggesting-your-card-for-an-entity
  */
 
@@ -17,7 +17,50 @@ export interface EntitySuggestion {
 // Domains whose state is always a number
 const NUMERIC_DOMAINS = ['counter', 'input_number', 'number'];
 
+// Domains whose states change over time and read well as a timeline
+const TIMELINE_DOMAINS = [
+  'alarm_control_panel',
+  'automation',
+  'binary_sensor',
+  'cover',
+  'device_tracker',
+  'fan',
+  'humidifier',
+  'input_boolean',
+  'input_select',
+  'lawn_mower',
+  'light',
+  'lock',
+  'media_player',
+  'person',
+  'remote',
+  'select',
+  'siren',
+  'sun',
+  'switch',
+  'vacuum',
+  'valve',
+  'water_heater',
+];
+
 const TYPE = 'custom:apexcharts-card';
+
+// The state is written on each bar: a single row says little without it
+const timeline = (series: Record<string, unknown>) => ({
+  type: TYPE,
+  chart_type: 'timeline',
+  graph_span: '24h',
+  series: [{ ...series, show: { datalabels: true } }],
+});
+
+// A sensor whose states are words (an enum, a status...), not numbers nor dates
+const isStateSensor = (hass: HomeAssistant, entityId: string): boolean => {
+  const stateObj = hass.states[entityId];
+  if (!stateObj) return false;
+  const deviceClass = stateObj.attributes.device_class;
+  if (deviceClass === 'enum') return true;
+  return deviceClass !== 'timestamp' && deviceClass !== 'date' && isNaN(Number(stateObj.state));
+};
 
 const isNumericEntity = (hass: HomeAssistant, entityId: string): boolean => {
   const domain = entityId.split('.')[0];
@@ -25,14 +68,51 @@ const isNumericEntity = (hass: HomeAssistant, entityId: string): boolean => {
   if (domain !== 'sensor') return false;
   const stateObj = hass.states[entityId];
   if (!stateObj) return false;
-  return !!stateObj.attributes.unit_of_measurement || !!stateObj.attributes.state_class;
+  if (stateObj.attributes.unit_of_measurement || stateObj.attributes.state_class) return true;
+  // A sensor without a unit whose state is a number (the random platform's, a template's...)
+  return stateObj.state.trim() !== '' && !isNaN(Number(stateObj.state));
 };
 
 export const getEntitySuggestion = (
   hass: HomeAssistant,
   entityId: string,
 ): EntitySuggestion | EntitySuggestion[] | null => {
-  if (!isNumericEntity(hass, entityId)) return null;
+  const domain = entityId.split('.')[0];
+
+  // Thermostats: their temperatures, and what they do (heating, cooling, idle) or else their mode
+  if (domain === 'climate') {
+    const attributes = hass.states[entityId]?.attributes ?? {};
+    const target = (attribute: string, name: string) => ({ entity: entityId, attribute, name, curve: 'stepline' });
+    // In heat_cool mode, a thermostat keeps the temperature between two targets instead of at one
+    const targets =
+      attributes.temperature == null && attributes.target_temp_low != null
+        ? [target('target_temp_low', 'Target low'), target('target_temp_high', 'Target high')]
+        : [target('temperature', 'Target')];
+    return [
+      {
+        label: 'Temperature',
+        config: {
+          type: TYPE,
+          graph_span: '24h',
+          series: [
+            { entity: entityId, attribute: 'current_temperature', name: 'Current' },
+            ...targets,
+          ],
+        },
+      },
+      {
+        label: 'Activity',
+        config: timeline('hvac_action' in attributes ? { entity: entityId, attribute: 'hvac_action' } : { entity: entityId }),
+      },
+    ];
+  }
+
+  if (!isNumericEntity(hass, entityId)) {
+    if (TIMELINE_DOMAINS.includes(domain) || (domain === 'sensor' && isStateSensor(hass, entityId))) {
+      return { config: timeline({ entity: entityId }) };
+    }
+    return null;
+  }
   const stateClass = hass.states[entityId]?.attributes.state_class;
 
   // Meters (energy, water, gas...): what was used each day
