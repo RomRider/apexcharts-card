@@ -211,7 +211,7 @@ export type GroupByFill = 'null' | 'last' | 'zero';
 
 export type GroupByAlign = 'start' | 'middle' | 'end';
 
-export type GroupByFunc = 'raw' | 'avg' | 'min' | 'max' | 'last' | 'first' | 'sum' | 'median' | 'delta' | 'diff' | 'increase';
+export type GroupByFunc = 'raw' | 'avg' | 'min' | 'max' | 'last' | 'first' | 'sum' | 'median' | 'delta' | 'diff' | 'increase' | 'time_avg';
 
 export interface ChartCardHeaderExternalConfig {
   show?: boolean;
