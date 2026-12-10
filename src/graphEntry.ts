@@ -21,7 +21,7 @@ import SparkMD5 from 'spark-md5';
 import { ChartCardSpanExtConfig, StatisticsPeriod } from './types-config';
 import * as pjson from '../package.json';
 import { resumeStateCache, StatePoint, timelineState } from './timeline';
-import { rangePoints } from './range-area';
+import { rangePoints, splitGeneratedRange } from './range-area';
 
 // The cached states of a timeline series
 interface StateEntryCache {
@@ -268,6 +268,10 @@ export default class GraphEntry {
 
     if (this._config.data_generator) {
       history = await this._generateData(start, end);
+      if (this._config.type === 'rangeArea') {
+        const band = splitGeneratedRange(history.data);
+        [history.data, lowData, highData] = [band.history, band.low, band.high];
+      }
     } else {
       let skipInitialState = false;
 

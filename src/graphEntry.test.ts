@@ -594,6 +594,56 @@ describe('GraphEntry rangeArea from statistics', () => {
   });
 });
 
+describe('GraphEntry rangeArea from a data_generator', () => {
+  function generatedEntry(points: unknown[], groupBy: Record<string, unknown> = {}) {
+    const entry = makeEntry(
+      { func: 'raw', ...groupBy },
+      { type: 'rangeArea', data_generator: `return ${JSON.stringify(points)};` },
+    );
+    entry.hass = {
+      states: { 'sensor.test': { state: '1', attributes: {}, last_updated: '', last_changed: '' } },
+      config: { time_zone: 'UTC' },
+      locale: {},
+    };
+    return entry;
+  }
+
+  it('draws the band the generator returns, its third element being the value of the series', async () => {
+    const entry = generatedEntry([
+      [T0, [10, 20], 15],
+      [T0 + HOUR, [12, 25], 18],
+    ]);
+    expect(await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR))).toBe(true);
+    expect(entry.range).toEqual([
+      [T0, [10, 20]],
+      [T0 + HOUR, [12, 25]],
+    ]);
+    expect(entry.lastState).toBe(18);
+    expect(entry.minMaxWithTimestamp(T0, T0 + 4 * HOUR, 0)).toEqual({ min: [T0, 10], max: [T0 + HOUR, 25] });
+  });
+
+  it('with group_by, a bucket spans from its lowest low to its highest high', async () => {
+    const entry = generatedEntry(
+      [
+        [T0, [10, 20], 15],
+        [T0 + HOUR, [12, 25], 18],
+      ],
+      { func: 'avg', duration: '2h', fill: 'null' },
+    );
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    const range = entry.range as [number, [number | null, number | null]][];
+    expect(range.find(([x]) => x === T0)).toEqual([T0, [10, 25]]);
+    expect(entry.history.find(([x]: [number]) => x === T0)).toEqual([T0, 16.5]);
+  });
+
+  it('throws when the generator does not return a band', async () => {
+    const entry = generatedEntry([[T0, 15]]);
+    await expect(entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR))).rejects.toThrow(
+      'data_generator of a rangeArea series must return',
+    );
+  });
+});
+
 describe('GraphEntry.nowValue', () => {
   const withHistory = (data: EntityCachePoints) => {
     const entry = makeEntry({ func: 'raw' });

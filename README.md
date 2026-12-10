@@ -375,7 +375,28 @@ series:
 * With `group_by`, each bucket goes from the lowest minimum to the highest maximum of the statistics in it.
 * `invert`, `color_threshold`, `transform` (applied to both edges), `fill_raw` and the brush all work with a band.
 * The band has no edge lines by default: set `stroke_width` to draw them.
-* A `rangeArea` series needs `statistics`, only works with `chart_type: line` (the default) and not with `stacked: true` or `data_generator`.
+* A `rangeArea` series needs `statistics` or a [`data_generator`](#data_generator-option), only works with `chart_type: line` (the default) and not with `stacked: true`.
+
+A band can also come from a `data_generator`, for example a forecast with a low and a high. Each point is `[timestamp, [low, high], value]`: `value`, optional, is the value the header and the legend show. A `null` low or high leaves a gap in the band.
+
+```yaml
+type: custom:apexcharts-card
+graph_span: 2d
+span:
+  start: day
+series:
+  - entity: sensor.solcast_forecast_today
+    name: Forecast
+    type: rangeArea
+    data_generator: |
+      return entity.attributes.detailedForecast.map((item) => {
+        return [
+          new Date(item.period_start).getTime(),
+          [item.pv_estimate10, item.pv_estimate90],
+          item.pv_estimate,
+        ];
+      });
+```
 
 #### Statistics without an entity
 
@@ -769,6 +790,7 @@ Before we start, to learn javascript, google is your friend or ask for help on t
 You'll need to write a javascript function which returns a `[timestamp, value][]`:
 * `timestamp` is the timestamp of the data in ms
 * `value` is the value of the data as a number or a float, make sure you parse it if it's a string.
+* for a [`rangeArea`](#minmax-band-rangearea) series (since NEXT_VERSION), return `[timestamp, [low, high], value][]` instead, `value` being optional
 
 Inside your javascript code, you'll have access to those variables:
 * `entity`: the entity object
