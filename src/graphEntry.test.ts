@@ -612,14 +612,19 @@ describe('GraphEntry statistics with missing periods', () => {
     ]);
   });
 
-  it('is a gap in every missing period with group_by fill: zero, not only the first', async () => {
-    const entry = gapEntry(rows, {}, { func: 'avg', fill: 'zero' });
+  // Every missing period is missing alike: fill gives the same value to all of them
+  it.each([
+    ['last', null],
+    ['zero', 0],
+    ['null', null],
+  ])('fills every missing period with group_by fill: %s', async (fill, value) => {
+    const entry = gapEntry(rows, {}, { func: 'avg', fill });
     await entry._updateHistory(new Date(T0), new Date(T0 + 5 * HOUR));
     expect(entry.history.slice(0, 5)).toEqual([
       [T0, 15],
       [T0 + HOUR, 18],
-      [T0 + 2 * HOUR, null],
-      [T0 + 3 * HOUR, null],
+      [T0 + 2 * HOUR, value],
+      [T0 + 3 * HOUR, value],
       [T0 + 4 * HOUR, 20],
     ]);
   });
@@ -1297,5 +1302,60 @@ describe('GraphEntry candlestick', () => {
     await expect(entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR))).rejects.toThrow(
       'data_generator of a candlestick series must return',
     );
+  });
+});
+
+describe('GraphEntry group_by fill on a sensor that goes unavailable', () => {
+  // 15 during hour 0, unavailable during hours 1 to 3, 20 from hour 4: hours 2, 3 and 5 have no state change
+  const iso = (t: number) => new Date(t).toISOString();
+  const states: [number, string][] = [
+    [T0 + 0.5 * HOUR, '15'],
+    [T0 + HOUR, 'unavailable'],
+    [T0 + 4 * HOUR, '20'],
+  ];
+  async function grouped(fill: string) {
+    const entry = makeEntry({ func: 'avg', fill });
+    entry.hass = {
+      states: { 'sensor.test': { state: '20', attributes: {}, last_updated: iso(T0), last_changed: iso(T0) } },
+      config: { time_zone: 'UTC' },
+      locale: {},
+      callApi: async () => [
+        states.map(([t, state]) => ({ state, attributes: {}, last_changed: iso(t), last_updated: iso(t) })),
+      ],
+    };
+    await entry._updateHistory(new Date(T0), new Date(T0 + 6 * HOUR));
+    return entry.history;
+  }
+
+  it('last: carries the last state, so the sensor stays a gap while unavailable', async () => {
+    expect(await grouped('last')).toEqual([
+      [T0, 15],
+      [T0 + HOUR, null],
+      [T0 + 2 * HOUR, null],
+      [T0 + 3 * HOUR, null],
+      [T0 + 4 * HOUR, 20],
+      [T0 + 5 * HOUR, 20],
+    ]);
+  });
+
+  it('zero: 0 wherever there is no value, the hour it goes unavailable included', async () => {
+    expect(await grouped('zero')).toEqual([
+      [T0, 15],
+      [T0 + HOUR, 0],
+      [T0 + 2 * HOUR, 0],
+      [T0 + 3 * HOUR, 0],
+      [T0 + 4 * HOUR, 20],
+      [T0 + 5 * HOUR, 0],
+    ]);
+  });
+
+  it('null: a gap wherever there is no value', async () => {
+    expect(await grouped('null')).toEqual([
+      [T0, 15],
+      [T0 + HOUR, null],
+      [T0 + 2 * HOUR, null],
+      [T0 + 3 * HOUR, null],
+      [T0 + 4 * HOUR, 20],
+    ]);
   });
 });

@@ -671,6 +671,10 @@ export default class GraphEntry {
       if (start && ((this._config.group_by.start_with_last && bucket.data.length > 0) || (timeAvg && past))) {
         bucket.data.unshift([bucket.timestamp, start[1]]);
       }
+      // `zero` fills a bucket without a value, whether it has no data or only unavailable states
+      if (fill === 'zero' && past && bucket.data.length > 0 && bucket.data.every((entry) => entry[1] === null)) {
+        bucket.data = bucket.data.map(([ts]) => [ts, 0]);
+      }
       if (bucket.data.length === 0) {
         if (fill === 'last' && past) {
           bucket.data[0] = [bucket.timestamp, lastNonNullBucketValue];
