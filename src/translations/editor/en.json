@@ -129,7 +129,7 @@
   "update_interval": { "label": "Update every", "helper": "Default: at every change of state. Eg. 1min, 1h" },
   "update_delay": { "label": "Update delay", "helper": "Increase it if the chart misses the last state. Default: 1500ms" },
   "cache": { "label": "Cache", "helper": "Keeps the history in the browser, for less load on Home Assistant" },
-  "section_mode": { "label": "Section view", "helper": "Fills the height of its place in a section view" },
+  "section_mode": { "label": "Fill the section cell", "helper": "The chart fills its cell of a sections view. Default: on in a sections view, off elsewhere" },
   "show": { "label": "Display" },
   "show.loading": { "label": "Loading indicator" },
   "show.last_updated": { "label": "Last update time" },
