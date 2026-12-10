@@ -125,7 +125,7 @@ export interface ChartCardAllSeriesExternalConfig {
   entity?: string;
   attribute?: string;
   name?: EntityName;
-  type?: 'line' | 'column' | 'area' | 'rangeArea';
+  type?: 'line' | 'column' | 'area' | 'rangeArea' | 'candlestick';
   stack_group?: string;
   color?: string;
   opacity?: number;

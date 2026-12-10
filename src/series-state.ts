@@ -52,7 +52,7 @@ export function legendStates(
     const source = serie.show.legend_value;
     if (source === 'raw') return rawState(states[serie.entity], serie.attribute, serie.float_precision);
     if (source === 'before_now' || source === 'after_now') return nowStates[serie.index];
-    if (source === true && serie.type === 'rangeArea') return nowStates[serie.index];
+    if (source === true && (serie.type === 'rangeArea' || serie.type === 'candlestick')) return nowStates[serie.index];
     return undefined;
   });
 }

@@ -9,6 +9,7 @@ import {
   HistoryBuckets,
   HistoryPoint,
   RangePoint,
+  CandlePoint,
   Statistics,
   StatisticValue,
 } from './types';
@@ -23,6 +24,7 @@ import { ChartCardSpanExtConfig, StatisticsPeriod } from './types-config';
 import * as pjson from '../package.json';
 import { resumeStateCache, StatePoint, timelineState } from './timeline';
 import { edgeConfig, mergeEdges, rangePoints, splitGeneratedRange } from './range-area';
+import { candlePoints, splitGeneratedCandles } from './candlestick';
 
 // The cached states of a timeline series
 interface StateEntryCache {
@@ -71,6 +73,9 @@ export default class GraphEntry {
   private _computedLow?: EntityCachePoints;
 
   private _computedHigh?: EntityCachePoints;
+
+  // candlestick series: the open of each candle (its high and low are the two above, its close the history)
+  private _computedOpen?: EntityCachePoints;
 
   // rangeArea series with a `range`: the hidden series that fetch the low and high edges
   private _edges?: [GraphEntry, GraphEntry];
@@ -169,6 +174,13 @@ export default class GraphEntry {
   /** The band of a rangeArea series, empty for other series */
   get range(): RangePoint[] {
     return this._computedLow && this._computedHigh ? rangePoints(this._computedLow, this._computedHigh) : [];
+  }
+
+  /** The candles of a candlestick series, empty for other series */
+  get candles(): CandlePoint[] {
+    return this._computedOpen && this._computedHigh && this._computedLow
+      ? candlePoints(this._computedOpen, this._computedHigh, this._computedLow, this.history)
+      : [];
   }
 
   get lastState(): number | null {
@@ -295,12 +307,17 @@ export default class GraphEntry {
     let history: EntityEntryCache | undefined = undefined;
     let lowData: EntityCachePoints | undefined;
     let highData: EntityCachePoints | undefined;
+    let openData: EntityCachePoints | undefined;
+    const candle = this._config.type === 'candlestick';
 
     if (this._config.data_generator) {
       history = await this._generateData(start, end);
       if (this._config.type === 'rangeArea') {
         const band = splitGeneratedRange(history.data);
         [history.data, lowData, highData] = [band.history, band.low, band.high];
+      } else if (candle) {
+        const candles = splitGeneratedCandles(history.data);
+        [history.data, openData, highData, lowData] = [candles.history, candles.open, candles.high, candles.low];
       }
     } else {
       let skipInitialState = false;
@@ -335,9 +352,10 @@ export default class GraphEntry {
 
       let newStateHistory: EntityCachePoints = [];
       let updateGraphHistory = false;
-      // rangeArea: the edges of the band. Statistics are never cached, so they are always fetched whole.
-      lowData = this._config.type === 'rangeArea' ? [] : undefined;
-      highData = this._config.type === 'rangeArea' ? [] : undefined;
+      // rangeArea and candlestick from statistics: their min and max. Statistics are never cached, so they are always fetched whole.
+      const minMax = this._config.type === 'rangeArea' || (candle && !!this._config.statistics);
+      lowData = minMax ? [] : undefined;
+      highData = minMax ? [] : undefined;
       let lastLow: number | null = null;
       let lastHigh: number | null = null;
       let lastNonNull: number | null = lastCachedPoint?.[1] ?? null;
@@ -416,9 +434,16 @@ export default class GraphEntry {
 
     this._computedLow = undefined;
     this._computedHigh = undefined;
+    this._computedOpen = undefined;
     if (!history || history.data.length === 0) {
       this._computedHistory = undefined;
       return false;
+    }
+    if (candle) {
+      // A candle opens and closes on the value of the series; from a history, its high and low are its states too
+      openData ??= history.data;
+      lowData ??= history.data;
+      highData ??= history.data;
     }
     if (this._config.group_by.func !== 'raw') {
       const range = moment.range(startHistory, end);
@@ -436,20 +461,24 @@ export default class GraphEntry {
       // A bucket of a band spans from its lowest low to its highest high
       let low = lowData && bucketed(lowData, (items) => this._minimum(items));
       let high = highData && bucketed(highData, (items) => this._maximum(items));
-      if ([undefined, 'line', 'area', 'rangeArea'].includes(this._config.type)) {
+      let open = openData && bucketed(openData, (items) => this._first(items));
+      if ([undefined, 'line', 'area', 'rangeArea', 'candlestick'].includes(this._config.type)) {
         let skip = 0;
         while (skip < res.length && res[skip][1] === null) skip++;
         res.splice(0, skip);
         low = low?.slice(skip);
         high = high?.slice(skip);
+        open = open?.slice(skip);
       }
       this._computedHistory = res;
       this._computedLow = low;
       this._computedHigh = high;
+      this._computedOpen = open;
     } else {
       this._computedHistory = history.data;
       this._computedLow = lowData;
       this._computedHigh = highData;
+      this._computedOpen = openData;
     }
     return true;
   }

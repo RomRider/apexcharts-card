@@ -3022,6 +3022,85 @@ views:
                 range:
                   low: { entity: sensor.random0_100 }
                   high: { attribute: x }
+  - title: Candlestick
+    path: candlestick
+    cards:
+      - type: vertical-stack
+        cards:
+          # A candle per hour of the history: first, highest, lowest and last state; header and legend show the close
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'History, 1h candles', show_states: true }
+            graph_span: 12h
+            series:
+              - entity: sensor.random0_100
+                name: Candles
+                type: candlestick
+                group_by: { duration: 1h, start_with_last: true }
+                show: { extremas: true }
+          # Statistics: open/close on the first/last hourly mean of the day, high/low on its max/min
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'Statistics, daily candles', show_states: true }
+            graph_span: 14d
+            series:
+              - entity: apexcharts:outside_temperature
+                type: candlestick
+                statistics: { period: hour }
+                group_by: { duration: 1d }
+          # Colors through apex_config, inverted
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'Statistics 6h, custom colors, invert' }
+            graph_span: 3d
+            apex_config:
+              plotOptions: { candlestick: { colors: { upward: '#2196f3', downward: '#ff9800' } } }
+            series:
+              - entity: apexcharts:outside_temperature
+                type: candlestick
+                invert: true
+                statistics: { period: hour }
+                group_by: { duration: 6h }
+          # The README picture: an electricity price with morning and evening peaks, the same on every reload
+          - type: custom:apexcharts-card
+            header: { show: true, title: Electricity price, show_states: true }
+            graph_span: 24h
+            span: { start: day }
+            yaxis: [{ min: 5, max: 35, decimals: 0, apex_config: { tickAmount: 6 } }]
+            series:
+              - entity: sensor.random0_100
+                name: Price
+                unit: c€/kWh
+                type: candlestick
+                float_precision: 1
+                data_generator: |
+                  const out = [];
+                  let seed = 7;
+                  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+                  const day = new Date(start).setHours(0, 0, 0, 0);
+                  const base = (h) => 14 + 12 * Math.exp(-((h - 8) ** 2) / 4) + 18 * Math.exp(-((h - 19) ** 2) / 5);
+                  let close = base(0);
+                  for (let h = 0; h < 24; h++) {
+                    const open = close;
+                    close = base(h + 1) + (rand() - 0.5) * 5;
+                    const high = Math.max(open, close) + rand() * 3;
+                    const low = Math.min(open, close) - rand() * 3;
+                    out.push([day + h * 3600 * 1000, [open, high, low, close]]);
+                  }
+                  return out;
+          # data_generator: [timestamp, [open, high, low, close]]
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'data_generator', show_states: true }
+            graph_span: 1d
+            series:
+              - entity: sensor.random0_100
+                type: candlestick
+                data_generator: |
+                  const out = [];
+                  let close = 50;
+                  for (let t = start.getTime(); t < end.getTime(); t += 3600 * 1000) {
+                    const open = close;
+                    close = open + Math.sin(t / 7e6) * 10;
+                    out.push([t, [open, Math.max(open, close) + 3, Math.min(open, close) - 3, close]]);
+                  }
+                  return out;
   - title: Extremas
     path: extremas
     cards:

@@ -11,6 +11,7 @@ import {
   HistoryPoint,
   minmax_type,
   RangePoint,
+  CandlePoint,
   YAxisBound,
   ActionHandlerDetail,
 } from './types';
@@ -88,6 +89,7 @@ import {
 import exportedTypeSuite from './types-config-ti';
 import { entityNameFormatterChanged, withSeriesName } from './entity-name';
 import { invertRange, rangeAreaConfigError } from './range-area';
+import { candlestickConfigError, invertCandles } from './candlestick';
 import {
   stateLabel,
   StateColors,
@@ -153,7 +155,7 @@ Object.assign(globalThis, { ApexCharts });
 
 // A series as the card sends it to the chart
 // The points of a time series: a value per timestamp, or a band for a rangeArea series
-type ChartPoints = [number, number | null | RangePoint[1]][];
+type ChartPoints = [number, number | null | RangePoint[1] | CandlePoint[1]][];
 
 type SeriesUpdate = { data: ChartPoints; name?: string };
 
@@ -602,6 +604,8 @@ class ChartsCard extends LitElement {
     if (timelineError) throw new Error(timelineError);
     const rangeAreaError = rangeAreaConfigError(configDup);
     if (rangeAreaError) throw new Error(rangeAreaError);
+    const candlestickError = candlestickConfigError(configDup);
+    if (candlestickError) throw new Error(candlestickError);
     // setConfig can be called again on a card that is already displayed (dashboard editor,
     // card wrappers updating a template): start from the defaults so that nothing set by the
     // previous config survives in the new one.
@@ -671,7 +675,8 @@ class ChartsCard extends LitElement {
       serie.group_by = {
         ...serie.group_by,
         duration: serie.group_by?.duration || DEFAULT_DURATION,
-        func: serie.group_by?.func || DEFAULT_FUNC,
+        // The close of a candle is the last value of its bucket
+        func: serie.group_by?.func || (serie.type === 'candlestick' && serie.group_by?.duration ? 'last' : DEFAULT_FUNC),
         fill: serie.group_by?.fill || DEFAULT_GROUP_BY_FILL,
       };
       if (!serie.entity && serie.range?.low?.entity) {
@@ -1160,28 +1165,34 @@ class ChartsCard extends LitElement {
           this._legendNow[index] = historyState(serie.show.legend_value, graph, seriesNow);
           if (!serie.show.in_chart && !serie.show.in_brush) return;
           const range = serie.type === 'rangeArea';
-          // A rangeArea series draws its band, its history is the value shown in the header and legend
-          const points: ChartPoints = range ? graph.range : graph.history;
+          const candle = serie.type === 'candlestick';
+          // rangeArea and candlestick series draw their band or candles, their history is the value shown in the header and legend
+          const points: ChartPoints = range ? graph.range : candle ? graph.candles : graph.history;
           let data: ChartPoints = [];
           if (points.length > 0) {
             const offset = (this._seriesOffset[index] || 0) - (this._seriesTimeDelta[index] || 0);
             data = offset || this._toChartTime ? offsetData<ChartPoints[number][1]>(points, offset, this._toChartTime) : [...points];
             const lastPoint = data[data.length - 1];
-            if (serie.type !== 'column') {
-              const extendTo = serie.extend_to === 'end' ? chartEnd : serie.extend_to === 'now' ? chartNow : undefined;
-              if (extendTo !== undefined && lastPoint[0] < extendTo) data.push([extendTo, lastPoint[1]]);
-            } else {
+            if (serie.type === 'column') {
               const bucket = columnBucketDuration(serie);
               if (bucket) {
                 data = padColumnBuckets(data as EntityCachePoints, bucket, chartStart, this._findEndOfChart(new Date(chartEnd), false, false));
               }
+            } else if (!candle) {
+              // Not for candles: a copy of the last candle would be a candle that never was
+              const extendTo = serie.extend_to === 'end' ? chartEnd : serie.extend_to === 'now' ? chartNow : undefined;
+              if (extendTo !== undefined && lastPoint[0] < extendTo) data.push([extendTo, lastPoint[1]]);
             }
             const groupBy = serie.group_by;
             if (groupBy.func !== 'raw' && groupBy.align && groupBy.align !== 'start') {
               const bucket = parseDuration(groupBy.duration, `series[${index}].group_by.duration`);
               data = alignBuckets(data, bucket, groupBy.align);
             }
-            if (serie.invert) data = range ? invertRange(data as RangePoint[]) : this._invertData(data as EntityCachePoints);
+            if (serie.invert) {
+              if (range) data = invertRange(data as RangePoint[]);
+              else if (candle) data = invertCandles(data as CandlePoint[]);
+              else data = this._invertData(data as EntityCachePoints);
+            }
           }
           if (serie.show.in_chart) graphSeries.push({ data });
           if (serie.show.in_brush) brushSeries.push({ data });
