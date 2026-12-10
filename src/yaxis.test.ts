@@ -45,6 +45,25 @@ function makeConfig(series: SerieOptions[], options: Partial<ChartCardConfig> = 
 const TWO_AXES = { yaxis: [{ id: 'left' }, { id: 'right', opposite: true }] };
 
 describe('generateYAxes', () => {
+  it('styles every axis like the modern layout, letting the apex_config of the axis win', () => {
+    const config = makeConfig([{ yaxis_id: 'left' }, { yaxis_id: 'right' }], {
+      layout: 'modern',
+      yaxis: [
+        { id: 'left', apex_config: { labels: { style: { colors: 'red' } } } },
+        { id: 'right', opposite: true },
+      ],
+    } as Partial<ChartCardConfig>);
+    const axes = generateYAxes(config)?.apexYAxes;
+    expect(axes?.map((axis) => axis.labels?.style?.colors)).toEqual(['red', 'var(--secondary-text-color)']);
+    expect(axes?.[1].labels?.style?.fontSize).toBe('11px');
+    expect(axes?.[1].opposite).toBe(true);
+  });
+
+  it("doesn't style the axes with the other layouts", () => {
+    const axes = generateYAxes(makeConfig([{}], { yaxis: [{}] }))?.apexYAxes;
+    expect(axes?.[0].labels).toBeUndefined();
+  });
+
   it('is undefined without a card `yaxis`', () => {
     expect(generateYAxes(makeConfig([{}]))).toBeUndefined();
   });

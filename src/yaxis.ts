@@ -10,6 +10,7 @@ import {
 } from './types';
 import { evalString } from './eval-hass';
 import { mergeDeep } from './utils';
+import { modernYAxis } from './layouts/modern';
 
 // The card's `yaxis` as sent to ApexCharts: one ApexCharts y-axis per card `yaxis`, in the same order.
 // `axes` is a copy of the card's `yaxis` where `series_id` lists the positions in `series_in_graph` of the series
@@ -33,6 +34,8 @@ export function generateYAxes(
   });
   const apexYAxes = yaxes.map((yaxis, idx) => {
     let yAxisDup: Record<string, unknown> = JSON.parse(JSON.stringify(yaxis));
+    // These axes replace the layout's `yaxis`: start from it
+    if (config.layout === 'modern') yAxisDup = mergeDeep(JSON.parse(JSON.stringify(modernYAxis)), yAxisDup) as Record<string, unknown>;
     delete yAxisDup.apex_config;
     delete yAxisDup.decimals;
     yAxisDup.decimalsInFloat = yaxis.decimals === undefined ? DEFAULT_FLOAT_PRECISION : yaxis.decimals;

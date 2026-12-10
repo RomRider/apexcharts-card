@@ -1095,9 +1095,13 @@ grid_options:
 
 ### Layouts
 
-For now, only `minimal` is supported: It will remove the grid, and the axis, and display the legend at the top. But you can use the `apex_config` to do whatever you want.
+A layout changes the look of the chart. You can still change anything with `apex_config`.
 
-* `minimal`
+* `modern` (since NEXT_VERSION): the look of Home Assistant's own charts. Thin lines, areas that fade out towards the bottom, rounded columns, faint horizontal grid lines and axes without borders or ticks, the legend at the top. The cards you add from the card picker use it. A series' own `stroke_width` and `opacity` still apply: with `opacity`, an area fades out from it.
+
+  ![modern](docs/modern.png)
+
+* `minimal`: removes the grid and the axes, and shows the legend at the top.
 
   ![minimal](docs/minimal.png)
 

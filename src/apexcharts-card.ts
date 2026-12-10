@@ -813,7 +813,7 @@ class ChartsCard extends LitElement {
     }
 
     const spinnerClass: ClassInfo = { 'lds-ring': !!this._config.show?.loading && this._updating };
-    const haCardClasses: ClassInfo = { section: !!this._config.section_mode };
+    const haCardClasses: ClassInfo = { section: !!this._config.section_mode, modern: this._config.layout === 'modern' };
 
     const standardHeaderTitle = this._config.header?.standard_format ? this._config.header?.title : undefined;
     const headerShown =

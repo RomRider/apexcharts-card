@@ -254,7 +254,7 @@ export const configForm = {
     ]),
     { name: 'stacked', selector: boolean },
     { name: 'color_list', selector: { text: { multiple: true } } },
-    { name: 'layout', selector: select('minimal') },
+    { name: 'layout', selector: select('minimal', 'modern') },
     { name: 'locale', selector: text },
     { name: 'hours_12', selector: boolean },
     { name: 'update_interval', selector: text },

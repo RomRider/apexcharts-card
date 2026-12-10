@@ -54,6 +54,11 @@ export const stylesApex: CSSResultGroup = css`
     margin-top: -30px;
   }
 
+  /* The modern layout's grid: thinner than the 1px ApexCharts draws, which it has no option for */
+  ha-card.modern .apexcharts-gridline {
+    stroke-width: 0.5;
+  }
+
   /* Needed for minimal layout */
   svg:not(:root) {
     overflow: visible !important;

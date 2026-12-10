@@ -5,6 +5,7 @@ import { liveHass } from './eval-hass';
 import { TIMELINE_ROW_HEIGHT } from './timeline';
 import { DEFAULT_AREA_OPACITY } from './const';
 import { ChartCardConfig, ChartCardSeriesConfig } from './types';
+type ApexYAxis = ApexCharts.ApexYAxis;
 
 function makeConfig(show: Partial<ChartCardSeriesConfig['show']> = {}): ChartCardConfig {
   const series = [
@@ -356,5 +357,74 @@ describe('room for the extremas time', () => {
   it('lets apex_config set the padding', () => {
     const config = { ...makeConfig({ extremas: 'time' }), apex_config: { grid: { padding: { top: 2 } } } };
     expect(layout(config).grid?.padding?.top).toBe(2);
+  });
+});
+
+describe('modern layout', () => {
+  function modernConfig(series: Record<string, unknown>[], options: Record<string, unknown> = {}): ChartCardConfig {
+    const config = makeConfig();
+    const all = series.map(
+      (serie, index) => ({ ...config.series[0], index, ...serie }) as unknown as ChartCardSeriesConfig,
+    );
+    return { ...config, layout: 'modern', series: all, series_in_graph: all, ...options } as ChartCardConfig;
+  }
+  const layout = (config: ChartCardConfig) => getLayoutConfig(config, () => hass, undefined);
+
+  it('draws thin lines, keeping the stroke_width of a series', () => {
+    const config = modernConfig([{}, { type: 'area' }, { stroke_width: 4 }, { type: 'column' }]);
+    expect(layout(config).stroke?.width).toEqual([2, 2, 4, 0]);
+  });
+
+  it('fades areas out towards the bottom, from their opacity', () => {
+    const fill = layout(modernConfig([{}, { type: 'area' }, { type: 'area', opacity: 0.8 }, { type: 'column' }])).fill;
+    expect(fill?.type).toEqual(['solid', 'gradient', 'gradient', 'solid']);
+    expect(fill?.gradient?.opacityFrom).toEqual([1, 0.5, 0.8, 1]);
+    expect(fill?.gradient?.opacityTo).toBe(0);
+    expect(fill?.gradient?.shadeIntensity).toBe(0);
+  });
+
+  it('keeps the gradients of color_threshold', () => {
+    const config = modernConfig([{ color_threshold: [{ value: 0, color: 'red' }] }, { type: 'area' }, {}], {
+      experimental: { color_threshold: true },
+    });
+    expect(layout(config).fill?.type).toEqual(['gradient', 'gradient', 'solid']);
+  });
+
+  it('shows faint horizontal grid lines only, and axes without borders or ticks', () => {
+    const options = layout(modernConfig([{}]));
+    expect(options.grid?.borderColor).toBe('var(--divider-color)');
+    expect(options.grid?.strokeDashArray).toBe(0);
+    expect(options.grid?.xaxis?.lines?.show).toBe(false);
+    expect(options.grid?.yaxis?.lines?.show).toBe(true);
+    expect(options.xaxis?.axisBorder?.show).toBe(false);
+    expect(options.xaxis?.axisTicks?.show).toBe(false);
+    expect(options.xaxis?.labels?.style?.colors).toBe('var(--secondary-text-color)');
+    expect((options.yaxis as ApexYAxis).labels?.style?.colors).toBe('var(--secondary-text-color)');
+    // The card's own options are still there
+    expect(options.xaxis?.type).toBe('datetime');
+    expect((options.yaxis as ApexYAxis).decimalsInFloat).toBe(1);
+  });
+
+  it('rounds the top of columns', () => {
+    expect(layout(modernConfig([{ type: 'column' }])).plotOptions?.bar?.borderRadius).toBe(4);
+  });
+
+  it('keeps the bars of a timeline square: its states follow each other', () => {
+    const options = layout(modernConfig([{}], { chart_type: 'timeline' }));
+    expect(options.plotOptions?.bar?.borderRadius).toBeUndefined();
+    expect(options.grid?.borderColor).toBe('var(--divider-color)');
+  });
+
+  it('lets apex_config override it', () => {
+    const config = modernConfig([{}], { apex_config: { grid: { strokeDashArray: 5 }, stroke: { width: 3 } } });
+    expect(layout(config).grid?.strokeDashArray).toBe(5);
+    expect(layout(config).stroke?.width).toBe(3);
+  });
+
+  it("doesn't change the other layouts", () => {
+    const config = { ...modernConfig([{}, { type: 'area' }]), layout: undefined } as ChartCardConfig;
+    expect(layout(config).stroke?.width).toEqual([5, 5]);
+    expect(layout(config).fill?.type).toBe('solid');
+    expect(layout(config).grid?.strokeDashArray).toBe(3);
   });
 });
