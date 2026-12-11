@@ -2827,10 +2827,12 @@ views:
               position: bottom
               align: center
               adapt_period: false
-              navigation: { show_range: false, max: 1 }
+              navigation: { show_range: false }
               presets:
                 - name: 12 hours
+                  max: 1
                 - name: 2 hours
+                  max: 1
                   config: { graph_span: 2h }
                 - last_1h
           # Raw history (no grouping) with a label on the arrows: last_12h / today; series entry by index.
