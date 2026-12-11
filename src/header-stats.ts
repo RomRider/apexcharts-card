@@ -1,5 +1,5 @@
 import { ChartCardExternalConfig, HeaderStat } from './types-config';
-import { HistoryPoint } from './types';
+import { CandlePoint, HistoryPoint } from './types';
 import { windowPoints } from './window-points';
 import { timeWeightedAverage } from './time-weighted';
 
@@ -95,31 +95,38 @@ function percentileOf(sorted: number[], p: number): number {
 // null when there is no value. `avg` is the mean of the points, as drawn (after group_by), not weighted by time:
 // `time_avg` is, each value holding until the next point, the last one until `to`.
 // `carryIn`: the state in effect at `from` counts too (see windowPoints).
+// `candles` (a candlestick series, whose history is the closes): the change starts from the first open, min and max
+// are the lowest low and the highest high.
 export function headerStats(
   history: HistoryPoint[],
   from: number,
   to: number,
   stats: HeaderStat[],
   carryIn = false,
+  candles: CandlePoint[] = [],
 ): (number | null)[] {
   const points = windowPoints(history, from, to, carryIn);
   const values = points.flatMap(([, value]) => (value !== null ? [value] : []));
   if (!values.length) return stats.map(() => null);
   const sum = values.reduce((total, value) => total + value, 0);
   const sorted = [...values].sort((a, b) => a - b);
-  const min = sorted[0];
-  const max = sorted[sorted.length - 1];
+  const shown = candles.filter(([ts]) => ts >= from && ts <= to).map(([, ohlc]) => ohlc);
+  const of = (i: number) => shown.flatMap((ohlc) => (ohlc[i] !== null ? [ohlc[i] as number] : []));
+  const [opens, highs, lows] = [of(0), of(1), of(2)];
+  const min = lows.length ? Math.min(...lows) : sorted[0];
+  const max = highs.length ? Math.max(...highs) : sorted[sorted.length - 1];
+  const first = opens.length ? opens[0] : values[0];
   const result: Record<string, () => number | null> = {
     min: () => min,
     max: () => max,
     avg: () => sum / values.length,
     time_avg: () => timeWeightedAverage(points, to),
     median: () => percentileOf(sorted, 50),
-    first: () => values[0],
+    first: () => first,
     last: () => values[values.length - 1],
     sum: () => sum,
-    diff: () => values[values.length - 1] - values[0],
-    diff_pct: () => changePct(values[0], values[values.length - 1]),
+    diff: () => values[values.length - 1] - first,
+    diff_pct: () => changePct(first, values[values.length - 1]),
     range: () => max - min,
   };
   return stats.map((stat) => (stat in result ? result[stat]() : percentileOf(sorted, percentile(stat) ?? 0)));
