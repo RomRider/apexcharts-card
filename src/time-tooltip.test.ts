@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hoveredPoints, placeTooltip, TooltipContext, spansDays, hoverTime, timeClientX, nearestIndex, nearestPoint, overPlot, timeTooltip, TimeTooltipW, HighlightW } from './time-tooltip';
+import { hoveredPoints, placeTooltip, tooltipGap, TooltipContext, spansDays, hoverTime, timeClientX, nearestIndex, nearestPoint, overPlot, timeTooltip, TimeTooltipW, HighlightW } from './time-tooltip';
 
 describe('nearestIndex', () => {
   it('is the point nearest in time', () => {
@@ -55,6 +55,16 @@ describe('placeTooltip', () => {
   it('keeps it inside the card at the top and the bottom', () => {
     expect(placeTooltip(size(100), card, { x: 100, y: 10 }, 12)).toEqual({ left: 112, top: 0 });
     expect(placeTooltip(size(100), card, { x: 100, y: 290 }, 12)).toEqual({ left: 112, top: 220 });
+  });
+});
+
+describe('tooltipGap', () => {
+  it('is wider for a finger than for a mouse, so the finger does not hide the tooltip', () => {
+    expect(tooltipGap({ type: 'pointermove', pointerType: 'mouse' } as unknown as Event)).toBe(12);
+    expect(tooltipGap({ type: 'pointerdown', pointerType: 'touch' } as unknown as Event)).toBe(40);
+    expect(tooltipGap({ type: 'touchmove', touches: [] } as unknown as Event)).toBe(40);
+    // made up by sync, from another card
+    expect(tooltipGap({ type: 'mousemove' } as unknown as Event)).toBe(12);
   });
 });
 

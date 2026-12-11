@@ -196,6 +196,11 @@ export function pointerTime(w: HighlightW, clientX: number): number | undefined 
 // Where the tooltip of `size` goes on the page, `gap` px from the pointer and inside the card: beside the pointer,
 // vertically centered on it, on its right in the left half of the card and on its left in the right half (like
 // ApexCharts); above or below it, centered on it, when it runs past the card there (then it fits on no side)
+// How far the tooltip stays from the pointer: a finger covers more than a mouse's tip, and the tooltip went under it
+export function tooltipGap(ev: Event): number {
+  return 'touches' in ev || (ev as PointerEvent).pointerType === 'touch' ? 40 : 12;
+}
+
 export function placeTooltip(
   size: { width: number; height: number },
   card: { left: number; right: number; top: number; bottom: number },
