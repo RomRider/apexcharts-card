@@ -133,7 +133,19 @@ const ms = (t: number) => Math.floor(t);
 
 // The row in effect at `t`
 function rowAt(rows: Row[], t: number): Row | undefined {
-  return last(rows.filter((row) => ms(row.updated) <= t));
+  return lastAt(rows, t, (row) => ms(row.updated));
+}
+
+// The last of `items`, sorted by `time`, at or before `t`: a binary search, the checks look up every minute
+function lastAt<T>(items: T[], t: number, time: (item: T) => number): T | undefined {
+  let lo = 0;
+  let hi = items.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (time(items[mid]) <= t) lo = mid + 1;
+    else hi = mid;
+  }
+  return items[lo - 1];
 }
 
 function num(value: unknown): number | null {
@@ -143,7 +155,7 @@ function num(value: unknown): number | null {
 
 // The value a raw series draws at `t`: the one of its last point at or before t
 function drawnAt(points: EntityCachePoints | StatePoint[], t: number) {
-  return last<EntityCachePoints[number] | StatePoint>(points.filter((point) => point[0] <= t))?.[1];
+  return lastAt<EntityCachePoints[number] | StatePoint>(points, t, (point) => point[0])?.[1];
 }
 
 function makeEntry(cache: boolean, extra: Record<string, unknown>, graphSpan = DAY, span?: ChartCardSpanExtConfig) {
@@ -215,6 +227,12 @@ function samples(start: number, end: number) {
   return [...times, end - 1];
 }
 
+// `actual` is `expected` at every one of `times`. One expect, on the first wrong time: one per time is slow.
+function sameAt(times: number[], actual: (t: number) => unknown, expected: (t: number) => unknown, label: string) {
+  const wrong = times.find((t) => actual(t) !== expected(t));
+  if (wrong !== undefined) expect(actual(wrong), `${label} at ${new Date(wrong).toISOString()}`).toBe(expected(wrong));
+}
+
 // A raw series draws the state (or `value`) in effect at every moment of the chart up to now, cached or not
 function drawsTheTruth(
   cached: GraphEntry,
@@ -225,12 +243,13 @@ function drawsTheTruth(
   now: number,
   value = (row: Row): unknown => row.state,
 ) {
-  for (const t of samples(start, Math.min(end, now + 1))) {
+  const times = samples(start, Math.min(end, now + 1));
+  const truth = (t: number) => {
     const row = rowAt(rows, t);
-    const truth = row ? num(value(row)) : undefined;
-    expect(drawnAt(fresh.history, t), `fresh at ${new Date(t).toISOString()}`).toBe(truth);
-    expect(drawnAt(cached.history, t), `cached at ${new Date(t).toISOString()}`).toBe(truth);
-  }
+    return row ? num(value(row)) : undefined;
+  };
+  sameAt(times, (t) => drawnAt(fresh.history, t), truth, 'fresh');
+  sameAt(times, (t) => drawnAt(cached.history, t), truth, 'cached');
 }
 
 // A group_by series has the same buckets cached or not. A fresh load that starts on an unavailable state can't open
@@ -256,13 +275,9 @@ describe('data pipeline: raw series', () => {
   }
 
   it('reads an attribute at every moment of the chart, cached or not', async () => {
-    await run(4, { attribute: 'power' }, (cached, fresh, start, end, rows) => {
-      for (const t of samples(start, end)) {
-        const truth = num(rowAt(rows, t)?.attributes.power);
-        expect(drawnAt(fresh.history, t), `fresh at ${new Date(t).toISOString()}`).toBe(truth);
-        expect(drawnAt(cached.history, t), `cached at ${new Date(t).toISOString()}`).toBe(truth);
-      }
-    });
+    await run(4, { attribute: 'power' }, (cached, fresh, start, end, rows, now) =>
+      drawsTheTruth(cached, fresh, start, end, rows, now, (row) => row.attributes.power),
+    );
   });
 
   // A fresh load that starts on an unavailable state has no last value yet, the cache does: they agree from the
@@ -270,9 +285,8 @@ describe('data pipeline: raw series', () => {
   it('fills the unavailable periods with the last value (fill_raw: last), cached or not', async () => {
     await run(5, { fill_raw: 'last' }, (cached, fresh, start, end) => {
       const known = fresh.history.find((point) => point[1] !== null)?.[0] ?? end;
-      for (const t of samples(Math.max(start, known), end)) {
-        expect(drawnAt(cached.history, t), `at ${new Date(t).toISOString()}`).toBe(drawnAt(fresh.history, t));
-      }
+      const times = samples(Math.max(start, known), end);
+      sameAt(times, (t) => drawnAt(cached.history, t), (t) => drawnAt(fresh.history, t), 'cached');
     });
   });
 
@@ -310,11 +324,10 @@ describe('data pipeline: raw series', () => {
 describe('data pipeline: timeline series', () => {
   it('shows the state in effect at every moment of the chart, cached or not', async () => {
     await run(7, { timeline: true }, (cached, fresh, start, end, rows) => {
-      for (let t = start; t < end; t += MIN + 7) {
-        const truth = rowAt(rows, t)?.state;
-        expect(drawnAt(fresh.states, t), `fresh at ${new Date(t).toISOString()}`).toBe(truth);
-        expect(drawnAt(cached.states, t), `cached at ${new Date(t).toISOString()}`).toBe(truth);
-      }
+      const times = samples(start, end);
+      const truth = (t: number) => rowAt(rows, t)?.state;
+      sameAt(times, (t) => drawnAt(fresh.states, t), truth, 'fresh');
+      sameAt(times, (t) => drawnAt(cached.states, t), truth, 'cached');
       // The same changes as a fresh load after the start: a row is never cached twice
       const after = (states: StatePoint[]) => states.filter(([t]) => t > start);
       expect(after(cached.states)).toEqual(after(fresh.states));
