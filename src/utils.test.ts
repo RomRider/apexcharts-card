@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   atLeastVersion,
   interpolateColor,
+  invertData,
   mergeConfigTemplates,
   mergeDeep,
   mergeDeepConfig,
   myFormatNumber,
+  offsetData,
   seriesShowWithDefaults,
   seriesUpdates,
   uniqueSeriesNames,
@@ -226,5 +228,29 @@ describe('atLeastVersion', () => {
 
   it('works with dev versions', () => {
     expect(atLeastVersion('2026.1.0.dev0', 2025, 11)).toBe(true);
+  });
+});
+
+// data_generator points may carry extra elements after the value, for a custom tooltip or formatter (#1237)
+describe('offsetData', () => {
+  it('moves each point and keeps what follows its value', () => {
+    expect(offsetData<number | null>([[1000, 5, { label: 'a' }] as never, [2000, 6]], (ts) => ts + 10)).toEqual([
+      [1010, 5, { label: 'a' }],
+      [2010, 6],
+    ]);
+  });
+
+  it('drops a point drawnAt places nowhere', () => {
+    expect(offsetData([[1000, 5], [2000, 6]], (ts) => (ts === 1000 ? undefined : ts))).toEqual([[2000, 6]]);
+  });
+});
+
+describe('invertData', () => {
+  it('negates each value and keeps what follows it', () => {
+    expect(invertData([[1000, 5, 'x'] as never, [2000, null], [3000, -2]])).toEqual([
+      [1000, -5, 'x'],
+      [2000, null],
+      [3000, 2],
+    ]);
   });
 });

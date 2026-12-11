@@ -14,9 +14,9 @@ export function alignBuckets<T = number | null>(
   timezone?: string,
 ): [number, T][] {
   if (!align || align === 'start' || !(bucket.ms > 0)) return data;
-  return data.map(([x, y]) => {
+  return data.map(([x, ...rest]) => {
     const next = subtractDuration(x, bucket, -1, timezone);
-    return [align === 'end' ? next : x + (next - x) / 2, y];
+    return [align === 'end' ? next : x + (next - x) / 2, ...rest];
   });
 }
 
