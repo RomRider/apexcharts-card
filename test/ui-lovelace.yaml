@@ -3766,11 +3766,17 @@ views:
             graph_span: 6h
             sync: { group: a, follow: true }
             apex_config: { chart: { zoom: { enabled: true } } }
+            # its own `today`: other buckets, and not shown
+            range_selector:
+              presets:
+                - name: today
+                  config: { all_series_config: { group_by: { func: avg, duration: 15min } } }
             series:
               - entity: sensor.random0_100
                 group_by: { func: avg, duration: 10min }
           - type: custom:apexcharts-card
-            header: { show: true, title: 'not synced' }
+            header: { show: true, title: 'not synced, a single preset: arrows only, label back to now' }
+            range_selector: { navigation: true, presets: [today] }
             graph_span: 12h
             series:
               - entity: sensor.humidity

@@ -210,6 +210,19 @@ export function presetConfig(
   return config;
 }
 
+/**
+ * What the card shows of its range_selector: undefined for nothing. A follower (`sync.follow`) only uses its presets.
+ * A single preset is not shown: it is always the one picked
+ */
+export function rangeControls(
+  selector: RangeSelector | undefined,
+  follow: boolean,
+): { presets: boolean; navigation: boolean } | undefined {
+  if (!selector || follow) return undefined;
+  const controls = { presets: selector.presets.length > 1, navigation: !!selector.navigation };
+  return controls.presets || controls.navigation ? controls : undefined;
+}
+
 /** `sync.follow`: the preset of the main card for a follower without a preset of that name: its time window only */
 export function followedPreset(name: string, window: { graph_span: string; span?: ChartCardSpanExtConfig }): RangePreset {
   return { name, label: name, builtIn: { label: name, graph_span: window.graph_span, span: window.span && clone(window.span) } };

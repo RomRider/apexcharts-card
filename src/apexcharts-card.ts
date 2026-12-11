@@ -95,7 +95,7 @@ import { spanDates } from './span';
 import { sectionGridOptions, sectionMode } from './section-mode';
 import './editor';
 import { stubConfig } from './stub-config';
-import { followedPreset, parseRangeSelector, presetConfig, RangePreset, rangeLabel, rangeNow, RangeSelector } from './range-selector';
+import { followedPreset, parseRangeSelector, rangeControls, presetConfig, RangePreset, rangeLabel, rangeNow, RangeSelector } from './range-selector';
 import { createCheckers } from 'ts-interface-checker';
 import {
   ActionConfig,
@@ -950,11 +950,12 @@ class ChartsCard extends LitElement {
     const headerShown =
       !!this._config.header?.show && (!!this._config.header.show_states || !this._config.header.standard_format);
     // In the header, next to the title: above the chart when there is no header
-    const rangeInHeader = this._rangeSelector?.position === 'header' && headerShown;
+    const range = rangeControls(this._rangeSelector, !!this._config.sync?.follow) && this._rangeSelector;
+    const rangeInHeader = range && range.position === 'header' && headerShown;
     const wrapperClasses: ClassInfo = {
       wrapper: true,
       'with-header': true,
-      'range-bottom': this._rangeSelector?.position === 'bottom',
+      'range-bottom': !!range && range.position === 'bottom',
     };
 
     return html`
@@ -968,8 +969,8 @@ class ChartsCard extends LitElement {
           </div>
         </div>
         <div class=${classMap(wrapperClasses)}>
-          ${headerShown ? this._renderHeader(rangeInHeader) : html``}
-          ${this._rangeSelector && !rangeInHeader ? this._renderRangeSelector() : html``}
+          ${headerShown ? this._renderHeader(!!rangeInHeader) : html``}
+          ${range && !rangeInHeader ? this._renderRangeSelector() : html``}
           <div id="graph-wrapper">
             <div id="graph-box"><div id="graph"></div></div>
             ${this._config.series_in_brush.length ? html`<div id="brush"></div>` : ``}
@@ -1014,8 +1015,10 @@ class ChartsCard extends LitElement {
   // The presets of the range_selector, as buttons or a dropdown, and its arrows
   private _renderRangeSelector(): TemplateResult {
     const selector = this._rangeSelector;
-    if (!selector) return html``;
+    const controls = rangeControls(selector, !!this._config?.sync?.follow);
+    if (!selector || !controls) return html``;
     const navigation = selector.navigation;
+    const backToNow = () => this._moveRange(-this._rangeShift);
     const classes: ClassInfo = { [`align-${selector.align}`]: true };
     return html`
       <div id="range" class=${classMap(classes)}>
@@ -1025,7 +1028,16 @@ class ChartsCard extends LitElement {
                 this._moveRange(-1)}>
                 <ha-icon icon="mdi:chevron-left"></ha-icon>
               </button>
-              ${navigation.show_range ? html`<span class="range-label">${this._rangeLabel()}</span>` : html``}
+              ${navigation.show_range
+                ? html`<button
+                    class="range-label"
+                    title="Back to now"
+                    ?disabled=${this._rangeShift === 0}
+                    @click=${backToNow}
+                  >
+                    ${this._rangeLabel()}
+                  </button>`
+                : html``}
               <button
                 class="range-arrow"
                 aria-label="Next period"
@@ -1037,7 +1049,9 @@ class ChartsCard extends LitElement {
               </button>
             </div>`
           : html``}
-        ${selector.type === 'dropdown'
+        ${!controls.presets
+          ? html``
+          : selector.type === 'dropdown'
           ? html`<select
               class="range-select"
               aria-label="Chart period"

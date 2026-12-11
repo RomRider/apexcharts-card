@@ -5,6 +5,7 @@ import {
   parseRangeSelector,
   presetConfig,
   followedPreset,
+  rangeControls,
   rangeLabel,
   rangeNow,
   RangePreset,
@@ -381,5 +382,24 @@ describe('followedPreset', () => {
     expect(config.graph_span).toBe('6h');
     expect(config.span).toBeUndefined();
     expect(config.series[0].group_by?.duration).toBe('1min');
+  });
+});
+
+describe('rangeControls', () => {
+  const selector = (presets: string[], navigation?: boolean) => parseRangeSelector({ presets, navigation });
+
+  it('shows the presets and the arrows of a card', () => {
+    expect(rangeControls(selector(['today', 'this_week'], true), false)).toEqual({ presets: true, navigation: true });
+    expect(rangeControls(selector(['today', 'this_week']), false)).toEqual({ presets: true, navigation: false });
+  });
+
+  it('hides a single preset: the arrows only, or nothing without them', () => {
+    expect(rangeControls(selector(['today'], true), false)).toEqual({ presets: false, navigation: true });
+    expect(rangeControls(selector(['today']), false)).toBeUndefined();
+  });
+
+  it('shows nothing on a follower, nor without a range_selector', () => {
+    expect(rangeControls(selector(['today', 'this_week'], true), true)).toBeUndefined();
+    expect(rangeControls(undefined, false)).toBeUndefined();
   });
 });
