@@ -658,6 +658,23 @@ describe('GraphEntry statistics with missing periods', () => {
     ]);
   });
 
+  // HA rounds start_time down to its period: a millisecond earlier would fetch the whole previous month
+  it('asks for statistics from the start of the chart, not before', async () => {
+    const calls: Record<string, unknown>[] = [];
+    const entry = makeEntry({ func: 'raw' }, { statistics: { type: 'change', period: 'month' } });
+    entry.hass = {
+      states: { 'sensor.test': { state: '1', attributes: {}, last_updated: '', last_changed: '' } },
+      config: { time_zone: 'UTC' },
+      locale: {},
+      callWS: async (msg: Record<string, unknown>) => {
+        calls.push(msg);
+        return {};
+      },
+    };
+    await entry._updateHistory(new Date(Date.UTC(2026, 0, 1)), new Date(Date.UTC(2027, 0, 1)));
+    expect(calls[0].start_time).toBe(new Date(Date.UTC(2026, 0, 1)).toISOString());
+  });
+
   it('breaks the rangeArea band too', async () => {
     const entry = gapEntry(rows, { type: 'rangeArea' });
     await entry._updateHistory(new Date(T0), new Date(T0 + 6 * HOUR));

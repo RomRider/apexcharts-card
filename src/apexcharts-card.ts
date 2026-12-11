@@ -85,7 +85,7 @@ import {
   withSeriesNames,
   yAxisBound,
 } from './yaxis';
-import { columnBucketDuration, padColumnBuckets } from './column-buckets';
+import { chartBuckets, columnBucketDuration, padColumnBuckets } from './column-buckets';
 import { alignBuckets, groupedChartEnd } from './bucket-align';
 import { Duration, offsetPointTime, offsetWindow, parseDuration, parseOffset } from './duration';
 import { spanDates } from './span';
@@ -1903,17 +1903,8 @@ class ChartsCard extends LitElement {
   */
   private _findEndOfChart(end: Date, brush: boolean, aligned = true): number {
     const series = (brush ? this._config?.series_in_brush : this._config?.series_in_graph) || [];
-    const onlyGroupBy = series.length > 0 && series.every((serie) => serie.group_by.func !== 'raw');
     // `end` is in chart time, which the browser's time zone shows: calendar durations are counted there.
-    return groupedChartEnd(
-      end.getTime(),
-      onlyGroupBy
-        ? series.map((serie) => ({
-            duration: parseDuration(serie.group_by.duration, 'group_by.duration'),
-            align: aligned ? serie.group_by.align : undefined,
-          }))
-        : undefined,
-    );
+    return groupedChartEnd(end.getTime(), chartBuckets(series, aligned));
   }
 
   private _invertData(data: EntityCachePoints): EntityCachePoints {

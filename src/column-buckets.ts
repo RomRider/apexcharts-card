@@ -1,5 +1,5 @@
 import { ChartCardSeriesConfig, EntityCachePoints } from './types';
-import { StatisticsPeriod } from './types-config';
+import { GroupByAlign, StatisticsPeriod } from './types-config';
 import { DEFAULT_STATISTICS_PERIOD } from './const';
 import { Duration, parseDuration, subtractDuration } from './duration';
 
@@ -29,6 +29,24 @@ export function columnBucketDuration(serie: ChartCardSeriesConfig): Duration | u
   }
   if (serie.statistics) return statisticsPeriodDuration(serie.statistics.period);
   return undefined;
+}
+
+/**
+ * Each series' buckets and where they are drawn, for where the chart ends ([[groupedChartEnd]]); undefined unless
+ * every series is grouped or from statistics. Group_by buckets are aligned after the padding, so `aligned` false leaves
+ * their align out; statistics are already drawn where their `align` says.
+ */
+export function chartBuckets(
+  series: ChartCardSeriesConfig[],
+  aligned: boolean,
+): { duration: Duration; align?: GroupByAlign }[] | undefined {
+  if (series.length === 0) return undefined;
+  if (!series.every((serie) => serie.group_by.func !== 'raw' || serie.statistics)) return undefined;
+  return series.map((serie) =>
+    serie.group_by.func !== 'raw'
+      ? { duration: parseDuration(serie.group_by.duration, 'group_by.duration'), align: aligned ? serie.group_by.align : undefined }
+      : { duration: statisticsPeriodDuration(serie.statistics?.period), align: serie.statistics?.align || 'middle' },
+  );
 }
 
 /**
