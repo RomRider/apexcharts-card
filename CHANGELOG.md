@@ -1,3 +1,32 @@
+## [3.0.0-dev.9](https://github.com/RomRider/apexcharts-card/compare/v3.0.0-dev.8...v3.0.0-dev.9) (2026-12-11)
+
+### ⚠ BREAKING CHANGES
+
+* **range_selector:** `range_selector.navigation.step` is removed. Set `step` on
+the presets that need it instead.
+
+* feat(range_selector)!: `navigation.max` replaced by the preset `max`
+
+`max` counts steps, and each preset has its own step: 2 steps are 2 days on a
+day preset but 2 months on a month one. It's now set on the presets that show
+a forecast.
+* **range_selector:** `range_selector.navigation.max` is removed. Set `max` on the
+presets that can go into the future instead.
+
+* feat(range_selector): `navigation.position` puts the arrows before or after the presets
+
+Release notes: `range_selector.navigation.position: end` shows the arrows after the preset buttons.
+
+* test: preset `max` in the range selector view
+
+### Features
+
+* **range_selector:** arrow `step`, `skip` and `max` per preset, arrows before or after the presets ([#1269](https://github.com/RomRider/apexcharts-card/issues/1269)) ([edbf23a](https://github.com/RomRider/apexcharts-card/commit/edbf23a1de717009167fcce63fa65c530f8b6d1b))
+
+### Bug Fixes
+
+* **tooltip:** the modern tooltip stays further from the finger on phones ([#1270](https://github.com/RomRider/apexcharts-card/issues/1270)) ([09567bd](https://github.com/RomRider/apexcharts-card/commit/09567bd2f10336147cbec15cc7c371d9d61889fe))
+
 ## [3.0.0-dev.8](https://github.com/RomRider/apexcharts-card/compare/v3.0.0-dev.7...v3.0.0-dev.8) (2026-12-11)
 
 ### Features
