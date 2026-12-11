@@ -200,8 +200,9 @@ export interface ActionsConfig {
   entity?: string;
 }
 
-// What `show.header_stats` can show under the value of a series in the header
-export type HeaderStat = 'min' | 'max' | 'avg' | 'sum' | 'diff';
+// What `show.header_stats` and `show.chart_stats` can show: min, max, avg, time_avg, median, first, last, sum, diff,
+// range or a percentile `p<N>` (N from 0 to 100), checked by statsConfigError (the type checker can't spell `p<N>`)
+export type HeaderStat = string;
 
 export interface ChartCardSeriesShowConfigExt {
   as_duration?: ChartCardPrettyTime;
@@ -215,6 +216,7 @@ export interface ChartCardSeriesShowConfigExt {
   null_in_header?: boolean;
   zero_in_header?: boolean;
   header_stats?: HeaderStat[];
+  chart_stats?: HeaderStat[];
   header_color_threshold?: boolean;
   in_chart?: boolean;
   datalabels?: boolean | 'total' | 'percent';

@@ -3688,3 +3688,45 @@ views:
                 transform: 'return x / 10;'
                 group_by: { func: avg, duration: 30min }
                 show: { in_tooltip: false }
+  - title: Stats
+    path: stats
+    panel: true
+    cards:
+      - type: vertical-stack
+        cards:
+          - type: custom:apexcharts-card
+            graph_span: 2h
+            header:
+              title: chart_stats
+            series:
+              - entity: sensor.random0_100
+                yaxis_id: left
+                show:
+                  header_stats: [min, avg, time_avg, median, p95, max, range]
+                  extremas: true
+                  chart_stats: [avg, p95]
+              - entity: sensor.random_0_1000
+                yaxis_id: right
+                show:
+                  header_stats: [first, last]
+                  chart_stats: [median]
+            yaxis:
+              - id: left
+              - id: right
+                opposite: true
+          - type: custom:apexcharts-card
+            layout: classic
+            graph_span: 2h
+            header:
+              title: classic, group_by, apex yaxis annotation kept
+            apex_config:
+              annotations:
+                yaxis:
+                  - y: 10
+                    borderColor: green
+                    label: { text: user line }
+            series:
+              - entity: sensor.random0_100
+                group_by: { func: avg, duration: 10min }
+                show:
+                  chart_stats: [avg, min, max]

@@ -68,7 +68,7 @@ import {
   TOGGLE_SERIES,
   toggleSeriesAt,
 } from './series-toggle';
-import { HEADER_STAT_NAMES, HEADER_STAT_SYMBOLS, headerStats } from './header-stats';
+import { headerStats, statLines, statName, statsConfigError, statSymbol } from './header-stats';
 import { applyZIndex } from './z-index';
 import { clearHighlight, highlightPoints, HighlightW, overPlot, placeTooltip, pointerTime } from './time-tooltip';
 import { headerIsLegend } from './layouts/modern';
@@ -311,6 +311,10 @@ class ChartsCard extends LitElement {
 
   // `show.header_stats` of each series, in the order it asks for them, computed at each update
   private _headerStats: (number | null)[][] = [];
+  // `show.chart_stats` of each series in the chart, in the order it asks for them, computed at each update
+  private _chartStats: (number | null)[][] = [];
+  // The series hidden in the chart when the lines of chart_stats were last computed: theirs are left out
+  private _statLinesHidden: number[] = [];
 
   // Places the tooltip by time, 12px from the pointer and inside the card (see placeTooltip). ApexCharts puts it on the
   // right of the pointer in the left half of the chart, however wide it is, and the card cut off what ran past it.
@@ -622,6 +626,8 @@ class ChartsCard extends LitElement {
     if (rangeAreaError) throw new Error(rangeAreaError);
     const candlestickError = candlestickConfigError(configDup);
     if (candlestickError) throw new Error(candlestickError);
+    const statsError = statsConfigError(configDup);
+    if (statsError) throw new Error(statsError);
     // setConfig can be called again on a card that is already displayed (dashboard editor,
     // card wrappers updating a template): start from the defaults so that nothing set by the
     // previous config survives in the new one.
@@ -1172,18 +1178,18 @@ class ChartsCard extends LitElement {
     const hidden = this._chartHiddenSeries(names);
     // The header dims the hidden series
     if (hidden.join() !== this._hiddenInChart.join()) this._hiddenInChart = hidden;
-    if (!this._yAxisConfig) return;
-    if (
-      hidden.length === this._rangeHiddenSeries.length &&
-      hidden.every((index, i) => index === this._rangeHiddenSeries[i])
-    ) {
-      return;
-    }
+    const rangeChanged = !!this._yAxisConfig && hidden.join() !== this._rangeHiddenSeries.join();
+    const linesChanged =
+      this._config.series_in_graph.some((serie) => serie.show.chart_stats?.length) &&
+      hidden.join() !== this._statLinesHidden.join();
+    if (!rangeChanged && !linesChanged) return;
     const { start, end } = this._getSpanDates();
-    const yaxis = this._computeYAxisAutoMinMax(start, end, names, hidden);
+    const options: ApexCharts.ApexOptions = {};
+    if (rangeChanged) options.yaxis = this._computeYAxisAutoMinMax(start, end, names, hidden);
+    if (linesChanged) options.annotations = this._computeStatLines(start, end, hidden);
     // Not from within ApexCharts' own event: let it finish its redraw first
     setTimeout(() => {
-      if (chart === this._apexChart) chart.updateOptions({ yaxis }, false, false).catch(log);
+      if (chart === this._apexChart) chart.updateOptions(options, false, false).catch(log);
     });
   }
 
@@ -1329,16 +1335,7 @@ class ChartsCard extends LitElement {
       const brushIsAtEnd = this._apexBrush && this._brushInit && chartState?.maxX === this._apexBrush.getState().maxX;
       const currentMin = chartState?.minX;
       const currentMax = chartState?.maxX;
-      this._headerStats = this._config.series.map((serie, index) => {
-        const graph = this._graphs?.[index];
-        if (!graph || !serie.show.header_stats?.length || this._config?.chart_type === 'timeline') return [];
-        return headerStats(
-          graph.history,
-          ...this._seriesWindow(index, start, end),
-          serie.show.header_stats,
-          serie.group_by.func === 'raw',
-        );
-      });
+      this._headerStats = this._config.series.map((serie) => this._seriesStats(serie, serie.show.header_stats, start, end));
       this._headerState = [...this._headerState];
       if (this._apexBrush) {
         const newMin = this._chartTime(start.getTime());
@@ -1421,6 +1418,14 @@ class ChartsCard extends LitElement {
   }
 
   // The time range series `index` shows over the chart's `start`..`end`: moved by its offset (see offsetWindow)
+  // The stats of a series over the points the chart shows (see headerStats)
+  private _seriesStats(serie: ChartCardSeriesConfig, stats: string[] | undefined, start: Date, end: Date) {
+    const graph = this._graphs?.[serie.index];
+    if (!graph || !stats?.length || this._config?.chart_type === 'timeline') return [];
+    const [from, to] = this._seriesWindow(serie.index, start, end);
+    return headerStats(graph.history, from, to, stats, serie.group_by.func === 'raw');
+  }
+
   private _seriesWindow(index: number, start: Date, end: Date): [number, number] {
     const shift = this._seriesOffset[index] || 0;
     return [start.getTime() + shift, this._seriesOffsetEnd[index] ?? end.getTime() + shift];
@@ -1445,7 +1450,28 @@ class ChartsCard extends LitElement {
     return {
       ...this._computeMinMaxPointsAnnotations(start, end),
       ...(nowShown ? this._computeNowAnnotation(now) : {}),
+      ...this._computeStatLines(start, end),
     };
+  }
+
+  // `show.chart_stats`: a line at each stat of a series, except the series hidden in the chart
+  private _computeStatLines(start: Date, end: Date, hidden = this._chartHiddenSeries(this._seriesNames())) {
+    const series = this._config?.series_in_graph || [];
+    if (!series.some((serie) => serie.show.chart_stats?.length)) return {};
+    this._statLinesHidden = hidden;
+    this._chartStats = series.map((serie) => this._seriesStats(serie, serie.show.chart_stats, start, end));
+    const lines = series.flatMap((serie, index) => {
+      if (!serie.show.chart_stats || hidden.includes(index)) return [];
+      const color = computeColor(this._colors[index], this);
+      return statLines(serie.show.chart_stats, this._chartStats[index], {
+        color,
+        textColor: computeTextColor(color),
+        yAxisIndex: seriesYAxisIndex(this._yAxisConfig, this._config?.apex_config?.yaxis, index),
+        format: (value) => this._formatStat(serie, value, serie.index),
+        invert: serie.invert,
+      });
+    });
+    return { yaxis: [...lines, ...(this._config?.apex_config?.annotations?.yaxis || [])] };
   }
 
   private _computeMinMaxPointsAnnotations(start: Date, end: Date) {
@@ -1866,16 +1892,15 @@ class ChartsCard extends LitElement {
     return html`<div id="state__stats">
       ${stats.map(
         (stat, i) =>
-          html`<span title="${HEADER_STAT_NAMES[stat]}"
-            >${HEADER_STAT_SYMBOLS[stat]}
-            ${values[i] === null
-              ? NO_VALUE
-              : serie.show.as_duration
-                ? prettyPrintTime(values[i], serie.show.as_duration)
-                : this._computeLastState(values[i], index)}</span
+          html`<span title="${statName(stat)}"
+            >${statSymbol(stat)} ${values[i] === null ? NO_VALUE : this._formatStat(serie, values[i], index)}</span
           >`,
       )}
     </div>`;
+  }
+
+  private _formatStat(serie: ChartCardSeriesConfig, value: number, index: number): string | number | null {
+    return serie.show.as_duration ? prettyPrintTime(value, serie.show.as_duration) : this._computeLastState(value, index);
   }
 
   private _computeLastState(value: number | null, index: number): string | number | null {
