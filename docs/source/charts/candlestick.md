@@ -24,7 +24,7 @@ The candles come from:
 * its [`statistics`](../config/statistics.md): the period opens on the `statistics.type` (`mean` by default) of its first statistic and closes on the one of its last, from the lowest `min` to the highest `max`. Pick a `group_by.duration` longer than `statistics.period`, for example daily candles from hourly statistics.
 * a [`data_generator`](../advanced/data-generator.md) that returns `[timestamp, [open, high, low, close]]` points. `group_by` is then optional; with it, the generated candles of a period are merged into one.
 
-The tooltip lists the open, high, low and close of the candle, and since NEXT_VERSION the change from its open to its close in percent (eg. `+40%` from 10 to 14, none when it opens at 0), and the header and the legend show the close of the last candle. In a chart that mixes candles with lines, the tooltip shows every series at the time under the mouse (see [tooltip](../config/tooltip.md#which-series-show)).
+The tooltip lists the open, high, low and close of the candle, and the change from its open to its close in percent (eg. `+40%` from 10 to 14, none when it opens at 0), and the header and the legend show the close of the last candle. In a chart that mixes candles with lines, the tooltip shows every series at the time under the mouse (see [tooltip](../config/tooltip.md#which-series-show)).
 
 The candle colors are ApexCharts' green and red by default. They are the same for all the candlestick series of a chart, and change with `apex_config`:
 

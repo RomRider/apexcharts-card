@@ -2,13 +2,13 @@
 
 | Name | Type | Default | Description |
 | ---- | :--: | :-----: | ----------- |
-| `show` | boolean | `true` | Show or hide the header. `false` by default before NEXT_VERSION |
+| `show` | boolean | `true` | Show or hide the header. `false` by default before 3.0.0 |
 | `title` | string | | The title of the chart you want to display |
 | `icon` | string | | An icon shown before the title (eg. `mdi:flash`). Not shown with `standard_format: true` |
 | `title_actions` | object | | Actions to perform while tapping the title of the chart. See [title_actions](#header_actions-or-title_actions-options) |
 | `floating` | boolean | `false` | Makes the header float above the graph. Positionning will be supported later |
-| `show_states` | boolean | `true` | Show or hide the states in the header. `false` by default before NEXT_VERSION |
-| `colorize_states` | boolean | `true` | Colorize the states based on the color of the series. `false` by default before NEXT_VERSION |
+| `show_states` | boolean | `true` | Show or hide the states in the header. `false` by default before 3.0.0 |
+| `colorize_states` | boolean | `true` | Colorize the states based on the color of the series. `false` by default before 3.0.0 |
 | `states_align` | string | `spread` | Where the states sit in the header: `start`, `center`, `end`, `spread` or `axis`. See [states_align](#states_align) |
 | `standard_format` | boolean | `false` | Display the title using the standard Home-Assistant card format |
 | `disable_actions` | boolean | `false` | If `true`, disable all header actions |
