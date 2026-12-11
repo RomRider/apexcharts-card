@@ -327,6 +327,15 @@ export const stylesApex: CSSResultGroup = css`
     margin-left: 0;
     text-align: right;
   }
+  /* A line under a row, for modern_tooltip.custom: lined up with the name, smaller and dimmer */
+  ha-card.time-tooltip .tooltip-sub {
+    padding: 0 12px 2px 38px;
+    font-size: 0.9em;
+    color: var(--secondary-text-color);
+  }
+  ha-card.time-tooltip .tooltip-sub:last-child {
+    padding-bottom: 8px;
+  }
   /* Nothing to show at the time under the mouse, in a gap of every series: ApexCharts would show an empty box */
   ha-card.time-tooltip .apexcharts-tooltip:empty {
     display: none;

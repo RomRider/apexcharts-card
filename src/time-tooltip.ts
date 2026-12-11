@@ -52,11 +52,12 @@ function reach(w: TimeTooltipW, i: number, xs: number[]): number {
 
 // The point of each visible series the tooltip is enabled on (show.in_tooltip) shown at `time`: its nearest, when it has a value and, for a column or a candle,
 // when `time` is in its slot. `i` is the series, `j` the point
-export function hoveredPoints(w: TimeTooltipW, time: number): { i: number; j: number }[] {
+// `all`: those out of the tooltip too
+export function hoveredPoints(w: TimeTooltipW, time: number, all = false): { i: number; j: number }[] {
   return w.seriesData.series.flatMap((data, i) => {
     if (w.globals.collapsedSeriesIndices.includes(i)) return [];
     const enabledOn = w.config?.tooltip?.enabledOnSeries;
-    if (Array.isArray(enabledOn) && !enabledOn.includes(i)) return [];
+    if (!all && Array.isArray(enabledOn) && !enabledOn.includes(i)) return [];
     const xs = w.seriesData.seriesX[i] ?? [];
     const j = nearestIndex(xs, time);
     const value = data?.[j];
@@ -71,35 +72,75 @@ function seriesColor(w: TimeTooltipW, i: number): string {
     '') as string;
 }
 
+// A series at the hovered time, as `modern_tooltip.custom` gets it. `text`: the value as formatted, `point`: the point as
+// the card gave it (with what a data_generator put after the value), `html`: its default row
+export interface TooltipRow {
+  seriesIndex: number;
+  dataPointIndex: number;
+  name: string;
+  color: string;
+  value: unknown;
+  text: string;
+  point: unknown;
+  html: string;
+}
+
+// What `modern_tooltip.custom` gets: `rows` the series listed, `points` every visible series, those with
+// `in_tooltip: false` too. `time` and `title`: the time of the point nearest the mouse, and as formatted
+export interface TooltipContext {
+  time: Date;
+  title: string;
+  rows: TooltipRow[];
+  points: TooltipRow[];
+  w: TimeTooltipW;
+}
+
 // The tooltip's HTML, in ApexCharts' own markup so it looks the same. `formatY` returns ApexCharts' parts of a value
-// (see the y formatter), `formatX` the time. Empty when no series has a value.
+// (see the y formatter), `formatX` the time. Empty when no series has a value. `custom` gives the HTML instead, when
+// it returns some
 export function timeTooltip(
   w: TimeTooltipW,
   time: number,
   formatX: (time: number) => string,
   formatY: (value: number, seriesIndex: number, dataPointIndex: number) => string[],
+  custom?: (context: TooltipContext) => unknown,
 ): string {
+  const enabledOn = w.config?.tooltip?.enabledOnSeries;
   let nearest: number | undefined;
-  const rows = hoveredPoints(w, time).flatMap(({ i, j }) => {
+  const points = hoveredPoints(w, time, true).flatMap(({ i, j }): TooltipRow[] => {
     const x = w.seriesData.seriesX[i][j];
-    const range = (w.config?.series[i]?.data?.[j] as [number, unknown] | undefined)?.[1];
-    const text =
-      Array.isArray(range) && range.length === 2
-        ? `${formatY(range[0], i, j).join('')} – ${formatY(range[1], i, j).join('')}`
-        : formatY(w.seriesData.series[i][j] as number, i, j).join('');
+    const value = w.seriesData.series[i][j];
+    const point = w.config?.series[i]?.data?.[j];
+    const range = (point as [number, unknown] | undefined)?.[1];
+    const band = Array.isArray(range) && range.length === 2;
+    const text = band
+      ? `${formatY(range[0], i, j).join('')} – ${formatY(range[1], i, j).join('')}`
+      : formatY(value as number, i, j).join('');
     if (!text) return [];
-    if (nearest === undefined || Math.abs(x - time) < Math.abs(nearest - time)) nearest = x;
+    const listed = !Array.isArray(enabledOn) || enabledOn.includes(i);
+    if (listed && (nearest === undefined || Math.abs(x - time) < Math.abs(nearest - time))) nearest = x;
     const color = seriesColor(w, i);
-    return [
-      `<div class="apexcharts-tooltip-series-group apexcharts-active" style="order: ${i + 1}; display: flex;">` +
-        `<span class="apexcharts-tooltip-marker" style="background-color: ${color}; color: ${color}; border-radius: 50%;"></span>` +
-        `<div class="apexcharts-tooltip-text"><div class="apexcharts-tooltip-y-group">` +
-        `<span class="apexcharts-tooltip-text-y-label">${escape(w.globals.seriesNames[i] ?? '')}</span>` +
-        `<span class="apexcharts-tooltip-text-y-value">${text}</span></div></div></div>`,
-    ];
+    const name = w.globals.seriesNames[i] ?? '';
+    const html =
+      `<div class="apexcharts-tooltip-series-group apexcharts-active" style="display: flex;">` +
+      `<span class="apexcharts-tooltip-marker" style="background-color: ${color}; color: ${color}; border-radius: 50%;"></span>` +
+      `<div class="apexcharts-tooltip-text"><div class="apexcharts-tooltip-y-group">` +
+      `<span class="apexcharts-tooltip-text-y-label">${escape(name)}</span>` +
+      `<span class="apexcharts-tooltip-text-y-value">${text}</span></div></div></div>`;
+    return [{ seriesIndex: i, dataPointIndex: j, name, color, value: band ? range : value, text, point, html }];
   });
   if (nearest === undefined) return '';
-  return `<div class="apexcharts-tooltip-title">${escape(formatX(nearest))}</div>${rows.join('')}`;
+  const rows = points.filter(({ seriesIndex }) => !Array.isArray(enabledOn) || enabledOn.includes(seriesIndex));
+  const title = escape(formatX(nearest));
+  if (custom) {
+    try {
+      const html = custom({ time: new Date(nearest), title, rows, points, w });
+      if (html) return String(html);
+    } catch (e) {
+      console.error('apexcharts-card: modern_tooltip.custom failed', e);
+    }
+  }
+  return `<div class="apexcharts-tooltip-title">${title}</div>${rows.map(({ html }) => html).join('')}`;
 }
 
 // Of `points`, the one nearest `time`: the first of them on a tie

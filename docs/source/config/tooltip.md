@@ -6,6 +6,7 @@ The tooltip of a chart over time shows every series at the time under the mouse 
 | ---- | :--: | :-----: | :---: | ----------- |
 | `enabled` | boolean | | NEXT_VERSION | If undefined, charts over time show it unless `apex_config` sets `tooltip.custom` or `tooltip.x.format`. `false` keeps ApexCharts' own tooltip. `true` shows it even with `tooltip.x.format` in `apex_config`, which it then doesn't follow: use `time_format` instead |
 | `time_format` | string | | NEXT_VERSION | The time at the top of the tooltip. Either a [moment.js format](https://momentjs.com/docs/#/displaying/format/), eg. `ddd D MMM, HH:mm`, or `EVAL:` code giving a function of the time (a `Date`) and `hass` that returns the text, eg. `EVAL:(time) => time.toLocaleTimeString()`. Without it, the time is shown like on the rest of the card, following `locale` and `hours_12` |
+| `custom` | string | | NEXT_VERSION | `EVAL:` code giving a function that returns the tooltip's HTML, see [below](#custom-tooltip). If it returns nothing, or fails, the tooltip is the usual one |
 
 ## Which series show
 
@@ -18,3 +19,96 @@ modern_tooltip:
 series:
   - entity: sensor.temperature
 ```
+
+## Custom tooltip
+
+Since NEXT_VERSION, `custom` replaces the content of the tooltip with your own HTML, while the card keeps finding the series at the time under the mouse, highlighting them and placing the tooltip. To only change how values are written, `apex_config`'s `tooltip.y.formatter` is enough: the tooltip uses it.
+
+The function gets one object with:
+
+| Name | Description |
+| ---- | ----------- |
+| `title` | The time at the top of the tooltip, formatted (see `time_format`) |
+| `time` | That time, a `Date`: the time of the point nearest the mouse |
+| `rows` | The series the tooltip lists, in their order |
+| `points` | Every visible series at that time, those with `show.in_tooltip: false` too: use it to show a series inside another one's row, or to compute something from several series |
+| `hass` | Home Assistant's `hass`, eg. `hass.states['sensor.voltage'].state` (its state now, not at that time) |
+| `w` | ApexCharts' chart object |
+
+Each entry of `rows` and `points` has:
+
+| Name | Description |
+| ---- | ----------- |
+| `seriesIndex` | The series' index in the chart (series with `show.in_chart: false` don't count) |
+| `dataPointIndex` | The point's index in the series |
+| `name`, `color` | The series' name and color |
+| `value` | The value, a number. `[low, high]` for a range band |
+| `text` | The value as the tooltip writes it, with the unit when the series shows it |
+| `point` | The point as the card gave it to ApexCharts, eg. `[time, value, { label: 'Peak' }]` with what a [`data_generator`](../advanced/data-generator.md) put after the value |
+| `html` | The default HTML of the row |
+
+The default tooltip is `` `<div class="apexcharts-tooltip-title">${title}</div>` + rows.map((r) => r.html).join('') ``: start from it to change only a part. A line with the class `tooltip-sub` shows under a row, smaller and lined up with the names. To style the rest, add inline styles, a `<style>` element in the HTML (it only applies to this card), or use card-mod. The card places the tooltip itself: CSS changing its `position`, `top`, `left` or `transform` has no effect.
+
+A line under a series' row, from a series left out of the tooltip:
+
+```yaml
+type: custom:apexcharts-card
+graph_span: 12h
+series:
+  - entity: sensor.living_room_temperature
+    name: Living room
+    group_by:
+      func: avg
+      duration: 30min
+  - entity: sensor.bedroom_temperature
+    name: Bedroom
+    group_by:
+      func: avg
+      duration: 30min
+    show:
+      in_tooltip: false
+modern_tooltip:
+  custom: |
+    EVAL:({ title, rows, points }) => {
+      const bedroom = points.find((p) => p.seriesIndex === 1);
+      return `<div class="apexcharts-tooltip-title">${title}</div>` +
+        rows.map((r) => r.html + (r.seriesIndex === 0 && bedroom
+          ? `<div class="tooltip-sub">Bedroom ${bedroom.text}</div>` : '')).join('');
+    }
+```
+
+![A line under a series](../images/tooltip_sub_line.png)
+
+The change from yesterday:
+
+```yaml
+type: custom:apexcharts-card
+graph_span: 1d
+span:
+  start: day
+all_series_config:
+  type: column
+  float_precision: 2
+  statistics:
+    type: change
+    period: hour
+series:
+  - entity: sensor.energy_consumption
+    name: Today
+  - entity: sensor.energy_consumption
+    name: Yesterday
+    offset: -1d
+modern_tooltip:
+  custom: |
+    EVAL:({ title, rows, points }) => {
+      const [now, before] = [0, 1].map((i) => points.find((p) => p.seriesIndex === i)?.value);
+      const change = now != null && before ? ((now - before) / Math.abs(before)) * 100 : undefined;
+      return `<div class="apexcharts-tooltip-title">${title}</div>` + rows.map((r) => r.html).join('') +
+        (change === undefined ? '' :
+          `<div class="tooltip-sub">${change >= 0 ? '▲' : '▼'} ${change.toFixed(1)} % from yesterday</div>`);
+    }
+```
+
+![The change from yesterday](../images/tooltip_change.png)
+
+With different `group_by` durations, the nearest points of two series cover periods of different lengths: give both the same `group_by` to compare them.

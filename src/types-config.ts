@@ -67,6 +67,8 @@ export interface ChartCardModernTooltipExtConfig {
   enabled?: boolean;
   // The time in its title: a moment format, or EVAL: a function of the time and hass
   time_format?: string;
+  // EVAL: a function of the series at that time (see TooltipContext) giving the tooltip's HTML
+  custom?: string;
 }
 
 // Buttons or a dropdown that switch the chart between presets, and arrows that move it back and forth in time

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hoveredPoints, placeTooltip, spansDays, hoverTime, nearestIndex, nearestPoint, overPlot, timeTooltip, TimeTooltipW, HighlightW } from './time-tooltip';
+import { hoveredPoints, placeTooltip, TooltipContext, spansDays, hoverTime, nearestIndex, nearestPoint, overPlot, timeTooltip, TimeTooltipW, HighlightW } from './time-tooltip';
 
 describe('nearestIndex', () => {
   it('is the point nearest in time', () => {
@@ -129,6 +129,85 @@ describe('timeTooltip', () => {
     const html = timeTooltip(only([1]), 27, formatX, formatY);
     expect(html).not.toContain('Humidity');
     expect(html).toContain('Power');
+  });
+
+  describe('modern_tooltip.custom', () => {
+    const humidityOnly: TimeTooltipW = { ...w(), config: { series: [], tooltip: { enabledOnSeries: [1] } } };
+
+    it('gets the title, the time, and a row per listed series: its value, its text, its point, its default html', () => {
+      let got: TooltipContext | undefined;
+      const html = timeTooltip(w(), 27, formatX, formatY, (ctx) => {
+        got = ctx;
+        return 'mine';
+      });
+      expect(html).toBe('mine');
+      expect(got?.title).toBe('t30');
+      expect(got?.time).toEqual(new Date(30));
+      expect(got?.rows.map((r) => [r.seriesIndex, r.dataPointIndex, r.name, r.color, r.value, r.text])).toEqual([
+        [0, 2, 'Humidity', 'orange', 50, '<strong>50</strong>'],
+        [1, 1, 'Power', 'blue', 200, '<strong>200</strong>'],
+      ]);
+      expect(got?.rows[0].html).toContain('<strong>50</strong>');
+      expect(got?.rows[0].html).toContain('Humidity');
+    });
+
+    it('gets the points of every visible series in points, those out of the tooltip (in_tooltip: false) included', () => {
+      let got: TooltipContext | undefined;
+      timeTooltip(humidityOnly, 27, formatX, formatY, (ctx) => {
+        got = ctx;
+        return 'mine';
+      });
+      expect(got?.rows.map((r) => r.seriesIndex)).toEqual([1]);
+      expect(got?.points.map((p) => [p.seriesIndex, p.value])).toEqual([
+        [0, 50],
+        [1, 200],
+      ]);
+      // hidden from the legend: not in points either
+      timeTooltip({ ...humidityOnly, globals: { ...w([0]).globals } }, 27, formatX, formatY, (ctx) => {
+        got = ctx;
+        return 'mine';
+      });
+      expect(got?.points.map((p) => p.seriesIndex)).toEqual([1]);
+    });
+
+    it('gets the point as the card gave it, with what a data_generator put after the value', () => {
+      const extras: TimeTooltipW = {
+        globals: { seriesNames: ['Power'], colors: ['blue'], collapsedSeriesIndices: [] },
+        seriesData: { seriesX: [[0]], series: [[4]] },
+        config: { series: [{ data: [[0, 4, { voltage: 231 }]] }] },
+      };
+      let point: unknown;
+      timeTooltip(extras, 0, formatX, formatY, (ctx) => {
+        point = ctx.rows[0].point;
+        return 'mine';
+      });
+      expect(point).toEqual([0, 4, { voltage: 231 }]);
+    });
+
+    it('gives rows without a flex order: lines added between them stay where they are put', () => {
+      expect(timeTooltip(w(), 27, formatX, formatY)).not.toContain('order:');
+    });
+
+    it('shows the default tooltip when it returns nothing or fails', () => {
+      const plain = timeTooltip(w(), 27, formatX, formatY);
+      expect(timeTooltip(w(), 27, formatX, formatY, () => undefined)).toBe(plain);
+      expect(timeTooltip(w(), 27, formatX, formatY, () => '')).toBe(plain);
+      expect(
+        timeTooltip(w(), 27, formatX, formatY, () => {
+          throw new Error('oops');
+        }),
+      ).toBe(plain);
+    });
+
+    it('is not called when no series has a value', () => {
+      let called = false;
+      const empty = timeTooltip(w([0, 1]), 27, formatX, formatY, () => {
+        called = true;
+        return 'mine';
+      });
+      expect(empty).toBe('');
+      expect(called).toBe(false);
+    });
   });
 
   it('leaves out the hidden series and the empty buckets', () => {
