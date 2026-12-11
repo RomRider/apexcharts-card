@@ -345,11 +345,8 @@ export default class GraphEntry {
       }
       const lastCachedPoint = history?.data?.[history.data.length - 1];
 
-      // if data in cache, get data from last data's time + 1ms. Raw history starts 1ms early for the initial state, not
-      // statistics: HA rounds their start down to the period, so it would add the whole previous day, week or month.
-      const fetchStart = lastCachedPoint
-        ? new Date(lastCachedPoint[0] + 1)
-        : new Date(startHistory.getTime() + (this._config.group_by.func !== 'raw' || this._config.statistics ? 0 : -1));
+      // if data in cache, get data from last data's time + 1ms. HA stamps the state in effect at the start with the start.
+      const fetchStart = lastCachedPoint ? new Date(lastCachedPoint[0] + 1) : startHistory;
       const fetchEnd = end;
 
       let newStateHistory: EntityCachePoints = [];

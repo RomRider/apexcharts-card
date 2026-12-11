@@ -1017,6 +1017,10 @@ describe('GraphEntry history request', () => {
   const lean = /[?&]no_attributes(&|$)/;
   const minimal = /[?&]minimal_response(&|$)/;
 
+  it('starts at the start of the chart: HA stamps the state in effect then with that time', async () => {
+    expect(await requestOf({})).toContain(`history/period/${iso(T0)}?`);
+  });
+
   it('leaves the attributes out when it only reads the state', async () => {
     expect(await requestOf({})).toMatch(lean);
   });

@@ -29,20 +29,20 @@ describe('spanDates', () => {
     const now = paris('2026-03-15 12:00');
     const { start, end } = spanDates(now, dur('24h'), undefined, undefined, TZ);
     expect(end.getTime()).toBe(now);
-    expect(start.getTime()).toBe(now - 24 * HOUR + 1);
+    expect(start.getTime()).toBe(now - 24 * HOUR);
   });
 
   it('ends now without span (calendar graph_span)', () => {
-    expect(span('2026-03-15 12:00', '1month')).toEqual(['2026-02-15 12:00:00.001', '2026-03-15 12:00:00.000']);
+    expect(span('2026-03-15 12:00', '1month')).toEqual(['2026-02-15 12:00:00.000', '2026-03-15 12:00:00.000']);
   });
 
   it('covers the whole month with span end: month', () => {
     expect(span('2026-03-15 12:00', '1month', { end: 'month' })).toEqual([
-      '2026-03-01 00:00:00.001',
+      '2026-03-01 00:00:00.000',
       '2026-04-01 00:00:00.000',
     ]);
     expect(span('2026-02-15 12:00', '1month', { end: 'month' })).toEqual([
-      '2026-02-01 00:00:00.001',
+      '2026-02-01 00:00:00.000',
       '2026-03-01 00:00:00.000',
     ]);
   });
@@ -56,21 +56,21 @@ describe('spanDates', () => {
 
   it('covers the whole year with span end: year', () => {
     expect(span('2026-03-15 12:00', '1y', { end: 'year' })).toEqual([
-      '2026-01-01 00:00:00.001',
+      '2026-01-01 00:00:00.000',
       '2027-01-01 00:00:00.000',
     ]);
   });
 
   it('covers several whole months', () => {
     expect(span('2026-03-15 12:00', '3month', { end: 'month' })).toEqual([
-      '2026-01-01 00:00:00.001',
+      '2026-01-01 00:00:00.000',
       '2026-04-01 00:00:00.000',
     ]);
   });
 
   it('covers a whole DST day with span end: day', () => {
     expect(span('2026-03-29 10:00', '1d', { end: 'day' })).toEqual([
-      '2026-03-29 00:00:00.001',
+      '2026-03-29 00:00:00.000',
       '2026-03-30 00:00:00.000',
     ]);
   });
@@ -85,18 +85,18 @@ describe('spanDates', () => {
 
   it('moves the whole span by a calendar offset', () => {
     expect(span('2026-03-15 12:00', '1month', { end: 'month', offset: '-1month' })).toEqual([
-      '2026-02-01 00:00:00.001',
+      '2026-02-01 00:00:00.000',
       '2026-03-01 00:00:00.000',
     ]);
     expect(span('2026-03-15 12:00', '1y', { end: 'year', offset: '-1y' })).toEqual([
-      '2025-01-01 00:00:00.001',
+      '2025-01-01 00:00:00.000',
       '2026-01-01 00:00:00.000',
     ]);
   });
 
   it('moves the span by a fixed offset as before', () => {
     expect(span('2026-03-15 12:00', '1d', { end: 'day', offset: '-12h' })).toEqual([
-      '2026-03-14 12:00:00.001',
+      '2026-03-14 12:00:00.000',
       '2026-03-15 12:00:00.000',
     ]);
   });
