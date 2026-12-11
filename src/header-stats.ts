@@ -152,7 +152,9 @@ export function statLines(
           text: `${statSymbol(stat)} ${style.format(value)}`,
           position: 'right',
           textAnchor: 'end',
-          borderColor: style.color,
+          // Outlined in the card's background, like the extrema labels, to stand out from the bars behind it
+          borderColor: 'var(--card-background-color)',
+          borderWidth: 2,
           style: { color: style.textColor, background: style.color },
         },
       },

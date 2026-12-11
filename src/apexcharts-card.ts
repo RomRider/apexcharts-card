@@ -1855,7 +1855,8 @@ class ChartsCard extends LitElement {
             strokeDashArray: 3,
             label: {
               text: this._config.now.label,
-              borderColor: color,
+              borderColor: 'var(--card-background-color)',
+              borderWidth: 2,
               style: {
                 color: textColor,
                 background: color,
