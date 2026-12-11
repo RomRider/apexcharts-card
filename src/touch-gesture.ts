@@ -6,7 +6,7 @@ export const HOLD_MOVE = 10;
 // A touch on the chart. `held`: held still for HOLD_TIME, a sweep (a move past HOLD_MOVE first) or a lift cancels it.
 // `locked`: the page must not scroll under it, either held or a sweep that first went sideways (the tooltip's).
 // The first move decides: browsers only let a page stop the scroll before it starts.
-export function touchGesture(onHold: () => void) {
+export function touchGesture(onHold: (x: number, y: number) => void) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let start = { x: 0, y: 0 };
   let held = false;
@@ -30,7 +30,7 @@ export function touchGesture(onHold: () => void) {
       timer = setTimeout(() => {
         timer = undefined;
         held = true;
-        onHold();
+        onHold(x, y);
       }, HOLD_TIME);
     },
     move(x: number, y: number) {

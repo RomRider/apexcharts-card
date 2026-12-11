@@ -13,7 +13,8 @@ describe('touchGesture', () => {
     expect(onHold).not.toHaveBeenCalled();
     expect(press.held).toBe(false);
     vi.advanceTimersByTime(1);
-    expect(onHold).toHaveBeenCalledOnce();
+    // Where the finger went down
+    expect(onHold).toHaveBeenCalledExactlyOnceWith(100, 100);
     expect(press.held).toBe(true);
   });
   it('lets the finger shake a little', () => {

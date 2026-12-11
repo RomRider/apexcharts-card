@@ -132,7 +132,7 @@ import {
   TIMESERIES_TYPES,
 } from './const';
 import { TinyColor } from '@ctrl/tinycolor';
-import { actionHandler } from './action-handler-directive';
+import { actionHandler, hideHoldIndicator, showHoldIndicator } from './action-handler-directive';
 import { getEntitySuggestion } from './entity-suggestion';
 import { fireEvent } from './fire-event';
 import { extremaLabelOffsets, extremaOnLowSide, extremaPlot, ExtremaPlot } from './extremas';
@@ -1122,10 +1122,13 @@ class ChartsCard extends LitElement {
       const interact = (this._apexChart as unknown as { w?: { interact: { zoomEnabled: boolean } } })?.w?.interact;
       if (zoom && interact) interact.zoomEnabled = enabled;
     };
-    const gesture = touchGesture(() => {
+    const gesture = touchGesture((x, y) => {
       if (!zoom) return;
       setZoom(true);
+      showHoldIndicator(x, y);
+      // The companion apps vibrate on HA's haptic event, Android browsers on vibrate (Safari has neither)
       forwardHaptic('selection');
+      navigator.vibrate?.(50);
     });
     // Capture: before ApexCharts' own listeners, on the chart's svg
     graph.addEventListener('mousedown', () => setZoom(true), { capture: true });
@@ -1148,7 +1151,16 @@ class ChartsCard extends LitElement {
       },
       { capture: true, passive: false },
     );
-    ['touchend', 'touchcancel'].forEach((type) => graph.addEventListener(type, () => gesture.end(), { capture: true }));
+    ['touchend', 'touchcancel'].forEach((type) =>
+      graph.addEventListener(
+        type,
+        () => {
+          if (gesture.held) hideHoldIndicator();
+          gesture.end();
+        },
+        { capture: true },
+      ),
+    );
     // Android's long-press menu
     if (zoom) {
       graph.addEventListener('contextmenu', (ev) => {

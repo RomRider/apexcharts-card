@@ -9,6 +9,8 @@ const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 interface ActionHandler extends HTMLElement {
   holdTime: number;
   bind(element: Element, options?: ActionHandlerOptions): void;
+  startAnimation(x: number, y: number): void;
+  stopAnimation(): void;
 }
 interface ActionHandlerElement extends HTMLElement {
   actionHandler?: {
@@ -165,7 +167,7 @@ class ActionHandler extends HTMLElement implements ActionHandler {
     element.addEventListener('keyup', element.actionHandler.handleEnter);
   }
 
-  private startAnimation(x: number, y: number) {
+  public startAnimation(x: number, y: number) {
     Object.assign(this.style, {
       left: `${x}px`,
       top: `${y}px`,
@@ -173,7 +175,7 @@ class ActionHandler extends HTMLElement implements ActionHandler {
     });
   }
 
-  private stopAnimation() {
+  public stopAnimation() {
     Object.assign(this.style, {
       left: null,
       top: null,
@@ -188,6 +190,10 @@ customElements.define('apexcharts-card-action-handler', ActionHandler);
 const getActionHandler = (): ActionHandler =>
   document.body.querySelector('apexcharts-card-action-handler') ??
   document.body.appendChild(document.createElement('apexcharts-card-action-handler'));
+
+// The same circle for a hold that isn't an action (the chart's hold to zoom)
+export const showHoldIndicator = (x: number, y: number) => getActionHandler().startAnimation(x, y);
+export const hideHoldIndicator = () => getActionHandler().stopAnimation();
 
 export const actionHandler = directive(
   class extends Directive {
