@@ -186,6 +186,8 @@ async function run(
     graphSpan = '24h',
     span = undefined as ChartCardSpanExtConfig | undefined,
     rows = timeline(seed),
+    // Update `i` of the cached series without the cache (edit mode, range_selector arrows), its window moved by `shift`
+    paused = (() => undefined) as (i: number) => { shift: number } | undefined,
   } = {},
 ) {
   const clock = { now: T0 };
@@ -203,8 +205,12 @@ async function run(
     vi.setSystemTime(clock.now);
     if (i % reloadEvery === reloadEvery - 1) cached = entry(true);
     cached.hass = hass as any;
+    const pause = paused(i);
+    cached.cache = !pause;
     const fresh = entry(false);
-    const { start, end } = spanDates(clock.now, duration, span, offset);
+    const dates = spanDates(clock.now, duration, span, offset);
+    const shift = pause?.shift ?? 0;
+    const [start, end] = [new Date(dates.start.getTime() + shift), new Date(dates.end.getTime() + shift)];
     await cached._updateHistory(start, end);
     await fresh._updateHistory(start, end);
     check(cached, fresh, start.getTime(), end.getTime(), rows, clock.now);
@@ -376,6 +382,33 @@ describe('data pipeline: browser cache', () => {
       rows: busyRows(10 * SEC, T0 + 20 * MIN),
     });
   });
+
+  // Edit mode and the range_selector arrows turn the cache off for a while: the copy kept in memory is then behind
+  for (const [name, shift] of [
+    ['edit mode', 0],
+    ['range_selector arrows a day back', -DAY],
+  ] as const) {
+    const paused = (i: number) => (i >= 20 && i < 50 ? { shift } : undefined);
+    const options = { step: 10 * SEC, until: T0 + 20 * MIN, reloadEvery: 1000, paused };
+
+    it(`raw: draws the state in effect at every moment, cache off then on again (${name})`, async () => {
+      await run(12, {}, drawsTheTruth, { ...options, rows: busyRows(10 * SEC, T0 + 20 * MIN) });
+    });
+
+    it(`group_by: the same buckets as a fresh load, cache off then on again (${name})`, async () => {
+      const groupBy = { func: 'avg', duration: '5min', fill: 'last', start_with_last: false };
+      await run(13, { group_by: groupBy }, sameBuckets(groupBy), { ...options, rows: busyRows(10 * SEC, T0 + 20 * MIN) });
+    });
+
+    it(`timeline: shows the state in effect at every moment, cache off then on again (${name})`, async () => {
+      await run(14, { timeline: true }, (cached, fresh, start, end, rows) => {
+        const truth = (t: number) => rowAt(rows, t)?.state;
+        sameAt(samples(start, end), (t) => drawnAt(cached.states, t), truth, 'cached');
+        const after = (states: StatePoint[]) => states.filter(([t]) => t > start);
+        expect(after(cached.states)).toEqual(after(fresh.states));
+      }, { ...options, rows: busyRows(10 * SEC, T0 + 20 * MIN) });
+    });
+  }
 
   it('timeline: shows the state in effect at every moment after reloads from a cache a minute behind', async () => {
     await run(11, { timeline: true }, (cached, fresh, start, end, rows) => {
