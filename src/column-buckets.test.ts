@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { columnBucketDuration, padColumnBuckets, MAX_PADDED_BUCKETS } from './column-buckets';
+import { chartBuckets, columnBucketDuration, padColumnBuckets, MAX_PADDED_BUCKETS } from './column-buckets';
 import { ChartCardSeriesConfig } from './types';
 import { EntityCachePoints } from './types';
 import { Duration, parseDuration } from './duration';
@@ -61,6 +61,31 @@ describe('columnBucketDuration', () => {
         serie({ statistics: { period: 'hour' }, group_by: { func: 'sum', duration: '1d', fill: 'last' } }),
       )?.ms,
     ).toBe(DAY);
+  });
+});
+
+describe('chartBuckets', () => {
+  const daily = { group_by: { func: 'sum', duration: '1d', fill: 'last', align: 'middle' } };
+
+  it('is undefined unless every series is grouped or from statistics', () => {
+    expect(chartBuckets([serie(daily), serie()], true)).toBeUndefined();
+    expect(chartBuckets([], true)).toBeUndefined();
+  });
+
+  it('gives group_by buckets with their align, or none when the data is not aligned yet', () => {
+    expect(chartBuckets([serie(daily)], true)?.map((b) => [b.duration.ms, b.align])).toEqual([[DAY, 'middle']]);
+    expect(chartBuckets([serie(daily)], false)?.map((b) => b.align)).toEqual([undefined]);
+  });
+
+  it('gives statistics periods with their align, the middle by default, aligned or not: the data already is', () => {
+    const buckets = chartBuckets(
+      [serie({ statistics: { period: 'day', align: 'start' } }), serie({ statistics: { period: 'day' } })],
+      false,
+    );
+    expect(buckets?.map((b) => [b.duration.ms, b.align])).toEqual([
+      [DAY, 'start'],
+      [DAY, 'middle'],
+    ]);
   });
 });
 
