@@ -8,9 +8,10 @@ import {
   rangeControls,
   rangeLabel,
   rangeNow,
+  rangeStep,
   RangePreset,
 } from './range-selector';
-import { parseDuration } from './duration';
+import { parseDuration, parseOffset } from './duration';
 import { spanDates } from './span';
 import { moment } from './const';
 import { ChartCardExternalConfig, ChartCardRangeSelectorExtConfig } from './types-config';
@@ -123,13 +124,38 @@ describe('parseRangeSelector', () => {
     });
   });
 
+  it('reads the step and skip of a preset', () => {
+    const sel = selector({ presets: [{ name: 'session', step: '1d', skip: 'EVAL:() => false' }] });
+    expect(sel.presets[0]).toEqual({ name: 'session', label: 'session', step: dur('1d'), skip: 'EVAL:() => false' });
+  });
+
   it('rejects mistakes', () => {
+    expect(() => selector({ presets: [{ name: 'a', step: '0d' }] })).toThrow(/range_selector.presets\[0\].step/);
+    expect(() => selector({ presets: [{ name: 'a', skip: '() => true' }] })).toThrow(
+      /range_selector.presets\[0\].skip: .*EVAL:/,
+    );
     expect(() => selector({ presets: [] })).toThrow(/range_selector.presets: at least one preset/);
     expect(() => selector({ presets: ['tomorrow'] })).toThrow(/range_selector.presets\[0\]: 'tomorrow' is not a built-in/);
     expect(() => selector({ presets: ['today', { name: 'today' }] })).toThrow(/'today' is there twice/);
     expect(() => selector({ default: 'this_week' })).toThrow(/range_selector.default: no preset is named 'this_week'/);
     expect(() => selector({ navigation: { step: '-1d' } })).toThrow(/range_selector.navigation.step/);
     expect(() => selector({ navigation: { max: -1 } })).toThrow(/range_selector.navigation.max/);
+  });
+});
+
+describe('rangeStep', () => {
+  it('is the graph_span', () => {
+    expect(rangeStep(dur('24h'), undefined)).toEqual(dur('24h'));
+    expect(rangeStep(dur('1w'), { start: 'isoWeek' })).toEqual(dur('1w'));
+    expect(rangeStep(dur('2d'), { start: 'day' })).toEqual(dur('2d'));
+    expect(rangeStep(dur('1month'), { end: 'month' })).toEqual(dur('1month'));
+  });
+
+  it('is one unit of the span when the graph_span is shorter', () => {
+    expect(rangeStep(dur('8h'), { start: 'day', offset: '+15h' })).toEqual(dur('1d'));
+    expect(rangeStep(dur('3d'), { start: 'isoWeek' })).toEqual(dur('1w'));
+    expect(rangeStep(dur('10min'), { end: 'hour' })).toEqual(dur('1h'));
+    expect(rangeStep(dur('1w'), { start: 'month' })).toEqual(dur('1month'));
   });
 });
 
@@ -289,6 +315,37 @@ describe('rangeNow', () => {
     // Across the switch to summer time: a calendar day, 23 hours
     expect(isoParis(rangeNow(paris('2026-03-30 12:00'), dur('1d'), -1, TZ))).toBe('2026-03-29 12:00');
     expect(isoParis(rangeNow(paris('2026-12-09 14:20'), dur('24h'), -1, TZ))).toBe('2026-12-08 14:20');
+  });
+
+  // The 15:00-23:00 session of each weekday
+  const session = (ts: number) => spanDates(ts, dur('8h'), { start: 'day' }, parseOffset('+15h', 'p'), TZ);
+  const weekend = (ts: number) => [0, 6].includes(moment.tz(session(ts).start.getTime(), TZ).day());
+  const skipped = (now: number, shift: number, skip: (ts: number) => boolean) =>
+    isoParis(session(rangeNow(now, dur('1d'), shift, TZ, skip)).start.getTime());
+
+  it('skips the windows the skip rule rejects, at now too', () => {
+    // Friday 11 December 2026
+    expect(skipped(paris('2026-12-11 18:00'), 0, weekend)).toBe('2026-12-11 15:00');
+    // Saturday and Sunday show Friday
+    expect(skipped(paris('2026-12-12 18:00'), 0, weekend)).toBe('2026-12-11 15:00');
+    expect(skipped(paris('2026-12-13 18:00'), 0, weekend)).toBe('2026-12-11 15:00');
+    // Monday: one step back is Friday, two is Thursday
+    expect(skipped(paris('2026-12-14 18:00'), -1, weekend)).toBe('2026-12-11 15:00');
+    expect(skipped(paris('2026-12-14 18:00'), -2, weekend)).toBe('2026-12-10 15:00');
+    // Sunday (shows Friday): one step forward is Monday, one back is Thursday
+    expect(skipped(paris('2026-12-13 18:00'), 1, weekend)).toBe('2026-12-14 15:00');
+    expect(skipped(paris('2026-12-13 18:00'), -1, weekend)).toBe('2026-12-10 15:00');
+  });
+
+  it('skips a session that has not started yet', () => {
+    const now = paris('2026-12-11 10:00');
+    const future = (ts: number) => session(ts).start.getTime() > now;
+    expect(skipped(now, 0, future)).toBe('2026-12-10 15:00');
+    expect(skipped(now, -1, future)).toBe('2026-12-09 15:00');
+  });
+
+  it('gives up on a skip rule that skips everything', () => {
+    expect(rangeNow(paris('2026-12-11 18:00'), dur('1d'), -1, TZ, () => true)).toBe(paris('2026-12-10 18:00'));
   });
 
   it('gives the previous window of a calendar span', () => {

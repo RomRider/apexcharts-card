@@ -81,6 +81,8 @@ A preset is the name of a built-in preset, or an object:
 | `label` | string | The text of its button or of its line in the dropdown. Default: the built-in preset's (eg. _Week_ for `this_week`), else the `name` |
 | `icon` | string | An icon for the button, shown instead of the text, eg. `mdi:calendar-month`. The dropdown shows the `label` |
 | `range_label` | string | The text between the arrows (see [Navigation](#navigation)) for this preset: a [moment.js format](https://momentjs.com/docs/#/displaying/format/) of the start of the period (eg. `YYYY`, or `[Week] W`), or `EVAL:` code giving a function of the start and the end of the period (two `Date`) and `hass`, eg. `EVAL:(start, end) => start.toLocaleDateString()` |
+| `step` | string | How far the arrows move this preset, eg. `1d`. Default: `navigation.step`, else see [Navigation](#navigation) |
+| `skip` | string | `EVAL:` code giving a function of the start and the end of a period (two `Date`) and `hass`, which returns `true` for a period the arrows pass over. See [Skipping periods](#skipping-periods) |
 | `config` | object | The card options this preset changes |
 
 `config` takes any option of the card except `type`, `series`, `config_templates`, `section_mode`, `experimental` and `range_selector`. Objects are merged into the card's options (eg. `header: { title: Year }` keeps the rest of the `header`), arrays and `span` replace them.
@@ -116,13 +118,13 @@ range_selector:
 
 ## Navigation
 
-With `navigation: true`, arrows on each side of a text that says what the chart shows (eg. _Today_, _Yesterday_, _Dec 7 – 13, 2026_, _December 2026_, _Last 24 hours_) move the chart one period back or forward. A week goes to the week before, a month to the month before (whatever its length), the last 24 hours to the 24 hours before. Clicking the active preset again, or picking another preset, brings the chart back to now. So does clicking the text between the arrows.
+With `navigation: true`, arrows on each side of a text that says what the chart shows (eg. _Today_, _Yesterday_, _Dec 7 – 13, 2026_, _December 2026_, _Last 24 hours_) move the chart one period back or forward. A week goes to the week before, a month to the month before (whatever its length), the last 24 hours to the 24 hours before. A period shorter than the unit it starts or ends at moves by that unit: `graph_span: 8h` with `span: { start: day }` moves one day. Clicking the active preset again, or picking another preset, brings the chart back to now. So does clicking the text between the arrows.
 
 `navigation` can also be an object:
 
 | Name | Type | Default | Description |
 | ---- | :--: | :-----: | ----------- |
-| `step` | string | the `graph_span` | How far the arrows move the chart, eg. `1d` |
+| `step` | string | the `graph_span` | How far the arrows move the chart, eg. `1d`, for the presets without their own `step` |
 | `show_range` | boolean | `true` | Show the text between the arrows |
 | `max` | number | `0` | How many steps the chart can go past now, into the future (eg. for forecasts) |
 
@@ -133,3 +135,24 @@ While the chart shows another period:
 * A period that has ended isn't updated any more (`update_interval` and state changes), and the cache isn't used.
 
 The text between the arrows is in the card's language, except _Last…_ for a period that ends now, which is in English. A preset's `range_label` replaces it.
+
+### Skipping periods
+
+A preset's `skip` passes over the periods it returns `true` for. The arrows go on to the next period that isn't skipped, and when the period of now is skipped, the chart shows the last one before it. For example, the US stock market session in Paris time, one session per click, without the weekends nor a session that hasn't started yet:
+
+```yaml
+range_selector:
+  navigation: true
+  presets:
+    - name: session
+      label: Day
+      skip: |
+        EVAL:(start, end) => start.getDay() === 0 || start.getDay() === 6 || start > new Date()
+      config:
+        graph_span: 8h
+        span:
+          start: day
+          offset: +15h
+```
+
+Other examples: `EVAL:(start) => start.getHours() === 20` on an hourly chart passes over 8pm, and a list of dates passes over holidays: `EVAL:(start) => ['2026-12-25', '2027-01-01'].includes(start.toISOString().slice(0, 10))`.

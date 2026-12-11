@@ -109,6 +109,10 @@ export interface ChartCardRangePresetExtConfig {
   label?: string;
   icon?: string;
   range_label?: string;
+  // How far the arrows move this preset
+  step?: string;
+  // `EVAL:` code: (start, end, hass) => true for a window the arrows pass over
+  skip?: string;
   config?: ChartCardRangePresetConfig;
 }
 

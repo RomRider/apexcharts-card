@@ -249,6 +249,8 @@ export const configForm = {
             { name: 'label', selector: text },
             { name: 'icon', selector: { icon: {} } },
             { name: 'range_label', selector: text },
+            { name: 'step', selector: text },
+            { name: 'skip', selector: text },
             { name: 'config', selector: yaml },
           ],
           'name',

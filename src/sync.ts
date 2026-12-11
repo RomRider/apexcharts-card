@@ -17,6 +17,8 @@ export interface SyncWindow {
   graph_span: string;
   span?: ChartCardSpanExtConfig;
   step?: Duration;
+  // The main card's preset `skip`, see rangeNow
+  skip?: string;
   adapt: boolean;
 }
 type Kind = keyof SyncMember;

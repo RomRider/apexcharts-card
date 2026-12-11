@@ -121,6 +121,8 @@
   "range_selector.presets.label": { "label": "Label", "helper": "The text of its button or line" },
   "range_selector.presets.icon": { "label": "Icon", "helper": "Shown on its button instead of the label" },
   "range_selector.presets.range_label": { "label": "Text between the arrows", "helper": "A moment.js format of the start (eg. YYYY), or EVAL: code" },
+  "range_selector.presets.step": { "label": "Arrow step", "helper": "How far the arrows move this preset, eg. 1d" },
+  "range_selector.presets.skip": { "label": "Skip periods", "helper": "EVAL: code returning true for a period the arrows pass over" },
   "range_selector.presets.config": { "label": "Options", "helper": "The card options this preset changes" },
 
   "now": { "label": "Current time marker" },

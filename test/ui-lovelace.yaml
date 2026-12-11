@@ -2730,6 +2730,35 @@ views:
     cards:
       - type: vertical-stack
         cards:
+          # Stock session 15:00-23:00: one session per arrow click (default step = 1 day, not 8h), weekends and a
+          # session that hasn't started yet skipped (a Saturday or before 15:00 shows the last session). Week and
+          # Month still move a week and a month.
+          - type: custom:apexcharts-card
+            header: { show: true, title: Session, show_states: true }
+            series:
+              - entity: sensor.temperature
+                name: Price
+                data_generator: |
+                  const points = [];
+                  const last = Math.min(end.getTime(), Date.now());
+                  for (let t = start.getTime(); t < last; t += 600 * 1000) {
+                    const d = new Date(t);
+                    points.push([t, 100 + d.getDate() + Math.sin(t / 3600000)]);
+                  }
+                  return points;
+            range_selector:
+              default: session
+              navigation: true
+              presets:
+                - name: session
+                  label: Day
+                  skip: |
+                    EVAL:(start) => start.getDay() === 0 || start.getDay() === 6 || start > new Date()
+                  config:
+                    graph_span: 8h
+                    span: { start: day, offset: +15h }
+                - this_week
+                - this_month
           # Built-in presets, buttons on top. The generator makes hourly values over the window (up to now) that
           # change from day to day (a factor of the date). this_year: orange, months,
           # title "Energy this year", range "2026"; last_7d: hourly buckets (its own all_series_config).

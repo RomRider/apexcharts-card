@@ -50,7 +50,7 @@ import { evalApexConfig, getBrushLayoutConfig, getLayoutConfig, timeTooltipOn } 
 import { historyState, legendStates, rawState } from './series-state';
 import { deepEqual } from './deep-equal';
 import { nextUpdate } from './next-update';
-import { evalText, liveHass, TrackedHass, trackedEntityChanged } from './eval-hass';
+import { evalString, evalText, liveHass, TrackedHass, trackedEntityChanged } from './eval-hass';
 import GraphEntry from './graphEntry';
 import {
   headerActions,
@@ -97,7 +97,7 @@ import { spanDates } from './span';
 import { sectionGridOptions, sectionMode } from './section-mode';
 import './editor';
 import { stubConfig } from './stub-config';
-import { followedPreset, parseRangeSelector, rangeControls, presetConfig, RangePreset, rangeLabel, rangeNow, RangeSelector } from './range-selector';
+import { followedPreset, parseRangeSelector, rangeControls, presetConfig, RangePreset, rangeLabel, rangeNow, RangeSelector, rangeStep } from './range-selector';
 import { createCheckers } from 'ts-interface-checker';
 import {
   ActionConfig,
@@ -417,6 +417,9 @@ class ChartsCard extends LitElement {
 
   // How far one step of the arrows moves the chart
   private _rangeStep?: Duration;
+  // The preset's `skip`: its code, and the function it gives
+  private _rangeSkipCode?: string;
+  private _rangeSkip?: (start: Date, end: Date, hass: HomeAssistant) => unknown;
 
   // The chart must load its data again after the update that runs: the arrows moved it meanwhile
   private _rerunUpdate = false;
@@ -670,7 +673,20 @@ class ChartsCard extends LitElement {
     } catch (e) {
       throw new Error(`range_selector preset '${preset.name}': ${e instanceof Error ? e.message : e}`);
     }
-    this._rangeStep = this._rangeSelector.navigation?.step ?? this._graphSpanDuration;
+    this._rangeStep =
+      preset.step ?? this._rangeSelector.navigation?.step ?? rangeStep(this._graphSpanDuration, this._config?.span);
+    this._setRangeSkip(preset.skip);
+  }
+
+  private _setRangeSkip(code: string | undefined) {
+    this._rangeSkipCode = code;
+    this._rangeSkip = undefined;
+    if (!code || !this._evalHass) return;
+    try {
+      this._rangeSkip = evalString(code, this._evalHass.hass) as typeof this._rangeSkip;
+    } catch (e) {
+      log(e);
+    }
   }
 
   // Reads a config whose templates are merged: throws on a mistake
@@ -864,6 +880,7 @@ class ChartsCard extends LitElement {
         graph_span: this._config.graph_span,
         span: this._config.span,
         step: this._rangeStep,
+        skip: this._rangeSkipCode,
         adapt: !!preset.builtIn && this._rangeSelector.adapt_period,
       },
     };
@@ -887,6 +904,7 @@ class ChartsCard extends LitElement {
     }
     // The arrows move it by the main card's steps
     if (window?.step) this._rangeStep = window.step;
+    if (window) this._setRangeSkip(window.skip);
     const moved = shift !== this._rangeShift;
     this._rangeShift = shift;
     if (changed) this._rebuildKeepingHeight();
@@ -922,7 +940,20 @@ class ChartsCard extends LitElement {
   // The "now" of the chart: the real now, moved by the arrows of the range_selector
   private _viewNow(now: number = Date.now()): number {
     const timezone = isUsingServerTimezone(this._hass) ? this._hass?.config.time_zone : undefined;
-    return rangeNow(now, this._rangeStep ?? this._graphSpanDuration, this._rangeShift, timezone);
+    const skipFn = this._rangeSkip;
+    const skip =
+      skipFn &&
+      ((ts: number) => {
+        const { start, end } = spanDates(ts, this._graphSpanDuration, this._config?.span, this._offset, timezone);
+        try {
+          return !!skipFn(start, new Date(end.getTime() - 1), this._evalHass?.hass as HomeAssistant);
+        } catch (e) {
+          // A mistake in the `skip` code: nothing is skipped
+          log(e);
+          return false;
+        }
+      });
+    return rangeNow(now, this._rangeStep ?? this._graphSpanDuration, this._rangeShift, timezone, skip);
   }
 
   // The arrows moved the chart to a window that has ended: its data won't change any more
@@ -1531,7 +1562,7 @@ class ChartsCard extends LitElement {
       this._lastUpdated = now;
       const editMode = getLovelace()?.editMode;
       // The cache only keeps the history up to now: not for a window the arrows moved
-      const caching = editMode === true || this._rangeShift !== 0 ? false : this._config.cache;
+      const caching = editMode === true || viewNow !== now.getTime() ? false : this._config.cache;
       const promise = this._graphs.map((graph, index) => {
         if (graph) graph.cache = caching;
         const [from, to] = this._seriesWindow(index, start, end);
