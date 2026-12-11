@@ -81,7 +81,7 @@ A preset is the name of a built-in preset, or an object:
 | `label` | string | The text of its button or of its line in the dropdown. Default: the built-in preset's (eg. _Week_ for `this_week`), else the `name` |
 | `icon` | string | An icon for the button, shown instead of the text, eg. `mdi:calendar-month`. The dropdown shows the `label` |
 | `range_label` | string | The text between the arrows (see [Navigation](#navigation)) for this preset: a [moment.js format](https://momentjs.com/docs/#/displaying/format/) of the start of the period (eg. `YYYY`, or `[Week] W`), or `EVAL:` code giving a function of the start and the end of the period (two `Date`) and `hass`, eg. `EVAL:(start, end) => start.toLocaleDateString()` |
-| `step` | string | How far the arrows move this preset, eg. `1d`. Default: `navigation.step`, else see [Navigation](#navigation) |
+| `step` | string | How far the arrows move this preset, eg. `1d`. Default: see [Navigation](#navigation) |
 | `skip` | string | `EVAL:` code giving a function of the start and the end of a period (two `Date`) and `hass`, which returns `true` for a period the arrows pass over. See [Skipping periods](#skipping-periods) |
 | `config` | object | The card options this preset changes |
 
@@ -118,13 +118,12 @@ range_selector:
 
 ## Navigation
 
-With `navigation: true`, arrows on each side of a text that says what the chart shows (eg. _Today_, _Yesterday_, _Dec 7 – 13, 2026_, _December 2026_, _Last 24 hours_) move the chart one period back or forward. A week goes to the week before, a month to the month before (whatever its length), the last 24 hours to the 24 hours before. A period shorter than the unit it starts or ends at moves by that unit: `graph_span: 8h` with `span: { start: day }` moves one day. Clicking the active preset again, or picking another preset, brings the chart back to now. So does clicking the text between the arrows.
+With `navigation: true`, arrows on each side of a text that says what the chart shows (eg. _Today_, _Yesterday_, _Dec 7 – 13, 2026_, _December 2026_, _Last 24 hours_) move the chart one period back or forward. A week goes to the week before, a month to the month before (whatever its length), the last 24 hours to the 24 hours before. A period shorter than the unit it starts or ends at moves by that unit: `graph_span: 8h` with `span: { start: day }` moves one day. A preset's `step` sets its own (eg. `1w` on a month). Clicking the active preset again, or picking another preset, brings the chart back to now. So does clicking the text between the arrows.
 
 `navigation` can also be an object:
 
 | Name | Type | Default | Description |
 | ---- | :--: | :-----: | ----------- |
-| `step` | string | the `graph_span` | How far the arrows move the chart, eg. `1d`, for the presets without their own `step` |
 | `show_range` | boolean | `true` | Show the text between the arrows |
 | `max` | number | `0` | How many steps the chart can go past now, into the future (eg. for forecasts) |
 

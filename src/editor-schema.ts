@@ -233,7 +233,6 @@ export const configForm = {
       {
         name: 'navigation',
         selector: single([
-          { name: 'step', selector: text },
           { name: 'show_range', selector: boolean, default: true },
           { name: 'max', selector: { number: { mode: 'box', min: 0, step: 1 } } },
         ]),

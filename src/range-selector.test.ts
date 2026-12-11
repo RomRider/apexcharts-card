@@ -117,8 +117,7 @@ describe('parseRangeSelector', () => {
   it('reads the navigation', () => {
     expect(selector({ navigation: true }).navigation).toEqual({ show_range: true, max: 0 });
     expect(selector({ navigation: false }).navigation).toBeUndefined();
-    expect(selector({ navigation: { step: '1d', show_range: false, max: 2 } }).navigation).toEqual({
-      step: dur('1d'),
+    expect(selector({ navigation: { show_range: false, max: 2 } }).navigation).toEqual({
       show_range: false,
       max: 2,
     });
@@ -138,7 +137,6 @@ describe('parseRangeSelector', () => {
     expect(() => selector({ presets: ['tomorrow'] })).toThrow(/range_selector.presets\[0\]: 'tomorrow' is not a built-in/);
     expect(() => selector({ presets: ['today', { name: 'today' }] })).toThrow(/'today' is there twice/);
     expect(() => selector({ default: 'this_week' })).toThrow(/range_selector.default: no preset is named 'this_week'/);
-    expect(() => selector({ navigation: { step: '-1d' } })).toThrow(/range_selector.navigation.step/);
     expect(() => selector({ navigation: { max: -1 } })).toThrow(/range_selector.navigation.max/);
   });
 });

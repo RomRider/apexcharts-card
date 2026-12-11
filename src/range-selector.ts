@@ -33,8 +33,6 @@ export interface RangePreset {
 }
 
 export interface RangeNavigation {
-  // How far the arrows move the chart: see rangeStep when unset
-  step?: Duration;
   show_range: boolean;
   max: number;
 }
@@ -130,7 +128,6 @@ function parseNavigation(conf: ChartCardRangeSelectorExtConfig['navigation']): R
   if (!conf) return undefined;
   const options = conf === true ? {} : conf;
   const navigation: RangeNavigation = { show_range: options.show_range ?? true, max: options.max ?? 0 };
-  if (options.step !== undefined) navigation.step = parseStep(options.step, 'range_selector.navigation.step');
   if (!Number.isInteger(navigation.max) || navigation.max < 0) {
     throw new Error(`range_selector.navigation.max: '${navigation.max}' must be a whole number, 0 or more`);
   }

@@ -673,8 +673,7 @@ class ChartsCard extends LitElement {
     } catch (e) {
       throw new Error(`range_selector preset '${preset.name}': ${e instanceof Error ? e.message : e}`);
     }
-    this._rangeStep =
-      preset.step ?? this._rangeSelector.navigation?.step ?? rangeStep(this._graphSpanDuration, this._config?.span);
+    this._rangeStep = preset.step ?? rangeStep(this._graphSpanDuration, this._config?.span);
     this._setRangeSkip(preset.skip);
   }
 

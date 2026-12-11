@@ -98,7 +98,6 @@ export interface ChartCardRangeSelectorExtConfig {
 }
 
 export interface ChartCardRangeNavigationExtConfig {
-  step?: string;
   show_range?: boolean;
   // How many steps the arrows can go past now, into the future
   max?: number;
