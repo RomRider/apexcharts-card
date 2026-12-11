@@ -1,3 +1,41 @@
+## [3.0.0-dev.1](https://github.com/RomRider/apexcharts-card/compare/v2.5.1...v3.0.0-dev.1) (2026-12-11)
+
+### ⚠ BREAKING CHANGES
+
+* cards without `layout` now use the `modern` layout (`layout: classic` gives the previous look), and the header with colored states is shown by default (`header.show`, `show_states` and `colorize_states` default to `true`). `color_threshold`, `brush` (any series with `show.in_brush`) and `show.hidden_by_default` apply without their `experimental` flag.
+* **tooltip:** charts over time get the new tooltip by default. It follows the mouse, highlights the points it lists, and replaces ApexCharts' hover marker and its highlight of the nearest column. Settings of ApexCharts' tooltip in `apex_config`, like `tooltip.shared` or `tooltip.intersect`, may not apply to it. To keep ApexCharts' own tooltip, set `modern_tooltip: { enabled: false }`. A chart that sets `tooltip.custom` or `tooltip.x.format` in `apex_config` keeps it as before.
+
+### Features
+
+* **header:** `header.icon` shows an icon before the title ([#1235](https://github.com/RomRider/apexcharts-card/issues/1235)) ([469e9e3](https://github.com/RomRider/apexcharts-card/commit/469e9e3a18cabcaf94058d42c113f900e1ad2132))
+* **layout:** hovering a series in the modern header fades the others ([#1230](https://github.com/RomRider/apexcharts-card/issues/1230)) ([79eb2a5](https://github.com/RomRider/apexcharts-card/commit/79eb2a5dbc59a18ff7c82c719c055a2eee9cf157))
+* **layout:** new `modern` layout, with the header as its legend ([#1227](https://github.com/RomRider/apexcharts-card/issues/1227)) ([cdc69dd](https://github.com/RomRider/apexcharts-card/commit/cdc69ddc2ca9e36af64968076731507790224a88))
+
+  A new `modern` layout gives your charts the look of Home Assistant's own charts:
+  thin lines, areas that fade out, rounded columns and a light grid. The header
+  can now be the legend: a tap on a series hides or shows it, with the new
+  `toggle-series` action, which works with every layout. Also new:
+  `show.header_stats` for min, average or max under a series' state, and series
+  `z_index` to choose which series is drawn in front.
+
+  ![modern](https://github.com/RomRider/apexcharts-card/blob/63791e32d087b06a95abb581fc54cb0f0e6af961/docs/modern.png?raw=true)
+
+* modern layout, header and colored states by default; color_threshold, brush and hidden_by_default leave experimental ([#1233](https://github.com/RomRider/apexcharts-card/issues/1233)) ([7e96d58](https://github.com/RomRider/apexcharts-card/commit/7e96d58707e1f82fd365574cbd07800771029818))
+
+  New cards and cards without these options now get the `modern` layout and a header that shows each series' state in its color. The header then acts as the legend, so the legend is hidden. To keep the old look, set `layout: classic` and `header: { show: false }`. `color_threshold`, `brush` and `hidden_by_default` work without the `experimental` flags, which are now ignored.
+
+* **tooltip:** the modern tooltip shows the day when the chart covers more than one day ([#1232](https://github.com/RomRider/apexcharts-card/issues/1232)) ([d4de748](https://github.com/RomRider/apexcharts-card/commit/d4de74845ea24218d9e393cd717b4ece53ad0520))
+* **tooltip:** the tooltip shows every series at the time under the mouse ([#1229](https://github.com/RomRider/apexcharts-card/issues/1229)) ([5a0e9b0](https://github.com/RomRider/apexcharts-card/commit/5a0e9b096a0cc046455b49e3c82e8cebc6d5db90))
+
+  The tooltip of a chart over time now lists every series at the time under the
+  mouse, even a column drawn behind an area, and highlights the points it shows.
+  The new `modern_tooltip` option turns it off, or sets the format of its time.
+
+
+### Bug Fixes
+
+* **brush:** the brush stays inside the card in a sections view ([#1223](https://github.com/RomRider/apexcharts-card/issues/1223)) ([a778aec](https://github.com/RomRider/apexcharts-card/commit/a778aec8ad2066fe253aca755d911970bf93d807)), closes [#966](https://github.com/RomRider/apexcharts-card/issues/966)
+
 ## [2.5.1](https://github.com/RomRider/apexcharts-card/compare/v2.5.0...v2.5.1) (2026-12-10)
 
 ### Bug Fixes
