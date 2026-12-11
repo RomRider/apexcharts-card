@@ -68,3 +68,11 @@ export function evalString(value: string, hass: HomeAssistant): unknown {
   if (!code.startsWith('EVAL:')) return value;
   return new Function('hass', `return (${code.slice(5)});`)(hass);
 }
+
+// A text option that may be `EVAL:` code giving a function of `args` and `hass`: the function's result as text,
+// undefined when it gives none. Any other value comes back as it is.
+export function evalText(value: string | undefined, hass: HomeAssistant, ...args: unknown[]): string | undefined {
+  if (!value?.trim().startsWith('EVAL:')) return value;
+  const result = (evalString(value, hass) as (...a: unknown[]) => unknown)(...args, hass);
+  return result == null ? undefined : String(result);
+}
