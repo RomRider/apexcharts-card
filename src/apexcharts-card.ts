@@ -14,7 +14,7 @@ import {
   YAxisBound,
   ActionHandlerDetail,
 } from './types';
-import { HomeAssistant } from 'custom-card-helpers';
+import { forwardHaptic, HomeAssistant } from 'custom-card-helpers';
 import { historyCache } from './history-cache';
 import * as pjson from '../package.json';
 import { computeColor, computeColors } from './color';
@@ -132,7 +132,7 @@ import {
   TIMESERIES_TYPES,
 } from './const';
 import { TinyColor } from '@ctrl/tinycolor';
-import { actionHandler } from './action-handler-directive';
+import { actionHandler, hideHoldIndicator, showHoldIndicator } from './action-handler-directive';
 import { getEntitySuggestion } from './entity-suggestion';
 import { fireEvent } from './fire-event';
 import { extremaLabelOffsets, extremaOnLowSide, extremaPlot, ExtremaPlot } from './extremas';
@@ -148,6 +148,8 @@ import {
   thresholdStrokeColors,
   usesStepColors,
 } from './color-threshold';
+import { touchGesture } from './touch-gesture';
+import { zoomConfigError, zoomOn } from './zoom';
 
 /* eslint no-console: 0 */
 console.info(
@@ -685,6 +687,8 @@ class ChartsCard extends LitElement {
     if (candlestickError) throw new Error(candlestickError);
     const statsError = statsConfigError(configDup);
     if (statsError) throw new Error(statsError);
+    const zoomError = zoomConfigError(configDup);
+    if (zoomError) throw new Error(zoomError);
     // setConfig can be called again on a card that is already displayed (dashboard editor,
     // card wrappers updating a template): start from the defaults so that nothing set by the
     // previous config survives in the new one.
@@ -1109,6 +1113,81 @@ class ChartsCard extends LitElement {
     }
   }
 
+  // A sideways sweep shows the tooltip, without the page scrolling under it. With zoom, ApexCharts would start its
+  // selection on any touch: its zoom stays off for a touch until it is held still. The selection then starts where
+  // the finger went down, as ApexCharts noted it.
+  private _touchGestures(graph: Element, zoom: boolean) {
+    // ApexCharts' `w`, not typed by it
+    const setZoom = (enabled: boolean) => {
+      const interact = (this._apexChart as unknown as { w?: { interact: { zoomEnabled: boolean } } })?.w?.interact;
+      if (zoom && interact) interact.zoomEnabled = enabled;
+    };
+    // No tooltip, crosshair or highlight, here and on the cards of the `sync` group. On the next frame: after the
+    // tooltip's own, which a last move asked for
+    const hideHover = () =>
+      requestAnimationFrame(() => {
+        this._syncHover(undefined);
+        this._syncSend('hover', undefined);
+      });
+    const gesture = touchGesture((x, y) => {
+      if (!zoom) return;
+      setZoom(true);
+      showHoldIndicator(x, y);
+      // The companion apps vibrate on HA's haptic event, Android browsers on vibrate (Safari has neither)
+      forwardHaptic('selection');
+      navigator.vibrate?.(50);
+    });
+    // Capture: before ApexCharts' own listeners, on the chart's svg
+    graph.addEventListener('mousedown', () => setZoom(true), { capture: true });
+    graph.addEventListener(
+      'touchstart',
+      (ev) => {
+        setZoom(false);
+        const { touches } = ev as TouchEvent;
+        if (touches.length === 1) gesture.start(touches[0].clientX, touches[0].clientY);
+        else gesture.end();
+      },
+      { capture: true, passive: true },
+    );
+    graph.addEventListener(
+      'touchmove',
+      (ev) => {
+        const touch = (ev as TouchEvent).touches[0];
+        gesture.move(touch.clientX, touch.clientY);
+        // The selection is drawn from here, the circle would hide it
+        if (gesture.held) hideHoldIndicator();
+        if (gesture.locked && ev.cancelable) ev.preventDefault();
+        if (gesture.scrolling) {
+          ev.stopImmediatePropagation();
+          hideHover();
+        }
+      },
+      { capture: true, passive: false },
+    );
+    ['touchend', 'touchcancel'].forEach((type) =>
+      graph.addEventListener(
+        type,
+        () => {
+          if (gesture.held) {
+            hideHoldIndicator();
+            // ApexCharts focuses the zoomed chart for its Escape key, which a phone has no use for, and which a browser
+            // can ring like a keyboard focus (right after a page load): let it go once the zoom is done
+            requestAnimationFrame(() => (graph.querySelector('.apexcharts-svg') as SVGElement | null)?.blur());
+          }
+          gesture.end();
+          hideHover();
+        },
+        { capture: true },
+      ),
+    );
+    // Android's long-press menu
+    if (zoom) {
+      graph.addEventListener('contextmenu', (ev) => {
+        if ((ev as PointerEvent).pointerType === 'touch') ev.preventDefault();
+      });
+    }
+  }
+
   private _renderTitle(): TemplateResult {
     const header = this._config?.header;
     const actions = header?.title_actions;
@@ -1253,6 +1332,8 @@ class ChartsCard extends LitElement {
           this._placeTooltip(graph, { x, y });
         });
       };
+      // First: a scroll's moves don't reach the tooltip
+      this._touchGestures(graph, zoomOn(this._config));
       graph.addEventListener('pointermove', pointer, { capture: true });
       graph.addEventListener('pointerdown', pointer, { capture: true });
       // On a phone, pointer events stop once the page scrolls with the finger; touch events go on, like ApexCharts' tooltip

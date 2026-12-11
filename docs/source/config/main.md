@@ -34,6 +34,7 @@ The card strictly validates all the options available (but not for the `apex_con
 | `experimental` | object | | v1.6.0 | See [experimental](#experimental-options) |
 | `locale` | string | | v1.7.0 | Default is to inherit from Home-Assistant's user configuration. This overrides it and forces the locale. Eg: `en`, or `fr`. Reverts to `en` if the locale is unknown. Since v2.4.0, Home Assistant languages with a region or script (eg. `pt-BR`, `de-CH`, `zh-Hans`) use the matching chart language instead of falling back to English. |
 | `brush` | object | | v1.8.0 | See [brush](brush.md) |
+| `zoom` | boolean | `true` with the `modern` layout | NEXT_VERSION | Drag over the chart to zoom into that time window. On a phone, a sweep shows the tooltip: hold your finger still for half a second first, then drag. The button at the top right of the chart (or <kbd>Esc</kbd>) zooms back out. Off by default with a [brush](brush.md), which already zooms the chart, and can't be `true` with it. Not for `chart_type: timeline` |
 | `sync` | object | | NEXT_VERSION | Cards of the same group share the hovered time, the range selector and the zoom. See [sync](sync.md) |
 
 ## Main `show` Options

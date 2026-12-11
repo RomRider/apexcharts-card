@@ -128,6 +128,7 @@
   "brush": { "label": "Brush" },
   "brush.selection_span": { "label": "Selected span", "helper": "The time the brush selects at first, eg. 10min" },
   "brush.apex_config": { "label": "ApexCharts options", "helper": "Options of the brush chart" },
+  "zoom": { "label": "Zoom", "helper": "Drag on the chart to zoom in, hold first on a phone. Default: on with the modern layout, without a brush" },
   "sync": { "label": "Synchronized cards" },
   "sync.group": { "label": "Group", "helper": "Cards with the same group share the hovered time, range selector and zoom" },
   "sync.tooltip": { "label": "Tooltip on the other cards", "helper": "Off: they show only the crosshair" },

@@ -26,6 +26,7 @@ export interface ChartCardOptionsExternalConfig {
   apex_config?: unknown;
   header?: ChartCardHeaderExternalConfig;
   brush?: ChartCardBrushExtConfig;
+  zoom?: boolean;
   yaxis?: ChartCardYAxisExternal[];
 }
 

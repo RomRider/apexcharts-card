@@ -53,6 +53,7 @@ views:
                 show:
                   unit: before_value
           - type: custom:apexcharts-card
+            zoom: true
             apex_config:
               chart:
                 toolbar:
@@ -63,8 +64,6 @@ views:
                     zoomout: true
                     pan: true
                     reset: true
-                zoom:
-                  enabled: true
               fill:
                 type: gradient
                 gradient:
@@ -3741,12 +3740,11 @@ views:
     cards:
       - type: vertical-stack
         cards:
-          # Same group: hover, range_selector and zoom shared
+          # Same group: hover, range_selector and zoom shared (zoom: on by default with the modern layout)
           - type: custom:apexcharts-card
             header: { show: true, title: 'sync: a (tooltip)' }
             graph_span: 12h
             sync: { group: a }
-            apex_config: { chart: { zoom: { enabled: true } } }
             range_selector: { navigation: true, presets: [last_24h, today, yesterday] }
             series:
               - entity: sensor.random0_100
@@ -3754,7 +3752,6 @@ views:
             header: { show: true, title: 'sync: a (columns, other y-axis, crosshair only)' }
             graph_span: 12h
             sync: { group: a, tooltip: false }
-            apex_config: { chart: { zoom: { enabled: true } } }
             range_selector: { navigation: true, presets: [last_24h, today, yesterday] }
             yaxis: [{ min: 0, max: 2000, decimals: 0 }]
             series:
@@ -3765,7 +3762,6 @@ views:
             header: { show: true, title: 'sync: a, follow (6h span, no range_selector)' }
             graph_span: 6h
             sync: { group: a, follow: true }
-            apex_config: { chart: { zoom: { enabled: true } } }
             # its own `today`: other buckets, and not shown
             range_selector:
               presets:

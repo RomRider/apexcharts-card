@@ -32,6 +32,7 @@ import { legendClusterGroupedSeries } from './yaxis';
 import { evalString, liveHass } from './eval-hass';
 import { TIMELINE_AXIS_HEIGHT, TIMELINE_ROW_HEIGHT, TimelinePoint, timelineTooltip } from './timeline';
 import { changePct } from './header-stats';
+import { zoomOn } from './zoom';
 
 // `getHass` returns the card's current `hass`: formatters run long after the chart is built,
 // and must use today's names, units and number format, not those of when the chart was created.
@@ -64,6 +65,7 @@ export function getLayoutConfig(
   const def = {
     chart: {
       ...baseChart(config, hass),
+      zoom: { enabled: zoomOn(config) },
       height: config.section_mode ? '100%' : undefined,
       type: config.chart_type || DEFAULT_SERIE_TYPE,
       stacked: config?.stacked,

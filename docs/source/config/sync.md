@@ -61,5 +61,5 @@ A follower takes the time window of the main card's preset: its `graph_span` and
 Things to know:
 
 * Without `follow`, a `range_selector` preset is only picked on the cards that have a preset with the same `name`, and the arrows move each card by its own steps.
-* Zooming needs `chart.zoom.enabled: true` in [`apex_config`](../advanced/apex-config.md). Cards with a [brush](brush.md) don't share their zoom.
+* Zooming needs [`zoom`](main.md), on by default with the `modern` layout. Cards with a [brush](brush.md) don't share their zoom.
 * Your own `chart.events.zoomed`, `scrolled` or `beforeResetZoom` in `apex_config` replace the card's, and that card's zoom isn't shared any more.
