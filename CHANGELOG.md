@@ -1,3 +1,29 @@
+## [3.0.0-dev.8](https://github.com/RomRider/apexcharts-card/compare/v3.0.0-dev.7...v3.0.0-dev.8) (2026-12-11)
+
+### Features
+
+* **actions:** `isolate-series` shows only the tapped series ([#1264](https://github.com/RomRider/apexcharts-card/issues/1264)) ([c398881](https://github.com/RomRider/apexcharts-card/commit/c398881886f4c00ff0a6eb31e1ef81852b6caa86))
+* **header:** `position`, `mode` and `size` of the header states ([#1266](https://github.com/RomRider/apexcharts-card/issues/1266)) ([a84f1f9](https://github.com/RomRider/apexcharts-card/commit/a84f1f9d2f3229f68b2b21db6ad44e2438e5e2b6))
+
+  The header is now the card's legend, and you can shape it:
+
+  - `header.position`: the states can sit in the header (`top`, the default), under the chart (`bottom`), or beside it (`left`, `right`). The title stays on top.
+  - `header.mode`: `stacked` (the default), `compact` (name, value and stats on one line), or `table`: one row per series, with a column for each stat the series show in `header_stats`. Tapping or hovering a row toggles or highlights its series, as with the other modes.
+  - `header.size`: `small`, `medium` or `large`, plus CSS variables (`--apexcharts-card-header-font-size` and others) for themes and card-mod.
+
+  ![header mode: table](https://github.com/RomRider/apexcharts-card/blob/3d67ac812f7697d15ace9d4fdb5ccd637bdc42e8/docs/source/images/header_mode_table.png?raw=true)
+
+* **now:** `EVAL:` label and color for the now marker ([#1262](https://github.com/RomRider/apexcharts-card/issues/1262)) ([0f054c2](https://github.com/RomRider/apexcharts-card/commit/0f054c2b50fad45e09ebe150085dab005b482aec)), closes [#1080](https://github.com/RomRider/apexcharts-card/issues/1080)
+
+### Bug Fixes
+
+* **annotations:** stat line and now labels outlined in the card's background ([#1263](https://github.com/RomRider/apexcharts-card/issues/1263)) ([97c9e2b](https://github.com/RomRider/apexcharts-card/commit/97c9e2bffab09ac06ee9895bf9987980fbf274a3))
+
+### Documentation
+
+* easier option tables, `show.in_legend` documented ([#1261](https://github.com/RomRider/apexcharts-card/issues/1261)) ([01673cc](https://github.com/RomRider/apexcharts-card/commit/01673ccf330030f8ad61ccab1dbdcd1507fd2083))
+* no NEXT_VERSION in the docs, versions come from the versioned site ([#1265](https://github.com/RomRider/apexcharts-card/issues/1265)) ([8678629](https://github.com/RomRider/apexcharts-card/commit/86786294dc1495f1a0d904d3f27eb0912877140e))
+
 ## [3.0.0-dev.7](https://github.com/RomRider/apexcharts-card/compare/v3.0.0-dev.6...v3.0.0-dev.7) (2026-12-11)
 
 ### Features
