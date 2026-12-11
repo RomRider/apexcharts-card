@@ -16,7 +16,7 @@ import {
 import { isUsingServerTimezone, log, pointFromObject } from './utils';
 import { addDuration, bucketStarts, Duration, historyStart, parseDuration } from './duration';
 import { statisticsPeriodDuration } from './column-buckets';
-import localForage from 'localforage';
+import { historyCache } from './history-cache';
 import { HassEntityState } from 'home-assistant-js-websocket';
 import { DateRange } from 'moment-range';
 import { DEFAULT_STATISTICS_PERIOD, DEFAULT_STATISTICS_TYPE, moment } from './const';
@@ -239,15 +239,17 @@ export default class GraphEntry {
   }
 
   private async _getCache<T = EntityEntryCache>(key: string): Promise<T | undefined> {
-    const data: T | undefined | null = await localForage.getItem(`${key}_${this._md5Config}-raw`);
+    const cache = await historyCache();
+    const data: T | undefined | null = await cache.getItem(`${key}_${this._md5Config}-raw`);
     return data ?? undefined;
   }
 
   // A cache that can't be written is emptied, and the series carries on without it
   private async _setCache<T = EntityEntryCache>(key: string, data: T): Promise<void> {
-    await localForage.setItem(`${key}_${this._md5Config}-raw`, data).catch((err) => {
+    const cache = await historyCache();
+    await cache.setItem(`${key}_${this._md5Config}-raw`, data).catch((err) => {
       log(err);
-      localForage.clear();
+      cache.clear();
     });
   }
 

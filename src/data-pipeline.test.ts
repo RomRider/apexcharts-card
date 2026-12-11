@@ -17,6 +17,9 @@ vi.mock('localforage', () => ({
       store.set(key, structuredClone(value));
       return value;
     },
+    removeItem: async (key: string) => store.delete(key),
+    iterate: async (callback: (value: unknown, key: string) => void) => store.forEach((v, k) => callback(v, k)),
+    config: () => undefined,
     clear: async () => store.clear(),
   },
 }));
