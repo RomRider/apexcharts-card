@@ -234,6 +234,7 @@ export const configForm = {
         name: 'navigation',
         selector: single([
           { name: 'show_range', selector: boolean, default: true },
+          { name: 'position', selector: select('start', 'end') },
         ]),
         // `true` is the arrows with their default options
         toForm: (value) => (value === true ? {} : value),

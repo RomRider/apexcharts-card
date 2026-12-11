@@ -36,6 +36,8 @@ export interface RangePreset {
 
 export interface RangeNavigation {
   show_range: boolean;
+  // The side of the presets the arrows are on
+  position: 'start' | 'end';
 }
 
 export interface RangeSelector {
@@ -131,7 +133,7 @@ export function parseRangeSelector(conf: ChartCardRangeSelectorExtConfig): Range
 function parseNavigation(conf: ChartCardRangeSelectorExtConfig['navigation']): RangeNavigation | undefined {
   if (!conf) return undefined;
   const options = conf === true ? {} : conf;
-  return { show_range: options.show_range ?? true };
+  return { show_range: options.show_range ?? true, position: options.position ?? 'start' };
 }
 
 function parseStep(value: string, prefix: string): Duration {

@@ -2748,10 +2748,13 @@ views:
                   return points;
             range_selector:
               default: session
-              navigation: true
+              # arrows after the presets: Day/Week/Month on the left, the arrows on the right
+              align: start
+              navigation: { position: end }
               presets:
                 - name: session
                   label: Day
+                  max: 1
                   skip: |
                     EVAL:(start) => start.getDay() === 0 || start.getDay() === 6 || start > new Date()
                   config:

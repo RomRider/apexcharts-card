@@ -126,6 +126,7 @@ With `navigation: true`, arrows on each side of a text that says what the chart 
 | Name | Type | Default | Description |
 | ---- | :--: | :-----: | ----------- |
 | `show_range` | boolean | `true` | Show the text between the arrows |
+| `position` | string | `start` | `start` or `end`: the arrows before or after the presets. With `align: end`, `start` puts the arrows on the other side of the row; with `align: start`, `end` does |
 
 While the chart shows another period:
 

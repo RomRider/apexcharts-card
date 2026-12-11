@@ -99,6 +99,8 @@ export interface ChartCardRangeSelectorExtConfig {
 
 export interface ChartCardRangeNavigationExtConfig {
   show_range?: boolean;
+  // The side of the presets the arrows are on
+  position?: 'start' | 'end';
 }
 
 export interface ChartCardRangePresetExtConfig {

@@ -115,9 +115,12 @@ describe('parseRangeSelector', () => {
   });
 
   it('reads the navigation', () => {
-    expect(selector({ navigation: true }).navigation).toEqual({ show_range: true });
+    expect(selector({ navigation: true }).navigation).toEqual({ show_range: true, position: 'start' });
     expect(selector({ navigation: false }).navigation).toBeUndefined();
-    expect(selector({ navigation: { show_range: false } }).navigation).toEqual({ show_range: false });
+    expect(selector({ navigation: { show_range: false, position: 'end' } }).navigation).toEqual({
+      show_range: false,
+      position: 'end',
+    });
   });
 
   it('reads the step and skip of a preset', () => {

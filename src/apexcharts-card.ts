@@ -1069,7 +1069,7 @@ class ChartsCard extends LitElement {
     if (!selector || !controls) return html``;
     const navigation = selector.navigation;
     const backToNow = () => this._moveRange(-this._rangeShift);
-    const classes: ClassInfo = { [`align-${selector.align}`]: true };
+    const classes: ClassInfo = { [`align-${selector.align}`]: true, 'nav-end': navigation?.position === 'end' };
     return html`
       <div id="range" class=${classMap(classes)}>
         ${navigation
