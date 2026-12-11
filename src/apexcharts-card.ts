@@ -34,6 +34,7 @@ import {
   mergeDeepConfig,
   myFormatNumber,
   offsetData,
+  objectPoints,
   invertData,
   prettyPrintTime,
   validateInterval,
@@ -1298,6 +1299,7 @@ class ChartsCard extends LitElement {
               else if (candle) data = invertCandles(data as CandlePoint[]);
               else data = invertData(data as EntityCachePoints);
             }
+            if (serie.data_generator) data = objectPoints(data) as ChartPoints;
           }
           if (serie.show.in_chart) graphSeries.push({ data });
           if (serie.show.in_brush) brushSeries.push({ data });

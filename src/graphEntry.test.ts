@@ -476,6 +476,22 @@ describe('GraphEntry data_generator errors', () => {
   });
 });
 
+describe('GraphEntry data_generator object points', () => {
+  // #1241: {x, y, fillColor} is ApexCharts' format for per-point options
+  it('turns {x, y, ...} points into [timestamp, value, options]', async () => {
+    const entry = makeEntry(
+      {},
+      { data_generator: `return [{ x: new Date(${T0}), y: 1, fillColor: '#f00' }, { x: ${T0 + HOUR} }, [${T0 + 2 * HOUR}, 3]];` },
+    );
+    const { data } = await entry._generateData(new Date(T0), new Date(T0 + 2 * HOUR));
+    expect(data).toEqual([
+      [T0, 1, { fillColor: '#f00' }],
+      [T0 + HOUR, null, {}],
+      [T0 + 2 * HOUR, 3],
+    ]);
+  });
+});
+
 describe('GraphEntry timeline states', () => {
   function timelineEntry(extra: Record<string, unknown> = {}, history: unknown[] = []) {
     const entry = makeEntry({ func: 'raw' }, { timeline: true, ...extra });

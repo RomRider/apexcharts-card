@@ -13,7 +13,7 @@ import {
   Statistics,
   StatisticValue,
 } from './types';
-import { isUsingServerTimezone, log } from './utils';
+import { isUsingServerTimezone, log, pointFromObject } from './utils';
 import { addDuration, bucketStarts, Duration, historyStart, parseDuration } from './duration';
 import { statisticsPeriodDuration } from './column-buckets';
 import localForage from 'localforage';
@@ -610,7 +610,11 @@ export default class GraphEntry {
     }
     // A Date or date string timestamp becomes a number, which time_delta and offsets can add to (#1225)
     if (Array.isArray(data)) {
-      data = data.map((point) => (Array.isArray(point) ? [new Date(point[0]).getTime(), ...point.slice(1)] : point));
+      // rangeArea and candlestick points are arrays only, their checks reject anything else
+      const objects = this._config.type !== 'rangeArea' && this._config.type !== 'candlestick';
+      data = data
+        .map((point) => (objects ? pointFromObject(point) : point))
+        .map((point) => (Array.isArray(point) ? [new Date(point[0]).getTime(), ...point.slice(1)] : point));
     }
     return {
       span: 0,

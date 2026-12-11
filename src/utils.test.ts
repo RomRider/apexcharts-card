@@ -7,7 +7,9 @@ import {
   mergeDeep,
   mergeDeepConfig,
   myFormatNumber,
+  objectPoints,
   offsetData,
+  pointFromObject,
   seriesShowWithDefaults,
   seriesUpdates,
   uniqueSeriesNames,
@@ -232,6 +234,18 @@ describe('atLeastVersion', () => {
 });
 
 // data_generator points may carry extra elements after the value, for a custom tooltip or formatter (#1237)
+describe('objectPoints', () => {
+  it('gives the points a data_generator returned as objects back as objects, with their new x and y', () => {
+    const moved = invertData(
+      offsetData<number | null>([pointFromObject({ x: 1000, y: 5, fillColor: '#f00' }), [2000, 6, { label: 'a' }]] as never, (ts) => ts + 10),
+    );
+    expect(objectPoints(moved)).toEqual([
+      { x: 1010, y: -5, fillColor: '#f00' },
+      [2010, -6, { label: 'a' }],
+    ]);
+  });
+});
+
 describe('offsetData', () => {
   it('moves each point and keeps what follows its value', () => {
     expect(offsetData<number | null>([[1000, 5, { label: 'a' }] as never, [2000, 6]], (ts) => ts + 10)).toEqual([
