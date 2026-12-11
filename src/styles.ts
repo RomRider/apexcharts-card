@@ -349,6 +349,14 @@ export const stylesApex: CSSResultGroup = css`
   ha-card.time-tooltip .apexcharts-tooltip-series-group {
     padding: 2px 12px;
   }
+  /* The dot on the name's line, not in the middle of a row of several lines (a candle's open/high/low/close): the
+     empty dot sits on the text's baseline, then moves down to the middle of the capitals */
+  ha-card.time-tooltip .apexcharts-tooltip-series-group.apexcharts-active {
+    align-items: baseline;
+  }
+  ha-card.time-tooltip .apexcharts-tooltip-marker {
+    top: calc(6px - 0.35em);
+  }
   ha-card.time-tooltip .apexcharts-tooltip-series-group:last-child {
     padding-bottom: 8px;
   }
