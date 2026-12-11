@@ -1,5 +1,5 @@
 import { HassEntityState } from 'home-assistant-js-websocket';
-import { ChartCardConfig, ChartCardSeriesShowConfig } from './types';
+import { ChartCardConfig, ChartCardSeriesShowConfig, EntityCachePoints } from './types';
 import { TinyColor } from '@ctrl/tinycolor';
 import parse from 'parse-duration';
 import {
@@ -175,11 +175,16 @@ export function validateOffset(interval: string, prefix: string): number {
 }
 
 // `data` moved to where each point is drawn, without the points `drawnAt` has no date for
+// Points keep what follows their value: a data_generator may add data there for a tooltip or formatter (#1237)
 export function offsetData<T = number | null>(data: [number, T][], drawnAt: (ts: number) => number | undefined): [number, T][] {
-  return data.flatMap(([ts, value]) => {
+  return data.flatMap(([ts, ...rest]) => {
     const x = drawnAt(ts);
-    return x === undefined ? [] : [[x, value] as [number, T]];
+    return x === undefined ? [] : [[x, ...rest] as [number, T]];
   });
+}
+
+export function invertData(data: EntityCachePoints): EntityCachePoints {
+  return data.map((item) => (item[1] === null ? item : ([item[0], -item[1], ...item.slice(2)] as typeof item)));
 }
 
 export function prettyPrintTime(value: string | number | null, unit: ChartCardPrettyTime): string {

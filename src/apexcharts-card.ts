@@ -34,6 +34,7 @@ import {
   mergeDeepConfig,
   myFormatNumber,
   offsetData,
+  invertData,
   prettyPrintTime,
   validateInterval,
   validateOffset,
@@ -1289,7 +1290,7 @@ class ChartsCard extends LitElement {
             if (serie.invert) {
               if (range) data = invertRange(data as RangePoint[]);
               else if (candle) data = invertCandles(data as CandlePoint[]);
-              else data = this._invertData(data as EntityCachePoints);
+              else data = invertData(data as EntityCachePoints);
             }
           }
           if (serie.show.in_chart) graphSeries.push({ data });
@@ -1905,13 +1906,6 @@ class ChartsCard extends LitElement {
     const series = (brush ? this._config?.series_in_brush : this._config?.series_in_graph) || [];
     // `end` is in chart time, which the browser's time zone shows: calendar durations are counted there.
     return groupedChartEnd(end.getTime(), chartBuckets(series, aligned));
-  }
-
-  private _invertData(data: EntityCachePoints): EntityCachePoints {
-    return data.map((item) => {
-      if (item[1] === null) return item;
-      return [item[0], -item[1]];
-    });
   }
 
   private _chartHiddenSeries(names: string[]): number[] {

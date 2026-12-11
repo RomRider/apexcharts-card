@@ -31,6 +31,10 @@ describe('alignBuckets', () => {
     ]);
   });
 
+  it('keeps what follows the value of a point (#1237)', () => {
+    expect(alignBuckets([[T0, 1, { label: 'a' }] as never], fixed(HOUR), 'end')).toEqual([[T0 + HOUR, 1, { label: 'a' }]]);
+  });
+
   it('moves each bucket to its end with align end', () => {
     expect(alignBuckets(data, fixed(HOUR), 'end')).toEqual([
       [T0 + HOUR, 1],

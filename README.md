@@ -898,6 +898,7 @@ You'll need to write a javascript function which returns a `[timestamp, value][]
 * `timestamp` is the timestamp of the data in ms
 * `value` is the value of the data as a number or a float, make sure you parse it if it's a string.
 * for a [`rangeArea`](#minmax-band-rangearea) series (since v2.4.0), return `[timestamp, [low, high], value][]` instead, `value` being optional
+* anything you add after the value, like `[timestamp, value, { label: 'Peak' }]`, is kept and reaches ApexCharts as part of the point (since NEXT_VERSION), unless a `group_by` function merges the points. A custom tooltip or formatter in `apex_config` can read it from `w.config.series[seriesIndex].data[dataPointIndex]`
 
 Inside your javascript code, you'll have access to those variables:
 * `entity`: the entity object
