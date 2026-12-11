@@ -14,7 +14,7 @@ import {
   YAxisBound,
   ActionHandlerDetail,
 } from './types';
-import { HomeAssistant } from 'custom-card-helpers';
+import { forwardHaptic, HomeAssistant } from 'custom-card-helpers';
 import { historyCache } from './history-cache';
 import * as pjson from '../package.json';
 import { computeColor, computeColors } from './color';
@@ -148,6 +148,7 @@ import {
   thresholdStrokeColors,
   usesStepColors,
 } from './color-threshold';
+import { longPress, zoomConfigError, zoomOn } from './zoom';
 
 /* eslint no-console: 0 */
 console.info(
@@ -685,6 +686,8 @@ class ChartsCard extends LitElement {
     if (candlestickError) throw new Error(candlestickError);
     const statsError = statsConfigError(configDup);
     if (statsError) throw new Error(statsError);
+    const zoomError = zoomConfigError(configDup);
+    if (zoomError) throw new Error(zoomError);
     // setConfig can be called again on a card that is already displayed (dashboard editor,
     // card wrappers updating a template): start from the defaults so that nothing set by the
     // previous config survives in the new one.
@@ -1109,6 +1112,48 @@ class ChartsCard extends LitElement {
     }
   }
 
+  // ApexCharts starts its zoom selection on any touch, which leaves no sweep for the tooltip: its zoom stays off for a
+  // touch until it is held still. The selection then starts where the finger went down, as ApexCharts noted it.
+  private _holdToZoom(graph: Element) {
+    // ApexCharts' `w`, not typed by it
+    const interact = () => (this._apexChart as unknown as { w?: { interact: { zoomEnabled: boolean } } })?.w?.interact;
+    const setZoom = (enabled: boolean) => {
+      const i = interact();
+      if (i) i.zoomEnabled = enabled;
+    };
+    const press = longPress(() => {
+      setZoom(true);
+      forwardHaptic('selection');
+    });
+    // Capture: before ApexCharts' own listeners, on the chart's svg
+    graph.addEventListener('mousedown', () => setZoom(true), { capture: true });
+    graph.addEventListener(
+      'touchstart',
+      (ev) => {
+        setZoom(false);
+        const { touches } = ev as TouchEvent;
+        if (touches.length === 1) press.start(touches[0].clientX, touches[0].clientY);
+        else press.end();
+      },
+      { capture: true, passive: true },
+    );
+    graph.addEventListener(
+      'touchmove',
+      (ev) => {
+        const touch = (ev as TouchEvent).touches[0];
+        press.move(touch.clientX, touch.clientY);
+        // The page doesn't scroll under the selection
+        if (press.held && ev.cancelable) ev.preventDefault();
+      },
+      { capture: true, passive: false },
+    );
+    ['touchend', 'touchcancel'].forEach((type) => graph.addEventListener(type, () => press.end(), { capture: true }));
+    // Android's long-press menu
+    graph.addEventListener('contextmenu', (ev) => {
+      if ((ev as PointerEvent).pointerType === 'touch') ev.preventDefault();
+    });
+  }
+
   private _renderTitle(): TemplateResult {
     const header = this._config?.header;
     const actions = header?.title_actions;
@@ -1268,6 +1313,7 @@ class ChartsCard extends LitElement {
         },
         { capture: true },
       );
+      if (zoomOn(this._config)) this._holdToZoom(graph);
       graph.addEventListener('pointerleave', (ev) => {
         cancelAnimationFrame(frame);
         clearHighlight(graph.querySelector('.apexcharts-graphical'));

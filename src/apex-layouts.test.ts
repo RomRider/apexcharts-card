@@ -52,6 +52,20 @@ describe('tooltip value', () => {
   });
 });
 
+describe('zoom', () => {
+  const zoomEnabled = (extra: Partial<ChartCardConfig>) =>
+    getLayoutConfig({ ...makeConfig(), ...extra } as ChartCardConfig, () => hass, undefined).chart?.zoom?.enabled;
+
+  it('follows the zoom option and its modern default', () => {
+    expect(zoomEnabled({ layout: 'modern' })).toBe(true);
+    expect(zoomEnabled({ layout: 'modern', zoom: false })).toBe(false);
+    expect(zoomEnabled({ layout: 'classic' })).toBe(false);
+  });
+  it('lets apex_config override it', () => {
+    expect(zoomEnabled({ layout: 'modern', apex_config: { chart: { zoom: { enabled: false } } } })).toBe(false);
+  });
+});
+
 describe('candlestick tooltip', () => {
   // What ApexCharts gives the formatter: the drawn open, high, low and close of each candle
   function candleTooltip(invert = false): string {
