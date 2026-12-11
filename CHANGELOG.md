@@ -1,3 +1,9 @@
+## [3.0.0-dev.4](https://github.com/RomRider/apexcharts-card/compare/v3.0.0-dev.3...v3.0.0-dev.4) (2026-12-11)
+
+### Bug Fixes
+
+* charts show the right values with the cache, in timelines, and for past days or months from statistics ([#1246](https://github.com/RomRider/apexcharts-card/issues/1246)) ([5aa9bef](https://github.com/RomRider/apexcharts-card/commit/5aa9bef2cc37a6832782999e0b17d1df4b86eb61))
+
 ## [3.0.0-dev.3](https://github.com/RomRider/apexcharts-card/compare/v3.0.0-dev.2...v3.0.0-dev.3) (2026-12-11)
 
 ### Bug Fixes
