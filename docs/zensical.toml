@@ -41,7 +41,11 @@ nav = [
     { "Hidden by default" = "advanced/hidden-by-default.md" },
     { "Brush" = "advanced/brush.md" },
   ] },
-  { "Examples" = "examples.md" },
+  { "Examples" = [
+    { "Basic examples" = "examples/basics.md" },
+    { "Feature examples" = "examples/features.md" },
+    { "Recipes" = "examples/recipes.md" },
+  ] },
   { "Changelog" = "changelog.md" },
   { "Licence" = "licence.md" },
 ]

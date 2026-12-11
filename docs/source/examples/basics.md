@@ -1,4 +1,4 @@
-# Examples
+# Basic examples
 
 ## Simple graph
 
@@ -10,7 +10,7 @@ series:
 
 ## Multiple Types of Graphs
 
-![multi-graph](images/multi-graph.png)
+![multi-graph](../images/multi-graph.png)
 
 ```yaml
 type: custom:apexcharts-card
@@ -34,7 +34,7 @@ series:
 
 ## Aggregating data
 
-![aggregating_data](images/aggregate_func.png)
+![aggregating_data](../images/aggregate_func.png)
 
 ```yaml
 type: custom:apexcharts-card

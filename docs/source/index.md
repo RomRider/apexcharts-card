@@ -24,7 +24,7 @@ It is based on [ApexCharts.js](https://apexcharts.com) and offers most of the fe
       - entity: sensor.temperature
     ```
 
-3. Pick the options you need in [Configuration](config/main.md), or start from one of the [examples](examples.md).
+3. Pick the options you need in [Configuration](config/main.md), or start from one of the [examples](examples/basics.md) or [recipes](examples/recipes.md).
 
 ## Need help?
 
