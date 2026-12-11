@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { HOLD_MOVE, HOLD_TIME, longPress, zoomConfigError, zoomOn } from './zoom';
+import { describe, expect, it } from 'vitest';
+import { zoomConfigError, zoomOn } from './zoom';
 import { ChartCardConfig } from './types';
 import { ChartCardExternalConfig } from './types-config';
 
@@ -33,67 +33,5 @@ describe('zoomConfigError', () => {
     expect(zoomConfigError({ zoom: true, series: series(false) } as ChartCardExternalConfig)).toBeUndefined();
     expect(zoomConfigError({ series: series(true) } as ChartCardExternalConfig)).toBeUndefined();
     expect(zoomConfigError({ zoom: false, series: series(true) } as ChartCardExternalConfig)).toBeUndefined();
-  });
-});
-
-describe('longPress', () => {
-  beforeEach(() => vi.useFakeTimers());
-  afterEach(() => vi.useRealTimers());
-
-  it('fires once the touch is held still long enough', () => {
-    const onHold = vi.fn();
-    const press = longPress(onHold);
-    press.start(100, 100);
-    vi.advanceTimersByTime(HOLD_TIME - 1);
-    expect(onHold).not.toHaveBeenCalled();
-    expect(press.held).toBe(false);
-    vi.advanceTimersByTime(1);
-    expect(onHold).toHaveBeenCalledOnce();
-    expect(press.held).toBe(true);
-  });
-  it('lets the finger shake a little', () => {
-    const onHold = vi.fn();
-    const press = longPress(onHold);
-    press.start(100, 100);
-    press.move(100 + HOLD_MOVE, 100 - HOLD_MOVE);
-    vi.advanceTimersByTime(HOLD_TIME);
-    expect(onHold).toHaveBeenCalledOnce();
-  });
-  it('is a sweep, not a hold, when the finger moves first', () => {
-    const onHold = vi.fn();
-    const press = longPress(onHold);
-    press.start(100, 100);
-    press.move(100 + HOLD_MOVE + 1, 100);
-    vi.advanceTimersByTime(HOLD_TIME);
-    expect(onHold).not.toHaveBeenCalled();
-    expect(press.held).toBe(false);
-  });
-  it('is cancelled when the finger lifts before the hold', () => {
-    const onHold = vi.fn();
-    const press = longPress(onHold);
-    press.start(100, 100);
-    press.end();
-    vi.advanceTimersByTime(HOLD_TIME);
-    expect(onHold).not.toHaveBeenCalled();
-  });
-  it('moves freely once held, until the finger lifts', () => {
-    const press = longPress(() => undefined);
-    press.start(100, 100);
-    vi.advanceTimersByTime(HOLD_TIME);
-    press.move(300, 100);
-    expect(press.held).toBe(true);
-    press.end();
-    expect(press.held).toBe(false);
-  });
-  it('starts over on a new touch', () => {
-    const onHold = vi.fn();
-    const press = longPress(onHold);
-    press.start(100, 100);
-    vi.advanceTimersByTime(HOLD_TIME / 2);
-    press.start(200, 100);
-    vi.advanceTimersByTime(HOLD_TIME / 2);
-    expect(onHold).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(HOLD_TIME / 2);
-    expect(onHold).toHaveBeenCalledOnce();
   });
 });

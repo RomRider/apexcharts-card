@@ -148,7 +148,8 @@ import {
   thresholdStrokeColors,
   usesStepColors,
 } from './color-threshold';
-import { longPress, zoomConfigError, zoomOn } from './zoom';
+import { touchGesture } from './touch-gesture';
+import { zoomConfigError, zoomOn } from './zoom';
 
 /* eslint no-console: 0 */
 console.info(
@@ -1112,16 +1113,17 @@ class ChartsCard extends LitElement {
     }
   }
 
-  // ApexCharts starts its zoom selection on any touch, which leaves no sweep for the tooltip: its zoom stays off for a
-  // touch until it is held still. The selection then starts where the finger went down, as ApexCharts noted it.
-  private _holdToZoom(graph: Element) {
+  // A sideways sweep shows the tooltip, without the page scrolling under it. With zoom, ApexCharts would start its
+  // selection on any touch: its zoom stays off for a touch until it is held still. The selection then starts where
+  // the finger went down, as ApexCharts noted it.
+  private _touchGestures(graph: Element, zoom: boolean) {
     // ApexCharts' `w`, not typed by it
-    const interact = () => (this._apexChart as unknown as { w?: { interact: { zoomEnabled: boolean } } })?.w?.interact;
     const setZoom = (enabled: boolean) => {
-      const i = interact();
-      if (i) i.zoomEnabled = enabled;
+      const interact = (this._apexChart as unknown as { w?: { interact: { zoomEnabled: boolean } } })?.w?.interact;
+      if (zoom && interact) interact.zoomEnabled = enabled;
     };
-    const press = longPress(() => {
+    const gesture = touchGesture(() => {
+      if (!zoom) return;
       setZoom(true);
       forwardHaptic('selection');
     });
@@ -1132,8 +1134,8 @@ class ChartsCard extends LitElement {
       (ev) => {
         setZoom(false);
         const { touches } = ev as TouchEvent;
-        if (touches.length === 1) press.start(touches[0].clientX, touches[0].clientY);
-        else press.end();
+        if (touches.length === 1) gesture.start(touches[0].clientX, touches[0].clientY);
+        else gesture.end();
       },
       { capture: true, passive: true },
     );
@@ -1141,17 +1143,18 @@ class ChartsCard extends LitElement {
       'touchmove',
       (ev) => {
         const touch = (ev as TouchEvent).touches[0];
-        press.move(touch.clientX, touch.clientY);
-        // The page doesn't scroll under the selection
-        if (press.held && ev.cancelable) ev.preventDefault();
+        gesture.move(touch.clientX, touch.clientY);
+        if (gesture.locked && ev.cancelable) ev.preventDefault();
       },
       { capture: true, passive: false },
     );
-    ['touchend', 'touchcancel'].forEach((type) => graph.addEventListener(type, () => press.end(), { capture: true }));
+    ['touchend', 'touchcancel'].forEach((type) => graph.addEventListener(type, () => gesture.end(), { capture: true }));
     // Android's long-press menu
-    graph.addEventListener('contextmenu', (ev) => {
-      if ((ev as PointerEvent).pointerType === 'touch') ev.preventDefault();
-    });
+    if (zoom) {
+      graph.addEventListener('contextmenu', (ev) => {
+        if ((ev as PointerEvent).pointerType === 'touch') ev.preventDefault();
+      });
+    }
   }
 
   private _renderTitle(): TemplateResult {
@@ -1313,7 +1316,7 @@ class ChartsCard extends LitElement {
         },
         { capture: true },
       );
-      if (zoomOn(this._config)) this._holdToZoom(graph);
+      this._touchGestures(graph, zoomOn(this._config));
       graph.addEventListener('pointerleave', (ev) => {
         cancelAnimationFrame(frame);
         clearHighlight(graph.querySelector('.apexcharts-graphical'));
