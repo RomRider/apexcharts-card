@@ -24,16 +24,20 @@ export interface RangePreset {
   label: string;
   icon?: string;
   range_label?: string;
+  // How far the arrows move this preset, the `EVAL:` code of the windows they skip, and how many steps they
+  // can go past now
+  step?: Duration;
+  skip?: string;
+  max?: number;
   config?: ChartCardRangePresetConfig;
   // Set when the preset is a built-in one, or extends one
   builtIn?: BuiltInRange;
 }
 
 export interface RangeNavigation {
-  // How far the arrows move the chart: its graph_span when unset
-  step?: Duration;
   show_range: boolean;
-  max: number;
+  // The side of the presets the arrows are on
+  position: 'start' | 'end';
 }
 
 export interface RangeSelector {
@@ -92,7 +96,18 @@ export function parseRangeSelector(conf: ChartCardRangeSelectorExtConfig): Range
       return { name: entry, label: builtIn.label, builtIn };
     }
     const builtIn = builtInRange(entry.name);
-    const preset: RangePreset = { ...clone(entry), label: entry.label ?? builtIn?.label ?? entry.name };
+    const preset: RangePreset = {
+      ...clone(entry),
+      label: entry.label ?? builtIn?.label ?? entry.name,
+      step: entry.step === undefined ? undefined : parseStep(entry.step, `range_selector.presets[${index}].step`),
+    };
+    if (preset.step === undefined) delete preset.step;
+    if (entry.max !== undefined && (!Number.isInteger(entry.max) || entry.max < 0)) {
+      throw new Error(`range_selector.presets[${index}].max: '${entry.max}' must be a whole number, 0 or more`);
+    }
+    if (entry.skip !== undefined && !String(entry.skip).trim().startsWith('EVAL:')) {
+      throw new Error(`range_selector.presets[${index}].skip: must be EVAL: code returning true for a window to skip`);
+    }
     if (builtIn) preset.builtIn = builtIn;
     return preset;
   });
@@ -118,16 +133,24 @@ export function parseRangeSelector(conf: ChartCardRangeSelectorExtConfig): Range
 function parseNavigation(conf: ChartCardRangeSelectorExtConfig['navigation']): RangeNavigation | undefined {
   if (!conf) return undefined;
   const options = conf === true ? {} : conf;
-  const navigation: RangeNavigation = { show_range: options.show_range ?? true, max: options.max ?? 0 };
-  if (options.step !== undefined) {
-    const step = parseDuration(options.step, 'range_selector.navigation.step');
-    if (step.ms <= 0) throw new Error(`range_selector.navigation.step: '${options.step}' must be a positive duration`);
-    navigation.step = step;
-  }
-  if (!Number.isInteger(navigation.max) || navigation.max < 0) {
-    throw new Error(`range_selector.navigation.max: '${navigation.max}' must be a whole number, 0 or more`);
-  }
-  return navigation;
+  return { show_range: options.show_range ?? true, position: options.position ?? 'start' };
+}
+
+function parseStep(value: string, prefix: string): Duration {
+  const step = parseDuration(value, prefix);
+  if (step.ms <= 0) throw new Error(`${prefix}: '${value}' must be a positive duration`);
+  return step;
+}
+
+/**
+ * How far the arrows move the chart when no `step` is set: its graph_span, or one unit of its `span` when the
+ * graph_span is shorter (8h from the start of the day must move a whole day, or the arrows land on the same day).
+ */
+export function rangeStep(graphSpan: Duration, span: ChartCardSpanExtConfig | undefined): Duration {
+  const unit = span?.start ?? span?.end;
+  if (!unit) return graphSpan;
+  const one = parseDuration(`1${unit === 'isoWeek' ? 'week' : unit}`, 'span');
+  return graphSpan.ms < one.ms ? one : graphSpan;
 }
 
 /** The bucket size that suits a window of that length, for `statistics.period` and for `group_by.duration` */
@@ -228,9 +251,35 @@ export function followedPreset(name: string, window: { graph_span: string; span?
   return { name, label: name, builtIn: { label: name, graph_span: window.graph_span, span: window.span && clone(window.span) } };
 }
 
-/** The "now" of the chart moved by `shift` steps (back when negative), following the calendar for calendar steps */
-export function rangeNow(now: number, step: Duration, shift: number, timezone?: string): number {
-  return shift === 0 ? now : subtractDuration(now, step, -shift, timezone);
+// How many steps a skip rule may pass over before it's given up
+const MAX_SKIPPED = 1000;
+
+/**
+ * The "now" of the chart moved by `shift` steps (back when negative), following the calendar for calendar steps.
+ * `skip` (a preset's `skip`) rejects the window at a "now": at shift 0 the chart goes back to the last window
+ * it doesn't reject, and each step goes on to the next one in its direction. Steps count from `now`, so a month
+ * step from 31 March still lands on the last day of each month.
+ */
+export function rangeNow(
+  now: number,
+  step: Duration,
+  shift: number,
+  timezone?: string,
+  skip?: (ts: number) => boolean,
+): number {
+  const at = (steps: number) => (steps === 0 ? now : subtractDuration(now, step, -steps, timezone));
+  if (!skip) return at(shift);
+  let steps = 0;
+  let tries = 0;
+  const skipped = (at_: number) => ++tries < MAX_SKIPPED && skip(at(at_));
+  // At now: the latest window that isn't skipped
+  while (skipped(steps)) steps -= 1;
+  for (let i = 0; i < Math.abs(shift); i += 1) {
+    do steps += Math.sign(shift);
+    while (skipped(steps));
+  }
+  // A rule that skips everything: as if there were none
+  return tries < MAX_SKIPPED ? at(steps) : at(shift);
 }
 
 export interface RangeLabelOptions {

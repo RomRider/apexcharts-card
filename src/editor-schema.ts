@@ -233,9 +233,8 @@ export const configForm = {
       {
         name: 'navigation',
         selector: single([
-          { name: 'step', selector: text },
           { name: 'show_range', selector: boolean, default: true },
-          { name: 'max', selector: { number: { mode: 'box', min: 0, step: 1 } } },
+          { name: 'position', selector: select('start', 'end') },
         ]),
         // `true` is the arrows with their default options
         toForm: (value) => (value === true ? {} : value),
@@ -249,6 +248,9 @@ export const configForm = {
             { name: 'label', selector: text },
             { name: 'icon', selector: { icon: {} } },
             { name: 'range_label', selector: text },
+            { name: 'step', selector: text },
+            { name: 'skip', selector: text },
+            { name: 'max', selector: { number: { mode: 'box', min: 0, step: 1 } } },
             { name: 'config', selector: yaml },
           ],
           'name',

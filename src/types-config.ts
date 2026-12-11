@@ -98,10 +98,9 @@ export interface ChartCardRangeSelectorExtConfig {
 }
 
 export interface ChartCardRangeNavigationExtConfig {
-  step?: string;
   show_range?: boolean;
-  // How many steps the arrows can go past now, into the future
-  max?: number;
+  // The side of the presets the arrows are on
+  position?: 'start' | 'end';
 }
 
 export interface ChartCardRangePresetExtConfig {
@@ -109,6 +108,12 @@ export interface ChartCardRangePresetExtConfig {
   label?: string;
   icon?: string;
   range_label?: string;
+  // How far the arrows move this preset
+  step?: string;
+  // `EVAL:` code: (start, end, hass) => true for a window the arrows pass over
+  skip?: string;
+  // How many steps the arrows can go past now, into the future
+  max?: number;
   config?: ChartCardRangePresetConfig;
 }
 

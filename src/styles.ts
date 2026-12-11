@@ -251,8 +251,15 @@ export const stylesApex: CSSResultGroup = css`
   #range.align-end {
     justify-content: flex-end;
   }
-  #range.align-end > .range-nav {
+  #range.align-end:not(.nav-end) > .range-nav {
     margin-right: auto;
+  }
+  /* navigation.position: end, the arrows after the presets */
+  #range.nav-end > .range-nav {
+    order: 1;
+  }
+  #range.align-start.nav-end > .range-nav {
+    margin-left: auto;
   }
   #header__top {
     display: flex;
