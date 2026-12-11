@@ -794,6 +794,9 @@ class ChartsCard extends LitElement {
     }
     this._rangePreset = name;
     this._rangeShift = 0;
+    // The chart is rebuilt: keep the card's height meanwhile, else a scrolled pop-up or page jumps back to the top
+    const card = this.shadowRoot?.querySelector<HTMLElement>('ha-card');
+    if (card) card.style.minHeight = `${card.offsetHeight}px`;
     this._rebuild();
   }
 
@@ -1118,8 +1121,8 @@ class ChartsCard extends LitElement {
       // The highlight of those points is drawn after it, on the next frame, so ApexCharts' crosshair doesn't undo it
       let frame = 0;
       const pointer = (ev: Event) => {
-        const x = (this._pointerX = (ev as PointerEvent).clientX);
-        const y = (ev as PointerEvent).clientY;
+        const { clientX: x, clientY: y } = (ev as TouchEvent).touches?.[0] ?? (ev as PointerEvent);
+        this._pointerX = x;
         if (!this._config || !timeTooltipOn(this._config)) return;
         cancelAnimationFrame(frame);
         frame = requestAnimationFrame(() => {
@@ -1134,6 +1137,8 @@ class ChartsCard extends LitElement {
       };
       graph.addEventListener('pointermove', pointer, { capture: true });
       graph.addEventListener('pointerdown', pointer, { capture: true });
+      // On a phone, pointer events stop once the page scrolls with the finger; touch events go on, like ApexCharts' tooltip
+      graph.addEventListener('touchmove', pointer, { capture: true, passive: true });
       // ApexCharts hides its tooltip at any mouseout, even from a column to the plot under it: at each column's edge
       // the tooltip went and came back at the next move. Only a mouseout out of the chart reaches it then
       graph.addEventListener(
@@ -1172,6 +1177,7 @@ class ChartsCard extends LitElement {
         promises.push(this._apexBrush.render());
       }
       await Promise.all(promises);
+      this.shadowRoot?.querySelector<HTMLElement>('ha-card')?.style.removeProperty('min-height');
       this._firstDataLoad();
     }
   }
