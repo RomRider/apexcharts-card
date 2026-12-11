@@ -1613,11 +1613,11 @@
 <p>A layout changes the look of the chart. You can still change anything with <code>apex_config</code>.</p>
 <ul>
 <li>
-<p><code>modern</code> (since NEXT_VERSION, the default): the look of Home Assistant's own charts. Thin lines, areas that fade out towards the bottom, rounded columns, faint horizontal grid lines and axes without borders or ticks, the legend at the top. When the header shows the state of every series of the chart, the header is the legend: each name gets a dot of the series' color, and a tap on a series hides or shows it in the chart (see <a href="../actions/"><code>toggle-series</code></a>), and hovering it fades the other series (see <a href="../series/#series-show-options"><code>highlight_on_hover</code></a>). A series' own <code>stroke_width</code> and <code>opacity</code> still apply: with <code>opacity</code>, an area fades out from it.</p>
+<p><code>modern</code> (the default): the look of Home Assistant's own charts. Thin lines, areas that fade out towards the bottom, rounded columns, faint horizontal grid lines and axes without borders or ticks, the legend at the top. When the header shows the state of every series of the chart, the header is the legend: each name gets a dot of the series' color, and a tap on a series hides or shows it in the chart (see <a href="../actions/"><code>toggle-series</code></a>), and hovering it fades the other series (see <a href="../series/#series-show-options"><code>highlight_on_hover</code></a>). A series' own <code>stroke_width</code> and <code>opacity</code> still apply: with <code>opacity</code>, an area fades out from it.</p>
 <p><img alt="modern" src="../../images/modern.png" /></p>
 </li>
 <li>
-<p><code>classic</code>: the look of the card before NEXT_VERSION, with ApexCharts' own styles and the legend at the bottom. <code>layout: default</code> gives it too.</p>
+<p><code>classic</code>: the look of the card before 3.0.0, with ApexCharts' own styles and the legend at the bottom. <code>layout: default</code> gives it too.</p>
 </li>
 <li>
 <p><code>minimal</code>: removes the grid and the axes, and shows the legend at the top.</p>

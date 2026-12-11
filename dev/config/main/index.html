@@ -1713,7 +1713,6 @@
 <th>Name</th>
 <th style="text-align: center;">Type</th>
 <th style="text-align: center;">Default</th>
-<th style="text-align: center;">Since</th>
 <th>Description</th>
 </tr>
 </thead>
@@ -1722,196 +1721,162 @@
 <td><img alt="✅" aria-hidden="true" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/2705.svg" title=":white_check_mark:" /> <code>type</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v1.0.0</td>
 <td><code>custom:apexcharts-card</code></td>
 </tr>
 <tr>
 <td><img alt="✅" aria-hidden="true" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/2705.svg" title=":white_check_mark:" /> <code>series</code></td>
 <td style="text-align: center;">array</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v1.0.0</td>
 <td>See <a href="../series/">series</a></td>
 </tr>
 <tr>
 <td><code>section_mode</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>true</code> in a sections view, else <code>false</code></td>
-<td style="text-align: center;">v2.2.0</td>
 <td>The chart fills the height of its cell (sets CSS height to <code>100%</code>). Automatic in a sections view since v2.5.0. See <a href="../sections/">Sections Views</a></td>
 </tr>
 <tr>
 <td><code>config_templates</code></td>
 <td style="text-align: center;">array</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v1.6.0</td>
 <td>Define a configuration once and reuse it multiple times. See <a href="../../advanced/templates/">config_templates</a></td>
 </tr>
 <tr>
 <td><code>color_list</code></td>
 <td style="text-align: center;">array</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v1.6.0</td>
 <td>Define the array of colors applied to the series. Will be overridden by each series's color if defined. Useful for <code>config_templates</code> mainly.</td>
 </tr>
 <tr>
 <td><code>all_series_config</code></td>
 <td style="text-align: center;">object</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v1.6.0</td>
 <td>If something is defined here it will apply this config to all the series. It accepts the same options as a series minus <code>entity</code>. It is useful to avoid repetition but the same thing can be achieved in each series individually. See <a href="../series/">series</a> and <a href="../../advanced/templates/#all_series_config-options">all_series_config</a> for an example</td>
 </tr>
 <tr>
 <td><code>chart_type</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"><code>line</code></td>
-<td style="text-align: center;">v1.4.0</td>
 <td>See <a href="../../charts/chart-type/">chart_type</a></td>
 </tr>
 <tr>
 <td><code>update_interval</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v1.1.0</td>
 <td>By default the card updates on every state change. Setting this overrides the behaviour. Valid values are any time string, eg: <code>1h</code>, <code>12min</code>, <code>1d</code>, <code>1h25</code>, <code>10sec</code>, ...</td>
 </tr>
 <tr>
 <td><code>update_delay</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"><code>1500ms</code></td>
-<td style="text-align: center;">v1.4.0</td>
 <td>If the chart doesn't display the last state but the one before, you'll want to increase this value, don't go over <code>10s</code>, it's not necessary. You'll also want to increase this value if you are using <code>attribute</code> in the <code>series</code>. Valid values are any time strings. This is because of how Home-Assistant works with history, see <a href="https://www.home-assistant.io/integrations/recorder/#commit_interval">here</a></td>
 </tr>
 <tr>
 <td><code>graph_span</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"><code>24h</code></td>
-<td style="text-align: center;">v1.1.0</td>
 <td>The span of the graph as a time interval. Valid values are any time string, eg: <code>1h</code>, <code>12min</code>, <code>1d</code>, <code>1h25</code>, <code>10sec</code>, <code>1month</code>, <code>1y</code>, ...<br/>A whole number of days, weeks, months or years (eg. <code>1d</code>, <code>1w</code>, <code>1month</code>, <code>3month</code>, <code>1y</code>) follows the calendar: with <a href="../span/"><code>span</code></a> <code>end: month</code>, <code>graph_span: 1month</code> shows exactly the current month, whatever its length.</td>
 </tr>
 <tr>
 <td><code>span</code></td>
 <td style="text-align: center;">object</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v1.2.0</td>
 <td>See <a href="../span/">span</a></td>
 </tr>
 <tr>
 <td><code>range_selector</code></td>
 <td style="text-align: center;">object</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v2.4.0</td>
 <td>Buttons or a dropdown to switch the chart between periods (today, this week, the last 7 days...), and arrows to go back and forth in time. See <a href="../range-selector/">range_selector</a></td>
 </tr>
 <tr>
 <td><code>show</code></td>
 <td style="text-align: center;">object</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v1.0.0</td>
 <td>See <a href="#main-show-options">show</a></td>
 </tr>
 <tr>
 <td><code>hours_12</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v1.8.0</td>
 <td>If undefined, it will follow Home-Assistant's user time format. If <code>true</code>, it will force time to be displayed in 12h format. If <code>false</code> it will force the time to be displayed in 24h format.</td>
 </tr>
 <tr>
 <td><code>cache</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>true</code></td>
-<td style="text-align: center;">v1.0.0</td>
 <td>Use in-browser data caching to reduce the load on Home Assistant's server</td>
 </tr>
 <tr>
 <td><code>stacked</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>false</code></td>
-<td style="text-align: center;">v1.0.0</td>
 <td>Enable if you want the data to be stacked on the graph. Each series type stacks on its own: columns with columns, areas with areas and lines with lines. Values only stack when they share the same timestamp, so use the same <a href="../group-by/"><code>group_by</code></a> on every series. When you mix types, the Y axis is sized for the sum of all the series: set the Y axis <code>max</code> (see <a href="../yaxis/">yaxis</a>) if it's too high. With <code>yaxis</code>, the series of the same Y axis stack together, and an automatic <code>min</code>/<code>max</code> makes room for the whole stack</td>
 </tr>
 <tr>
 <td><code>layout</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"><code>modern</code></td>
-<td style="text-align: center;">v1.0.0</td>
-<td>See <a href="../layouts/">layouts</a>. The default was the <code>classic</code> look before NEXT_VERSION</td>
+<td>See <a href="../layouts/">layouts</a>. The default was the <code>classic</code> look before 3.0.0</td>
 </tr>
 <tr>
 <td><code>modern_tooltip</code></td>
 <td style="text-align: center;">object</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">NEXT_VERSION</td>
 <td>See <a href="../tooltip/">modern_tooltip</a></td>
 </tr>
 <tr>
 <td><code>header</code></td>
 <td style="text-align: center;">object</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v1.0.0</td>
 <td>See <a href="../header/">header</a></td>
 </tr>
 <tr>
 <td><code>now</code></td>
 <td style="text-align: center;">object</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v1.5.0</td>
 <td>See <a href="../now/">now</a></td>
-</tr>
-<tr>
-<td>~~<code>y_axis_precision</code>~~</td>
-<td style="text-align: center;">~~number~~</td>
-<td style="text-align: center;">~~<code>1</code>~~</td>
-<td style="text-align: center;">~~v1.2.0~~</td>
-<td><strong>DEPRECATED since v1.10.0</strong> ~~The float precision used to display numbers on the Y axis. Only works if <code>yaxis</code> is undefined.~~</td>
 </tr>
 <tr>
 <td><code>yaxis</code></td>
 <td style="text-align: center;">array</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v1.9.0</td>
 <td>See <a href="../yaxis/">yaxis</a></td>
 </tr>
 <tr>
 <td><code>apex_config</code></td>
 <td style="text-align: center;">object</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v1.0.0</td>
 <td>Apexcharts API 1:1 mapping. You can see all the options <a href="https://apexcharts.com/docs/installation/">here</a> --&gt; <code>Options (Reference)</code> in the Menu. See <a href="../../advanced/apex-config/">Apex Charts</a></td>
 </tr>
 <tr>
 <td><code>experimental</code></td>
 <td style="text-align: center;">object</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v1.6.0</td>
 <td>See <a href="#experimental-options">experimental</a></td>
 </tr>
 <tr>
 <td><code>locale</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v1.7.0</td>
 <td>Default is to inherit from Home-Assistant's user configuration. This overrides it and forces the locale. Eg: <code>en</code>, or <code>fr</code>. Reverts to <code>en</code> if the locale is unknown. Since v2.4.0, Home Assistant languages with a region or script (eg. <code>pt-BR</code>, <code>de-CH</code>, <code>zh-Hans</code>) use the matching chart language instead of falling back to English.</td>
 </tr>
 <tr>
 <td><code>brush</code></td>
 <td style="text-align: center;">object</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v1.8.0</td>
 <td>See <a href="../brush/">brush</a></td>
 </tr>
 <tr>
 <td><code>zoom</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>true</code> with the <code>modern</code> layout</td>
-<td style="text-align: center;">NEXT_VERSION</td>
 <td>Drag over the chart to zoom into that time window. On a phone, a sweep shows the tooltip: hold your finger still for half a second first, then drag. The button at the top right of the chart (or <kbd>Esc</kbd>) zooms back out. Off by default with a <a href="../brush/">brush</a>, which already zooms the chart, and can't be <code>true</code> with it. Not for <code>chart_type: timeline</code></td>
 </tr>
 <tr>
 <td><code>sync</code></td>
 <td style="text-align: center;">object</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">NEXT_VERSION</td>
 <td>Cards of the same group share the hovered time, the range selector and the zoom. See <a href="../sync/">sync</a></td>
 </tr>
 </tbody>
@@ -1923,7 +1888,6 @@
 <th>Name</th>
 <th style="text-align: center;">Type</th>
 <th style="text-align: center;">Default</th>
-<th style="text-align: center;">Since</th>
 <th>Description</th>
 </tr>
 </thead>
@@ -1932,35 +1896,31 @@
 <td><code>loading</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>true</code></td>
-<td style="text-align: center;">v1.0.0</td>
 <td>Displays a spinning icon while the data is loading/updating</td>
 </tr>
 <tr>
 <td><code>last_updated</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>false</code></td>
-<td style="text-align: center;">v1.10.0</td>
 <td>Show the last time the chart was updated on the bottom right</td>
 </tr>
 <tr>
 <td><code>version</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>false</code></td>
-<td style="text-align: center;">v2.2.0</td>
 <td>Show the card version on the bottom left (useful for debug)</td>
 </tr>
 </tbody>
 </table>
 <h2 id="experimental-options">Experimental options<a class="headerlink" href="#experimental-options" title="Permanent link">&para;</a></h2>
 <p><img alt="⚠" aria-hidden="true" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/26a0.svg" title=":warning:" /> You enter the danger zone <img alt="⚠" aria-hidden="true" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/26a0.svg" title=":warning:" /></p>
-<p>Before NEXT_VERSION, <a href="../color-threshold/"><code>color_threshold</code></a>, <a href="../series/#series-show-options"><code>hidden_by_default</code></a> and <a href="../brush/"><code>brush</code></a> needed an <code>experimental</code> flag. They now work without it, and the flag is ignored.</p>
+<p>Before 3.0.0, <a href="../color-threshold/"><code>color_threshold</code></a>, <a href="../series/#series-show-options"><code>hidden_by_default</code></a> and <a href="../brush/"><code>brush</code></a> needed an <code>experimental</code> flag. They now work without it, and the flag is ignored.</p>
 <table>
 <thead>
 <tr>
 <th>Name</th>
 <th style="text-align: center;">Type</th>
 <th style="text-align: center;">Default</th>
-<th style="text-align: center;">Since</th>
 <th>Description</th>
 </tr>
 </thead>
@@ -1969,7 +1929,6 @@
 <td><code>disable_config_validation</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>false</code></td>
-<td style="text-align: center;">v1.6.0</td>
 <td>If <code>true</code>, will disable the config validation. Useful if you have cards adding parameters to this one. Use at your own risk.</td>
 </tr>
 </tbody>

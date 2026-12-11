@@ -30,3 +30,44 @@
   border: 1px solid var(--md-default-fg-color--lightest);
   color: var(--md-default-fg-color);
 }
+
+/* Option tables (Name | Type | Default | Description): the description goes under the other three, full width.
+   One grid for the whole table (rows are subgrids) so Name and Type are only as wide as their longest entry */
+.md-typeset .md-typeset__table:has(th:nth-child(4):last-child) {
+  display: block;
+}
+.md-typeset table:not([class]):has(th:nth-child(4):last-child) {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+}
+.md-typeset table:not([class]):has(th:nth-child(4):last-child) :is(thead, tbody) {
+  display: contents;
+}
+.md-typeset table:not([class]):has(th:nth-child(4):last-child) tr {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+.md-typeset table:not([class]):has(th:nth-child(4):last-child) :is(th, td) {
+  text-align: left !important;
+}
+.md-typeset table:not([class]):has(th:nth-child(4):last-child) th:last-child {
+  display: none;
+}
+.md-typeset table:not([class]):has(th:nth-child(4):last-child) tbody tr {
+  background: var(--md-code-bg-color);
+  border-top: 0.05rem solid var(--md-typeset-table-color);
+}
+.md-typeset table:not([class]):has(th:nth-child(4):last-child) td {
+  border-top: none;
+}
+.md-typeset table:not([class]):has(th:nth-child(4):last-child) td:last-child {
+  grid-column: 1 / -1;
+  align-self: stretch;
+  background: var(--md-default-bg-color);
+}
+.md-typeset table:not([class]):has(th:nth-child(4):last-child) td:first-child code {
+  font-weight: 700;
+  color: var(--md-code-hl-function-color);
+}

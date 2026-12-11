@@ -1617,8 +1617,8 @@
 <li><code>timestamp</code> is the timestamp of the data in ms</li>
 <li><code>value</code> is the value of the data as a number or a float, make sure you parse it if it's a string.</li>
 <li>for a <a href="../../charts/range-area/"><code>rangeArea</code></a> series (since v2.4.0), return <code>[timestamp, [low, high], value][]</code> instead, <code>value</code> being optional</li>
-<li>anything you add after the value, like <code>[timestamp, value, { label: 'Peak' }]</code>, is kept and reaches ApexCharts as part of the point (since NEXT_VERSION), unless a <code>group_by</code> function merges the points. A custom tooltip or formatter in <code>apex_config</code> can read it from <code>w.config.series[seriesIndex].data[dataPointIndex]</code></li>
-<li>a point can also be an object, ApexCharts' format for options of its own, like the colour of a single column: <code>{ x: timestamp, y: value, fillColor: '#2ecc71' }</code> (since NEXT_VERSION, not for <code>rangeArea</code> and <code>candlestick</code>). The card reads <code>x</code> and <code>y</code> like <code>timestamp</code> and <code>value</code>, and passes the other options on to ApexCharts, unless a <code>group_by</code> function merges the points</li>
+<li>anything you add after the value, like <code>[timestamp, value, { label: 'Peak' }]</code>, is kept and reaches ApexCharts as part of the point, unless a <code>group_by</code> function merges the points. A custom tooltip or formatter in <code>apex_config</code> can read it from <code>w.config.series[seriesIndex].data[dataPointIndex]</code></li>
+<li>a point can also be an object, ApexCharts' format for options of its own, like the colour of a single column: <code>{ x: timestamp, y: value, fillColor: '#2ecc71' }</code> (not for <code>rangeArea</code> and <code>candlestick</code>). The card reads <code>x</code> and <code>y</code> like <code>timestamp</code> and <code>value</code>, and passes the other options on to ApexCharts, unless a <code>group_by</code> function merges the points</li>
 </ul>
 <p>Inside your javascript code, you'll have access to those variables:</p>
 <ul>

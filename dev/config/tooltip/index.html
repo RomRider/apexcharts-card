@@ -1711,7 +1711,6 @@
 <th>Name</th>
 <th style="text-align: center;">Type</th>
 <th style="text-align: center;">Default</th>
-<th style="text-align: center;">Since</th>
 <th>Description</th>
 </tr>
 </thead>
@@ -1720,27 +1719,24 @@
 <td><code>enabled</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">NEXT_VERSION</td>
 <td>If undefined, charts over time show it unless <code>apex_config</code> sets <code>tooltip.custom</code> or <code>tooltip.x.format</code>. <code>false</code> keeps ApexCharts' own tooltip. <code>true</code> shows it even with <code>tooltip.x.format</code> in <code>apex_config</code>, which it then doesn't follow: use <code>time_format</code> instead</td>
 </tr>
 <tr>
 <td><code>time_format</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">NEXT_VERSION</td>
 <td>The time at the top of the tooltip. Either a <a href="https://momentjs.com/docs/#/displaying/format/">moment.js format</a>, eg. <code>ddd D MMM, HH:mm</code>, or <code>EVAL:</code> code giving a function of the time (a <code>Date</code>) and <code>hass</code> that returns the text, eg. <code>EVAL:(time) =&gt; time.toLocaleTimeString()</code>. Without it, the time is shown like on the rest of the card, following <code>locale</code> and <code>hours_12</code></td>
 </tr>
 <tr>
 <td><code>custom</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">NEXT_VERSION</td>
 <td><code>EVAL:</code> code giving a function that returns the tooltip's HTML, see <a href="#custom-tooltip">below</a>. If it returns nothing, or fails, the tooltip is the usual one</td>
 </tr>
 </tbody>
 </table>
 <h2 id="which-series-show">Which series show<a class="headerlink" href="#which-series-show" title="Permanent link">&para;</a></h2>
-<p>Since NEXT_VERSION, the tooltip of a chart over time shows every series at the time under the mouse: for each, its point the nearest to that time. Over a column, it shows the column's value even when another series is drawn in front of it, and series with points at different times (eg. different <code>group_by</code> durations) show together. A series without a value at that time is left out, and so is a column or a candle away from the mouse, in a hole of its data: it shows only within half the spacing of its points. Lines and areas, drawn across holes, show their nearest point. With no value at all, there is no tooltip. With <code>tooltip.custom</code> or <code>tooltip.x.format</code> in <code>apex_config</code>, or with <code>modern_tooltip.enabled: false</code>, the chart keeps ApexCharts' own tooltip (see the options above).</p>
+<p>The tooltip of a chart over time shows every series at the time under the mouse: for each, its point the nearest to that time. Over a column, it shows the column's value even when another series is drawn in front of it, and series with points at different times (eg. different <code>group_by</code> durations) show together. A series without a value at that time is left out, and so is a column or a candle away from the mouse, in a hole of its data: it shows only within half the spacing of its points. Lines and areas, drawn across holes, show their nearest point. With no value at all, there is no tooltip. With <code>tooltip.custom</code> or <code>tooltip.x.format</code> in <code>apex_config</code>, or with <code>modern_tooltip.enabled: false</code>, the chart keeps ApexCharts' own tooltip (see the options above).</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:apexcharts-card</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nt">modern_tooltip</span><span class="p">:</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="nt">time_format</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ddd D MMM, HH:mm</span>
@@ -1748,7 +1744,7 @@
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.temperature</span>
 </span></code></pre></div>
 <h2 id="custom-tooltip">Custom tooltip<a class="headerlink" href="#custom-tooltip" title="Permanent link">&para;</a></h2>
-<p>Since NEXT_VERSION, <code>custom</code> replaces the content of the tooltip with your own HTML, while the card keeps finding the series at the time under the mouse, highlighting them and placing the tooltip. To only change how values are written, <code>apex_config</code>'s <code>tooltip.y.formatter</code> is enough: the tooltip uses it.</p>
+<p><code>custom</code> replaces the content of the tooltip with your own HTML, while the card keeps finding the series at the time under the mouse, highlighting them and placing the tooltip. To only change how values are written, <code>apex_config</code>'s <code>tooltip.y.formatter</code> is enough: the tooltip uses it.</p>
 <p>The function gets one object with:</p>
 <table>
 <thead>

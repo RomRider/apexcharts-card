@@ -1688,7 +1688,6 @@
 <th>Name</th>
 <th style="text-align: center;">Type</th>
 <th style="text-align: center;">Default</th>
-<th style="text-align: center;">Since</th>
 <th>Description</th>
 </tr>
 </thead>
@@ -1697,35 +1696,30 @@
 <td><code>func</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"><code>raw</code></td>
-<td style="text-align: center;">v1.0.0</td>
 <td>See <a href="#func-options">func</a></td>
 </tr>
 <tr>
 <td><code>duration</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"><code>1h</code></td>
-<td style="text-align: center;">v1.0.0</td>
 <td>If <code>func</code> is <strong>not</strong> <code>raw</code> only. It builds buckets of states over a <code>duration</code>. Eg of valid values: <code>2h</code>, <code>1d</code>, <code>10s</code>, <code>25min</code>, <code>1h30</code>, <code>1month</code>, <code>1y</code>, ...<br/>A whole number of days, weeks, months or years (eg. <code>1d</code>, <code>2w</code>, <code>1month</code>, <code>3mo</code>, <code>1y</code>) follows the calendar: each month bucket is as long as its month, and day buckets stay aligned when daylight saving time changes. Buckets are counted back from the end of the graph, so use <a href="../span/"><code>span</code></a> to start them on the first of the month, eg. <code>span: { end: month }</code> with <code>graph_span: 1y</code> gives one bucket per month of the year.<br/>To shift the buckets (eg. 30min buckets from hh:15 to hh:45 instead of hh:00 to hh:30), move the end of the graph with <code>span: { end: hour, offset: +15min }</code>. For a single series, set its own <code>offset: +15min</code> with the same <code>time_delta: +15min</code>, so that its points are drawn at their real time.</td>
 </tr>
 <tr>
 <td><code>fill</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"><code>last</code></td>
-<td style="text-align: center;">v1.0.0</td>
 <td>If <code>func</code> is <strong>not</strong> <code>raw</code> only. What a bucket without a value shows. <code>last</code> carries the last state over: a bucket without data keeps the value of the one before (the entity didn't change), and the entity stays a gap while it's unavailable (<code>fill_raw: last</code> bridges that). <code>zero</code> shows <code>0</code> in a bucket without data or with only unavailable states (the latter since v2.5.1). <code>'null'</code> leaves them empty (a gap)</td>
 </tr>
 <tr>
 <td><code>start_with_last</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>false</code></td>
-<td style="text-align: center;">v1.8.0</td>
 <td>If <code>true</code>, each bucket of data will start with the last state before it, even when a state falls exactly on the bucket start. Empty buckets keep their <code>fill</code> value. Mostly useful only with <code>func: diff</code> and <code>func: increase</code>. With <a href="../statistics/">long-term statistics</a>, use <code>statistics.type: change</code> instead: Home Assistant computes the change of each period itself, resets included</td>
 </tr>
 <tr>
 <td><code>align</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"><code>start</code></td>
-<td style="text-align: center;">v2.4.0</td>
 <td>Where each bucket is drawn: at the <code>start</code>, the <code>middle</code> or the <code>end</code> of its period. Columns are centred on their point, so with <code>start</code> an hourly column for 14:00 is drawn from 13:30 to 14:30. With <code>middle</code>, it covers 14:00 to 15:00, and a monthly column covers its own month. The tooltip then shows the middle of the period (14:30). For raw data without <code>group_by</code>, use <a href="../series/"><code>time_delta</code></a> to move the columns the same way (eg. <code>time_delta: +30m</code> for hourly values).</td>
 </tr>
 </tbody>
@@ -1735,69 +1729,56 @@
 <thead>
 <tr>
 <th>Name</th>
-<th style="text-align: center;">Since</th>
 <th>Description</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><code>raw</code></td>
-<td style="text-align: center;">v1.0.0</td>
 <td>Displays all the state history as known by Home Assistant</td>
 </tr>
 <tr>
 <td><code>avg</code></td>
-<td style="text-align: center;">v1.0.0</td>
 <td>Will return the average of all the states in each bucket</td>
 </tr>
 <tr>
 <td><code>min</code></td>
-<td style="text-align: center;">v1.0.0</td>
 <td>Will return the smallest state of each bucket</td>
 </tr>
 <tr>
 <td><code>max</code></td>
-<td style="text-align: center;">v1.0.0</td>
 <td>Will return the biggest state of each bucket</td>
 </tr>
 <tr>
 <td><code>last</code></td>
-<td style="text-align: center;">v1.0.0</td>
 <td>Will return the last state of each bucket</td>
 </tr>
 <tr>
 <td><code>first</code></td>
-<td style="text-align: center;">v1.0.0</td>
 <td>Will return the first state of each bucket</td>
 </tr>
 <tr>
 <td><code>sum</code></td>
-<td style="text-align: center;">v1.0.0</td>
 <td>Will return the sum of all the states in each bucket</td>
 </tr>
 <tr>
 <td><code>median</code></td>
-<td style="text-align: center;">v1.0.0</td>
 <td>Will return the median of all the states in each bucket</td>
 </tr>
 <tr>
 <td><code>delta</code></td>
-<td style="text-align: center;">v1.0.0</td>
 <td>Will return the delta between the biggest and smallest state in each bucket</td>
 </tr>
 <tr>
 <td><code>diff</code></td>
-<td style="text-align: center;">v1.4.0</td>
 <td>Will return the difference between the last and the first entry in the bucket</td>
 </tr>
 <tr>
 <td><code>increase</code></td>
-<td style="text-align: center;">v2.4.0</td>
 <td>For counters that go back to 0 (eg. a daily energy meter): will return how much the counter increased in the bucket, counting what it added after each reset. Like Home Assistant, a drop of more than 10% is a reset. Use it with <code>start_with_last: true</code> to also count what happened between two buckets</td>
 </tr>
 <tr>
 <td><code>time_avg</code></td>
-<td style="text-align: center;">v2.4.0</td>
 <td>Will return the average of the states weighted by how long each one lasted in the bucket, like Home Assistant's long-term statistics mean: a state that held for 55 minutes counts 11 times more than one that held for 5. Each bucket starts with the state it holds, so an empty bucket gets that state instead of its <code>fill</code> value. The time a state is unavailable is left out, and the current bucket stops at the current time</td>
 </tr>
 </tbody>

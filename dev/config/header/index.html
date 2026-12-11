@@ -665,6 +665,39 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#position" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>position</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>mode</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#size" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>size</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#header_actions-or-title_actions-options" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1654,6 +1687,39 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#position" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>position</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>mode</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#size" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>size</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#header_actions-or-title_actions-options" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1710,7 +1776,6 @@
 <th>Name</th>
 <th style="text-align: center;">Type</th>
 <th style="text-align: center;">Default</th>
-<th style="text-align: center;">Since</th>
 <th>Description</th>
 </tr>
 </thead>
@@ -1719,70 +1784,78 @@
 <td><code>show</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>true</code></td>
-<td style="text-align: center;">v1.0.0</td>
-<td>Show or hide the header. <code>false</code> by default before NEXT_VERSION</td>
+<td>Show or hide the header. <code>false</code> by default before 3.0.0</td>
 </tr>
 <tr>
 <td><code>title</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v1.1.0</td>
 <td>The title of the chart you want to display</td>
 </tr>
 <tr>
 <td><code>icon</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">NEXT_VERSION</td>
 <td>An icon shown before the title (eg. <code>mdi:flash</code>). Not shown with <code>standard_format: true</code></td>
 </tr>
 <tr>
 <td><code>title_actions</code></td>
 <td style="text-align: center;">object</td>
-<td style="text-align: center;">v2.0.0</td>
-<td style="text-align: center;">Actions to perform while tapping the title of the chart. See <a href="#header_actions-or-title_actions-options">title_actions</a></td>
-<td></td>
+<td style="text-align: center;"></td>
+<td>Actions to perform while tapping the title of the chart. See <a href="#header_actions-or-title_actions-options">title_actions</a></td>
 </tr>
 <tr>
 <td><code>floating</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>false</code></td>
-<td style="text-align: center;">v1.0.0</td>
-<td>Makes the header float above the graph. Positionning will be supported later</td>
+<td>Makes the header float above the graph. The states then stay in it, whatever <code>position</code></td>
 </tr>
 <tr>
 <td><code>show_states</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>true</code></td>
-<td style="text-align: center;">v1.1.0</td>
-<td>Show or hide the states in the header. <code>false</code> by default before NEXT_VERSION</td>
+<td>Show or hide the states in the header. <code>false</code> by default before 3.0.0</td>
 </tr>
 <tr>
 <td><code>colorize_states</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>true</code></td>
-<td style="text-align: center;">v1.1.0</td>
-<td>Colorize the states based on the color of the series. <code>false</code> by default before NEXT_VERSION</td>
+<td>Colorize the states based on the color of the series. <code>false</code> by default before 3.0.0</td>
 </tr>
 <tr>
 <td><code>states_align</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"><code>spread</code></td>
-<td style="text-align: center;">NEXT_VERSION</td>
 <td>Where the states sit in the header: <code>start</code>, <code>center</code>, <code>end</code>, <code>spread</code> or <code>axis</code>. See <a href="#states_align">states_align</a></td>
+</tr>
+<tr>
+<td><code>position</code></td>
+<td style="text-align: center;">string</td>
+<td style="text-align: center;"><code>top</code></td>
+<td>Where the states are: <code>top</code> (in the header), <code>bottom</code> (under the chart), <code>left</code> or <code>right</code> (beside the chart). The title stays on top. See <a href="#position">position</a></td>
+</tr>
+<tr>
+<td><code>mode</code></td>
+<td style="text-align: center;">string</td>
+<td style="text-align: center;"><code>stacked</code></td>
+<td>How the states look: <code>stacked</code>, <code>compact</code> or <code>table</code>. See <a href="#mode">mode</a></td>
+</tr>
+<tr>
+<td><code>size</code></td>
+<td style="text-align: center;">string</td>
+<td style="text-align: center;"><code>medium</code></td>
+<td>The size of the title and the states: <code>small</code>, <code>medium</code> or <code>large</code>. See <a href="#size">size</a></td>
 </tr>
 <tr>
 <td><code>standard_format</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>false</code></td>
-<td style="text-align: center;">v1.8.0</td>
 <td>Display the title using the standard Home-Assistant card format</td>
 </tr>
 <tr>
 <td><code>disable_actions</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>false</code></td>
-<td style="text-align: center;">v1.10.0</td>
 <td>If <code>true</code>, disable all header actions</td>
 </tr>
 </tbody>
@@ -1854,6 +1927,160 @@
 </div>
 </div>
 </div>
+<p>With the states on the <code>left</code> or the <code>right</code> of the chart, they are stacked from top to bottom: <code>start</code> (the default there), <code>center</code>, <code>end</code> and <code>spread</code> place them vertically, and <code>axis</code> is the same as <code>start</code>.</p>
+<h2 id="position"><code>position</code><a class="headerlink" href="#position" title="Permanent link">&para;</a></h2>
+<p>Where the states of the series are, with <code>show_states: true</code>. The title stays on top of the card.</p>
+<table>
+<thead>
+<tr>
+<th>Value</th>
+<th>Placement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>top</code></td>
+<td>The default. In the header, above the chart</td>
+</tr>
+<tr>
+<td><code>bottom</code></td>
+<td>Under the chart, like a legend. Above a <code>range_selector</code> at the <code>bottom</code></td>
+</tr>
+<tr>
+<td><code>left</code></td>
+<td>On the left of the chart, one under the other. As wide as the states, up to 40% of the card; longer names are cut</td>
+</tr>
+<tr>
+<td><code>right</code></td>
+<td>The same, on the right of the chart</td>
+</tr>
+</tbody>
+</table>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:apexcharts-card</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nt">header</span><span class="p">:</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span><span class="nt">title</span><span class="p">:</span><span class="w"> </span><span class="s">'position:</span><span class="nv"> </span><span class="s">right'</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span><span class="nt">position</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">right</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="nt">series</span><span class="p">:</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.temperature</span>
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.humidity</span>
+</span></code></pre></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:3"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><input id="__tabbed_2_3" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">bottom</label><label for="__tabbed_2_2">left</label><label for="__tabbed_2_3">right</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<p><img alt="position: bottom" src="../../images/header_position_bottom.png" /></p>
+</div>
+<div class="tabbed-block">
+<p><img alt="position: left" src="../../images/header_position_left.png" /></p>
+</div>
+<div class="tabbed-block">
+<p><img alt="position: right" src="../../images/header_position_right.png" /></p>
+</div>
+</div>
+</div>
+<h2 id="mode"><code>mode</code><a class="headerlink" href="#mode" title="Permanent link">&para;</a></h2>
+<p>How the state of each series looks.</p>
+<table>
+<thead>
+<tr>
+<th>Value</th>
+<th>Look</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>stacked</code></td>
+<td>The default. The value in large, the name under it, then the <a href="../series/#series-show-options"><code>header_stats</code></a></td>
+</tr>
+<tr>
+<td><code>compact</code></td>
+<td>The name, the value and the stats on one line</td>
+</tr>
+<tr>
+<td><code>table</code></td>
+<td>A row per series: its name, its value, and a column for each stat any series shows in <code>header_stats</code>. A series without that stat leaves its cell empty. Beside the chart (<code>position: left</code> or <code>right</code>), the table takes half the card</td>
+</tr>
+</tbody>
+</table>
+<p>Tapping or hovering a row of the table does what tapping or hovering the state does in the other modes.</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:apexcharts-card</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="nt">header</span><span class="p">:</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span><span class="nt">title</span><span class="p">:</span><span class="w"> </span><span class="s">'mode:</span><span class="nv"> </span><span class="s">table'</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">  </span><span class="nt">mode</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">table</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="nt">series</span><span class="p">:</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.temperature</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">    </span><span class="nt">show</span><span class="p">:</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">      </span><span class="nt">header_stats</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">min</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">avg</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">max</span><span class="p p-Indicator">]</span>
+</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.humidity</span>
+</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">    </span><span class="nt">show</span><span class="p">:</span>
+</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">      </span><span class="nt">header_stats</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">min</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">max</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">diff</span><span class="p p-Indicator">]</span>
+</span></code></pre></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="3:3"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><input id="__tabbed_3_3" name="__tabbed_3" type="radio" /><div class="tabbed-labels"><label for="__tabbed_3_1">compact</label><label for="__tabbed_3_2">table</label><label for="__tabbed_3_3">table, position: bottom</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<p><img alt="mode: compact" src="../../images/header_mode_compact.png" /></p>
+</div>
+<div class="tabbed-block">
+<p><img alt="mode: table" src="../../images/header_mode_table.png" /></p>
+</div>
+<div class="tabbed-block">
+<p><img alt="mode: table, position: bottom" src="../../images/header_mode_table_bottom.png" /></p>
+</div>
+</div>
+</div>
+<h2 id="size"><code>size</code><a class="headerlink" href="#size" title="Permanent link">&para;</a></h2>
+<p>The size of the title, its icon and the states: <code>small</code>, <code>medium</code> (the default) or <code>large</code>.</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="4:2"><input checked="checked" id="__tabbed_4_1" name="__tabbed_4" type="radio" /><input id="__tabbed_4_2" name="__tabbed_4" type="radio" /><div class="tabbed-labels"><label for="__tabbed_4_1">small</label><label for="__tabbed_4_2">large</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<p><img alt="size: small" src="../../images/header_size_small.png" /></p>
+</div>
+<div class="tabbed-block">
+<p><img alt="size: large" src="../../images/header_size_large.png" /></p>
+</div>
+</div>
+</div>
+<p>For finer control, set these CSS variables in your theme or with card-mod. They win over <code>size</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th style="text-align: center;">Default</th>
+<th>What it sizes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--apexcharts-card-header-title-font-size</code></td>
+<td style="text-align: center;"><code>16px</code></td>
+<td>The title (and its icon)</td>
+</tr>
+<tr>
+<td><code>--apexcharts-card-header-font-size</code></td>
+<td style="text-align: center;"><code>1em</code></td>
+<td>All the states: the sizes below are relative to it</td>
+</tr>
+<tr>
+<td><code>--apexcharts-card-header-state-font-size</code></td>
+<td style="text-align: center;"><code>1.8em</code></td>
+<td>The value (<code>1.15em</code> with <code>mode: compact</code>, <code>1em</code> with <code>mode: table</code>)</td>
+</tr>
+<tr>
+<td><code>--apexcharts-card-header-name-font-size</code></td>
+<td style="text-align: center;"><code>0.8em</code></td>
+<td>The name of the series (<code>1em</code> with <code>mode: compact</code> and <code>table</code>)</td>
+</tr>
+<tr>
+<td><code>--apexcharts-card-header-stats-font-size</code></td>
+<td style="text-align: center;"><code>0.75em</code></td>
+<td>The <code>header_stats</code> (<code>0.9em</code> with <code>mode: table</code>)</td>
+</tr>
+</tbody>
+</table>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1"># In a theme</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="nt">my-theme</span><span class="p">:</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">  </span><span class="nt">apexcharts-card-header-font-size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.9em</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">  </span><span class="nt">apexcharts-card-header-state-font-size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2.4em</span>
+</span></code></pre></div>
 <h2 id="header_actions-or-title_actions-options"><code>header_actions</code> or <code>title_actions</code> options<a class="headerlink" href="#header_actions-or-title_actions-options" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1861,7 +2088,6 @@
 <th>Name</th>
 <th style="text-align: center;">Type</th>
 <th style="text-align: center;">Default</th>
-<th style="text-align: center;">Since</th>
 <th>Description</th>
 </tr>
 </thead>
@@ -1870,21 +2096,18 @@
 <td><code>tap_action</code></td>
 <td style="text-align: center;">object</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v1.10.0</td>
 <td>Action to perform on tap. See <a href="../actions/">action options</a></td>
 </tr>
 <tr>
 <td><code>hold_action</code></td>
 <td style="text-align: center;">object</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v1.10.0</td>
 <td>Action to perform on hold. See <a href="../actions/">action options</a></td>
 </tr>
 <tr>
 <td><code>double_tap_action</code></td>
 <td style="text-align: center;">object</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v1.10.0</td>
 <td>Action to perform on double tap. See <a href="../actions/">action options</a></td>
 </tr>
 </tbody>

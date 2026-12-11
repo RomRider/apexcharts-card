@@ -1712,7 +1712,6 @@
 <th>Name</th>
 <th style="text-align: center;">Type</th>
 <th style="text-align: center;">Default</th>
-<th style="text-align: center;">Since</th>
 <th>Description</th>
 </tr>
 </thead>
@@ -1721,56 +1720,48 @@
 <td><code>id</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v1.9.0</td>
 <td><strong>Required</strong> if you define multiple yaxis. The identification name of the y-axis used to map it to a series. Needs to be unique.</td>
 </tr>
 <tr>
 <td><code>show</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>true</code></td>
-<td style="text-align: center;">v1.9.0</td>
 <td>Whether to show or not the axis on the chart</td>
 </tr>
 <tr>
 <td><code>opposite</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>false</code></td>
-<td style="text-align: center;">v1.9.0</td>
 <td>If <code>true</code>, the axis will be shown on the right side of the chart</td>
 </tr>
 <tr>
 <td><code>min</code></td>
 <td style="text-align: center;"><code>auto</code>, number or string</td>
 <td style="text-align: center;"><code>auto</code></td>
-<td style="text-align: center;">v1.9.0</td>
 <td>If undefined or <code>auto</code>, the <code>min</code> of the y-axis will be automatically calculated based on the min value of all the visible series associated with this axis (a series hidden from the legend doesn't count). See <a href="#minmax-format">below</a> for other formats.</td>
 </tr>
 <tr>
 <td><code>max</code></td>
 <td style="text-align: center;"><code>auto</code>, number or string</td>
 <td style="text-align: center;"><code>auto</code></td>
-<td style="text-align: center;">v1.9.0</td>
 <td>If undefined or <code>auto</code>, the <code>max</code> of the y-axis will be automatically calculated based on the max value of all the visible series associated with this axis (a series hidden from the legend doesn't count). See <a href="#minmax-format">below</a> for other formats.</td>
 </tr>
 <tr>
 <td><code>decimals</code></td>
 <td style="text-align: center;">number</td>
 <td style="text-align: center;"><code>1</code></td>
-<td style="text-align: center;">v1.10.0</td>
 <td>Number of decimals to show on this y-axis</td>
 </tr>
 <tr>
 <td><code>apex_config</code></td>
 <td style="text-align: center;">object</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v1.9.0</td>
 <td>Any configuration from https://apexcharts.com/docs/options/yaxis/, except <code>min</code>, <code>max</code>, <code>show</code> and <code>opposite</code>. With <code>forceNiceScale: true</code>, the automatic <code>min</code> and <code>max</code> are rounded out to nice values (for example <code>18.3</code>/<code>24.7</code> becomes <code>18</code>/<code>26</code>), after <code>~</code>, <code>\| \|</code> and functions are applied. A fixed <code>min</code> or <code>max</code>, or one set by an entity, stays as it is. With several y-axes, they all get the same number of ticks as the first one, so the grid lines match every axis.</td>
 </tr>
 <tr>
 <td><code>align_to</code></td>
 <td style="text-align: center;">number</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v1.10.0</td>
 <td>Aligns the yaxis extremas to the closest multiple of <code>align_to</code>. Only valid if <code>min</code> or <code>max</code> are not fixed values.</td>
 </tr>
 </tbody>

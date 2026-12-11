@@ -1758,7 +1758,6 @@
 <th>Name</th>
 <th style="text-align: center;">Type</th>
 <th style="text-align: center;">Default</th>
-<th style="text-align: center;">Since</th>
 <th>Description</th>
 </tr>
 </thead>
@@ -1767,55 +1766,48 @@
 <td><img alt="✅" aria-hidden="true" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/2705.svg" title=":white_check_mark:" /> <code>presets</code></td>
 <td style="text-align: center;">array</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v2.4.0</td>
 <td>The presets to choose from: the name of a <a href="#built-in-presets">built-in preset</a>, or a <a href="#presets">preset</a> of your own</td>
 </tr>
 <tr>
 <td><code>type</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"><code>buttons</code></td>
-<td style="text-align: center;">v2.4.0</td>
 <td><code>buttons</code> or <code>dropdown</code></td>
 </tr>
 <tr>
 <td><code>position</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"><code>top</code></td>
-<td style="text-align: center;">v2.4.0</td>
 <td><code>top</code> (above the chart), <code>header</code> (next to the title) or <code>bottom</code> (below the chart). <code>header</code> needs the <a href="../header/">header</a> to be shown, else the presets show above the chart</td>
 </tr>
 <tr>
 <td><code>align</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"><code>end</code></td>
-<td style="text-align: center;">v2.4.0</td>
 <td><code>start</code>, <code>center</code> or <code>end</code>. With <code>end</code>, the arrows are on the left and the presets on the right</td>
 </tr>
 <tr>
 <td><code>default</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;">the first preset</td>
-<td style="text-align: center;">v2.4.0</td>
 <td>The name of the preset the card shows first</td>
 </tr>
 <tr>
 <td><code>adapt_period</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>true</code></td>
-<td style="text-align: center;">v2.4.0</td>
 <td>With the built-in presets, series that group their data get a bucket size that suits the period shown. See <a href="#built-in-presets">Built-in presets</a></td>
 </tr>
 <tr>
 <td><code>navigation</code></td>
 <td style="text-align: center;">boolean or object</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v2.4.0</td>
 <td><code>true</code> to show arrows that move the chart back and forth in time. See <a href="#navigation">Navigation</a></td>
 </tr>
 </tbody>
 </table>
 <p>The card opens on the <code>default</code> preset again when the page is reloaded.</p>
-<p>With a single preset, its button isn't shown (since NEXT_VERSION): only the arrows, if <code>navigation</code> is on. A card in a <a href="../sync/"><code>sync</code></a> group with <code>follow: true</code> shows no range_selector: its presets are only used when the main card picks one of the same <code>name</code>.</p>
+<p>With a single preset, its button isn't shown: only the arrows, if <code>navigation</code> is on. A card in a <a href="../sync/"><code>sync</code></a> group with <code>follow: true</code> shows no range_selector: its presets are only used when the main card picks one of the same <code>name</code>.</p>
 <h2 id="built-in-presets">Built-in presets<a class="headerlink" href="#built-in-presets" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1914,7 +1906,6 @@
 <tr>
 <th>Name</th>
 <th style="text-align: center;">Type</th>
-<th style="text-align: center;">Since</th>
 <th>Description</th>
 </tr>
 </thead>
@@ -1922,31 +1913,26 @@
 <tr>
 <td><img alt="✅" aria-hidden="true" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/2705.svg" title=":white_check_mark:" /> <code>name</code></td>
 <td style="text-align: center;">string</td>
-<td style="text-align: center;">v2.4.0</td>
 <td>The name of the preset. With the name of a built-in preset, the preset starts from it, and the rest of the options below change it</td>
 </tr>
 <tr>
 <td><code>label</code></td>
 <td style="text-align: center;">string</td>
-<td style="text-align: center;">v2.4.0</td>
 <td>The text of its button or of its line in the dropdown. Default: the built-in preset's (eg. <em>Week</em> for <code>this_week</code>), else the <code>name</code></td>
 </tr>
 <tr>
 <td><code>icon</code></td>
 <td style="text-align: center;">string</td>
-<td style="text-align: center;">v2.4.0</td>
 <td>An icon for the button, shown instead of the text, eg. <code>mdi:calendar-month</code>. The dropdown shows the <code>label</code></td>
 </tr>
 <tr>
 <td><code>range_label</code></td>
 <td style="text-align: center;">string</td>
-<td style="text-align: center;">v2.4.0</td>
 <td>The text between the arrows (see <a href="#navigation">Navigation</a>) for this preset: a <a href="https://momentjs.com/docs/#/displaying/format/">moment.js format</a> of the start of the period (eg. <code>YYYY</code>, or <code>[Week] W</code>), or <code>EVAL:</code> code giving a function of the start and the end of the period (two <code>Date</code>) and <code>hass</code>, eg. <code>EVAL:(start, end) =&gt; start.toLocaleDateString()</code></td>
 </tr>
 <tr>
 <td><code>config</code></td>
 <td style="text-align: center;">object</td>
-<td style="text-align: center;">v2.4.0</td>
 <td>The card options this preset changes</td>
 </tr>
 </tbody>
@@ -1979,7 +1965,7 @@
 </span><span id="__span-1-19"><a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a><span class="w">              </span><span class="nt">in_chart</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
 </span></code></pre></div>
 <h2 id="navigation">Navigation<a class="headerlink" href="#navigation" title="Permanent link">&para;</a></h2>
-<p>With <code>navigation: true</code>, arrows on each side of a text that says what the chart shows (eg. <em>Today</em>, <em>Yesterday</em>, <em>Dec 7 – 13, 2026</em>, <em>December 2026</em>, <em>Last 24 hours</em>) move the chart one period back or forward. A week goes to the week before, a month to the month before (whatever its length), the last 24 hours to the 24 hours before. Clicking the active preset again, or picking another preset, brings the chart back to now. So does clicking the text between the arrows (since NEXT_VERSION).</p>
+<p>With <code>navigation: true</code>, arrows on each side of a text that says what the chart shows (eg. <em>Today</em>, <em>Yesterday</em>, <em>Dec 7 – 13, 2026</em>, <em>December 2026</em>, <em>Last 24 hours</em>) move the chart one period back or forward. A week goes to the week before, a month to the month before (whatever its length), the last 24 hours to the 24 hours before. Clicking the active preset again, or picking another preset, brings the chart back to now. So does clicking the text between the arrows.</p>
 <p><code>navigation</code> can also be an object:</p>
 <table>
 <thead>
@@ -1987,7 +1973,6 @@
 <th>Name</th>
 <th style="text-align: center;">Type</th>
 <th style="text-align: center;">Default</th>
-<th style="text-align: center;">Since</th>
 <th>Description</th>
 </tr>
 </thead>
@@ -1996,21 +1981,18 @@
 <td><code>step</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;">the <code>graph_span</code></td>
-<td style="text-align: center;">v2.4.0</td>
 <td>How far the arrows move the chart, eg. <code>1d</code></td>
 </tr>
 <tr>
 <td><code>show_range</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>true</code></td>
-<td style="text-align: center;">v2.4.0</td>
 <td>Show the text between the arrows</td>
 </tr>
 <tr>
 <td><code>max</code></td>
 <td style="text-align: center;">number</td>
 <td style="text-align: center;"><code>0</code></td>
-<td style="text-align: center;">v2.4.0</td>
 <td>How many steps the chart can go past now, into the future (eg. for forecasts)</td>
 </tr>
 </tbody>

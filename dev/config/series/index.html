@@ -1710,7 +1710,6 @@
 <th>Name</th>
 <th style="text-align: center;">Type</th>
 <th style="text-align: center;">Default</th>
-<th style="text-align: center;">Since</th>
 <th>Description</th>
 </tr>
 </thead>
@@ -1719,210 +1718,174 @@
 <td><img alt="✅" aria-hidden="true" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/2705.svg" title=":white_check_mark:" /> <code>entity</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v1.0.0</td>
 <td>The <code>entity_id</code> of the sensor to display. With <a href="../statistics/"><code>statistics</code></a>, it can also be the id of a statistic that has no entity (since v2.4.0). Optional for a <code>rangeArea</code> series whose <a href="../../charts/range-area/#band-from-two-entities-or-attributes"><code>range</code></a> gives both edges an entity (since v2.4.0)</td>
 </tr>
 <tr>
 <td><code>attribute</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v1.4.0</td>
 <td>Instead of retrieving the state, it will retrieve an <code>attribute</code> of the entity. Make sure you increase <code>update_delay</code> if the chart doesn't reflect the last value of the attribute</td>
 </tr>
 <tr>
 <td><code>name</code></td>
 <td style="text-align: center;">string or list</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v1.0.0</td>
 <td>Override the name of the entity. Since v2.4.0, it defaults to the name the Home Assistant cards show, and it can be built from the entity, device, area or floor names, see <a href="#series-names">Series names</a></td>
 </tr>
 <tr>
 <td><code>stack_group</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v2.1.0</td>
 <td>When <code>stacked</code> is <code>true</code>, groups the different series with the name <code>stack_group</code> together. Only works for <code>type: column</code>.</td>
 </tr>
 <tr>
 <td><code>z_index</code></td>
 <td style="text-align: center;">number</td>
 <td style="text-align: center;"><code>0</code></td>
-<td style="text-align: center;">NEXT_VERSION</td>
 <td>Which series is drawn in front of the others: a higher <code>z_index</code> in front of a lower one, whatever their <code>type</code>. Without it, the chart draws the areas at the back, then the columns, the <code>rangeArea</code> bands, the lines and the candlesticks on top, and series of the same type in the order of <code>series</code>. Series with the same <code>z_index</code> keep that order. Eg. <code>z_index: 1</code> on an area draws it in front of the columns</td>
 </tr>
 <tr>
 <td><code>color</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v1.1.0</td>
 <td>Color of the serie. Supported formats: <code>yellow</code>, <code>#aabbcc</code>, <code>rgb(128, 128, 128)</code> or <code>var(--css-color-variable)</code></td>
 </tr>
 <tr>
 <td><code>opacity</code></td>
 <td style="text-align: center;">number</td>
-<td style="text-align: center;"><code>0.7</code> for <code>area</code> and <code>rangeArea</code><br/>else <code>1</code></td>
-<td style="text-align: center;">v1.6.0</td>
+<td style="text-align: center;"><code>0.7</code> for <code>area</code> and <code>rangeArea</code>, else <code>1</code></td>
 <td>The opacity of the line or filled area, between <code>0</code> and <code>1</code></td>
 </tr>
 <tr>
 <td><code>stroke_width</code></td>
 <td style="text-align: center;">number</td>
-<td style="text-align: center;"><code>5</code> for <code>line</code> and <code>area</code><br/>else <code>0</code></td>
-<td style="text-align: center;">v1.6.0</td>
+<td style="text-align: center;"><code>5</code> for <code>line</code> and <code>area</code>, else <code>0</code></td>
 <td>Change the width of the line. Only works for <code>area</code>, <code>line</code> and <code>rangeArea</code> (the edges of the band)</td>
 </tr>
 <tr>
 <td><code>stroke_dash</code></td>
 <td style="text-align: center;">number or array</td>
 <td style="text-align: center;"><code>0</code></td>
-<td style="text-align: center;">v2.1.0</td>
 <td>Creates a dashed line. The higher the number, the bigger the dash. An array can be used to specify more complex patterns.</td>
 </tr>
 <tr>
 <td><code>type</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"><code>line</code></td>
-<td style="text-align: center;">v1.0.0</td>
 <td><code>line</code>, <code>area</code> or <code>column</code> are supported for now. Since v2.4.0, <code>rangeArea</code> draws a band from the min to the max of <a href="../../charts/range-area/">statistics</a>, or between two entities or attributes, and <code>candlestick</code> draws <a href="../../charts/candlestick/">candles</a></td>
 </tr>
 <tr>
 <td><code>curve</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"><code>smooth</code></td>
-<td style="text-align: center;">v1.0.0</td>
 <td><code>smooth</code> (nice curve),  <code>straight</code> (direct line between points) or <code>stepline</code> (flat line until next point then straight up or down), <code>monotoneCubic</code> (create a monotone cubic spline)</td>
-</tr>
-<tr>
-<td>~~<code>extend_to_end</code>~~</td>
-<td style="text-align: center;">~~boolean~~</td>
-<td style="text-align: center;">~~<code>true</code>~~</td>
-<td style="text-align: center;">~~v1.0.0~~</td>
-<td><strong>DEPRECATED since v2.0.0</strong> ~~If the last data is older than the end time displayed on the graph, setting to true will extend the value until the end of the timeline. Only works for <code>line</code> and <code>area</code> types.~~</td>
 </tr>
 <tr>
 <td><code>extend_to</code></td>
 <td style="text-align: center;">boolean or string</td>
 <td style="text-align: center;"><code>end</code></td>
-<td style="text-align: center;">v2.0.0</td>
 <td>If the value is <code>end</code>, it will extend the line/area to the end of the chart. With <code>now</code>, it will extend it to the current time (usefull for chart showing current and future data). If <code>false</code> it will not do anything. Only available for <code>line</code> and <code>area</code> types, and for <a href="../../charts/timeline/">timeline</a> charts, where the default is <code>now</code>.</td>
 </tr>
 <tr>
 <td><code>unit</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v1.0.0</td>
 <td>Override the unit of the sensor</td>
 </tr>
 <tr>
 <td><code>float_precision</code></td>
 <td style="text-align: center;">number</td>
 <td style="text-align: center;"><code>1</code></td>
-<td style="text-align: center;">v1.2.0</td>
 <td>The number of decimals used to display data in the legend and the tooltip. It doesn't impact how the data is displayed on the graph</td>
 </tr>
 <tr>
 <td><code>fill_raw</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"><code>'null'</code></td>
-<td style="text-align: center;">v1.5.0</td>
 <td>If there is any missing value in the history, <code>last</code> will replace them with the last non-empty state, <code>zero</code> will fill missing values with <code>0</code>, <code>'null'</code> will fill missing values with <code>null</code>. This is applied before <code>group_by</code> options. Since v2.5.0, it also applies to <code>statistics</code>: a period without statistics (the entity was unavailable all along) is a missing value</td>
 </tr>
 <tr>
 <td><code>group_by</code></td>
 <td style="text-align: center;">object</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v1.0.0</td>
 <td>See <a href="../group-by/">group_by</a></td>
 </tr>
 <tr>
 <td><code>invert</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>false</code></td>
-<td style="text-align: center;">v1.2.0</td>
 <td>Negates the data (<code>1</code> -&gt; <code>-1</code>). Useful to display opposite values like network in (standard)/out (inverted)</td>
 </tr>
 <tr>
 <td><code>transform</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v1.5.0</td>
 <td>Transform your raw data in any way you like. See <a href="../../advanced/transform/">transform</a></td>
 </tr>
 <tr>
 <td><code>data_generator</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v1.2.0</td>
 <td>See <a href="../../advanced/data-generator/">data_generator</a></td>
 </tr>
 <tr>
 <td><code>statistics</code></td>
 <td style="text-align: center;">object</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v2.0.0</td>
 <td>Use HA statistical data (long-term). See <a href="../statistics/">statistics</a></td>
 </tr>
 <tr>
 <td><code>offset</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v1.3.0</td>
 <td>This is different from the main <code>offset</code> parameter. This is at the series level. It is only useful if you want to display data from for eg. yesterday on top of the data from today for the same sensor and compare the data. The time displayed in the tooltip will be wrong as will the x-axis information, unless you also set <code>time_delta</code> to the same value. Valid values are any time string starting with <code>-</code> or <code>+</code>, eg: <code>-1h</code>, <code>-12min</code>, <code>-1d</code>, <code>-1h25</code>, <code>-10sec</code>, <code>-1month</code>, <code>-1y</code>, <code>+15min</code>, ... Combined with <code>group_by</code>, it also shifts where this series' buckets start, see <a href="../group-by/">group_by</a>.<br/>With a whole number of days, weeks, months or years, each point keeps its date: with <code>-1y</code>, last year's 1 March is drawn on this year's 1 March, and with <code>-1month</code> the 15th of last month on the 15th of this one. A date the graph doesn't have is left out (since v2.5.0): 29 February drawn in a year without one, or 29 to 31 January drawn in February. Monthly and yearly <code>group_by</code> buckets always start on the 1st, so they are never left out: 29 February counts in last year's February.</td>
 </tr>
 <tr>
 <td><code>time_delta</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v2.0.0</td>
 <td>This applies a time delta to all the data points of your chart <strong>after</strong> fetching them. You can cumulate it with <code>offset</code>. Valid values are any time strings starting with <code>+</code> or <code>-</code>, eg: <code>-30min</code>, <code>+2h</code>, <code>-2d</code>, ...</td>
 </tr>
 <tr>
 <td><code>min</code></td>
 <td style="text-align: center;">number</td>
 <td style="text-align: center;"><code>0</code></td>
-<td style="text-align: center;">v1.4.0</td>
 <td>Only used when <code>chart_type = radialBar</code>, see <a href="../../charts/chart-type/">chart_type</a>. Used to convert the value into a percentage. Minimum value of the sensor</td>
 </tr>
 <tr>
 <td><code>max</code></td>
 <td style="text-align: center;">number</td>
 <td style="text-align: center;"><code>100</code></td>
-<td style="text-align: center;">v1.4.0</td>
 <td>Only used when <code>chart_type = radialBar</code>, see <a href="../../charts/chart-type/">chart_type</a>. Used to convert the value into a percentage. Maximum value of the sensor</td>
 </tr>
 <tr>
 <td><code>color_threshold</code></td>
 <td style="text-align: center;">object</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v1.6.0</td>
 <td>See <a href="../color-threshold/">color_threshold</a>. Since v2.4.0, a <code>value</code> can be a percentage of the series range, an entity or <code>EVAL:</code> code, see <a href="../color-threshold/">color_threshold</a></td>
 </tr>
 <tr>
 <td><code>state_map</code></td>
 <td style="text-align: center;">object</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v2.4.0</td>
 <td>With <code>chart_type: timeline</code>, the color and text of each state. See <a href="../../charts/timeline/">timeline</a></td>
 </tr>
 <tr>
 <td><code>yaxis_id</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v1.9.0</td>
 <td>The identification name of the y-axis to which this series should be associated. See <a href="../yaxis/">yaxis</a></td>
 </tr>
 <tr>
 <td><code>show</code></td>
 <td style="text-align: center;">object</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v1.3.0</td>
 <td>See <a href="#series-show-options">serie's show options</a></td>
 </tr>
 <tr>
 <td><code>header_actions</code></td>
 <td style="text-align: center;">object</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v1.10.0</td>
 <td>See <a href="../header/#header_actions-or-title_actions-options">header_actions</a></td>
 </tr>
 </tbody>
@@ -2002,7 +1965,6 @@
 <th>Name</th>
 <th style="text-align: center;">Type</th>
 <th style="text-align: center;">Default</th>
-<th style="text-align: center;">Since</th>
 <th>Description</th>
 </tr>
 </thead>
@@ -2011,133 +1973,120 @@
 <td><code>legend_value</code></td>
 <td style="text-align: center;">boolean or string</td>
 <td style="text-align: center;"><code>true</code></td>
-<td style="text-align: center;">v1.3.0</td>
 <td>Show/Hide the state in the legend. Will still display the name. With <code>true</code>, the legend shows the last value of the series. Like <code>in_header</code> (introduced in v2.4.0): <code>raw</code> shows the latest state of the entity, bypassing any grouping/transformation done by the card, and if the graph spans into the future (using <code>data_generator</code>), <code>before_now</code> shows the value just before the current time and <code>after_now</code> the value just after it</td>
+</tr>
+<tr>
+<td><code>in_legend</code></td>
+<td style="text-align: center;">boolean</td>
+<td style="text-align: center;"><code>true</code></td>
+<td>If <code>false</code>, hides the series from the legend: no name, no value, no marker. The series is still drawn in the chart</td>
 </tr>
 <tr>
 <td><code>as_duration</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">v1.3.0</td>
 <td>Will pretty print the states as durations. Doesn't affect the graph, only the tooltip/legend/header display. You provide the source unit of your sensor. Valid values are <code>millisecond</code>, <code>second</code>, <code>minute</code>, <code>hour</code>, <code>day</code>, <code>week</code>, <code>month</code>, <code>year</code>.<br/>Eg: if the state is <code>345</code> and <code>as_duration</code> is set to <code>minute</code> then it would display <code>5h 45m</code></td>
 </tr>
 <tr>
 <td><code>in_header</code></td>
 <td style="text-align: center;">boolean or string</td>
 <td style="text-align: center;"><code>true</code></td>
-<td style="text-align: center;">v1.4.0</td>
 <td>If <code>show_states</code> is enabled, this would show/hide this specific series in the header. If set to <code>raw</code> (introduced in v1.7.0), it would display the latest raw state of the entity in the header bypassing any grouping/transformation done by the card. If the graph spans into the future (using <code>data_generator</code>): <code>before_now</code> would display the value just before the current time and <code>after_now</code> would display the value just after the current time (Introduced in v1.8.0)</td>
 </tr>
 <tr>
 <td><code>name_in_header</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>true</code></td>
-<td style="text-align: center;">v1.8.0</td>
 <td>Only valid if <code>in_header: true</code>. If <code>false</code>, it will hide the name of the series under its state in the header</td>
 </tr>
 <tr>
 <td><code>highlight_on_hover</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>true</code></td>
-<td style="text-align: center;">NEXT_VERSION</td>
 <td>Only with the <a href="../layouts/"><code>modern</code> layout</a> and <code>in_header</code> enabled. Hovering the series in the header fades the other series of the chart. If <code>false</code>, hovering it doesn't</td>
 </tr>
 <tr>
 <td><code>null_in_header</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>true</code></td>
-<td style="text-align: center;">v2.2.0</td>
 <td>Only valid if <code>in_header: true</code>. If <code>false</code>, it will hide the name of the series in the header if the value is null</td>
 </tr>
 <tr>
 <td><code>zero_in_header</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>true</code></td>
-<td style="text-align: center;">v2.2.0</td>
 <td>Only valid if <code>in_header: true</code>. If <code>false</code>, it will hide the name of the series in the header if the value is zero</td>
 </tr>
 <tr>
 <td><code>header_stats</code></td>
 <td style="text-align: center;">array</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">NEXT_VERSION</td>
 <td>Only valid if <code>in_header</code> is enabled. Stats shown in a small line under the state in the header, in the order of the list. They are computed over the points the chart shows: after <code>group_by</code> and <code>transform</code>, between the start and the end of the chart. Eg. <code>header_stats: [min, avg, max]</code>. Each stat:<ul><li><code>min</code> (↓), <code>max</code> (↑)</li><li><code>avg</code> (⌀): the mean of the points</li><li><code>time_avg</code> (⌀ₜ): the average weighted by how long each value held, until the next point (the last one until the end of the chart). Better than <code>avg</code> for a sensor that reports more often at some times than others</li><li><code>median</code> (x̃)</li><li><code>first</code> (⇤), <code>last</code> (⇥): the first and the last value the chart shows</li><li><code>sum</code> (Σ)</li><li><code>diff</code> (Δ): the last value minus the first, with a <code>+</code> when it went up</li><li><code>diff_pct</code> (Δ%): <code>diff</code> in percent of the first value, eg. <code>+25%</code> from 4 to 5, with a <code>+</code> when it went up. Nothing when the first value is 0</li><li><code>range</code> (↕): the max minus the min</li><li><code>p&lt;N&gt;</code> (P with N in subscript, eg. P₉₅): the Nth percentile, from <code>p0</code> to <code>p100</code>, decimals allowed. Eg. <code>p95</code> is the value 95% of the points are below</li></ul></td>
 </tr>
 <tr>
 <td><code>header_stats_color</code></td>
 <td style="text-align: center;">boolean | <code>inverted</code></td>
 <td style="text-align: center;"><code>false</code></td>
-<td style="text-align: center;">NEXT_VERSION</td>
 <td>If <code>true</code>, the values of <code>diff</code> and <code>diff_pct</code> in <code>header_stats</code> are written in green when the series went up and red when it went down, in the theme's <code>success-color</code> and <code>error-color</code>. <code>inverted</code>: red when it went up and green when it went down, for a series where less is better (eg. energy use)</td>
 </tr>
 <tr>
 <td><code>chart_stats</code></td>
 <td style="text-align: center;">array</td>
 <td style="text-align: center;"></td>
-<td style="text-align: center;">NEXT_VERSION</td>
 <td>Draws a dashed line across the chart in the color of the series at each stat of the list, with its value on the right. The same stats as <code>header_stats</code>, except <code>sum</code>, <code>diff</code>, <code>diff_pct</code> and <code>range</code> which are not a level of the series. Eg. <code>chart_stats: [avg]</code> for an average line, <code>chart_stats: [p5, p95]</code> for the band most values stay in. Lines of a series hidden from the legend or the header are hidden too. Not with <code>stacked: true</code> nor <code>chart_type: timeline</code></td>
 </tr>
 <tr>
 <td><code>header_color_threshold</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>false</code></td>
-<td style="text-align: center;">v1.7.0</td>
 <td>If <code>true</code> and the series has a <code>color_threshold</code>, it will colorize the header's state based on the threshold (ignoring opacity).</td>
 </tr>
 <tr>
 <td><code>in_chart</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>true</code></td>
-<td style="text-align: center;">v1.4.0</td>
 <td>If <code>false</code>, hides the series from the chart</td>
 </tr>
 <tr>
 <td><code>in_tooltip</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>true</code></td>
-<td style="text-align: center;">NEXT_VERSION</td>
 <td>If <code>false</code>, leaves the series out of the tooltip: it gets no row and no highlight there. Only on time charts (<code>line</code>, <code>scatter</code>), not with <code>chart_type: timeline</code>. With ApexCharts' own tooltip (<code>layout: classic</code> or <code>modern_tooltip.enabled: false</code>) and <code>shared: false</code>, hovering a point of that series shows no tooltip</td>
 </tr>
 <tr>
 <td><code>datalabels</code></td>
 <td style="text-align: center;">boolean or string</td>
 <td style="text-align: center;"><code>false</code></td>
-<td style="text-align: center;">v1.5.0</td>
 <td>If <code>true</code> will show the value of each point for this series directly in the chart. Don't use it if you have a lot of points displayed, it will be a mess. If you set it to <code>total</code> (introduced in v1.7.0), it will display the stacked total value (only works when <code>stacked: true</code>). If you set it to <code>percent</code>, it will display the percentage of the series instead of the value in the case of a <code>pie</code> or <code>donut</code> chart. With <code>chart_type: timeline</code>, it writes the state on each bar that is wide enough (see <a href="../../charts/timeline/">timeline</a>).</td>
 </tr>
 <tr>
 <td><code>hidden_by_default</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>false</code></td>
-<td style="text-align: center;">v1.6.0</td>
 <td>If <code>true</code>, the series starts hidden, as if you had clicked its name in the legend. Click it, or tap it in the header, to show it. See <a href="../../examples/features/#show-and-hide-series-from-the-header">the example</a></td>
 </tr>
 <tr>
 <td><code>extremas</code></td>
 <td style="text-align: center;">boolean or string</td>
 <td style="text-align: center;"><code>false</code></td>
-<td style="text-align: center;">v1.7.0</td>
 <td>If <code>true</code>, will show the min and the max of the series in the chart.  If the value is <code>time</code>, it will display also the time of the min/max value next to the value. From v2.0.0, <code>min</code> or <code>max</code> will display the min or the max only and <code>min+time</code> or <code>max+time</code> will display the time of the min or the max. Displaying the time doesn't work with <code>stacked: true</code>. Since v2.4.0, the labels of the min are shown below the line and those of the max above it, so they don't cover the line, while the labels of a column stay past the end of its bar. Labels that would not fit inside the chart on their side are shown on the other side, and the chart leaves a little more room above the plot when the time is shown.</td>
 </tr>
 <tr>
 <td><code>in_brush</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>false</code></td>
-<td style="text-align: center;">v1.8.0</td>
 <td>See <a href="../brush/">brush</a></td>
 </tr>
 <tr>
 <td><code>offset_in_name</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>true</code></td>
-<td style="text-align: center;">v1.8.0</td>
 <td>If <code>true</code>, it appends the offset information to the name of the series. If <code>false</code>, it doesn't</td>
 </tr>
 <tr>
 <td><code>unit</code></td>
 <td style="text-align: center;">boolean or string</td>
 <td style="text-align: center;"><code>true</code></td>
-<td style="text-align: center;">v2.3.0</td>
 <td>If <code>false</code>, the unit won't be displayed. If set to <code>before_value</code>, the unit will be displayed in front of the value. Does nothing when <code>as_duration</code> is set to <code>true</code></td>
 </tr>
 </tbody>
