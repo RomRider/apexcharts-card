@@ -61,6 +61,8 @@
       
     
     
+      <link rel="stylesheet" href="../../stylesheets/extra.css">
+    
     <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce((e,t)=>(e<<5)-e+t.charCodeAt(0),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
@@ -905,6 +907,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#custom-tooltip" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Custom tooltip
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1613,6 +1626,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#custom-tooltip" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Custom tooltip
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1679,6 +1703,13 @@
 <td style="text-align: center;">NEXT_VERSION</td>
 <td>The time at the top of the tooltip. Either a <a href="https://momentjs.com/docs/#/displaying/format/">moment.js format</a>, eg. <code>ddd D MMM, HH:mm</code>, or <code>EVAL:</code> code giving a function of the time (a <code>Date</code>) and <code>hass</code> that returns the text, eg. <code>EVAL:(time) =&gt; time.toLocaleTimeString()</code>. Without it, the time is shown like on the rest of the card, following <code>locale</code> and <code>hours_12</code></td>
 </tr>
+<tr>
+<td><code>custom</code></td>
+<td style="text-align: center;">string</td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;">NEXT_VERSION</td>
+<td><code>EVAL:</code> code giving a function that returns the tooltip's HTML, see <a href="#custom-tooltip">below</a>. If it returns nothing, or fails, the tooltip is the usual one</td>
+</tr>
 </tbody>
 </table>
 <h2 id="which-series-show">Which series show<a class="headerlink" href="#which-series-show" title="Permanent link">&para;</a></h2>
@@ -1689,6 +1720,138 @@
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="nt">series</span><span class="p">:</span>
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.temperature</span>
 </span></code></pre></div>
+<h2 id="custom-tooltip">Custom tooltip<a class="headerlink" href="#custom-tooltip" title="Permanent link">&para;</a></h2>
+<p>Since NEXT_VERSION, <code>custom</code> replaces the content of the tooltip with your own HTML, while the card keeps finding the series at the time under the mouse, highlighting them and placing the tooltip. To only change how values are written, <code>apex_config</code>'s <code>tooltip.y.formatter</code> is enough: the tooltip uses it.</p>
+<p>The function gets one object with:</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>title</code></td>
+<td>The time at the top of the tooltip, formatted (see <code>time_format</code>)</td>
+</tr>
+<tr>
+<td><code>time</code></td>
+<td>That time, a <code>Date</code>: the time of the point nearest the mouse</td>
+</tr>
+<tr>
+<td><code>rows</code></td>
+<td>The series the tooltip lists, in their order</td>
+</tr>
+<tr>
+<td><code>points</code></td>
+<td>Every visible series at that time, those with <code>show.in_tooltip: false</code> too: use it to show a series inside another one's row, or to compute something from several series</td>
+</tr>
+<tr>
+<td><code>hass</code></td>
+<td>Home Assistant's <code>hass</code>, eg. <code>hass.states['sensor.voltage'].state</code> (its state now, not at that time)</td>
+</tr>
+<tr>
+<td><code>w</code></td>
+<td>ApexCharts' chart object</td>
+</tr>
+</tbody>
+</table>
+<p>Each entry of <code>rows</code> and <code>points</code> has:</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>seriesIndex</code></td>
+<td>The series' index in the chart (series with <code>show.in_chart: false</code> don't count)</td>
+</tr>
+<tr>
+<td><code>dataPointIndex</code></td>
+<td>The point's index in the series</td>
+</tr>
+<tr>
+<td><code>name</code>, <code>color</code></td>
+<td>The series' name and color</td>
+</tr>
+<tr>
+<td><code>value</code></td>
+<td>The value, a number. <code>[low, high]</code> for a range band</td>
+</tr>
+<tr>
+<td><code>text</code></td>
+<td>The value as the tooltip writes it, with the unit when the series shows it</td>
+</tr>
+<tr>
+<td><code>point</code></td>
+<td>The point as the card gave it to ApexCharts, eg. <code>[time, value, { label: 'Peak' }]</code> with what a <a href="../../advanced/data-generator/"><code>data_generator</code></a> put after the value</td>
+</tr>
+<tr>
+<td><code>html</code></td>
+<td>The default HTML of the row</td>
+</tr>
+</tbody>
+</table>
+<p>The default tooltip is <code>`&lt;div class="apexcharts-tooltip-title"&gt;${title}&lt;/div&gt;` + rows.map((r) =&gt; r.html).join('')</code>: start from it to change only a part. A line with the class <code>tooltip-sub</code> shows under a row, smaller and lined up with the names. To style the rest, add inline styles, a <code>&lt;style&gt;</code> element in the HTML (it only applies to this card), or use card-mod. The card places the tooltip itself: CSS changing its <code>position</code>, <code>top</code>, <code>left</code> or <code>transform</code> has no effect.</p>
+<p>A line under a series' row, from a series left out of the tooltip:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:apexcharts-card</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nt">graph_span</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">12h</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="nt">series</span><span class="p">:</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.living_room_temperature</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Living room</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">    </span><span class="nt">group_by</span><span class="p">:</span>
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">      </span><span class="nt">func</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">avg</span>
+</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">      </span><span class="nt">duration</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30min</span>
+</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.bedroom_temperature</span>
+</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Bedroom</span>
+</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">    </span><span class="nt">group_by</span><span class="p">:</span>
+</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">      </span><span class="nt">func</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">avg</span>
+</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">      </span><span class="nt">duration</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30min</span>
+</span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="w">    </span><span class="nt">show</span><span class="p">:</span>
+</span><span id="__span-1-15"><a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="w">      </span><span class="nt">in_tooltip</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+</span><span id="__span-1-16"><a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="nt">modern_tooltip</span><span class="p">:</span>
+</span><span id="__span-1-17"><a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="w">  </span><span class="nt">custom</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+</span><span id="__span-1-18"><a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a><span class="w">    </span><span class="no">EVAL:({ title, rows, points }) =&gt; {</span>
+</span><span id="__span-1-19"><a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a><span class="w">      </span><span class="no">const bedroom = points.find((p) =&gt; p.seriesIndex === 1);</span>
+</span><span id="__span-1-20"><a id="__codelineno-1-20" name="__codelineno-1-20" href="#__codelineno-1-20"></a><span class="w">      </span><span class="no">return `&lt;div class="apexcharts-tooltip-title"&gt;${title}&lt;/div&gt;` +</span>
+</span><span id="__span-1-21"><a id="__codelineno-1-21" name="__codelineno-1-21" href="#__codelineno-1-21"></a><span class="w">        </span><span class="no">rows.map((r) =&gt; r.html + (r.seriesIndex === 0 &amp;&amp; bedroom</span>
+</span><span id="__span-1-22"><a id="__codelineno-1-22" name="__codelineno-1-22" href="#__codelineno-1-22"></a><span class="w">          </span><span class="no">? `&lt;div class="tooltip-sub"&gt;Bedroom ${bedroom.text}&lt;/div&gt;` : '')).join('');</span>
+</span><span id="__span-1-23"><a id="__codelineno-1-23" name="__codelineno-1-23" href="#__codelineno-1-23"></a><span class="w">    </span><span class="no">}</span>
+</span></code></pre></div>
+<p><img alt="A line under a series" src="../../images/tooltip_sub_line.png" /></p>
+<p>The change from yesterday:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:apexcharts-card</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="nt">graph_span</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1d</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="nt">span</span><span class="p">:</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">  </span><span class="nt">start</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">day</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="nt">all_series_config</span><span class="p">:</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">  </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">column</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">  </span><span class="nt">float_precision</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">  </span><span class="nt">statistics</span><span class="p">:</span>
+</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">change</span>
+</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">    </span><span class="nt">period</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">hour</span>
+</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="nt">series</span><span class="p">:</span>
+</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.energy_consumption</span>
+</span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Today</span>
+</span><span id="__span-2-14"><a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.energy_consumption</span>
+</span><span id="__span-2-15"><a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Yesterday</span>
+</span><span id="__span-2-16"><a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="w">    </span><span class="nt">offset</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">-1d</span>
+</span><span id="__span-2-17"><a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="nt">modern_tooltip</span><span class="p">:</span>
+</span><span id="__span-2-18"><a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a><span class="w">  </span><span class="nt">custom</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+</span><span id="__span-2-19"><a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a><span class="w">    </span><span class="no">EVAL:({ title, rows, points }) =&gt; {</span>
+</span><span id="__span-2-20"><a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a><span class="w">      </span><span class="no">const [now, before] = [0, 1].map((i) =&gt; points.find((p) =&gt; p.seriesIndex === i)?.value);</span>
+</span><span id="__span-2-21"><a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a><span class="w">      </span><span class="no">const change = now != null &amp;&amp; before ? ((now - before) / Math.abs(before)) * 100 : undefined;</span>
+</span><span id="__span-2-22"><a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a><span class="w">      </span><span class="no">return `&lt;div class="apexcharts-tooltip-title"&gt;${title}&lt;/div&gt;` + rows.map((r) =&gt; r.html).join('') +</span>
+</span><span id="__span-2-23"><a id="__codelineno-2-23" name="__codelineno-2-23" href="#__codelineno-2-23"></a><span class="w">        </span><span class="no">(change === undefined ? '' :</span>
+</span><span id="__span-2-24"><a id="__codelineno-2-24" name="__codelineno-2-24" href="#__codelineno-2-24"></a><span class="w">          </span><span class="no">`&lt;div class="tooltip-sub"&gt;${change &gt;= 0 ? '▲' : '▼'} ${change.toFixed(1)} % from yesterday&lt;/div&gt;`);</span>
+</span><span id="__span-2-25"><a id="__codelineno-2-25" name="__codelineno-2-25" href="#__codelineno-2-25"></a><span class="w">    </span><span class="no">}</span>
+</span></code></pre></div>
+<p><img alt="The change from yesterday" src="../../images/tooltip_change.png" /></p>
+<p>With different <code>group_by</code> durations, the nearest points of two series cover periods of different lengths: give both the same <code>group_by</code> to compare them.</p>
 
 
 

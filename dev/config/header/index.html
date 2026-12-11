@@ -61,6 +61,8 @@
       
     
     
+      <link rel="stylesheet" href="../../stylesheets/extra.css">
+    
     <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce((e,t)=>(e<<5)-e+t.charCodeAt(0),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
@@ -650,6 +652,17 @@
       On this page
     </label>
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#states_align" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>states_align</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
       
         <li class="md-nav__item">
   <a href="#header_actions-or-title_actions-options" class="md-nav__link">
@@ -1603,6 +1616,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#states_align" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>states_align</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#header_actions-or-title_actions-options" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1714,6 +1738,13 @@
 <td>Colorize the states based on the color of the series. <code>false</code> by default before NEXT_VERSION</td>
 </tr>
 <tr>
+<td><code>states_align</code></td>
+<td style="text-align: center;">string</td>
+<td style="text-align: center;"><code>spread</code></td>
+<td style="text-align: center;">NEXT_VERSION</td>
+<td>Where the states sit in the header: <code>start</code>, <code>center</code>, <code>end</code>, <code>spread</code> or <code>axis</code>. See <a href="#states_align">states_align</a></td>
+</tr>
+<tr>
 <td><code>standard_format</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>false</code></td>
@@ -1729,6 +1760,73 @@
 </tr>
 </tbody>
 </table>
+<h2 id="states_align"><code>states_align</code><a class="headerlink" href="#states_align" title="Permanent link">&para;</a></h2>
+<p>How the states of the series are placed in the header, with <code>show_states: true</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Value</th>
+<th>Placement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>spread</code></td>
+<td>The default. The states are spread over the whole width: the first one on the left, the last one on the right</td>
+</tr>
+<tr>
+<td><code>start</code></td>
+<td>All the states on the left</td>
+</tr>
+<tr>
+<td><code>center</code></td>
+<td>All the states in the middle</td>
+</tr>
+<tr>
+<td><code>end</code></td>
+<td>All the states on the right</td>
+</tr>
+<tr>
+<td><code>axis</code></td>
+<td>The states of the series on an <code>opposite: true</code> y-axis on the right, the others on the left: each state is on the side of its axis</td>
+</tr>
+</tbody>
+</table>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:apexcharts-card</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nt">header</span><span class="p">:</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="nt">title</span><span class="p">:</span><span class="w"> </span><span class="s">'states_align:</span><span class="nv"> </span><span class="s">axis'</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="nt">states_align</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">axis</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="nt">yaxis</span><span class="p">:</span>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">temp</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">hum</span>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">    </span><span class="nt">opposite</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="nt">series</span><span class="p">:</span>
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.temperature</span>
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">    </span><span class="nt">yaxis_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">temp</span>
+</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.dew_point</span>
+</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="w">    </span><span class="nt">yaxis_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">temp</span>
+</span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.humidity</span>
+</span><span id="__span-0-15"><a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="w">    </span><span class="nt">yaxis_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">hum</span>
+</span></code></pre></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:5"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><input id="__tabbed_1_4" name="__tabbed_1" type="radio" /><input id="__tabbed_1_5" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">spread</label><label for="__tabbed_1_2">start</label><label for="__tabbed_1_3">center</label><label for="__tabbed_1_4">end</label><label for="__tabbed_1_5">axis</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<p><img alt="states_align: spread" src="../../images/header_states_spread.png" /></p>
+</div>
+<div class="tabbed-block">
+<p><img alt="states_align: start" src="../../images/header_states_start.png" /></p>
+</div>
+<div class="tabbed-block">
+<p><img alt="states_align: center" src="../../images/header_states_center.png" /></p>
+</div>
+<div class="tabbed-block">
+<p><img alt="states_align: end" src="../../images/header_states_end.png" /></p>
+</div>
+<div class="tabbed-block">
+<p><img alt="states_align: axis" src="../../images/header_states_axis.png" /></p>
+</div>
+</div>
+</div>
 <h2 id="header_actions-or-title_actions-options"><code>header_actions</code> or <code>title_actions</code> options<a class="headerlink" href="#header_actions-or-title_actions-options" title="Permanent link">&para;</a></h2>
 <table>
 <thead>

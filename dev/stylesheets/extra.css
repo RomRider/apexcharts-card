@@ -1,0 +1,32 @@
+/* Tabs (pymdownx.tabbed): the default grey labels are hard to see, in dark mode most of all */
+.md-typeset .tabbed-labels {
+  background: var(--md-code-bg-color);
+  border-radius: 0.2rem 0.2rem 0 0;
+  width: fit-content;
+}
+.md-typeset .tabbed-labels > label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--md-default-fg-color--light);
+}
+.md-typeset .tabbed-labels > label:hover {
+  color: var(--md-default-fg-color);
+}
+.md-typeset .tabbed-set > input:nth-child(1):checked ~ .tabbed-labels > :nth-child(1),
+.md-typeset .tabbed-set > input:nth-child(2):checked ~ .tabbed-labels > :nth-child(2),
+.md-typeset .tabbed-set > input:nth-child(3):checked ~ .tabbed-labels > :nth-child(3),
+.md-typeset .tabbed-set > input:nth-child(4):checked ~ .tabbed-labels > :nth-child(4),
+.md-typeset .tabbed-set > input:nth-child(5):checked ~ .tabbed-labels > :nth-child(5),
+.md-typeset .tabbed-set > input:nth-child(6):checked ~ .tabbed-labels > :nth-child(6) {
+  color: var(--md-accent-fg-color);
+}
+.md-typeset .tabbed-set > .tabbed-labels::before {
+  height: 3px;
+  background: var(--md-accent-fg-color);
+}
+
+/* Inline code: an outline, its background alone hardly shows in dark mode */
+.md-typeset :not(pre) > code {
+  border: 1px solid var(--md-default-fg-color--lightest);
+  color: var(--md-default-fg-color);
+}
