@@ -529,6 +529,7 @@ apex_config:
 | ---- | :--: | :-----: | :---: | ----------- |
 | `show` | boolean | `true` | v1.0.0 | Show or hide the header. `false` by default before NEXT_VERSION |
 | `title` | string | | v1.1.0 | The title of the chart you want to display |
+| `icon` | string | | NEXT_VERSION | An icon shown before the title (eg. `mdi:flash`). Not shown with `standard_format: true` |
 | `title_actions` | object | v2.0.0 | Actions to perform while tapping the title of the chart. See [title_actions](#header_actions-or-title_actions-options) |
 | `floating` | boolean | `false` | v1.0.0 | Makes the header float above the graph. Positionning will be supported later |
 | `show_states` | boolean | `true` | v1.1.0 | Show or hide the states in the header. `false` by default before NEXT_VERSION |

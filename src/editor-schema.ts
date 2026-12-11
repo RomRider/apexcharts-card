@@ -175,6 +175,7 @@ export const configForm = {
     section('header', [
       { name: 'show', selector: boolean, default: true },
       { name: 'title', selector: text },
+      { name: 'icon', selector: { icon: {} } },
       { name: 'show_states', selector: boolean, default: true },
       { name: 'colorize_states', selector: boolean, default: true },
       { name: 'floating', selector: boolean },

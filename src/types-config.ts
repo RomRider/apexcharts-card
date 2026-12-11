@@ -240,6 +240,7 @@ export interface ChartCardHeaderExternalConfig {
   show?: boolean;
   floating?: boolean;
   title?: string;
+  icon?: string;
   show_states?: boolean;
   colorize_states?: boolean;
   standard_format?: boolean;

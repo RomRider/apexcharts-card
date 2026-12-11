@@ -3388,7 +3388,7 @@ views:
           # What the card picker adds: a line and columns, header states
           - type: custom:apexcharts-card
             layout: modern
-            header: { show: true, title: 'Line + columns (the card picker one)', show_states: true, colorize_states: true }
+            header: { show: true, title: 'Line + columns (the card picker one)', icon: mdi:chart-bar, show_states: true, colorize_states: true }
             series:
               - entity: sensor.random0_100
               - entity: sensor.random_0_1000
@@ -3397,7 +3397,7 @@ views:
           # show.header_stats: min/avg/max under each value, over what the chart shows; Δ and Σ on the second
           - type: custom:apexcharts-card
             layout: modern
-            header: { show: true, title: 'Header stats', show_states: true, colorize_states: true }
+            header: { show: true, title: 'Header stats', icon: mdi:sigma, show_states: true, colorize_states: true }
             graph_span: 6h
             series:
               - entity: sensor.random0_100
@@ -3413,7 +3413,7 @@ views:
           # Areas fade out from 0.5 at their top; opacity: 0.9 fades from 0.9
           - type: custom:apexcharts-card
             layout: modern
-            header: { show: true, title: 'Areas: default fade, opacity 0.9' }
+            header: { show: true, title: 'Areas: default fade, opacity 0.9', icon: mdi:chart-areaspline }
             graph_span: 6h
             series:
               - entity: sensor.random0_100
@@ -3428,7 +3428,7 @@ views:
           # stroke_width and curve of the series still apply
           - type: custom:apexcharts-card
             layout: modern
-            header: { show: true, title: 'stroke_width 4, stepline, dashed' }
+            header: { show: true, title: 'stroke_width 4, stepline, dashed', icon: mdi:chart-line-variant }
             graph_span: 2h
             series:
               - entity: sensor.random0_100
@@ -3442,7 +3442,7 @@ views:
           # The labels of both axes are styled, not only the chart's single y axis
           - type: custom:apexcharts-card
             layout: modern
-            header: { show: true, title: 'Two y axes', show_states: true }
+            header: { show: true, title: 'Two y axes', icon: mdi:axis-arrow, show_states: true }
             graph_span: 6h
             yaxis:
               - id: small
@@ -3465,7 +3465,7 @@ views:
           # Only the top of each stack is rounded
           - type: custom:apexcharts-card
             layout: modern
-            header: { show: true, title: 'Stacked columns' }
+            header: { show: true, title: 'Stacked columns', icon: mdi:chart-bar-stacked }
             graph_span: 12h
             stacked: true
             all_series_config:
@@ -3478,7 +3478,7 @@ views:
           # Columns going down: rounded at their bottom end
           - type: custom:apexcharts-card
             layout: modern
-            header: { show: true, title: 'Inverted columns' }
+            header: { show: true, title: 'Inverted columns', icon: mdi:swap-vertical }
             graph_span: 12h
             series:
               - entity: sensor.random0_100
@@ -3492,7 +3492,7 @@ views:
           # Statistics band + mean, with range_selector
           - type: custom:apexcharts-card
             layout: modern
-            header: { show: true, title: 'Statistics band + mean, range_selector', show_states: true }
+            header: { show: true, title: 'Statistics band + mean, range_selector', icon: mdi:chart-bell-curve, show_states: true }
             graph_span: 2d
             range_selector:
               presets: [last_2d, last_7d]
@@ -3507,7 +3507,7 @@ views:
                 statistics: { type: mean, period: hour }
           - type: custom:apexcharts-card
             layout: modern
-            header: { show: true, title: 'Candlestick, daily', show_states: true }
+            header: { show: true, title: 'Candlestick, daily', icon: mdi:finance, show_states: true }
             graph_span: 14d
             series:
               - entity: apexcharts:outside_temperature
@@ -3523,7 +3523,7 @@ views:
             layout: modern
             chart_type: timeline
             graph_span: 6h
-            header: { show: true, title: 'Timeline: square bars' }
+            header: { show: true, title: 'Timeline: square bars', icon: mdi:timeline-clock }
             series:
               - entity: input_boolean.test_boolean
               - entity: binary_sensor.movement_backyard
@@ -3531,7 +3531,7 @@ views:
           # color_threshold keeps its gradient on a modern area
           - type: custom:apexcharts-card
             layout: modern
-            header: { show: true, title: 'color_threshold, extremas, now' }
+            header: { show: true, title: 'color_threshold, extremas, now', icon: mdi:thermometer }
             graph_span: 3h
             now: { show: true, label: Now }
             experimental: { color_threshold: true }
@@ -3547,7 +3547,7 @@ views:
           # The brush under the chart gets the thin lines too
           - type: custom:apexcharts-card
             layout: modern
-            header: { show: true, title: 'Brush' }
+            header: { show: true, title: 'Brush', icon: mdi:brush }
             graph_span: 6h
             experimental: { brush: true }
             brush: { selection_span: 1h }
@@ -3558,7 +3558,7 @@ views:
           # z_index: the area in front of the columns, the line behind both (ApexCharts: area, columns, line)
           - type: custom:apexcharts-card
             layout: modern
-            header: { show: true, title: 'z_index: area > columns > line' }
+            header: { show: true, title: 'z_index: area > columns > line', icon: mdi:layers }
             graph_span: 6h
             modern_tooltip: { time_format: 'ddd D MMM, HH:mm' }
             update_interval: 10s
@@ -3581,7 +3581,7 @@ views:
           # Gaps in the tooltip: the line has no value 155 to 220 min ago, the columns have no point 150 to 210 min ago
           - type: custom:apexcharts-card
             layout: modern
-            header: { show: true, title: 'Gaps: empty line, hole in columns' }
+            header: { show: true, title: 'Gaps: empty line, hole in columns', icon: mdi:chart-timeline-variant-shimmer }
             graph_span: 6h
             series:
               - entity: sensor.random0_100
@@ -3604,7 +3604,7 @@ views:
           # modern_tooltip.enabled: false, ApexCharts' own tooltip: over a column, the series nearest the mouse only
           - type: custom:apexcharts-card
             layout: modern
-            header: { show: true, title: 'modern_tooltip: off' }
+            header: { show: true, title: 'modern_tooltip: off', icon: mdi:tooltip-outline }
             graph_span: 6h
             modern_tooltip: { enabled: false }
             series:
@@ -3617,7 +3617,7 @@ views:
                 group_by: { func: avg, duration: 30min }
           # toggle-series on the default layout: a tap on a header state hides/shows the series, the legend stays
           - type: custom:apexcharts-card
-            header: { show: true, title: 'toggle-series, default layout', show_states: true, colorize_states: true }
+            header: { show: true, title: 'toggle-series, default layout', icon: mdi:toggle-switch, show_states: true, colorize_states: true }
             graph_span: 3h
             all_series_config:
               header_actions:
@@ -3629,7 +3629,7 @@ views:
           - type: custom:apexcharts-card
             layout: modern
             chart_type: donut
-            header: { show: true, title: 'Donut' }
+            header: { show: true, title: 'Donut', icon: mdi:chart-donut }
             series:
               - entity: sensor.random0_100
               - entity: sensor.random_0_1000

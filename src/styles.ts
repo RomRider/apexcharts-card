@@ -108,6 +108,14 @@ export const stylesApex: CSSResultGroup = css`
   #header__title {
     position: relative;
   }
+  #header__title > ha-icon {
+    --mdc-icon-size: 20px;
+    margin-right: 6px;
+    vertical-align: top;
+    /* centres the icon on the capitals rather than on the line box */
+    position: relative;
+    top: -1px;
+  }
 
   /* range_selector: no flex gap, which older browsers lack (margins instead) */
   #range {
