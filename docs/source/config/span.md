@@ -1,10 +1,10 @@
 # `span` Options
 
-| Name | Since | Description |
-| ---- | :---: | ----------- |
-| `start` | v1.2.0 | Display the graph from the beginning of the `minute`, `day`, `hour`, `week`, `month`, `year`, `isoWeek`. `isoWeek` is the start of the week according to ISO 8601 |
-| `end` | v1.2.0 | Display the graph from the end of the `minute`, `day`, `hour`, `week`, `month`, `year`, `isoWeek`. `isoWeek` is the end of the week according to ISO 8601 |
-| `offset` | v1.2.0 | Offset the graph by an amount of time. Start with `-` to offset in the past, or `+` in the future. Eg. of valid values: `-1day`, `-12h`, `+12h`, `+30min`, `-1month`, `-1y`, ... A whole number of days, weeks, months or years follows the calendar: `span: { end: month }` with `offset: -1month` shows last month. |
+| Name | Description |
+| ---- | ----------- |
+| `start` | Display the graph from the beginning of the `minute`, `day`, `hour`, `week`, `month`, `year`, `isoWeek`. `isoWeek` is the start of the week according to ISO 8601 |
+| `end` | Display the graph from the end of the `minute`, `day`, `hour`, `week`, `month`, `year`, `isoWeek`. `isoWeek` is the end of the week according to ISO 8601 |
+| `offset` | Offset the graph by an amount of time. Start with `-` to offset in the past, or `+` in the future. Eg. of valid values: `-1day`, `-12h`, `+12h`, `+30min`, `-1month`, `-1y`, ... A whole number of days, weeks, months or years follows the calendar: `span: { end: month }` with `offset: -1month` shows last month. |
 
 Span enables you to:
 

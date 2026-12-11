@@ -30,15 +30,15 @@ range_selector:
           title: Energy this year
 ```
 
-| Name | Type | Default | Since | Description |
-| ---- | :--: | :-----: | :---: | ----------- |
-| :white_check_mark: `presets` | array | | v2.4.0 | The presets to choose from: the name of a [built-in preset](#built-in-presets), or a [preset](#presets) of your own |
-| `type` | string | `buttons` | v2.4.0 | `buttons` or `dropdown` |
-| `position` | string | `top` | v2.4.0 | `top` (above the chart), `header` (next to the title) or `bottom` (below the chart). `header` needs the [header](header.md) to be shown, else the presets show above the chart |
-| `align` | string | `end` | v2.4.0 | `start`, `center` or `end`. With `end`, the arrows are on the left and the presets on the right |
-| `default` | string | the first preset | v2.4.0 | The name of the preset the card shows first |
-| `adapt_period` | boolean | `true` | v2.4.0 | With the built-in presets, series that group their data get a bucket size that suits the period shown. See [Built-in presets](#built-in-presets) |
-| `navigation` | boolean or object | | v2.4.0 | `true` to show arrows that move the chart back and forth in time. See [Navigation](#navigation) |
+| Name | Type | Default | Description |
+| ---- | :--: | :-----: | ----------- |
+| :white_check_mark: `presets` | array | | The presets to choose from: the name of a [built-in preset](#built-in-presets), or a [preset](#presets) of your own |
+| `type` | string | `buttons` | `buttons` or `dropdown` |
+| `position` | string | `top` | `top` (above the chart), `header` (next to the title) or `bottom` (below the chart). `header` needs the [header](header.md) to be shown, else the presets show above the chart |
+| `align` | string | `end` | `start`, `center` or `end`. With `end`, the arrows are on the left and the presets on the right |
+| `default` | string | the first preset | The name of the preset the card shows first |
+| `adapt_period` | boolean | `true` | With the built-in presets, series that group their data get a bucket size that suits the period shown. See [Built-in presets](#built-in-presets) |
+| `navigation` | boolean or object | | `true` to show arrows that move the chart back and forth in time. See [Navigation](#navigation) |
 
 The card opens on the `default` preset again when the page is reloaded.
 
@@ -75,13 +75,13 @@ A preset's own `config` can set another bucket size (see below), or set `adapt_p
 
 A preset is the name of a built-in preset, or an object:
 
-| Name | Type | Since | Description |
-| ---- | :--: | :---: | ----------- |
-| :white_check_mark: `name` | string | v2.4.0 | The name of the preset. With the name of a built-in preset, the preset starts from it, and the rest of the options below change it |
-| `label` | string | v2.4.0 | The text of its button or of its line in the dropdown. Default: the built-in preset's (eg. _Week_ for `this_week`), else the `name` |
-| `icon` | string | v2.4.0 | An icon for the button, shown instead of the text, eg. `mdi:calendar-month`. The dropdown shows the `label` |
-| `range_label` | string | v2.4.0 | The text between the arrows (see [Navigation](#navigation)) for this preset: a [moment.js format](https://momentjs.com/docs/#/displaying/format/) of the start of the period (eg. `YYYY`, or `[Week] W`), or `EVAL:` code giving a function of the start and the end of the period (two `Date`) and `hass`, eg. `EVAL:(start, end) => start.toLocaleDateString()` |
-| `config` | object | v2.4.0 | The card options this preset changes |
+| Name | Type | Description |
+| ---- | :--: | ----------- |
+| :white_check_mark: `name` | string | The name of the preset. With the name of a built-in preset, the preset starts from it, and the rest of the options below change it |
+| `label` | string | The text of its button or of its line in the dropdown. Default: the built-in preset's (eg. _Week_ for `this_week`), else the `name` |
+| `icon` | string | An icon for the button, shown instead of the text, eg. `mdi:calendar-month`. The dropdown shows the `label` |
+| `range_label` | string | The text between the arrows (see [Navigation](#navigation)) for this preset: a [moment.js format](https://momentjs.com/docs/#/displaying/format/) of the start of the period (eg. `YYYY`, or `[Week] W`), or `EVAL:` code giving a function of the start and the end of the period (two `Date`) and `hass`, eg. `EVAL:(start, end) => start.toLocaleDateString()` |
+| `config` | object | The card options this preset changes |
 
 `config` takes any option of the card except `type`, `series`, `config_templates`, `section_mode`, `experimental` and `range_selector`. Objects are merged into the card's options (eg. `header: { title: Year }` keeps the rest of the `header`), arrays and `span` replace them.
 
@@ -120,11 +120,11 @@ With `navigation: true`, arrows on each side of a text that says what the chart 
 
 `navigation` can also be an object:
 
-| Name | Type | Default | Since | Description |
-| ---- | :--: | :-----: | :---: | ----------- |
-| `step` | string | the `graph_span` | v2.4.0 | How far the arrows move the chart, eg. `1d` |
-| `show_range` | boolean | `true` | v2.4.0 | Show the text between the arrows |
-| `max` | number | `0` | v2.4.0 | How many steps the chart can go past now, into the future (eg. for forecasts) |
+| Name | Type | Default | Description |
+| ---- | :--: | :-----: | ----------- |
+| `step` | string | the `graph_span` | How far the arrows move the chart, eg. `1d` |
+| `show_range` | boolean | `true` | Show the text between the arrows |
+| `max` | number | `0` | How many steps the chart can go past now, into the future (eg. for forecasts) |
 
 While the chart shows another period:
 

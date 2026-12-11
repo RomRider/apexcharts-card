@@ -4,16 +4,16 @@
 
 You can have as many y-axis as there are series defined in your configuration or less.
 
-| Name | Type | Default | Since | Description |
-| ---- | :--: | :-----: | :---: | ----------- |
-|`id` | string | | v1.9.0 | **Required** if you define multiple yaxis. The identification name of the y-axis used to map it to a series. Needs to be unique. |
-| `show` | boolean | `true` | v1.9.0 | Whether to show or not the axis on the chart |
-| `opposite` | boolean | `false` | v1.9.0 | If `true`, the axis will be shown on the right side of the chart |
-| `min` | `auto`, number or string | `auto` | v1.9.0 | If undefined or `auto`, the `min` of the y-axis will be automatically calculated based on the min value of all the visible series associated with this axis (a series hidden from the legend doesn't count). See [below](#minmax-format) for other formats. |
-| `max` | `auto`, number or string | `auto` | v1.9.0 | If undefined or `auto`, the `max` of the y-axis will be automatically calculated based on the max value of all the visible series associated with this axis (a series hidden from the legend doesn't count). See [below](#minmax-format) for other formats. |
-| `decimals` | number | `1` | v1.10.0 | Number of decimals to show on this y-axis |
-| `apex_config` | object | | v1.9.0 | Any configuration from https://apexcharts.com/docs/options/yaxis/, except `min`, `max`, `show` and `opposite`. With `forceNiceScale: true`, the automatic `min` and `max` are rounded out to nice values (for example `18.3`/`24.7` becomes `18`/`26`), after `~`, `\| \|` and functions are applied. A fixed `min` or `max`, or one set by an entity, stays as it is. With several y-axes, they all get the same number of ticks as the first one, so the grid lines match every axis. |
-| `align_to` | number | | v1.10.0 | Aligns the yaxis extremas to the closest multiple of `align_to`. Only valid if `min` or `max` are not fixed values. |
+| Name | Type | Default | Description |
+| ---- | :--: | :-----: | ----------- |
+|`id` | string | | **Required** if you define multiple yaxis. The identification name of the y-axis used to map it to a series. Needs to be unique. |
+| `show` | boolean | `true` | Whether to show or not the axis on the chart |
+| `opposite` | boolean | `false` | If `true`, the axis will be shown on the right side of the chart |
+| `min` | `auto`, number or string | `auto` | If undefined or `auto`, the `min` of the y-axis will be automatically calculated based on the min value of all the visible series associated with this axis (a series hidden from the legend doesn't count). See [below](#minmax-format) for other formats. |
+| `max` | `auto`, number or string | `auto` | If undefined or `auto`, the `max` of the y-axis will be automatically calculated based on the max value of all the visible series associated with this axis (a series hidden from the legend doesn't count). See [below](#minmax-format) for other formats. |
+| `decimals` | number | `1` | Number of decimals to show on this y-axis |
+| `apex_config` | object | | Any configuration from https://apexcharts.com/docs/options/yaxis/, except `min`, `max`, `show` and `opposite`. With `forceNiceScale: true`, the automatic `min` and `max` are rounded out to nice values (for example `18.3`/`24.7` becomes `18`/`26`), after `~`, `\| \|` and functions are applied. A fixed `min` or `max`, or one set by an entity, stays as it is. With several y-axes, they all get the same number of ticks as the first one, so the grid lines match every axis. |
+| `align_to` | number | | Aligns the yaxis extremas to the closest multiple of `align_to`. Only valid if `min` or `max` are not fixed values. |
 
 ## Min/Max Format
 
