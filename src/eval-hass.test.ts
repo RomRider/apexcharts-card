@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HomeAssistant } from 'custom-card-helpers';
-import { liveHass, trackedEntityChanged } from './eval-hass';
+import { evalText, liveHass, trackedEntityChanged } from './eval-hass';
 import { evalApexConfig } from './apex-layouts';
 
 const hassWith = (states: Record<string, string>) =>
@@ -96,5 +96,25 @@ describe('trackedEntityChanged', () => {
 
   it('is false without previous states: the chart is drawn with the first ones', () => {
     expect(trackedEntityChanged(new Set(['sensor.a']), undefined, before)).toBe(false);
+  });
+});
+
+describe('evalText', () => {
+  const hass = hassWith({ 'sensor.price': '135' });
+
+  it('returns any other text as it is, undefined too', () => {
+    expect(evalText('Now', hass, new Date(0))).toBe('Now');
+    expect(evalText(undefined, hass, new Date(0))).toBeUndefined();
+  });
+
+  it('calls the function of `EVAL:` with the arguments and hass, as text', () => {
+    const label = "EVAL:(now, hass) => `Now: ${hass.states['sensor.price'].state} @ ${now.getTime()}`";
+    expect(evalText(label, hass, new Date(42))).toBe('Now: 135 @ 42');
+    expect(evalText('EVAL:() => 7', hass)).toBe('7');
+  });
+
+  it('gives undefined when the function returns nothing', () => {
+    expect(evalText('EVAL:() => undefined', hass)).toBeUndefined();
+    expect(evalText('EVAL:() => null', hass)).toBeUndefined();
   });
 });

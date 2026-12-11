@@ -50,7 +50,7 @@ import { evalApexConfig, getBrushLayoutConfig, getLayoutConfig, timeTooltipOn } 
 import { historyState, legendStates, rawState } from './series-state';
 import { deepEqual } from './deep-equal';
 import { nextUpdate } from './next-update';
-import { liveHass, TrackedHass, trackedEntityChanged } from './eval-hass';
+import { evalText, liveHass, TrackedHass, trackedEntityChanged } from './eval-hass';
 import GraphEntry from './graphEntry';
 import {
   headerActions,
@@ -544,7 +544,9 @@ class ChartsCard extends LitElement {
       const bounds = this._yAxisConfig?.some((yaxis) => dynamic(yaxis.min_bound) || dynamic(yaxis.max_bound));
       // So does a color_threshold value that reads an entity or is a function
       const thresholds = this._thresholds.some((parsed) => parsed?.some((thres) => thres.dynamic));
-      this._refreshForEval(bounds || thresholds || this._evalPending === 'update' ? 'update' : 'redraw');
+      // And the now marker, an annotation set by the update
+      const now = [this._config.now?.label, this._config.now?.color].some((v) => v?.trim().startsWith('EVAL:'));
+      this._refreshForEval(bounds || thresholds || now || this._evalPending === 'update' ? 'update' : 'redraw');
     }
   }
 
@@ -1845,8 +1847,11 @@ class ChartsCard extends LitElement {
   }
 
   private _computeNowAnnotation(now: Date) {
-    if (this._config?.now?.show) {
-      const color = computeColor(this._config.now.color || 'var(--primary-color)', this);
+    if (this._config?.now?.show && this._evalHass) {
+      const { label, color: nowColor } = this._config.now;
+      // The functions get the real time: `now` is in the chart's time zone
+      const real = new Date();
+      const color = computeColor(evalText(nowColor, this._evalHass.hass, real) || 'var(--primary-color)', this);
       const textColor = computeTextColor(color);
       return {
         xaxis: [
@@ -1854,7 +1859,7 @@ class ChartsCard extends LitElement {
             x: now.getTime(),
             strokeDashArray: 3,
             label: {
-              text: this._config.now.label,
+              text: evalText(label, this._evalHass.hass, real),
               borderColor: 'var(--card-background-color)',
               borderWidth: 2,
               style: {
