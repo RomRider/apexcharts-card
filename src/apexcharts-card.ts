@@ -68,7 +68,7 @@ import {
   TOGGLE_SERIES,
   toggleSeriesAt,
 } from './series-toggle';
-import { headerStats, statLines, statName, statsConfigError, statSymbol } from './header-stats';
+import { CHANGE_STATS, headerStats, statColor, statLines, statName, statsConfigError, statSymbol } from './header-stats';
 import { stateOnRight, statesAlignClass } from './header-states';
 import { applyZIndex } from './z-index';
 import { clearHighlight, highlightPoints, HighlightW, overPlot, placeTooltip, pointerTime } from './time-tooltip';
@@ -1896,13 +1896,20 @@ class ChartsCard extends LitElement {
     const stats = serie.show.header_stats;
     const values = this._headerStats[index];
     if (!stats?.length || !values?.length) return '';
+    const colored = serie.show.header_stats_color;
     return html`<div id="state__stats">
-      ${stats.map(
-        (stat, i) =>
-          html`<span title="${statName(stat)}"
-            >${statSymbol(stat)} ${values[i] === null ? NO_VALUE : this._formatStat(serie, values[i], index)}</span
-          >`,
-      )}
+      ${stats.map((stat, i) => {
+        const color = colored ? statColor(stat, values[i], colored === 'inverted') : undefined;
+        return html`<span title="${statName(stat)}"
+            ><span class="stat__symbol">${statSymbol(stat)}</span><span class="stat__value" style="color: ${color || 'inherit'}"
+              >${CHANGE_STATS.includes(stat) && (values[i] ?? 0) > 0 ? '+' : ''}${values[i] === null
+                ? NO_VALUE
+                : stat === 'diff_pct'
+                  ? `${this._computeLastState(values[i], index)}%`
+                  : this._formatStat(serie, values[i], index)}</span
+            ></span
+          >`;
+      })}
     </div>`;
   }
 

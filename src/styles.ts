@@ -402,6 +402,16 @@ export const stylesApex: CSSResultGroup = css`
     color: var(--secondary-text-color);
     white-space: nowrap;
   }
+  /* The value stands out of its symbol, which keeps close to it: the gap is between the stats */
+  /* Arrows and math signs are drawn small in most fonts */
+  #state__stats .stat__symbol {
+    font-size: 1.25em;
+    line-height: 1;
+  }
+  #state__stats .stat__value {
+    margin-left: 2px;
+    font-weight: 500;
+  }
 
   /* layout: modern, when the header is the legend: a dot of the series' color before its name */
   .legend-dot {

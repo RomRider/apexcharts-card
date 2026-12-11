@@ -115,9 +115,10 @@ const show = single([
   // custom_value: a percentile, `p95`
   {
     name: 'header_stats',
-    selector: { select: { multiple: true, custom_value: true, options: [...LEVEL_STATS, 'sum', 'diff', 'range'] } },
+    selector: { select: { multiple: true, custom_value: true, options: [...LEVEL_STATS, 'sum', 'diff', 'diff_pct', 'range'] } },
   },
   { name: 'chart_stats', selector: { select: { multiple: true, custom_value: true, options: LEVEL_STATS } } },
+  { name: 'header_stats_color', selector: select('true', 'false', 'inverted') },
   { name: 'header_color_threshold', selector: boolean },
   { name: 'unit', selector: select('true', 'false', 'before_value') },
   { name: 'as_duration', selector: select('millisecond', 'second', 'minute', 'hour', 'day', 'week', 'month', 'year') },

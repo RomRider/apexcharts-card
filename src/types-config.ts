@@ -203,7 +203,7 @@ export interface ActionsConfig {
 }
 
 // What `show.header_stats` and `show.chart_stats` can show: min, max, avg, time_avg, median, first, last, sum, diff,
-// range or a percentile `p<N>` (N from 0 to 100), checked by statsConfigError (the type checker can't spell `p<N>`)
+// diff_pct, range or a percentile `p<N>` (N from 0 to 100), checked by statsConfigError (the type checker can't spell `p<N>`)
 export type HeaderStat = string;
 
 export interface ChartCardSeriesShowConfigExt {
@@ -220,6 +220,7 @@ export interface ChartCardSeriesShowConfigExt {
   header_stats?: HeaderStat[];
   chart_stats?: HeaderStat[];
   header_color_threshold?: boolean;
+  header_stats_color?: boolean | 'inverted';
   in_chart?: boolean;
   datalabels?: boolean | 'total' | 'percent';
   hidden_by_default?: boolean;

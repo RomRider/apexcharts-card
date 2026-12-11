@@ -68,6 +68,7 @@
   "series.show.null_in_header": { "label": "In the header without a value" },
   "series.show.zero_in_header": { "label": "In the header when 0" },
   "series.show.header_stats": { "label": "Stats in the header", "helper": "Under the value: over what the chart shows. Any percentile: p90" },
+  "series.show.header_stats_color": { "label": "Colour the change in the header", "helper": "diff and diff_pct: true, green when up and red when down; inverted: red when up and green when down" },
   "series.show.chart_stats": { "label": "Stat lines in the chart", "helper": "A dashed line at each, over what the chart shows. Any percentile: p90" },
   "series.show.header_color_threshold": { "label": "Threshold colour in the header", "helper": "Colours the state in the header by the colour thresholds" },
   "series.show.unit": { "label": "Unit", "helper": "true (the default): after the value; before_value: before it; false: no unit" },
