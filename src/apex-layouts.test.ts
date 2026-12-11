@@ -543,6 +543,23 @@ describe('time tooltip', () => {
     );
   });
 
+  it('modern_tooltip.custom: EVAL: a function of the rows, the points, the title, the time and hass gives the html', () => {
+    const w = {
+      globals: { seriesNames: ['Power'], colors: ['blue'], collapsedSeriesIndices: [], minX: 0, maxX: 1 },
+      seriesData: { seriesX: [[0]], series: [[5]] },
+      config: { series: [{ data: [[0, 5]] }], tooltip: { y: { formatter: (v: number) => `${v} W` } } },
+    };
+    const config = {
+      ...makeConfig(),
+      modern_tooltip: {
+        custom: 'EVAL:({ rows, points, hass }) => rows[0].html + `<div>${points[0].value * 2} ${hass ? "hass" : ""}</div>`',
+      },
+    };
+    const html = (custom(config, () => undefined) as (o: unknown) => string)({ w, seriesIndex: 0, dataPointIndex: 0 });
+    expect(html).toContain('5 W');
+    expect(html).toContain('<div>10 hass</div>');
+  });
+
   it('is only for time charts', () => {
     expect(custom({ ...makeConfig(), chart_type: 'pie' } as ChartCardConfig)).toBeUndefined();
     expect(custom(makeConfig(), 'none')).toBeUndefined();

@@ -24,7 +24,7 @@ import {
   validateInterval,
 } from './utils';
 import { layoutMinimal } from './layouts/minimal';
-import { pointerTime, spansDays, timeTooltip } from './time-tooltip';
+import { pointerTime, spansDays, timeTooltip, TooltipContext } from './time-tooltip';
 import { headerIsLegend, layoutModern, MODERN_AREA_OPACITY, MODERN_STROKE_WIDTH, modernBar } from './layouts/modern';
 import { getLocales, getDefaultLocale, resolveLocaleName } from './locales';
 import GraphEntry from './graphEntry';
@@ -405,6 +405,7 @@ function getTimeTooltip(
 ) {
   if (!getPointerX || !timeTooltipOn(config)) return undefined;
   const timeFormatter = tooltipTimeFormatter(config, getHass);
+  const custom = tooltipCustom(config, getHass);
   // ApexCharts' `w`, not typed by it
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return ({ w, seriesIndex, dataPointIndex }: { w: any; seriesIndex: number; dataPointIndex: number }) => {
@@ -426,8 +427,21 @@ function getTimeTooltip(
       const formatter = Array.isArray(tooltip.y) ? tooltip.y[i]?.formatter : tooltip.y?.formatter;
       const text = formatter ? formatter(value, { seriesIndex: i, dataPointIndex: j, w }) : value;
       return Array.isArray(text) ? text : [String(text)];
-    });
+    }, custom);
   };
+}
+
+// `modern_tooltip.custom`: `EVAL:` code giving a function of the series at the hovered time and hass, which returns
+// the tooltip's HTML. undefined without it
+function tooltipCustom(
+  config: ChartCardConfig,
+  getHass: () => HomeAssistant | undefined,
+): ((context: TooltipContext) => unknown) | undefined {
+  const code = config.modern_tooltip?.custom;
+  if (!code) return undefined;
+  const hass = liveHass(getHass) as unknown as HomeAssistant;
+  const fn = evalString(code, hass) as (context: TooltipContext & { hass: HomeAssistant }) => unknown;
+  return (context) => fn({ ...context, hass });
 }
 
 const DATE_OPTIONS: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'short', day: 'numeric' };

@@ -135,6 +135,7 @@
   "modern_tooltip": { "label": "Tooltip", "helper": "Every series at the time under the mouse" },
   "modern_tooltip.enabled": { "label": "Enabled", "helper": "Default: on for charts over time; off shows ApexCharts' own tooltip" },
   "modern_tooltip.time_format": { "label": "Time format", "helper": "A moment.js format, eg. ddd D MMM, HH:mm" },
+  "modern_tooltip.custom": { "label": "Custom", "helper": "EVAL: a function of { title, rows, points, time, hass } returning the tooltip's HTML" },
   "update_interval": { "label": "Update every", "helper": "Default: at every change of state. Eg. 1min, 1h" },
   "update_delay": { "label": "Update delay", "helper": "Increase it if the chart misses the last state. Default: 1500ms" },
   "cache": { "label": "Cache", "helper": "Keeps the history in the browser, for less load on Home Assistant" },

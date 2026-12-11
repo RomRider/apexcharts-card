@@ -273,6 +273,7 @@ export const configForm = {
     section('modern_tooltip', [
       { name: 'enabled', selector: boolean },
       { name: 'time_format', selector: text },
+      { name: 'custom', selector: multiline },
     ]),
     { name: 'update_interval', selector: text },
     { name: 'update_delay', selector: text },
