@@ -90,6 +90,7 @@ export function getLayoutConfig(
         formatter: getYTooltipFormatter(config, getHass),
       },
       custom: getTimeTooltip(config, getPointerX, getHass),
+      enabledOnSeries: getTooltipEnabledOnSeries(config),
       // Next to the nearest point, as ApexCharts places it, it can cover the points its highlight shows
       ...(getPointerX && timeTooltipOn(config) ? { followCursor: true } : {}),
     },
@@ -373,6 +374,14 @@ export function timeTooltipOn(config: ChartCardConfig): boolean {
     !config.apex_config?.tooltip?.custom &&
     (config.modern_tooltip?.enabled ?? !config.apex_config?.tooltip?.x?.format)
   );
+}
+
+// `show.in_tooltip: false` leaves a series out of the tooltip, ApexCharts' and the time tooltip. Time charts only: the
+// other charts' tooltips list their series differently. undefined when every series is shown
+function getTooltipEnabledOnSeries(config: ChartCardConfig): number[] | undefined {
+  if (!TIMESERIES_TYPES.includes(config.chart_type)) return undefined;
+  const shown = config.series_in_graph.flatMap((serie, index) => (serie.show.in_tooltip === false ? [] : [index]));
+  return shown.length === config.series_in_graph.length ? undefined : shown;
 }
 
 // `modern_tooltip.time_format`: the time in the tooltip's title, a moment format, or `EVAL:` code giving a function of

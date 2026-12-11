@@ -485,6 +485,24 @@ describe('time tooltip', () => {
     expect(states({ ...makeConfig(), modern_tooltip: { enabled: false } })).toBeUndefined();
   });
 
+  it('show.in_tooltip: false leaves a series out of both tooltips, through enabledOnSeries', () => {
+    const twoSeries = (inTooltip: boolean[]): ChartCardConfig => {
+      const series = inTooltip.map(
+        (in_tooltip, index) =>
+          ({ entity: 'sensor.s0', index, show: { in_chart: true, in_tooltip } }) as unknown as ChartCardSeriesConfig,
+      );
+      return { ...makeConfig(), series, series_in_graph: series };
+    };
+    const enabledOn = (config: ChartCardConfig) =>
+      getLayoutConfig(config, () => hass, undefined, undefined, pointerX).tooltip?.enabledOnSeries;
+    expect(enabledOn(twoSeries([true, false]))).toEqual([0]);
+    expect(enabledOn({ ...twoSeries([false, true]), modern_tooltip: { enabled: false } })).toEqual([1]);
+    // every series shown: left to ApexCharts
+    expect(enabledOn(twoSeries([true, true]))).toBeUndefined();
+    // only on time charts
+    expect(enabledOn({ ...twoSeries([true, false]), chart_type: 'pie' } as ChartCardConfig)).toBeUndefined();
+  });
+
   it('follows the mouse, so it does not cover the highlight', () => {
     const tooltip = (config: ChartCardConfig) =>
       getLayoutConfig(config, () => hass, undefined, undefined, pointerX).tooltip;

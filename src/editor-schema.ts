@@ -102,6 +102,7 @@ const actions = single([
 const show = single([
   { name: 'in_chart', selector: boolean, default: true },
   { name: 'in_legend', selector: boolean, default: true },
+  { name: 'in_tooltip', selector: boolean, default: true },
   { name: 'legend_value', selector: select('true', 'false', 'raw', 'before_now', 'after_now') },
   { name: 'in_header', selector: select('true', 'false', 'raw', 'before_now', 'after_now') },
   { name: 'name_in_header', selector: boolean, default: true },

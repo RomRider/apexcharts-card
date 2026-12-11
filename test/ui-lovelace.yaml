@@ -3634,3 +3634,57 @@ views:
               - entity: sensor.random0_100
               - entity: sensor.random_0_1000
                 transform: 'return x / 10;'
+  # #1249: show.in_tooltip: false leaves a series out of the tooltip (row and highlight), on every tooltip
+  - title: in_tooltip
+    path: in-tooltip
+    panel: true
+    cards:
+      - type: grid
+        columns: 3
+        cards:
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'in_tooltip: modern tooltip', show_states: true }
+            graph_span: 6h
+            series:
+              - entity: sensor.random0_100
+                name: Price
+                group_by: { func: avg, duration: 15min }
+              - entity: sensor.random0_100
+                name: Average
+                group_by: { func: avg, duration: 6h }
+                curve: stepline
+                show: { in_tooltip: false }
+              - entity: sensor.random_0_1000
+                name: Power
+                type: column
+                transform: 'return x / 10;'
+                group_by: { func: avg, duration: 30min }
+                show: { in_tooltip: false }
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'in_tooltip: ApexCharts tooltip (shared)' }
+            graph_span: 6h
+            modern_tooltip: { enabled: false }
+            series:
+              - entity: sensor.random0_100
+                name: Price
+                group_by: { func: avg, duration: 15min }
+              - entity: sensor.random0_100
+                name: Average
+                group_by: { func: avg, duration: 15min }
+                transform: 'return 50;'
+                show: { in_tooltip: false }
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'in_tooltip: ApexCharts tooltip (not shared)' }
+            graph_span: 6h
+            modern_tooltip: { enabled: false }
+            apex_config: { tooltip: { shared: false } }
+            series:
+              - entity: sensor.random0_100
+                name: Price
+                group_by: { func: avg, duration: 15min }
+              - entity: sensor.random_0_1000
+                name: Power
+                type: column
+                transform: 'return x / 10;'
+                group_by: { func: avg, duration: 30min }
+                show: { in_tooltip: false }
