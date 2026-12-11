@@ -77,8 +77,8 @@ export interface Statistics {
 
 export interface StatisticValue {
   statistic_id: string;
-  start: string;
-  end: string;
+  start: number;
+  end: number;
   last_reset: string | null;
   max: number | null;
   mean: number | null;

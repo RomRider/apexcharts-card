@@ -372,14 +372,13 @@ export default class GraphEntry {
           const rows = newHistory.flatMap((item, i) => {
             if (i === 0) return [item];
             const empties: StatisticValue[] = [];
-            const itemStart = new Date(item.start).getTime();
-            let start = new Date(newHistory[i - 1].end).getTime();
-            while (start < itemStart) {
-              const end = Math.min(addDuration(start, step, this._hass?.config.time_zone), itemStart);
+            let start = newHistory[i - 1].end;
+            while (start < item.start) {
+              const end = Math.min(addDuration(start, step, this._hass?.config.time_zone), item.start);
               empties.push({
                 ...item,
-                start: new Date(start).toISOString(),
-                end: new Date(end).toISOString(),
+                start,
+                end,
                 mean: null,
                 min: null,
                 max: null,

@@ -568,8 +568,8 @@ describe('GraphEntry statistics with missing periods', () => {
       callWS: async () => ({
         'sensor.test': rows.map(([hour, mean, min, max]) => ({
           statistic_id: 'sensor.test',
-          start: new Date(T0 + hour * HOUR).toISOString(),
-          end: new Date(T0 + (hour + 1) * HOUR).toISOString(),
+          start: T0 + hour * HOUR,
+          end: T0 + (hour + 1) * HOUR,
           last_reset: null,
           mean,
           min,
@@ -632,8 +632,8 @@ describe('GraphEntry statistics with missing periods', () => {
   it('counts missing months by the calendar', async () => {
     const month = (m: number, mean: number) => ({
       statistic_id: 'sensor.test',
-      start: new Date(Date.UTC(2024, m, 1)).toISOString(),
-      end: new Date(Date.UTC(2024, m + 1, 1)).toISOString(),
+      start: Date.UTC(2024, m, 1),
+      end: Date.UTC(2024, m + 1, 1),
       last_reset: null,
       mean,
       min: mean,
