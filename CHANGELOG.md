@@ -1,3 +1,9 @@
+## [3.0.0-dev.2](https://github.com/RomRider/apexcharts-card/compare/v3.0.0-dev.1...v3.0.0-dev.2) (2026-12-11)
+
+### Bug Fixes
+
+* **statistics:** no extra period before or after the chart ([#1236](https://github.com/RomRider/apexcharts-card/issues/1236)) ([07a5482](https://github.com/RomRider/apexcharts-card/commit/07a548256bb544bc80b615959ba53375433627f1))
+
 ## [3.0.0-dev.1](https://github.com/RomRider/apexcharts-card/compare/v2.5.1...v3.0.0-dev.1) (2026-12-11)
 
 ### ⚠ BREAKING CHANGES
