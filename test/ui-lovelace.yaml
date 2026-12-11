@@ -4138,6 +4138,47 @@ views:
             name: Office
             show:
               hidden_by_default: true
+      # color-gradient.png
+      - type: custom:apexcharts-card
+        graph_span: 2d
+        header:
+          title: Living room
+        series:
+          - entity: sensor.living_room_temperature
+            name: Temperature
+            type: area
+            curve: monotoneCubic
+            # An area colors its fill only: no line on top
+            stroke_width: 0
+            color_threshold:
+              - value: 18
+                color: '#1e88e5'
+              - value: 19.5
+                color: '#43a047'
+              - value: 21
+                color: '#e53935'
+      # color-breaks.png
+      - type: custom:apexcharts-card
+        graph_span: 2d
+        header:
+          title: Living room
+        series:
+          - entity: sensor.living_room_temperature
+            name: Temperature
+            curve: monotoneCubic
+            stroke_width: 3
+            color_threshold:
+              # Blue up to 18.5
+              - value: 18.5
+                color: '#1e88e5'
+              # Green from 18.5 to 20.5
+              - value: 18.5
+                color: '#43a047'
+              - value: 20.5
+                color: '#43a047'
+              # Orange from 20.5
+              - value: 20.5
+                color: '#fb8c00'
       # prices.png
       - type: custom:apexcharts-card
         graph_span: 1d

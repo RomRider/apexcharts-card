@@ -50,3 +50,62 @@ series:
     show:
       hidden_by_default: true
 ```
+
+## Colors by value
+
+[`color_threshold`](../config/color-threshold.md) colors a series by its values: here blue when the room is cold, green around the target and red when it's warm, blending in between.
+
+![Colors by value](../images/examples/color-gradient.png)
+
+<!-- example: color-gradient -->
+```yaml
+type: custom:apexcharts-card
+graph_span: 2d
+header:
+  title: Living room
+series:
+  - entity: sensor.living_room_temperature
+    name: Temperature
+    type: area
+    curve: monotoneCubic
+    # An area colors its fill only: no line on top
+    stroke_width: 0
+    color_threshold:
+      - value: 18
+        color: '#1e88e5'
+      - value: 19.5
+        color: '#43a047'
+      - value: 21
+        color: '#e53935'
+```
+
+## Hard color breaks
+
+Two thresholds with the same `value` switch from one color to the next at that value, without a blend: blue below 18.5 °C, green from 18.5 to 20.5 °C, orange above.
+
+![Hard color breaks](../images/examples/color-breaks.png)
+
+<!-- example: color-breaks -->
+```yaml
+type: custom:apexcharts-card
+graph_span: 2d
+header:
+  title: Living room
+series:
+  - entity: sensor.living_room_temperature
+    name: Temperature
+    curve: monotoneCubic
+    stroke_width: 3
+    color_threshold:
+      # Blue up to 18.5
+      - value: 18.5
+        color: '#1e88e5'
+      # Green from 18.5 to 20.5
+      - value: 18.5
+        color: '#43a047'
+      - value: 20.5
+        color: '#43a047'
+      # Orange from 20.5
+      - value: 20.5
+        color: '#fb8c00'
+```

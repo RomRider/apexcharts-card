@@ -27,7 +27,7 @@
 | `time_delta` | string | | v2.0.0 | This applies a time delta to all the data points of your chart **after** fetching them. You can cumulate it with `offset`. Valid values are any time strings starting with `+` or `-`, eg: `-30min`, `+2h`, `-2d`, ... |
 | `min` | number | `0` | v1.4.0 | Only used when `chart_type = radialBar`, see [chart_type](../charts/chart-type.md). Used to convert the value into a percentage. Minimum value of the sensor |
 | `max` | number | `100` | v1.4.0 | Only used when `chart_type = radialBar`, see [chart_type](../charts/chart-type.md). Used to convert the value into a percentage. Maximum value of the sensor |
-| `color_threshold` | object | | v1.6.0 | See [color_threshold](../advanced/color-threshold.md). Since v2.4.0, a `value` can be a percentage of the series range, an entity or `EVAL:` code, see [color_threshold](../advanced/color-threshold.md) |
+| `color_threshold` | object | | v1.6.0 | See [color_threshold](color-threshold.md). Since v2.4.0, a `value` can be a percentage of the series range, an entity or `EVAL:` code, see [color_threshold](color-threshold.md) |
 | `state_map` | object | | v2.4.0 | With `chart_type: timeline`, the color and text of each state. See [timeline](../charts/timeline.md) |
 | `yaxis_id` | string | | v1.9.0 | The identification name of the y-axis to which this series should be associated. See [yaxis](yaxis.md) |
 | `show` | object | | v1.3.0 | See [serie's show options](#series-show-options) |

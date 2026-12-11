@@ -1,4 +1,13 @@
-# `color_threshold` feature
+# `color_threshold` Options
+
+`color_threshold` colors a series by its values: a list of thresholds, each with a `value` and a `color`. A line or an area blends from the color of one threshold to the next; a column takes the color of the threshold below its value. For a hard break instead of a blend, give two thresholds the same `value`, see [Hard color breaks](../examples/features.md#hard-color-breaks).
+
+| Name | Type | Default | Description |
+| ---- | :--: | :-----: | ----------- |
+| `value` | number or string | | Where the color starts. See below for the values it accepts |
+| `color` | string | the color of the series | Any CSS color: `blue`, `'#0000ff'`, `rgb(0, 0, 255)` or `var(--color-variable)` |
+| `opacity` | number | `1` for `line`, `0.7` for `area` | From `0` to `1`. Only for `line` and `area` |
+
 
 When a series of the card has a `color_threshold`:
 * the tooltip might show the wrong series color in some cases (series with data points not aligned mostly)
@@ -19,7 +28,7 @@ Some notes:
 * a number: `value: 25`
 * a percentage, `value: 80%`: 0% is the lowest value of the series over the graph span, 100% its highest (after `transform` and `group_by`). Useful for prices that change every day: green for the cheapest hours, red for the most expensive ones, whatever the prices are today. Below 0% and above 100% are allowed.
 * an entity id, `value: sensor.average_price`: the state of the entity, followed live. Use an `EVAL:` function to read an attribute.
-* `EVAL:` followed by JavaScript code, as in [`apex_config`](apex-config.md):
+* `EVAL:` followed by JavaScript code, as in [`apex_config`](../advanced/apex-config.md):
   * code that gives a number: that number, e.g. `value: 'EVAL:20 * 1.8 + 32'`
   * code that gives a function: the function is called every time the chart is drawn, and the number it returns is the threshold. It gets two arguments:
     * `min`: the lowest value of this series over the graph span, the same value as `0%`
@@ -41,37 +50,6 @@ Some notes:
 
 A threshold whose value can't be found (no data yet, an entity that isn't a number, a function that throws or gives no number) is left out until it has a value again.
 
-And this is how to use it:
-```yaml
-type: custom:apexcharts-card
-series:
-  - entity: sensor.temperature
-    color_threshold:
-      - value: -10
-        # color can be a color name, rgb(r, g, b), '#0000ff' or var(--color-variable)
-        # default is: the default color of the series
-        color: blue
-        # optional opacity, value from 0 to 1.
-        # only for line and area
-        # Default is 1 for 'type: line' and 0.7 for `type: area`
-        opacity: 1
-      - value: 0
-        color: cyan
-      - value: 15
-        color: green
-      - value: 25
-        color: orange
-  - entity: sensor.electricity_price
-    type: column
-    color_threshold:
-      # the cheapest prices of the graph span
-      - value: 0%
-        color: green
-      - value: 50%
-        color: orange
-      # from the price set in an input_number
-      - value: input_number.expensive_price
-        color: red
-```
-
 ![color_threshold](../images/color_threshold.png)
+
+See the [feature examples](../examples/features.md#colors-by-value) for a gradient and for hard breaks between colors.
