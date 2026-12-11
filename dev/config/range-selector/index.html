@@ -819,6 +819,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Navigation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#skipping-periods" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Skipping periods
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
     </ul>
@@ -1684,6 +1701,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Navigation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#skipping-periods" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Skipping periods
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
     </ul>
@@ -1931,6 +1965,21 @@
 <td>The text between the arrows (see <a href="#navigation">Navigation</a>) for this preset: a <a href="https://momentjs.com/docs/#/displaying/format/">moment.js format</a> of the start of the period (eg. <code>YYYY</code>, or <code>[Week] W</code>), or <code>EVAL:</code> code giving a function of the start and the end of the period (two <code>Date</code>) and <code>hass</code>, eg. <code>EVAL:(start, end) =&gt; start.toLocaleDateString()</code></td>
 </tr>
 <tr>
+<td><code>step</code></td>
+<td style="text-align: center;">string</td>
+<td>How far the arrows move this preset, eg. <code>1d</code>. Default: see <a href="#navigation">Navigation</a></td>
+</tr>
+<tr>
+<td><code>max</code></td>
+<td style="text-align: center;">number</td>
+<td>How many steps the arrows can go past now, into the future (eg. for forecasts). Default: <code>0</code></td>
+</tr>
+<tr>
+<td><code>skip</code></td>
+<td style="text-align: center;">string</td>
+<td><code>EVAL:</code> code giving a function of the start and the end of a period (two <code>Date</code>) and <code>hass</code>, which returns <code>true</code> for a period the arrows pass over. See <a href="#skipping-periods">Skipping periods</a></td>
+</tr>
+<tr>
 <td><code>config</code></td>
 <td style="text-align: center;">object</td>
 <td>The card options this preset changes</td>
@@ -1965,7 +2014,7 @@
 </span><span id="__span-1-19"><a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a><span class="w">              </span><span class="nt">in_chart</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
 </span></code></pre></div>
 <h2 id="navigation">Navigation<a class="headerlink" href="#navigation" title="Permanent link">&para;</a></h2>
-<p>With <code>navigation: true</code>, arrows on each side of a text that says what the chart shows (eg. <em>Today</em>, <em>Yesterday</em>, <em>Dec 7 – 13, 2026</em>, <em>December 2026</em>, <em>Last 24 hours</em>) move the chart one period back or forward. A week goes to the week before, a month to the month before (whatever its length), the last 24 hours to the 24 hours before. Clicking the active preset again, or picking another preset, brings the chart back to now. So does clicking the text between the arrows.</p>
+<p>With <code>navigation: true</code>, arrows on each side of a text that says what the chart shows (eg. <em>Today</em>, <em>Yesterday</em>, <em>Dec 7 – 13, 2026</em>, <em>December 2026</em>, <em>Last 24 hours</em>) move the chart one period back or forward. A week goes to the week before, a month to the month before (whatever its length), the last 24 hours to the 24 hours before. A period shorter than the unit it starts or ends at moves by that unit: <code>graph_span: 8h</code> with <code>span: { start: day }</code> moves one day. A preset's <code>step</code> sets its own (eg. <code>1w</code> on a month). Clicking the active preset again, or picking another preset, brings the chart back to now. So does clicking the text between the arrows.</p>
 <p><code>navigation</code> can also be an object:</p>
 <table>
 <thead>
@@ -1978,22 +2027,16 @@
 </thead>
 <tbody>
 <tr>
-<td><code>step</code></td>
-<td style="text-align: center;">string</td>
-<td style="text-align: center;">the <code>graph_span</code></td>
-<td>How far the arrows move the chart, eg. <code>1d</code></td>
-</tr>
-<tr>
 <td><code>show_range</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>true</code></td>
 <td>Show the text between the arrows</td>
 </tr>
 <tr>
-<td><code>max</code></td>
-<td style="text-align: center;">number</td>
-<td style="text-align: center;"><code>0</code></td>
-<td>How many steps the chart can go past now, into the future (eg. for forecasts)</td>
+<td><code>position</code></td>
+<td style="text-align: center;">string</td>
+<td style="text-align: center;"><code>start</code></td>
+<td><code>start</code> or <code>end</code>: the arrows before or after the presets. With <code>align: end</code>, <code>start</code> puts the arrows on the other side of the row; with <code>align: start</code>, <code>end</code> does</td>
 </tr>
 </tbody>
 </table>
@@ -2004,6 +2047,22 @@
 <li>A period that has ended isn't updated any more (<code>update_interval</code> and state changes), and the cache isn't used.</li>
 </ul>
 <p>The text between the arrows is in the card's language, except <em>Last…</em> for a period that ends now, which is in English. A preset's <code>range_label</code> replaces it.</p>
+<h3 id="skipping-periods">Skipping periods<a class="headerlink" href="#skipping-periods" title="Permanent link">&para;</a></h3>
+<p>A preset's <code>skip</code> passes over the periods it returns <code>true</code> for. The arrows go on to the next period that isn't skipped, and when the period of now is skipped, the chart shows the last one before it. For example, the US stock market session in Paris time, one session per click, without the weekends nor a session that hasn't started yet:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">range_selector</span><span class="p">:</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span><span class="nt">navigation</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span><span class="nt">presets</span><span class="p">:</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">session</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">      </span><span class="nt">label</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Day</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">      </span><span class="nt">skip</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">        </span><span class="no">EVAL:(start, end) =&gt; start.getDay() === 0 || start.getDay() === 6 || start &gt; new Date()</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">      </span><span class="nt">config</span><span class="p">:</span>
+</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">        </span><span class="nt">graph_span</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8h</span>
+</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">        </span><span class="nt">span</span><span class="p">:</span>
+</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">          </span><span class="nt">start</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">day</span>
+</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">          </span><span class="nt">offset</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">+15h</span>
+</span></code></pre></div>
+<p>Other examples: <code>EVAL:(start) =&gt; start.getHours() === 20</code> on an hourly chart passes over 8pm, and a list of dates passes over holidays: <code>EVAL:(start) =&gt; ['2026-12-25', '2027-01-01'].includes(start.toISOString().slice(0, 10))</code>.</p>
 
 
 
