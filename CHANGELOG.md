@@ -1,3 +1,18 @@
+## [3.0.0-dev.7](https://github.com/RomRider/apexcharts-card/compare/v3.0.0-dev.6...v3.0.0-dev.7) (2026-12-11)
+
+### Features
+
+* **header:** `diff_pct` stat, colored changes, and the change of each candle ([#1258](https://github.com/RomRider/apexcharts-card/issues/1258)) ([d93a266](https://github.com/RomRider/apexcharts-card/commit/d93a266f85aa6ad9bdaaae7f73d8748463ceecf2))
+* **sync:** synchronized cards with `sync` (hover, range selector, zoom) ([#1259](https://github.com/RomRider/apexcharts-card/issues/1259)) ([db3f6de](https://github.com/RomRider/apexcharts-card/commit/db3f6de88997f1f4e3324fd29ef52ec7e7d1ed73)), closes [#703](https://github.com/RomRider/apexcharts-card/issues/703)
+
+  Synchronized charts: cards with the same `sync.group` show the hovered time on each other (crosshair and tooltip), and share the range selector and the zoom. With `sync.follow: true`, one main card drives the others. Also: a zoomed chart stays zoomed when its data refreshes, a range selector with a single preset shows only its arrows, and clicking the text between the arrows brings the chart back to now. See the new "Synchronized cards" docs page.
+
+* **zoom:** zoom into the chart, hold to zoom on phones ([#1260](https://github.com/RomRider/apexcharts-card/issues/1260)) ([e4b84f2](https://github.com/RomRider/apexcharts-card/commit/e4b84f208d3750962bcfa774c165d2c96dbb7300))
+
+### Bug Fixes
+
+* **tooltip:** the modern tooltip's dot sits on the series name's line ([#1257](https://github.com/RomRider/apexcharts-card/issues/1257)) ([5e7dd68](https://github.com/RomRider/apexcharts-card/commit/5e7dd68203346204a9b44340f9430c9339c7939a))
+
 ## [3.0.0-dev.6](https://github.com/RomRider/apexcharts-card/compare/v3.0.0-dev.5...v3.0.0-dev.6) (2026-12-11)
 
 ### Features
