@@ -250,6 +250,7 @@ export interface ChartCardHeaderExternalConfig {
   colorize_states?: boolean;
   standard_format?: boolean;
   disable_actions?: boolean;
+  states_align?: 'start' | 'center' | 'end' | 'spread' | 'axis';
   title_actions?: ActionsConfig;
 }
 

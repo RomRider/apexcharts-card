@@ -100,9 +100,51 @@ export const stylesApex: CSSResultGroup = css`
     margin: 5px;
   }
 
+  /* As wide as its content, so the last state ends on the right edge instead of running past it (#1248) */
   #states__state {
-    flex: 0 0 10%;
+    flex: 0 1 auto;
+    min-width: 10%;
     position: relative;
+  }
+
+  /* header.states_align */
+  #header__states.align-start,
+  #header__states.align-axis {
+    justify-content: flex-start;
+  }
+  #header__states.align-center {
+    justify-content: center;
+  }
+  #header__states.align-end {
+    justify-content: flex-end;
+  }
+  #header__states.align-center #states__state {
+    text-align: center;
+  }
+  #header__states.align-end #states__state,
+  #header__states.align-axis #states__state.right {
+    text-align: right;
+    order: 2;
+  }
+  /* axis: an empty item between the two groups takes the free space, whatever the order of the series */
+  #header__states.align-axis::before {
+    content: '';
+    order: 1;
+    flex: 1 1 0;
+  }
+  #header__states.align-center #state__value {
+    margin: 0 auto;
+  }
+  #header__states.align-end #state__value,
+  #header__states.align-axis .right #state__value {
+    margin-left: auto;
+  }
+  #header__states.align-center #state__stats {
+    justify-content: center;
+  }
+  #header__states.align-end #state__stats,
+  #header__states.align-axis .right #state__stats {
+    justify-content: flex-end;
   }
 
   #header__title {

@@ -69,6 +69,7 @@ import {
   toggleSeriesAt,
 } from './series-toggle';
 import { headerStats, statLines, statName, statsConfigError, statSymbol } from './header-stats';
+import { stateOnRight, statesAlignClass } from './header-states';
 import { applyZIndex } from './z-index';
 import { clearHighlight, highlightPoints, HighlightW, overPlot, placeTooltip, pointerTime } from './time-tooltip';
 import { headerIsLegend } from './layouts/modern';
@@ -999,7 +1000,7 @@ class ChartsCard extends LitElement {
 
   private _renderStates(): TemplateResult {
     return html`
-      <div id="header__states">
+      <div id="header__states" class="${statesAlignClass(this._config?.header)}">
         ${this._config?.series.map((serie, index) => {
           const timeline = this._config?.chart_type === 'timeline';
           const text = this._headerText[index];
@@ -1021,7 +1022,13 @@ class ChartsCard extends LitElement {
             return html`
               <div
                 id="states__state"
-                class="${disabled ? 'disabled' : 'actions'}${hidden ? ' hidden' : ''}"
+                class="${disabled ? 'disabled' : 'actions'}${hidden ? ' hidden' : ''}${stateOnRight(
+                  this._config?.header,
+                  this._config?.yaxis,
+                  serie,
+                )
+                  ? ' right'
+                  : ''}"
                 @action=${(ev: CustomEvent<ActionHandlerDetail | undefined>) =>
                   this._handleAction(ev, actions, serie.entity, inChart)}
                 @mousemove=${() =>
