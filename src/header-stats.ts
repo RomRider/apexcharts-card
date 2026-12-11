@@ -3,7 +3,7 @@ import { HistoryPoint } from './types';
 import { windowPoints } from './window-points';
 import { timeWeightedAverage } from './time-weighted';
 
-// How the header writes each stat, and the name its tooltip gives. A percentile `p<N>` is written `P<N>`
+// How the header writes each stat, and the name its tooltip gives. A percentile `p<N>` is written `P` and N in subscript
 const STAT_SYMBOLS: Record<string, string> = {
   min: '↓',
   max: '↑',
@@ -14,6 +14,7 @@ const STAT_SYMBOLS: Record<string, string> = {
   last: '⇥',
   sum: 'Σ',
   diff: 'Δ',
+  diff_pct: 'Δ%',
   range: '↕',
 };
 const STAT_NAMES: Record<string, string> = {
@@ -26,10 +27,11 @@ const STAT_NAMES: Record<string, string> = {
   last: 'Last',
   sum: 'Sum',
   diff: 'Change',
+  diff_pct: 'Change (%)',
   range: 'Range',
 };
 // Not a value of the series: can't be drawn as a line at its level (`show.chart_stats`)
-const NOT_A_LEVEL = ['sum', 'diff', 'range'];
+const NOT_A_LEVEL = ['sum', 'diff', 'diff_pct', 'range'];
 
 // The N of a percentile `p<N>`, from 0 to 100; undefined for any other stat
 function percentile(stat: HeaderStat): number | undefined {
@@ -38,8 +40,18 @@ function percentile(stat: HeaderStat): number | undefined {
   return value !== undefined && value <= 100 ? value : undefined;
 }
 
+// A percentile's N in subscript, `P₉₅`: big digits next to the value would read as one number
 export function statSymbol(stat: HeaderStat): string {
-  return STAT_SYMBOLS[stat] ?? `P${percentile(stat)}`;
+  return STAT_SYMBOLS[stat] ?? `P${String(percentile(stat)).replace(/\d/g, (digit) => '₀₁₂₃₄₅₆₇₈₉'[Number(digit)])}`;
+}
+
+// A change: written with a `+` when up, colored by `show.header_stats_color`
+export const CHANGE_STATS = ['diff', 'diff_pct'];
+
+// `show.header_stats_color`: a change up in green, down in red, in the theme's colors; the other way when `inverted`
+export function statColor(stat: HeaderStat, value: number | null, inverted = false): string | undefined {
+  if (!CHANGE_STATS.includes(stat) || !value) return undefined;
+  return value > 0 !== inverted ? 'var(--success-color)' : 'var(--error-color)';
 }
 
 export function statName(stat: HeaderStat): string {
@@ -63,6 +75,12 @@ export function statsConfigError(config: ChartCardExternalConfig): string | unde
     }
   }
   return undefined;
+}
+
+// How much `last` changed from `first`, in percent of the first value's size: a rise from a negative value is
+// positive. null from 0
+export function changePct(first: number, last: number): number | null {
+  return first ? ((last - first) / Math.abs(first)) * 100 : null;
 }
 
 // The value at `p` percent of `sorted`, between the two closest values (like a spreadsheet's PERCENTILE)
@@ -101,9 +119,10 @@ export function headerStats(
     last: () => values[values.length - 1],
     sum: () => sum,
     diff: () => values[values.length - 1] - values[0],
+    diff_pct: () => changePct(values[0], values[values.length - 1]),
     range: () => max - min,
   };
-  return stats.map((stat) => result[stat]?.() ?? percentileOf(sorted, percentile(stat) ?? 0));
+  return stats.map((stat) => (stat in result ? result[stat]() : percentileOf(sorted, percentile(stat) ?? 0)));
 }
 
 export interface StatLineStyle {

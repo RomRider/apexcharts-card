@@ -3702,13 +3702,15 @@ views:
               - entity: sensor.random0_100
                 yaxis_id: left
                 show:
-                  header_stats: [min, avg, time_avg, median, p95, max, range]
+                  header_stats: [min, avg, time_avg, median, p95, max, range, diff, diff_pct]
+                  header_stats_color: inverted
                   extremas: true
                   chart_stats: [avg, p95]
               - entity: sensor.random_0_1000
                 yaxis_id: right
                 show:
-                  header_stats: [first, last]
+                  header_stats: [first, last, diff, diff_pct]
+                  header_stats_color: true
                   chart_stats: [median]
             yaxis:
               - id: left

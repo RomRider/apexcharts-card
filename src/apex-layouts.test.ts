@@ -78,14 +78,16 @@ describe('candlestick tooltip', () => {
   it('names the open, high, low and close of the candle', () => {
     expect(candleTooltip()).toBe(
       '<span class="candle-tooltip"><span>Open</span><strong>10 kWh</strong><span>High</span><strong>20 kWh</strong>' +
-        '<span>Low</span><strong>8 kWh</strong><span>Close</span><strong>14 kWh</strong></span>',
+        '<span>Low</span><strong>8 kWh</strong><span>Close</span><strong>14 kWh</strong>' +
+        '<span>Change</span><strong>+40%</strong></span>',
     );
   });
 
   it('shows the real values of an inverted candle, its high above its low', () => {
     expect(candleTooltip(true)).toBe(
       '<span class="candle-tooltip"><span>Open</span><strong>10 kWh</strong><span>High</span><strong>20 kWh</strong>' +
-        '<span>Low</span><strong>8 kWh</strong><span>Close</span><strong>14 kWh</strong></span>',
+        '<span>Low</span><strong>8 kWh</strong><span>Close</span><strong>14 kWh</strong>' +
+        '<span>Change</span><strong>+40%</strong></span>',
     );
   });
 });

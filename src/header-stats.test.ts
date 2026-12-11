@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { headerStats, statLines, statName, statsConfigError, statSymbol } from './header-stats';
+import { headerStats, statColor, statLines, statName, statsConfigError, statSymbol } from './header-stats';
 import { ChartCardExternalConfig } from './types-config';
 import { HistoryPoint } from './types';
 
@@ -25,6 +25,14 @@ describe('headerStats, the stats a series shows under its value in the header', 
 
   it('is a diff of 0 with one value', () => {
     expect(headerStats(history, 25, 35, ['diff'])).toEqual([0]);
+  });
+
+  // Against the first value's size, so a rise from a negative value stays positive
+  it('diff_pct is the change in percent of the first value', () => {
+    expect(headerStats(history, 10, 40, ['diff_pct'])).toEqual([75]);
+    expect(headerStats([[0, -4], [10, -2]], 0, 10, ['diff_pct'])).toEqual([50]);
+    expect(headerStats([[0, 0], [10, 2]], 0, 10, ['diff_pct'])).toEqual([null]);
+    expect(headerStats([], 0, 10, ['diff_pct'])).toEqual([null]);
   });
 
   // A raw series kept in the cache has its last change before the window, not on its start (#1234)
@@ -79,7 +87,8 @@ describe('the other stats', () => {
 describe('statSymbol and statName', () => {
   it('give the symbol and the tooltip of each stat', () => {
     expect(['min', 'max', 'avg', 'sum', 'diff', 'range'].map(statSymbol)).toEqual(['↓', '↑', '⌀', 'Σ', 'Δ', '↕']);
-    expect(statSymbol('p95')).toBe('P95');
+    expect(statSymbol('p95')).toBe('P₉₅');
+    expect(statSymbol('p99.5')).toBe('P₉₉.₅');
     expect(statName('p95')).toBe('95th percentile');
     expect(statName('p99.9')).toBe('99.9th percentile');
     expect(statName('time_avg')).toBe('Time-weighted average');
@@ -111,6 +120,9 @@ describe('statsConfigError', () => {
     );
     expect(statsConfigError(config({ chart_stats: ['range'] }))).toBe(
       "series[1].show.chart_stats: 'range' can't be drawn as a line",
+    );
+    expect(statsConfigError(config({ chart_stats: ['diff_pct'] }))).toBe(
+      "series[1].show.chart_stats: 'diff_pct' can't be drawn as a line",
     );
   });
 
@@ -150,5 +162,23 @@ describe('statLines, the lines chart_stats draws', () => {
     expect(statLines(['avg'], [12], { ...style, invert: true })).toEqual([
       expect.objectContaining({ y: -12, label: expect.objectContaining({ text: '⌀ 12 W' }) }),
     ]);
+  });
+});
+
+describe('statColor, show.header_stats_color', () => {
+  it('colors a rise green and a fall red', () => {
+    expect(statColor('diff', 3)).toBe('var(--success-color)');
+    expect(statColor('diff_pct', -2)).toBe('var(--error-color)');
+  });
+
+  it('leaves no change and the other stats as they are', () => {
+    expect(statColor('diff', 0)).toBeUndefined();
+    expect(statColor('max', 3)).toBeUndefined();
+    expect(statColor('diff', null)).toBeUndefined();
+  });
+
+  it('inverted: a rise red and a fall green', () => {
+    expect(statColor('diff', 3, true)).toBe('var(--error-color)');
+    expect(statColor('diff_pct', -2, true)).toBe('var(--success-color)');
   });
 });

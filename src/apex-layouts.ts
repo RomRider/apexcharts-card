@@ -31,6 +31,7 @@ import GraphEntry from './graphEntry';
 import { legendClusterGroupedSeries } from './yaxis';
 import { evalString, liveHass } from './eval-hass';
 import { TIMELINE_AXIS_HEIGHT, TIMELINE_ROW_HEIGHT, TimelinePoint, timelineTooltip } from './timeline';
+import { changePct } from './header-stats';
 
 // `getHass` returns the card's current `hass`: formatters run long after the chart is built,
 // and must use today's names, units and number format, not those of when the chart was created.
@@ -508,6 +509,13 @@ function candleTooltip(serie: ChartCardSeriesConfig, hass: HomeAssistant | undef
   const rows = values
     .filter(([, value]) => value !== undefined && value !== null)
     .map(([label, value]) => `<span>${label}</span>${formatValue(value as number, serie, hass)}`);
+  // The change from the open to the close, like header_stats' diff_pct, of the real values (not the drawn ones)
+  const [open, close] = [values[0][1], values[3][1]];
+  const sign = serie.invert ? -1 : 1;
+  const change = typeof open === 'number' && typeof close === 'number' ? changePct(sign * open, sign * close) : null;
+  if (change !== null) {
+    rows.push(`<span>Change</span><strong>${change > 0 ? '+' : ''}${myFormatNumber(change, hass?.locale, serie.float_precision)}%</strong>`);
+  }
   return `<span class="candle-tooltip">${rows.join('')}</span>`;
 }
 
