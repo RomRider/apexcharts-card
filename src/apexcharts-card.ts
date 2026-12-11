@@ -1168,7 +1168,12 @@ class ChartsCard extends LitElement {
       graph.addEventListener(
         type,
         () => {
-          if (gesture.held) hideHoldIndicator();
+          if (gesture.held) {
+            hideHoldIndicator();
+            // ApexCharts focuses the zoomed chart for its Escape key, which a phone has no use for, and which a browser
+            // can ring like a keyboard focus (right after a page load): let it go once the zoom is done
+            requestAnimationFrame(() => (graph.querySelector('.apexcharts-svg') as SVGElement | null)?.blur());
+          }
           gesture.end();
           hideHover();
         },
