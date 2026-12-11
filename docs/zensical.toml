@@ -38,7 +38,6 @@ nav = [
     { "ApexCharts options" = "advanced/apex-config.md" },
     { "Configuration templates" = "advanced/templates.md" },
     { "Color threshold" = "advanced/color-threshold.md" },
-    { "Hidden by default" = "advanced/hidden-by-default.md" },
     { "Brush" = "advanced/brush.md" },
   ] },
   { "Examples" = [

@@ -47,7 +47,7 @@ The card strictly validates all the options available (but not for the `apex_con
 
 :warning: You enter the danger zone :warning:
 
-Before NEXT_VERSION, [`color_threshold`](../advanced/color-threshold.md), [`hidden_by_default`](../advanced/hidden-by-default.md) and [`brush`](../advanced/brush.md) needed an `experimental` flag. They now work without it, and the flag is ignored.
+Before NEXT_VERSION, [`color_threshold`](../advanced/color-threshold.md), [`hidden_by_default`](series.md#series-show-options) and [`brush`](../advanced/brush.md) needed an `experimental` flag. They now work without it, and the flag is ignored.
 
 | Name | Type | Default | Since | Description |
 | ---- | :--: | :-----: | :---: | ----------- |
