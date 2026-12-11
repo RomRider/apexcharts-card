@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { gestureAction, highlightSeriesAt, seriesHiddenAt, TOGGLE_SERIES, toggleSeriesAt } from './series-toggle';
+import {
+  gestureAction,
+  highlightSeriesAt,
+  isolateSeriesAt,
+  seriesHiddenAt,
+  TOGGLE_SERIES,
+  toggleSeriesAt,
+} from './series-toggle';
 
 describe('gestureAction, the action a tap, hold or double tap runs', () => {
   const actions = {
@@ -81,6 +88,43 @@ describe('toggleSeriesAt', () => {
   it('does nothing without a legend module', () => {
     const { chart } = fakeChart();
     expect(() => toggleSeriesAt({ ...chart, legend: null }, 0)).not.toThrow();
+  });
+});
+
+describe('isolateSeriesAt', () => {
+  it('shows only that series: shows it first, then hides the others still shown', () => {
+    const { chart, toggled } = fakeChart(true, [1], [3]);
+    isolateSeriesAt(chart, 1, 4);
+    expect(toggled).toEqual([
+      [1, true],
+      [0, false],
+      [2, false],
+    ]);
+  });
+
+  it('shows every series again when that series is already the only one shown', () => {
+    const { chart, toggled } = fakeChart(true, [0, 2], [3]);
+    isolateSeriesAt(chart, 1, 4);
+    expect(toggled).toEqual([
+      [0, true],
+      [2, true],
+      [3, true],
+    ]);
+  });
+
+  it('moves to another series when one is isolated', () => {
+    const { chart, toggled } = fakeChart(true, [1, 2]);
+    isolateSeriesAt(chart, 2, 3);
+    expect(toggled).toEqual([
+      [2, true],
+      [0, false],
+    ]);
+  });
+
+  it('does nothing for a single series', () => {
+    const { chart, toggled } = fakeChart();
+    isolateSeriesAt(chart, 0, 1);
+    expect(toggled).toEqual([]);
   });
 });
 

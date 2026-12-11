@@ -66,6 +66,8 @@ import {
   highlightSeriesAt,
   seriesHiddenAt,
   TOGGLE_SERIES,
+  ISOLATE_SERIES,
+  isolateSeriesAt,
   toggleSeriesAt,
 } from './series-toggle';
 import { CHANGE_STATS, headerStats, statColor, statLines, statName, statsConfigError, statSymbol } from './header-stats';
@@ -2222,17 +2224,16 @@ class ChartsCard extends LitElement {
   ) {
     const action = ev.detail?.action;
     if (!this._hass || (action !== 'tap' && action !== 'hold' && action !== 'double_tap')) return;
-    if (gestureAction(actions, action)?.action === TOGGLE_SERIES) {
-      this._toggleSeries(inChart);
+    const own = gestureAction(actions, action)?.action;
+    if (own === TOGGLE_SERIES || own === ISOLATE_SERIES) {
+      const chart = this._apexInternals();
+      if (chart && inChart >= 0) {
+        if (own === TOGGLE_SERIES) toggleSeriesAt(chart, inChart);
+        else isolateSeriesAt(chart, inChart, this._config?.series_in_graph.length ?? 0);
+      }
       return;
     }
     fireEvent(this, 'hass-action', { config: { ...actions, entity }, action });
-  }
-
-  // Hides the series in the chart, or shows it again, like a click on its legend. `updated` follows
-  private _toggleSeries(inChart: number) {
-    const chart = this._apexInternals();
-    if (chart && inChart >= 0) toggleSeriesAt(chart, inChart);
   }
 
   // In the modern layout, hovering a series in the header fades the others, like a hover on the legend. On every

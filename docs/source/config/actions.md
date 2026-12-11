@@ -4,7 +4,7 @@ Since v2.5.0, the card hands its actions to Home Assistant, which performs them 
 
 When an action needs an entity and doesn't set one, like `more-info` or `toggle`, it uses the series' entity in `header_actions`.
 
-Since NEXT_VERSION, the card has one action of its own for `header_actions`: `toggle-series` hides the series in the chart, or shows it again, like a click on its name in the legend. The header then shows the hidden series dimmed. With the [`modern` layout](layouts.md), it is what a tap on a series in the header does by default, and a hold opens its more-info dialog.
+Since NEXT_VERSION, the card has actions of its own for `header_actions`: `toggle-series` hides the series in the chart, or shows it again, like a click on its name in the legend. The header then shows the hidden series dimmed. With the [`modern` layout](layouts.md), it is what a tap on a series in the header does by default, and a hold opens its more-info dialog.
 
 ```yaml
 type: custom:apexcharts-card
@@ -16,6 +16,24 @@ series:
     header_actions:
       tap_action:
         action: toggle-series
+```
+
+`isolate-series` shows only that series in the chart and hides all the others. A second tap on the same series, while it's the only one shown, shows every series again. A tap on another series shows only that one instead.
+
+```yaml
+type: custom:apexcharts-card
+header:
+  show: true
+  show_states: true
+series:
+  - entity: sensor.indoor_temperature
+    header_actions:
+      tap_action:
+        action: isolate-series
+  - entity: sensor.outdoor_temperature
+    header_actions:
+      tap_action:
+        action: isolate-series
 ```
 
 Example:
