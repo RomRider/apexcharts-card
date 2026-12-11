@@ -4,6 +4,8 @@ import {
   builtInRange,
   parseRangeSelector,
   presetConfig,
+  followedPreset,
+  rangeControls,
   rangeLabel,
   rangeNow,
   RangePreset,
@@ -357,5 +359,47 @@ describe('rangeLabel', () => {
         rangeLabel: 'EVAL:(start, end) => start.toISOString() + " to " + end.toISOString()',
       }),
     ).toBe('2026-12-06T23:00:00.000Z to 2026-12-13T22:59:59.999Z');
+  });
+});
+
+describe('followedPreset', () => {
+  const card = {
+    type: 'custom:apexcharts-card',
+    graph_span: '1h',
+    span: { end: 'hour' },
+    series: [{ entity: 'sensor.a', group_by: { func: 'avg', duration: '1min' } }],
+  } as ChartCardExternalConfig;
+
+  it('gives a follower the window of the main card, and its bucket size when the main card adapts it', () => {
+    const config = presetConfig(card, followedPreset('this_week', { graph_span: '1w', span: { start: 'isoWeek' } }), true);
+    expect(config.graph_span).toBe('1w');
+    expect(config.span).toEqual({ start: 'isoWeek' });
+    expect(config.series[0].group_by?.duration).toBe('1d');
+  });
+
+  it('drops the span of the follower when the main card has none, and keeps its buckets without adapt', () => {
+    const config = presetConfig(card, followedPreset('mine', { graph_span: '6h' }), false);
+    expect(config.graph_span).toBe('6h');
+    expect(config.span).toBeUndefined();
+    expect(config.series[0].group_by?.duration).toBe('1min');
+  });
+});
+
+describe('rangeControls', () => {
+  const selector = (presets: string[], navigation?: boolean) => parseRangeSelector({ presets, navigation });
+
+  it('shows the presets and the arrows of a card', () => {
+    expect(rangeControls(selector(['today', 'this_week'], true), false)).toEqual({ presets: true, navigation: true });
+    expect(rangeControls(selector(['today', 'this_week']), false)).toEqual({ presets: true, navigation: false });
+  });
+
+  it('hides a single preset: the arrows only, or nothing without them', () => {
+    expect(rangeControls(selector(['today'], true), false)).toEqual({ presets: false, navigation: true });
+    expect(rangeControls(selector(['today']), false)).toBeUndefined();
+  });
+
+  it('shows nothing on a follower, nor without a range_selector', () => {
+    expect(rangeControls(selector(['today', 'this_week'], true), true)).toBeUndefined();
+    expect(rangeControls(undefined, false)).toBeUndefined();
   });
 });

@@ -1,0 +1,65 @@
+# `sync` Options
+
+Cards in the same `sync` group work together:
+
+* hovering one card shows the same time on the others: their crosshair, highlighted points and tooltip
+* picking a [`range_selector`](range-selector.md) preset or moving with its arrows does the same on the others
+* zooming, panning or resetting the zoom of one chart does the same on the others
+
+| Name | Type | Default | Since | Description |
+| ---- | :--: | :-----: | :---: | ----------- |
+| `group` | string | | NEXT_VERSION | Any name. Every card with the same `group` on the page is synchronized |
+| `tooltip` | boolean | `true` | NEXT_VERSION | `false`: the other cards show only the crosshair and the highlighted points, without their tooltip |
+| `follow` | boolean | `false` | NEXT_VERSION | The card takes the `range_selector` preset, arrows and zoom of the other cards, but its own changes stay on it. Its hover is still shared. See [One main card](#one-main-card) |
+
+```yaml
+type: vertical-stack
+cards:
+  - type: custom:apexcharts-card
+    graph_span: 24h
+    sync:
+      group: energy
+    series:
+      - entity: sensor.power
+  - type: custom:apexcharts-card
+    graph_span: 24h
+    sync:
+      group: energy
+    series:
+      - entity: sensor.temperature
+```
+
+The cards are matched by time, not by position: they can have different widths, y-axes, chart types or spans. A card whose chart doesn't show the hovered time shows nothing.
+
+A card that shows up later (another view, a pop-up, a conditional card) starts with the group's current preset, arrows and zoom. When the page loads, the cards start with the preset of the first card to load.
+
+## One main card
+
+To drive every chart from one card, give the `range_selector` to that card only, and `follow: true` to the others:
+
+```yaml
+type: vertical-stack
+cards:
+  - type: custom:apexcharts-card
+    sync:
+      group: energy
+    range_selector:
+      navigation: true
+      presets: [today, this_week, this_month]
+    series:
+      - entity: sensor.power
+  - type: custom:apexcharts-card
+    sync:
+      group: energy
+      follow: true
+    series:
+      - entity: sensor.temperature
+```
+
+A follower takes the time window of the main card's preset: its `graph_span` and `span`, and, for a built-in preset with `adapt_period`, the bucket size of the series that group their data. The rest of the preset's `config` (title, series...) stays on the main card. A follower with its own preset of the same `name` uses that one instead, so it can, for example, group its data differently for a period. A follower doesn't show its `range_selector`: only the main card's controls move the group. Its arrows move by the main card's steps.
+
+Things to know:
+
+* Without `follow`, a `range_selector` preset is only picked on the cards that have a preset with the same `name`, and the arrows move each card by its own steps.
+* Zooming needs `chart.zoom.enabled: true` in [`apex_config`](../advanced/apex-config.md). Cards with a [brush](brush.md) don't share their zoom.
+* Your own `chart.events.zoomed`, `scrolled` or `beforeResetZoom` in `apex_config` replace the card's, and that card's zoom isn't shared any more.

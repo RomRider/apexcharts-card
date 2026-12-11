@@ -31,6 +31,12 @@ export function hoverTime(clientX: number, plotLeft: number, width: number, minX
   return minX + ((clientX - plotLeft) / width) * (maxX - minX);
 }
 
+// Where `time` is on the page over the plot, the reverse of hoverTime. undefined when the plot doesn't show it
+export function timeClientX(time: number, plotLeft: number, width: number, minX: number, maxX: number) {
+  if (time < minX || time > maxX) return undefined;
+  return plotLeft + ((time - minX) / (maxX - minX)) * width;
+}
+
 // Whether a chart from `minX` to `maxX` covers more than one day of the browser's calendar. The end is left out, so a
 // whole day ending at the next midnight is one day
 export function spansDays(minX: number, maxX: number): boolean {

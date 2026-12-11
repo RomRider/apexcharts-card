@@ -219,7 +219,13 @@ export const stylesApex: CSSResultGroup = css`
   }
   .range-label {
     min-width: 7em;
+    height: 32px;
     padding: 0px 4px;
+    border: 0px;
+    border-radius: 16px;
+    background: transparent;
+    font-family: inherit;
+    cursor: pointer;
     text-align: center;
     white-space: nowrap;
     font-size: 13px;
@@ -257,6 +263,10 @@ export const stylesApex: CSSResultGroup = css`
   .range-preset ha-icon {
     --mdc-icon-size: 18px;
   }
+  .range-label:disabled {
+    cursor: default;
+  }
+  .range-label:hover:not(:disabled),
   .range-arrow:hover:not(:disabled),
   .range-preset:hover:not(.active) {
     background: rgba(127, 127, 127, 0.15);
@@ -271,6 +281,7 @@ export const stylesApex: CSSResultGroup = css`
     font-family: inherit;
     font-size: 13px;
   }
+  .range-label:focus-visible,
   .range-arrow:focus-visible,
   .range-preset:focus-visible,
   .range-select:focus-visible {

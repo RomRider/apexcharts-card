@@ -34,6 +34,7 @@ The card strictly validates all the options available (but not for the `apex_con
 | `experimental` | object | | v1.6.0 | See [experimental](#experimental-options) |
 | `locale` | string | | v1.7.0 | Default is to inherit from Home-Assistant's user configuration. This overrides it and forces the locale. Eg: `en`, or `fr`. Reverts to `en` if the locale is unknown. Since v2.4.0, Home Assistant languages with a region or script (eg. `pt-BR`, `de-CH`, `zh-Hans`) use the matching chart language instead of falling back to English. |
 | `brush` | object | | v1.8.0 | See [brush](brush.md) |
+| `sync` | object | | NEXT_VERSION | Cards of the same group share the hovered time, the range selector and the zoom. See [sync](sync.md) |
 
 ## Main `show` Options
 

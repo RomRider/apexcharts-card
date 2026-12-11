@@ -71,7 +71,8 @@ import {
 import { CHANGE_STATS, headerStats, statColor, statLines, statName, statsConfigError, statSymbol } from './header-stats';
 import { stateOnRight, statesAlignClass } from './header-states';
 import { applyZIndex } from './z-index';
-import { clearHighlight, highlightPoints, HighlightW, overPlot, placeTooltip, pointerTime } from './time-tooltip';
+import { clearHighlight, highlightPoints, HighlightW, overPlot, placeTooltip, pointerTime, timeClientX } from './time-tooltip';
+import { joinSync, syncSend, SyncMember } from './sync';
 import { headerIsLegend } from './layouts/modern';
 import { withCardDefaults } from './card-defaults';
 import {
@@ -94,7 +95,7 @@ import { spanDates } from './span';
 import { sectionGridOptions, sectionMode } from './section-mode';
 import './editor';
 import { stubConfig } from './stub-config';
-import { parseRangeSelector, presetConfig, RangePreset, rangeLabel, rangeNow, RangeSelector } from './range-selector';
+import { followedPreset, parseRangeSelector, rangeControls, presetConfig, RangePreset, rangeLabel, rangeNow, RangeSelector } from './range-selector';
 import { createCheckers } from 'ts-interface-checker';
 import {
   ActionConfig,
@@ -332,6 +333,58 @@ class ChartsCard extends LitElement {
     tooltip.dataset.cardPlaced = '';
   }
 
+  // The window the user zoomed or panned to. ApexCharts drops it whenever the series are updated: put back after each
+  private _zoom?: { min: number; max: number };
+
+  // `sync`: what the other cards of the group tell this one (see sync.ts)
+  private _leaveSync?: () => void;
+  private _syncMember: SyncMember = {
+    hover: (time) => this._syncHover(time),
+    range: (value) => {
+      if (this._config?.sync?.follow) {
+        this._followRange(value);
+        return;
+      }
+      const { preset, shift } = value;
+      if (preset !== undefined && preset !== this._rangePreset) {
+        if (!this._rangeSelector?.presets.some((p) => p.name === preset)) return;
+        this._selectRangePreset(preset);
+      }
+      if (this._rangeSelector?.navigation && shift !== this._rangeShift) this._moveRange(shift - this._rangeShift);
+    },
+    zoom: (window) => this._apexChart?.zoomX(window?.min as number, window?.max as number),
+  };
+
+  private _syncSend<K extends keyof SyncMember>(kind: K, value: Parameters<SyncMember[K]>[0]) {
+    const group = this._config?.sync?.group;
+    if (group) syncSend(group, this._syncMember, kind, value);
+  }
+
+  // The time hovered on another card of the group: a move of the pointer over it, made up, so this card shows it the
+  // way it shows its own (tooltip and highlight). With `tooltip: false`, the highlight only
+  private _syncHover(time: number | undefined) {
+    const graph = this.shadowRoot?.querySelector('#graph');
+    const w = (this._apexChart as unknown as { w?: HighlightW } | undefined)?.w;
+    const svg = w?.dom?.Paper?.node;
+    const box = svg?.getBoundingClientRect();
+    const x =
+      w?.layout && box && time !== undefined
+        ? timeClientX(time, box.left + w.layout.translateX, w.layout.gridWidth, w.globals.minX, w.globals.maxX)
+        : undefined;
+    if (!graph || !w || !svg || !box || x === undefined) {
+      if (svg) svg.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: null }));
+      if (graph) clearHighlight(graph.querySelector('.apexcharts-graphical'));
+      return;
+    }
+    if (this._config?.sync?.tooltip === false) {
+      highlightPoints(w, time as number);
+      return;
+    }
+    const y = box.top + (w.layout?.translateY ?? 0) + (w.layout?.gridHeight ?? 0) / 2;
+    svg.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: x, clientY: y }));
+    svg.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: x, clientY: y }));
+  }
+
   // The positions in `series_in_graph` of the series hidden in the chart, from the legend or the header
   @property({ attribute: false }) private _hiddenInChart: number[] = [];
 
@@ -513,6 +566,9 @@ class ChartsCard extends LitElement {
   }
 
   private _destroyCharts() {
+    this._leaveSync?.();
+    this._leaveSync = undefined;
+    this._zoom = undefined;
     this._evalPending = undefined;
     this._rerunUpdate = false;
     this._stateChanged = false;
@@ -776,10 +832,56 @@ class ChartsCard extends LitElement {
     }
     this._rangePreset = name;
     this._rangeShift = 0;
-    // The chart is rebuilt: keep the card's height meanwhile, else a scrolled pop-up or page jumps back to the top
+    const range = this._syncRange();
+    if (range) this._syncSend('range', range);
+    this._rebuildKeepingHeight();
+  }
+
+  // The chart is rebuilt: keep the card's height meanwhile, else a scrolled pop-up or page jumps back to the top
+  private _rebuildKeepingHeight() {
     const card = this.shadowRoot?.querySelector<HTMLElement>('ha-card');
     if (card) card.style.minHeight = `${card.offsetHeight}px`;
     this._rebuild();
+  }
+
+  // The range_selector preset shown and its arrows, for the `sync` group, with the window a follower needs
+  private _syncRange(): Parameters<SyncMember['range']>[0] | undefined {
+    const preset = this._rangeSelector?.presets.find((p) => p.name === this._rangePreset);
+    if (!this._config || !this._rangeSelector || !preset) return undefined;
+    return {
+      preset: preset.name,
+      shift: this._rangeShift,
+      window: {
+        graph_span: this._config.graph_span,
+        span: this._config.span,
+        step: this._rangeStep,
+        adapt: !!preset.builtIn && this._rangeSelector.adapt_period,
+      },
+    };
+  }
+
+  // `sync.follow`: the main card's preset and arrows. Its own preset of that name, else the main card's window
+  private _followRange({ preset, shift, window }: Parameters<SyncMember['range']>[0]) {
+    if (!this._rawConfig || preset === undefined) return;
+    const own = this._rangeSelector?.presets.find((p) => p.name === preset);
+    const changed = preset !== this._rangePreset;
+    if (changed) {
+      try {
+        if (own) this._applyPreset(own);
+        else if (window) this._applyConfig(presetConfig(this._rawConfig, followedPreset(preset, window), window.adapt));
+        else return;
+      } catch (e) {
+        log(e);
+        return;
+      }
+      this._rangePreset = preset;
+    }
+    // The arrows move it by the main card's steps
+    if (window?.step) this._rangeStep = window.step;
+    const moved = shift !== this._rangeShift;
+    this._rangeShift = shift;
+    if (changed) this._rebuildKeepingHeight();
+    else if (moved) this._reloadWindow();
   }
 
   // The arrows of the range_selector: moves the chart by `steps` steps (back when negative)
@@ -788,6 +890,16 @@ class ChartsCard extends LitElement {
     const shift = this._rangeShift + steps;
     if (!navigation || shift > navigation.max) return;
     this._rangeShift = shift;
+    const range = this._syncRange();
+    if (range) this._syncSend('range', range);
+    this._reloadWindow();
+  }
+
+  // The window moved: its data again
+  private _reloadWindow() {
+    // A zoom into the old window would stay there, without data: reset, on the other cards of the group too
+    if (this._zoom) this._syncSend('zoom', undefined);
+    this._zoom = undefined;
     // The brush selection starts again at the end of the new window
     this._brushInit = false;
     if (this._updating) {
@@ -838,11 +950,12 @@ class ChartsCard extends LitElement {
     const headerShown =
       !!this._config.header?.show && (!!this._config.header.show_states || !this._config.header.standard_format);
     // In the header, next to the title: above the chart when there is no header
-    const rangeInHeader = this._rangeSelector?.position === 'header' && headerShown;
+    const range = rangeControls(this._rangeSelector, !!this._config.sync?.follow) && this._rangeSelector;
+    const rangeInHeader = range && range.position === 'header' && headerShown;
     const wrapperClasses: ClassInfo = {
       wrapper: true,
       'with-header': true,
-      'range-bottom': this._rangeSelector?.position === 'bottom',
+      'range-bottom': !!range && range.position === 'bottom',
     };
 
     return html`
@@ -856,8 +969,8 @@ class ChartsCard extends LitElement {
           </div>
         </div>
         <div class=${classMap(wrapperClasses)}>
-          ${headerShown ? this._renderHeader(rangeInHeader) : html``}
-          ${this._rangeSelector && !rangeInHeader ? this._renderRangeSelector() : html``}
+          ${headerShown ? this._renderHeader(!!rangeInHeader) : html``}
+          ${range && !rangeInHeader ? this._renderRangeSelector() : html``}
           <div id="graph-wrapper">
             <div id="graph-box"><div id="graph"></div></div>
             ${this._config.series_in_brush.length ? html`<div id="brush"></div>` : ``}
@@ -902,8 +1015,10 @@ class ChartsCard extends LitElement {
   // The presets of the range_selector, as buttons or a dropdown, and its arrows
   private _renderRangeSelector(): TemplateResult {
     const selector = this._rangeSelector;
-    if (!selector) return html``;
+    const controls = rangeControls(selector, !!this._config?.sync?.follow);
+    if (!selector || !controls) return html``;
     const navigation = selector.navigation;
+    const backToNow = () => this._moveRange(-this._rangeShift);
     const classes: ClassInfo = { [`align-${selector.align}`]: true };
     return html`
       <div id="range" class=${classMap(classes)}>
@@ -913,7 +1028,16 @@ class ChartsCard extends LitElement {
                 this._moveRange(-1)}>
                 <ha-icon icon="mdi:chevron-left"></ha-icon>
               </button>
-              ${navigation.show_range ? html`<span class="range-label">${this._rangeLabel()}</span>` : html``}
+              ${navigation.show_range
+                ? html`<button
+                    class="range-label"
+                    title="Back to now"
+                    ?disabled=${this._rangeShift === 0}
+                    @click=${backToNow}
+                  >
+                    ${this._rangeLabel()}
+                  </button>`
+                : html``}
               <button
                 class="range-arrow"
                 aria-label="Next period"
@@ -925,7 +1049,9 @@ class ChartsCard extends LitElement {
               </button>
             </div>`
           : html``}
-        ${selector.type === 'dropdown'
+        ${!controls.presets
+          ? html``
+          : selector.type === 'dropdown'
           ? html`<select
               class="range-select"
               aria-label="Chart period"
@@ -1111,13 +1237,17 @@ class ChartsCard extends LitElement {
       const pointer = (ev: Event) => {
         const { clientX: x, clientY: y } = (ev as TouchEvent).touches?.[0] ?? (ev as PointerEvent);
         this._pointerX = x;
-        if (!this._config || !timeTooltipOn(this._config)) return;
+        // Made up by _syncHover: the time came from another card of the group, which told the others already
+        const fromUser = ev.isTrusted;
+        if (!this._config || (!timeTooltipOn(this._config) && !this._config.sync)) return;
         cancelAnimationFrame(frame);
         frame = requestAnimationFrame(() => {
           // ApexCharts' `w`, not typed by it
           const w = (this._apexChart as unknown as { w?: HighlightW } | undefined)?.w;
           // Over the legend or an axis, ApexCharts shows no tooltip: no highlight either
           const time = w && overPlot(w, x, y) ? pointerTime(w, x) : undefined;
+          if (fromUser) this._syncSend('hover', time);
+          if (!this._config || !timeTooltipOn(this._config)) return;
           if (w && time !== undefined) highlightPoints(w, time);
           else clearHighlight(graph.querySelector('.apexcharts-graphical'));
           this._placeTooltip(graph, { x, y });
@@ -1138,9 +1268,10 @@ class ChartsCard extends LitElement {
         },
         { capture: true },
       );
-      graph.addEventListener('pointerleave', () => {
+      graph.addEventListener('pointerleave', (ev) => {
         cancelAnimationFrame(frame);
         clearHighlight(graph.querySelector('.apexcharts-graphical'));
+        if (ev.isTrusted) this._syncSend('hover', undefined);
       });
       if (this._yAxisConfig && Array.isArray(layout.yaxis)) {
         layout.yaxis = withSeriesNames(layout.yaxis, this._yAxisConfig, this._seriesNames());
@@ -1149,6 +1280,32 @@ class ChartsCard extends LitElement {
       const chartId = Math.random().toString(36).substring(7);
       if (this._config.series_in_brush.length && layout.chart) {
         layout.chart.id = chartId;
+      }
+      // The zoom, kept through the updates and shared with the `sync` group.
+      // shortcut: not with a brush, which follows the chart's zoom only when no `zoomed` handler is set
+      if (!this._config.series_in_brush.length && layout.chart) {
+        let resetting = false;
+        const zoomed = (_chart: unknown, { xaxis }: { xaxis: { min: number; max: number } }) => {
+          if (resetting) {
+            resetting = false;
+            return;
+          }
+          this._zoom = { min: xaxis.min, max: xaxis.max };
+          this._syncSend('zoom', this._zoom);
+        };
+        // The user's own handlers from apex_config come first
+        layout.chart.events = {
+          zoomed,
+          scrolled: zoomed,
+          // A reset fires `zoomed` too, with the whole window: the others reset instead
+          beforeResetZoom: () => {
+            resetting = true;
+            this._zoom = undefined;
+            this._syncSend('zoom', undefined);
+            return undefined;
+          },
+          ...layout.chart.events,
+        };
       }
       const apexChart = new ApexCharts(graph as HTMLElement, layout);
       this._apexChart = apexChart;
@@ -1166,7 +1323,12 @@ class ChartsCard extends LitElement {
       }
       await Promise.all(promises);
       this.shadowRoot?.querySelector<HTMLElement>('ha-card')?.style.removeProperty('min-height');
-      this._firstDataLoad();
+      // Once drawn: the group may give it another range at once, which rebuilds it
+      const sync = this._config?.sync;
+      if (sync && this._apexChart === apexChart) {
+        this._leaveSync = joinSync(sync.group, this._syncMember, !!sync.follow, this._syncRange());
+      }
+      if (this._apexChart === apexChart) this._firstDataLoad();
     }
   }
 
@@ -1384,6 +1546,7 @@ class ChartsCard extends LitElement {
       ]);
       // The legend only changes with the chart's options: draw it again when its values don't come from them (#828)
       if (legendChanged && this._apexChart === chart) await redrawChart(chart);
+      if (this._zoom && this._apexChart === chart) chart.zoomX(this._zoom.min, this._zoom.max);
       if (this._apexChart === chart) await this._redrawThresholdFills(graphData, brushData);
       if (this._apexChart === chart && annotationsNow) await this._redrawExtremaLabels(graphData, start, end, annotationsNow);
     } catch (err) {

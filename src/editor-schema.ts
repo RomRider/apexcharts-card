@@ -267,6 +267,11 @@ export const configForm = {
       { name: 'selection_span', selector: text },
       { name: 'apex_config', selector: yaml },
     ]),
+    section('sync', [
+      { name: 'group', selector: text },
+      { name: 'tooltip', selector: boolean, default: true },
+      { name: 'follow', selector: boolean },
+    ]),
     { name: 'stacked', selector: boolean },
     { name: 'color_list', selector: { text: { multiple: true } } },
     { name: 'layout', selector: select('modern', 'classic', 'minimal') },
@@ -299,7 +304,7 @@ export const configForm = {
 export const GROUPS: { id: string; fields: string[] }[] = [
   { id: 'chart', fields: ['chart_type', 'graph_span', 'span'] },
   { id: 'series', fields: ['stacked', 'series', 'all_series_config', 'yaxis'] },
-  { id: 'header', fields: ['header', 'range_selector', 'now', 'brush'] },
+  { id: 'header', fields: ['header', 'range_selector', 'now', 'brush', 'sync'] },
   { id: 'appearance', fields: ['layout', 'color_list', 'show', 'locale', 'hours_12', 'modern_tooltip', 'section_mode'] },
   { id: 'updates', fields: ['update_interval', 'update_delay', 'cache'] },
   { id: 'advanced', fields: ['config_templates', 'experimental', 'apex_config'] },
