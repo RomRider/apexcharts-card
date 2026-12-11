@@ -3625,6 +3625,23 @@ views:
               - entity: sensor.random0_100
               - entity: sensor.random_0_1000
                 transform: 'return x / 10;'
+          # isolate-series: a tap shows only that series, a second tap shows them all again
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'isolate-series', icon: mdi:filter, show_states: true, colorize_states: true }
+            graph_span: 3h
+            all_series_config:
+              header_actions:
+                tap_action: { action: isolate-series }
+            series:
+              - entity: sensor.random0_100
+              - entity: sensor.random_0_1000
+                transform: 'return x / 10;'
+              - entity: sensor.random0_100
+                name: Same name twice
+                transform: 'return x / 2;'
+              - entity: sensor.random0_100
+                name: Same name twice
+                transform: 'return x / 4;'
           - type: custom:apexcharts-card
             layout: modern
             chart_type: donut
