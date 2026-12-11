@@ -73,7 +73,7 @@ import {
 import { CHANGE_STATS, headerStats, statColor, statLines, statName, statsConfigError, statSymbol } from './header-stats';
 import { stateOnRight, statesAlignClass, statesPosition, tableStatColumns } from './header-states';
 import { applyZIndex } from './z-index';
-import { clearHighlight, highlightPoints, HighlightW, overPlot, placeTooltip, pointerTime, timeClientX } from './time-tooltip';
+import { clearHighlight, highlightPoints, HighlightW, overPlot, placeTooltip, pointerTime, timeClientX, tooltipGap } from './time-tooltip';
 import { joinSync, syncSend, SyncMember } from './sync';
 import { headerIsLegend } from './layouts/modern';
 import { withCardDefaults } from './card-defaults';
@@ -323,16 +323,16 @@ class ChartsCard extends LitElement {
   // The series hidden in the chart when the lines of chart_stats were last computed: theirs are left out
   private _statLinesHidden: number[] = [];
 
-  // Places the tooltip by time, 12px from the pointer and inside the card (see placeTooltip). ApexCharts puts it on the
+  // Places the tooltip by time, `gap` px from the pointer and inside the card (see placeTooltip). ApexCharts puts it on the
   // right of the pointer in the left half of the chart, however wide it is, and the card cut off what ran past it.
   // Its own position stays on the element but doesn't apply: the card's, in CSS variables, comes first (styles.ts)
-  private _placeTooltip(graph: Element, pointer: { x: number; y: number }): void {
+  private _placeTooltip(graph: Element, pointer: { x: number; y: number }, gap: number): void {
     const tooltip = graph.querySelector<HTMLElement>('.apexcharts-tooltip.apexcharts-active');
     const card = this.shadowRoot?.querySelector('ha-card')?.getBoundingClientRect();
     const parent = tooltip?.offsetParent?.getBoundingClientRect();
     if (!tooltip || !card || !parent) return;
     const size = { width: tooltip.offsetWidth, height: tooltip.offsetHeight };
-    const place = placeTooltip(size, card, pointer, 12);
+    const place = placeTooltip(size, card, pointer, gap);
     tooltip.style.setProperty('--card-tooltip-left', `${place.left - parent.left}px`);
     tooltip.style.setProperty('--card-tooltip-top', `${place.top - parent.top}px`);
     tooltip.dataset.cardPlaced = '';
@@ -1417,6 +1417,7 @@ class ChartsCard extends LitElement {
         this._pointerX = x;
         // Made up by _syncHover: the time came from another card of the group, which told the others already
         const fromUser = ev.isTrusted;
+        const gap = tooltipGap(ev);
         if (!this._config || (!timeTooltipOn(this._config) && !this._config.sync)) return;
         cancelAnimationFrame(frame);
         frame = requestAnimationFrame(() => {
@@ -1428,7 +1429,7 @@ class ChartsCard extends LitElement {
           if (!this._config || !timeTooltipOn(this._config)) return;
           if (w && time !== undefined) highlightPoints(w, time);
           else clearHighlight(graph.querySelector('.apexcharts-graphical'));
-          this._placeTooltip(graph, { x, y });
+          this._placeTooltip(graph, { x, y }, gap);
         });
       };
       // First: a scroll's moves don't reach the tooltip
