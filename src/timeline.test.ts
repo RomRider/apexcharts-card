@@ -254,6 +254,16 @@ describe('resumeStateCache', () => {
     });
   });
 
+  // A row where only an attribute changed keeps the last_changed of its state: resuming from the last point would
+  // fetch it again
+  it('fetches after the last row fetched, when it knows it', () => {
+    const cached: StatePoint[] = [
+      [8 * H, 'on'],
+      [12 * H, 'off'],
+    ];
+    expect(resumeStateCache(cached, start, 13 * H).fetchStart).toBe(13 * H + 1);
+  });
+
   it('keeps everything when the cache starts after the start', () => {
     const cached: StatePoint[] = [
       [11 * H, 'on'],

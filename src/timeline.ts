@@ -120,16 +120,18 @@ export function timelineState(value: unknown): string | null {
 /**
  * What to keep from the cached states, and where to fetch the rest from: the state in
  * effect at the start and everything after it are kept, and only newer states are
- * fetched. When nothing cached is after the start, everything is fetched again.
+ * fetched: after `lastUpdated`, the last_updated of the last entry fetched, when known.
+ * When nothing cached is after the start, everything is fetched again.
  */
 export function resumeStateCache(
   cached: StatePoint[] | undefined,
   start: number,
+  lastUpdated?: number,
 ): { points: StatePoint[]; fetchStart: number; skipInitialState: boolean } {
   const firstAfter = cached ? cached.findIndex((point) => point[0] > start) : -1;
   if (!cached || firstAfter === -1) return { points: [], fetchStart: start, skipInitialState: false };
   const points = cached.slice(Math.max(0, firstAfter - 1));
-  return { points, fetchStart: points[points.length - 1][0] + 1, skipInitialState: true };
+  return { points, fetchStart: (lastUpdated ?? points[points.length - 1][0]) + 1, skipInitialState: true };
 }
 
 export interface TimelineRow {

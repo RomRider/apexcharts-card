@@ -16,7 +16,7 @@ import {
 import { isUsingServerTimezone, log, pointFromObject } from './utils';
 import { addDuration, bucketStarts, Duration, historyStart, parseDuration } from './duration';
 import { statisticsPeriodDuration } from './column-buckets';
-import localForage from 'localforage';
+import { historyCache } from './history-cache';
 import { HassEntityState } from 'home-assistant-js-websocket';
 import { DateRange } from 'moment-range';
 import { DEFAULT_STATISTICS_PERIOD, DEFAULT_STATISTICS_TYPE, moment } from './const';
@@ -33,6 +33,8 @@ interface StateEntryCache {
   span: number;
   card_version: string;
   last_fetched: Date;
+  // The last_updated of the last entry fetched, see EntityEntryCache
+  last_updated?: number;
   data: StatePoint[];
 }
 
@@ -239,15 +241,17 @@ export default class GraphEntry {
   }
 
   private async _getCache<T = EntityEntryCache>(key: string): Promise<T | undefined> {
-    const data: T | undefined | null = await localForage.getItem(`${key}_${this._md5Config}-raw`);
+    const cache = await historyCache();
+    const data: T | undefined | null = await cache.getItem(`${key}_${this._md5Config}-raw`);
     return data ?? undefined;
   }
 
   // A cache that can't be written is emptied, and the series carries on without it
   private async _setCache<T = EntityEntryCache>(key: string, data: T): Promise<void> {
-    await localForage.setItem(`${key}_${this._md5Config}-raw`, data).catch((err) => {
+    const cache = await historyCache();
+    await cache.setItem(`${key}_${this._md5Config}-raw`, data).catch((err) => {
       log(err);
-      localForage.clear();
+      cache.clear();
     });
   }
 
@@ -348,12 +352,13 @@ export default class GraphEntry {
       }
       const lastCachedPoint = history?.data?.[history.data.length - 1];
 
-      // if data in cache, get data from last data's time + 1ms. HA stamps the state in effect at the start with the start.
-      const fetchStart = lastCachedPoint ? new Date(lastCachedPoint[0] + 1) : startHistory;
+      // if data in cache, get data from the last entry fetched + 1ms. HA stamps the state in effect at the start with the start.
+      const fetchStart = lastCachedPoint ? new Date((history?.last_updated ?? lastCachedPoint[0]) + 1) : startHistory;
       const fetchEnd = end;
 
       let newStateHistory: EntityCachePoints = [];
       let updateGraphHistory = false;
+      let lastUpdated = history?.last_updated;
       // rangeArea and candlestick from statistics: their min and max. Statistics are never cached, so they are always fetched whole.
       const minMax = this._config.type === 'rangeArea' || (candle && !!this._config.statistics);
       lowData = minMax ? [] : undefined;
@@ -431,6 +436,8 @@ export default class GraphEntry {
           if ((this._config.attribute || this._config.transform) && skipInitialState) {
             newHistory[0].shift();
           }
+          const lastEntry = newHistory[0][newHistory[0].length - 1];
+          if (lastEntry) lastUpdated = new Date(lastEntry.last_updated).getTime();
           newStateHistory = newHistory[0].map((item) => {
             let stateParsed: number | null = null;
             [lastNonNull, stateParsed] = this._transformAndFill(this._rawState(item) ?? null, item, lastNonNull);
@@ -445,11 +452,13 @@ export default class GraphEntry {
           history.last_fetched = new Date();
           history.card_version = pjson.version;
           history.data.push(...newStateHistory);
+          history.last_updated = lastUpdated;
         } else {
           history = {
             span: this._graphSpan,
             card_version: pjson.version,
             last_fetched: new Date(),
+            last_updated: lastUpdated,
             data: newStateHistory,
           };
         }
@@ -512,7 +521,8 @@ export default class GraphEntry {
   // Timeline series: the raw states as text, cached like the numeric history.
   private async _fetchStates(start: Date, end: Date): Promise<boolean> {
     const cached = this._cache ? await this._getCache<StateEntryCache>(this._entityID) : undefined;
-    const resumed = resumeStateCache(cached?.span === this._graphSpan ? cached.data : undefined, start.getTime());
+    const usable = cached?.span === this._graphSpan ? cached : undefined;
+    const resumed = resumeStateCache(usable?.data, start.getTime(), usable?.last_updated);
     const readsMore = !!(this._config.attribute || this._config.transform);
     const fetched = await this._fetchRecent(
       new Date(resumed.fetchStart),
@@ -528,11 +538,13 @@ export default class GraphEntry {
       return [this._changeTime(item), timelineState(value)];
     });
     const points = [...resumed.points, ...newPoints];
+    const lastEntry = entries[entries.length - 1];
     if (this._cache && newPoints.length > 0) {
       const toCache: StateEntryCache = {
         span: this._graphSpan,
         card_version: pjson.version,
         last_fetched: new Date(),
+        last_updated: lastEntry && new Date(lastEntry.last_updated).getTime(),
         data: points,
       };
       await this._setCache(this._entityID, toCache);
@@ -636,7 +648,8 @@ export default class GraphEntry {
       period,
     });
     if (statistics && this._entityID in statistics) {
-      return statistics[this._entityID];
+      // By day, week or month, HA also returns the period starting right on end_time: it is after the chart
+      return statistics[this._entityID].filter((row) => !end || row.start < end.getTime());
     }
     return undefined;
   }
@@ -653,6 +666,9 @@ export default class GraphEntry {
     // so a binary search keeps this fast with many points and small group_by durations.
     // `before[i]`: the last real state strictly before bucket i starts, for start_with_last
     const before: (EntityCachePoints[number] | undefined)[] = [];
+    // The last point before the first bucket: a cached history has it there, where a fresh one has the state in
+    // effect at the start of the first bucket. fill: last carries it either way.
+    let beforeFirst: EntityCachePoints[number] | undefined;
     history?.data.forEach((entry) => {
       let lo = 0;
       let hi = buckets.length;
@@ -663,10 +679,11 @@ export default class GraphEntry {
         else lo = mid + 1;
       }
       if (lo > 0 && lo < buckets.length) buckets[lo - 1].data.push(entry);
+      if (lo === 0 && (beforeFirst?.[0] ?? -Infinity) <= entry[0]) beforeFirst = entry;
       if (entry[1] !== null && lo < buckets.length && (before[lo]?.[0] ?? -Infinity) <= entry[0]) before[lo] = entry;
     });
     for (let i = 1; i < buckets.length; i++) before[i] ??= before[i - 1];
-    let lastNonNullBucketValue: number | null = null;
+    let lastNonNullBucketValue: number | null = beforeFirst?.[1] ?? null;
     const now = new Date().getTime();
     const fill = this._config.group_by.fill;
     const timeAvg = this._config.group_by.func === 'time_avg';

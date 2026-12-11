@@ -7,7 +7,6 @@ import {
   ChartCardSeriesConfig,
   ChartCardYAxis,
   EntityCachePoints,
-  EntityEntryCache,
   HistoryPoint,
   minmax_type,
   RangePoint,
@@ -16,7 +15,7 @@ import {
   ActionHandlerDetail,
 } from './types';
 import { HomeAssistant } from 'custom-card-helpers';
-import localForage from 'localforage';
+import { historyCache } from './history-cache';
 import * as pjson from '../package.json';
 import { computeColor, computeColors } from './color';
 import {
@@ -216,33 +215,8 @@ function redrawChart(chart: ApexCharts): Promise<unknown> {
   return (chart as unknown as { update(): Promise<unknown> }).update();
 }
 
-localForage.config({
-  name: 'apexchart-card',
-  version: 1.0,
-  storeName: 'entity_history_cache',
-  description: 'ApexCharts-card uses caching for the entity history',
-});
-
-localForage
-  .iterate((data, key) => {
-    // Entries without the '-raw' suffix were written compressed by old versions of the card: drop them.
-    if (!key.endsWith('-raw')) {
-      localForage.removeItem(key);
-      return;
-    }
-    const value = data as EntityEntryCache;
-    if (value.card_version !== pjson.version) {
-      localForage.removeItem(key);
-    }
-    const start = new Date();
-    start.setTime(start.getTime() - value.span);
-    if (new Date(value.last_fetched) < start) {
-      localForage.removeItem(key);
-    }
-  })
-  .catch((err) => {
-    console.warn('Purging has errored: ', err);
-  });
+// Purges the history cache as the card loads; the series wait for it before reading the cache
+historyCache();
 
 @customElement('apexcharts-card')
 // eslint-disable-next-line @typescript-eslint/no-unused-vars

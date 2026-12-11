@@ -733,8 +733,8 @@ describe('GraphEntry rangeArea from statistics', () => {
       callWS: async () => ({
         'sensor.test': rows.map(([mean, min, max], i) => ({
           statistic_id: 'sensor.test',
-          start: new Date(T0 + i * HOUR).toISOString(),
-          end: new Date(T0 + (i + 1) * HOUR).toISOString(),
+          start: T0 + i * HOUR,
+          end: T0 + (i + 1) * HOUR,
           last_reset: null,
           mean,
           min,
@@ -1311,8 +1311,8 @@ describe('GraphEntry candlestick', () => {
       callWS: async () => ({
         'sensor.test': rows.map(([mean, min, max], i) => ({
           statistic_id: 'sensor.test',
-          start: iso(T0 + i * HOUR),
-          end: iso(T0 + (i + 1) * HOUR),
+          start: T0 + i * HOUR,
+          end: T0 + (i + 1) * HOUR,
           last_reset: null,
           mean,
           min,
