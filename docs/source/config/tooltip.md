@@ -49,33 +49,53 @@ Each entry of `rows` and `points` has:
 
 The default tooltip is `` `<div class="apexcharts-tooltip-title">${title}</div>` + rows.map((r) => r.html).join('') ``: start from it to change only a part. A line with the class `tooltip-sub` shows under a row, smaller and lined up with the names. To style the rest, add inline styles, a `<style>` element in the HTML (it only applies to this card), or use card-mod. The card places the tooltip itself: CSS changing its `position`, `top`, `left` or `transform` has no effect.
 
-A line under a series' row, with a series left out of the tooltip:
+A line under a series' row, from a series left out of the tooltip:
 
 ```yaml
 type: custom:apexcharts-card
+graph_span: 12h
 series:
-  - entity: sensor.power
-  - entity: sensor.voltage
+  - entity: sensor.living_room_temperature
+    name: Living room
+    group_by:
+      func: avg
+      duration: 30min
+  - entity: sensor.bedroom_temperature
+    name: Bedroom
+    group_by:
+      func: avg
+      duration: 30min
     show:
       in_tooltip: false
 modern_tooltip:
   custom: |
     EVAL:({ title, rows, points }) => {
-      const voltage = points.find((p) => p.seriesIndex === 1);
+      const bedroom = points.find((p) => p.seriesIndex === 1);
       return `<div class="apexcharts-tooltip-title">${title}</div>` +
-        rows.map((r) => r.html + (r.seriesIndex === 0 && voltage
-          ? `<div class="tooltip-sub">at ${voltage.text}</div>` : '')).join('');
+        rows.map((r) => r.html + (r.seriesIndex === 0 && bedroom
+          ? `<div class="tooltip-sub">Bedroom ${bedroom.text}</div>` : '')).join('');
     }
 ```
+
+![A line under a series](../images/tooltip_sub_line.png)
 
 The change from yesterday:
 
 ```yaml
 type: custom:apexcharts-card
+graph_span: 1d
+span:
+  start: day
+all_series_config:
+  type: column
+  float_precision: 2
+  statistics:
+    type: change
+    period: hour
 series:
-  - entity: sensor.energy
+  - entity: sensor.energy_consumption
     name: Today
-  - entity: sensor.energy
+  - entity: sensor.energy_consumption
     name: Yesterday
     offset: -1d
 modern_tooltip:
@@ -88,5 +108,7 @@ modern_tooltip:
           `<div class="tooltip-sub">${change >= 0 ? '▲' : '▼'} ${change.toFixed(1)} % from yesterday</div>`);
     }
 ```
+
+![The change from yesterday](../images/tooltip_change.png)
 
 With different `group_by` durations, the nearest points of two series cover periods of different lengths: give both the same `group_by` to compare them.
