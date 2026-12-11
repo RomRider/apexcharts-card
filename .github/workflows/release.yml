@@ -68,6 +68,29 @@ jobs:
         run: npx semantic-release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Docs: versioned with mike on the gh-pages branch. dev for a pre-release,
+      # v<major.minor> + stable for a release.
+      - name: Setup python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: docs/requirements.txt
+      - name: Install docs dependencies
+        run: pip install -r docs/requirements.txt
+      - name: Publish the documentation
+        working-directory: docs
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git fetch origin gh-pages:gh-pages || true
+          if [ "$GITHUB_REF" = "refs/heads/master" ]; then
+            VERSION=$(jq -r .version ../package.json | cut -d '.' -f 1,2)
+            mike deploy --push --update-aliases "v${VERSION}" stable
+            mike set-default --push stable
+          else
+            mike deploy --push dev
+          fi
       # Plain (non-force) push: if someone pushed to dev while this job ran, this
       # fails instead of dropping their commits; rebase dev onto master by hand then.
       - name: Fast-forward dev to the release commit

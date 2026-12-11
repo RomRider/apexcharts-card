@@ -1,0 +1,111 @@
+# Min/max band (`rangeArea`)
+
+Since v2.4.0, a series with `type: rangeArea` draws a band from the minimum to the maximum of each period of its statistics, like Home Assistant's own statistics graph. Draw the mean through it with a second series:
+
+![rangeArea](../images/range_area.png)
+
+```yaml
+type: custom:apexcharts-card
+graph_span: 14d
+header:
+  show: true
+  show_states: true
+series:
+  - entity: sensor.outside_temperature
+    name: Min/max
+    type: rangeArea
+    opacity: 0.3
+    statistics:
+      period: day
+    # The mean below already shows the value
+    show:
+      in_header: false
+      legend_value: false
+  - entity: sensor.outside_temperature
+    name: Mean
+    statistics:
+      type: mean
+      period: day
+```
+
+* The band always goes from the `min` to the `max` of the statistics. Its `statistics.type` (`mean` by default) is the value of the series: the header and the legend show it.
+* The tooltip shows the band as `min - max`.
+* `show.extremas` marks the lowest point of the band and its highest one.
+* With `group_by`, each bucket goes from the lowest minimum to the highest maximum of the statistics in it.
+* `invert`, `color_threshold`, `transform` (applied to both edges), `fill_raw` and the brush all work with a band.
+* The band has no edge lines by default: set `stroke_width` to draw them.
+* A `rangeArea` series needs `statistics`, a [`range`](#band-from-two-entities-or-attributes) or a [`data_generator`](../advanced/data-generator.md), only works with `chart_type: line` (the default) and not with `stacked: true`.
+
+## Band from two entities or attributes
+
+Since v2.4.0, `range` takes the low and the high edges of the band from other entities or attributes, for example a min and a max sensor, or the `templow` and `temperature` of a forecast:
+
+```yaml
+type: custom:apexcharts-card
+series:
+  # The series' entity can be left out: the band then has no value of its own
+  - type: rangeArea
+    name: Min/max
+    range:
+      low:
+        entity: sensor.outside_temperature_min
+      high:
+        entity: sensor.outside_temperature_max
+  - entity: weather.home
+    attribute: temperature
+    type: rangeArea
+    range:
+      low:
+        attribute: templow
+      high:
+        attribute: temperature
+```
+
+| Name | Type | Default | Description |
+| ---- | :--: | :-----: | ----------- |
+| `entity` | string | the series' `entity` | The entity of this edge |
+| `attribute` | string | | Read this attribute of the entity instead of its state. An edge never uses the series' `attribute` |
+| `statistics` | object | the series' `statistics` | Draw this edge from [statistics](../config/statistics.md). Their `type` is `min` for `low` and `max` for `high` by default. Not with `attribute`: Home Assistant keeps no statistics of attributes |
+| `group_by` | object | the series' `group_by` | Since v2.5.0. Group this edge differently: its `duration`, `func`, `fill` and `start_with_last` replace the series' ones, see [group_by](../config/group-by.md). `align` is always the series' one |
+
+* The series' `entity` is the value shown in the header and the legend. Without it (both edges need an `entity` then), the band has no value: the header and the legend only show its name by default, and its name, unit and tap action come from the `low` entity.
+* When the edges change at different times, each edge is drawn in a straight line between its own changes. An edge starts at its first state, and keeps its last state until the end of the band.
+* `transform`, `fill_raw` and `group_by` apply to both edges. With `group_by: {func: last, duration: 1d}`, the band goes from the last low to the last high of each day, like the line series of the same entities would. Since v2.5.0, for a band from the lowest low to the highest high of each bucket instead, give each edge its own `func`:
+
+  ```yaml
+  - type: rangeArea
+    group_by:
+      duration: 1d
+    range:
+      low:
+        entity: sensor.outside_temperature
+        group_by:
+          func: min
+      high:
+        entity: sensor.outside_temperature
+        group_by:
+          func: max
+  ```
+* An edge can come from statistics and the other one from the history, or both from statistics of different periods.
+* Not with a `data_generator`, which already returns the band.
+
+A band can also come from a `data_generator`, for example a forecast with a low and a high. Each point is `[timestamp, [low, high], value]`: `value`, optional, is the value the header and the legend show. A `null` low or high leaves a gap in the band.
+
+```yaml
+type: custom:apexcharts-card
+graph_span: 2d
+span:
+  start: day
+series:
+  - entity: sensor.solcast_forecast_today
+    name: Forecast
+    type: rangeArea
+    data_generator: |
+      return entity.attributes.detailedForecast.map((item) => {
+        return [
+          new Date(item.period_start).getTime(),
+          [item.pv_estimate10, item.pv_estimate90],
+          item.pv_estimate,
+        ];
+      });
+```

@@ -1,0 +1,131 @@
+[project]
+site_name = "apexcharts-card documentation"
+site_url = "https://romrider.github.io/apexcharts-card/"
+repo_url = "https://github.com/RomRider/apexcharts-card"
+repo_name = "RomRider/apexcharts-card"
+edit_uri = "edit/dev/docs/source/"
+docs_dir = "source"
+site_dir = "public"
+
+nav = [
+  { "Home" = "index.md" },
+  { "Installation" = "installation.md" },
+  { "Configuration" = [
+    { "Main options" = "config/main.md" },
+    { "Series" = "config/series.md" },
+    { "Header" = "config/header.md" },
+    { "Actions" = "config/actions.md" },
+    { "Statistics" = "config/statistics.md" },
+    { "Grouping data" = "config/group-by.md" },
+    { "Span" = "config/span.md" },
+    { "Range selector" = "config/range-selector.md" },
+    { "Y axis" = "config/yaxis.md" },
+    { "Tooltip" = "config/tooltip.md" },
+    { "Now marker" = "config/now.md" },
+    { "Layouts" = "config/layouts.md" },
+    { "Sections views" = "config/sections.md" },
+  ] },
+  { "Chart types" = [
+    { "Chart types" = "charts/chart-type.md" },
+    { "Timeline" = "charts/timeline.md" },
+    { "Candlestick" = "charts/candlestick.md" },
+    { "Min/max band" = "charts/range-area.md" },
+  ] },
+  { "Advanced" = [
+    { "Data processing steps" = "advanced/data-processing.md" },
+    { "Transform" = "advanced/transform.md" },
+    { "Data generator" = "advanced/data-generator.md" },
+    { "ApexCharts options" = "advanced/apex-config.md" },
+    { "Configuration templates" = "advanced/templates.md" },
+    { "Color threshold" = "advanced/color-threshold.md" },
+    { "Hidden by default" = "advanced/hidden-by-default.md" },
+    { "Brush" = "advanced/brush.md" },
+  ] },
+  { "Examples" = "examples.md" },
+  { "Changelog" = "changelog.md" },
+  { "Licence" = "licence.md" },
+]
+
+[project.theme]
+custom_dir = "overrides"
+language = "en"
+features = [
+  "navigation.instant",
+  "navigation.instant.progress",
+  "navigation.instant.prefetch",
+  "navigation.tracking",
+  "navigation.tabs",
+  "navigation.tabs.sticky",
+  "navigation.sections",
+  "navigation.expand",
+  "navigation.top",
+  "navigation.footer",
+  "toc.follow",
+  "content.code.copy",
+  "content.code.annotate",
+  "content.action.edit",
+  "content.action.view",
+  "search.highlight",
+]
+
+[project.theme.icon]
+logo = "lucide/chart-spline"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme)"
+toggle.icon = "lucide/sun-moon"
+toggle.name = "Switch to light mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to system preference"
+
+[project.validation]
+invalid_links = true
+invalid_link_anchors = true
+
+[project.extra]
+generator = false
+
+[project.extra.version]
+provider = "mike"
+default = "stable"
+alias = true
+
+[[project.extra.social]]
+icon = "fontawesome/brands/github"
+link = "https://github.com/RomRider/apexcharts-card"
+name = "GitHub"
+
+[[project.extra.social]]
+icon = "fontawesome/solid/comments"
+link = "https://community.home-assistant.io/t/apexcharts-card-a-highly-customizable-graph-card/272877"
+name = "HA Community"
+
+[project.markdown_extensions]
+admonition = {}
+attr_list = {}
+def_list = {}
+md_in_html = {}
+tables = {}
+toc.permalink = true
+pymdownx.details = {}
+pymdownx.emoji.emoji_generator = "zensical.extensions.emoji.to_svg"
+pymdownx.emoji.emoji_index = "zensical.extensions.emoji.twemoji"
+pymdownx.highlight.anchor_linenums = true
+pymdownx.highlight.line_spans = "__span"
+pymdownx.highlight.pygments_lang_class = true
+pymdownx.inlinehilite = {}
+# The changelog page includes ../CHANGELOG.md
+pymdownx.snippets.base_path = [".."]
+pymdownx.snippets.check_paths = true
+pymdownx.superfences = {}
+pymdownx.tasklist.custom_checkbox = true

@@ -1,0 +1,57 @@
+# Timeline chart
+
+With `chart_type: timeline`, each series is a row, and each state is a bar that lasts until the next change. The state names are the ones Home Assistant shows (`Open`/`Closed` for a door, `Heating` for a thermostat's `hvac_action`...). Hover a bar to see when the state started and ended, and for how long.
+
+![Timeline](../images/timeline.png)
+
+```yaml
+type: custom:apexcharts-card
+chart_type: timeline
+graph_span: 24h
+header:
+  show: true
+  show_states: true
+  colorize_states: true
+all_series_config:
+  show:
+    # Writes the state on each bar that is wide enough
+    datalabels: true
+series:
+  - entity: binary_sensor.front_door
+    state_map:
+      on:
+        color: '#e74c3c'
+        label: Open for too long
+      off:
+        color: '#2ecc71'
+  - entity: climate.living_room
+    attribute: hvac_action
+  - entity: binary_sensor.window
+    # Inverted: on is shown as off, and the other way around
+    transform: "return x === 'on' ? 'off' : x === 'off' ? 'on' : x;"
+```
+
+Each state gets a color from `color_list` (or the default colors), and keeps it on every row. Use `state_map` to choose the color and the text of a state:
+
+| Name | Type | Description |
+| ---- | :--: | ----------- |
+| `color` | string | The color of the state's bars, and of the state in the header with `colorize_states`. Any CSS color, including theme variables like `var(--state-active-color)` |
+| `label` | string | The text shown for the state, instead of Home Assistant's |
+
+Unquoted `on`, `off`, `yes` and `no` keys work too: Home Assistant's YAML reads them as `true` and `false`, which the card matches to `on`/`yes` and `off`/`no`.
+
+`unavailable` and `unknown` use the same colors as Home Assistant's history graph (`--history-unavailable-color`, which is transparent by default, and `--history-unknown-color`), so they follow your theme. Their bars still show a tooltip. To see them, give them a color in `state_map`:
+
+```yaml
+    state_map:
+      unavailable:
+        color: grey
+```
+
+Other things to know:
+* The header shows the current state of each series.
+* With `show: { datalabels: true }` on a series, its state is written on each bar that is wide enough, in black or white depending on the bar's color.
+* The last state lasts until now, not until the end of the chart: with `span: end: day`, the rest of the day stays empty. Use `extend_to: end` to change that, or `extend_to: false` to stop at the last change.
+* `transform` can return any value (it becomes the state's text) or `null` to hide that period.
+* The chart is as tall as its rows. Change it with `apex_config: { chart: { height: 300 } }`, and the bar thickness with `apex_config: { plotOptions: { bar: { barHeight: '50%' } } }`.
+* `group_by` (other than `raw`), `statistics`, `data_generator`, `color_threshold`, `invert`, `series.type`, `stacked`, `yaxis` and the brush are not available with `timeline`.
