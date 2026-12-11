@@ -100,4 +100,25 @@ describe('touchGesture', () => {
     press.move(110, 101);
     expect(press.locked).toBe(true);
   });
+  it('scrolls the page when the finger first goes up or down, until it lifts', () => {
+    const press = touchGesture(() => undefined);
+    press.start(100, 100);
+    expect(press.scrolling).toBe(false);
+    press.move(101, 105);
+    expect(press.scrolling).toBe(true);
+    press.move(300, 105);
+    expect(press.scrolling).toBe(true);
+    press.end();
+    expect(press.scrolling).toBe(false);
+  });
+  it('is no scroll when sideways or held', () => {
+    const press = touchGesture(() => undefined);
+    press.start(100, 100);
+    press.move(105, 101);
+    expect(press.scrolling).toBe(false);
+    press.start(100, 100);
+    vi.advanceTimersByTime(HOLD_TIME);
+    press.move(100, 105);
+    expect(press.scrolling).toBe(false);
+  });
 });

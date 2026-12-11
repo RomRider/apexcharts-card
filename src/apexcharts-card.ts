@@ -1122,6 +1122,13 @@ class ChartsCard extends LitElement {
       const interact = (this._apexChart as unknown as { w?: { interact: { zoomEnabled: boolean } } })?.w?.interact;
       if (zoom && interact) interact.zoomEnabled = enabled;
     };
+    // No tooltip, crosshair or highlight, here and on the cards of the `sync` group. On the next frame: after the
+    // tooltip's own, which a last move asked for
+    const hideHover = () =>
+      requestAnimationFrame(() => {
+        this._syncHover(undefined);
+        this._syncSend('hover', undefined);
+      });
     const gesture = touchGesture((x, y) => {
       if (!zoom) return;
       setZoom(true);
@@ -1147,7 +1154,13 @@ class ChartsCard extends LitElement {
       (ev) => {
         const touch = (ev as TouchEvent).touches[0];
         gesture.move(touch.clientX, touch.clientY);
+        // The selection is drawn from here, the circle would hide it
+        if (gesture.held) hideHoldIndicator();
         if (gesture.locked && ev.cancelable) ev.preventDefault();
+        if (gesture.scrolling) {
+          ev.stopImmediatePropagation();
+          hideHover();
+        }
       },
       { capture: true, passive: false },
     );
@@ -1157,6 +1170,7 @@ class ChartsCard extends LitElement {
         () => {
           if (gesture.held) hideHoldIndicator();
           gesture.end();
+          hideHover();
         },
         { capture: true },
       ),
@@ -1313,6 +1327,8 @@ class ChartsCard extends LitElement {
           this._placeTooltip(graph, { x, y });
         });
       };
+      // First: a scroll's moves don't reach the tooltip
+      this._touchGestures(graph, zoomOn(this._config));
       graph.addEventListener('pointermove', pointer, { capture: true });
       graph.addEventListener('pointerdown', pointer, { capture: true });
       // On a phone, pointer events stop once the page scrolls with the finger; touch events go on, like ApexCharts' tooltip
@@ -1328,7 +1344,6 @@ class ChartsCard extends LitElement {
         },
         { capture: true },
       );
-      this._touchGestures(graph, zoomOn(this._config));
       graph.addEventListener('pointerleave', (ev) => {
         cancelAnimationFrame(frame);
         clearHighlight(graph.querySelector('.apexcharts-graphical'));
