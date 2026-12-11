@@ -608,6 +608,10 @@ export default class GraphEntry {
       e.name = 'Error';
       throw e;
     }
+    // A Date or date string timestamp becomes a number, which time_delta and offsets can add to (#1225)
+    if (Array.isArray(data)) {
+      data = data.map((point) => (Array.isArray(point) ? [new Date(point[0]).getTime(), ...point.slice(1)] : point));
+    }
     return {
       span: 0,
       card_version: pjson.version,
