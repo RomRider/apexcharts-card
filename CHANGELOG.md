@@ -1,3 +1,17 @@
+## [3.0.0-dev.6](https://github.com/RomRider/apexcharts-card/compare/v3.0.0-dev.5...v3.0.0-dev.6) (2026-12-11)
+
+### Features
+
+* **header:** `header.states_align` places the states in the header ([#1255](https://github.com/RomRider/apexcharts-card/issues/1255)) ([5bf4b6e](https://github.com/RomRider/apexcharts-card/commit/5bf4b6e6653d6fc8c6d08ade418c4ba1dc717e97)), closes [#1248](https://github.com/RomRider/apexcharts-card/issues/1248)
+* **tooltip:** `modern_tooltip.custom` writes your own tooltip ([#1254](https://github.com/RomRider/apexcharts-card/issues/1254)) ([a472aa0](https://github.com/RomRider/apexcharts-card/commit/a472aa0614c33c53afd811722426c39a5a37a8a1))
+
+  A custom tooltip that keeps the modern tooltip's behaviour, eg. a line under a series or the change from yesterday. See the `modern_tooltip` docs.
+
+
+### Documentation
+
+* the documentation moves to its own website, with examples and recipes ([#1253](https://github.com/RomRider/apexcharts-card/issues/1253)) ([13c0775](https://github.com/RomRider/apexcharts-card/commit/13c0775a196edd0e031463b599c494117ec3d915))
+
 ## [3.0.0-dev.5](https://github.com/RomRider/apexcharts-card/compare/v3.0.0-dev.4...v3.0.0-dev.5) (2026-12-11)
 
 ### Features
