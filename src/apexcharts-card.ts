@@ -1358,7 +1358,12 @@ class ChartsCard extends LitElement {
       this._headerStats = this._config.series.map((serie, index) => {
         const graph = this._graphs?.[index];
         if (!graph || !serie.show.header_stats?.length || this._config?.chart_type === 'timeline') return [];
-        return headerStats(graph.history, ...this._seriesWindow(index, start, end), serie.show.header_stats);
+        return headerStats(
+          graph.history,
+          ...this._seriesWindow(index, start, end),
+          serie.show.header_stats,
+          serie.group_by.func === 'raw',
+        );
       });
       this._headerState = [...this._headerState];
       if (this._apexBrush) {
