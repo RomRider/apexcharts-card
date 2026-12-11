@@ -5,6 +5,7 @@
 ![brush_image](../images/brush.png)
 
 Things to know:
+
 * You might have some glitches if you are using colums in either the top or the bottom of the chart. There's nothing I can do about it.
 * All the features from a normal series can be applied to the brush series.
 * You can configure the bottom chart the way you want with another specific `apex_config` also

@@ -8,24 +8,25 @@
 - You can also inherit another template from within a template.
 - You can inherit multiple templates at once by making it an array. In this case, the templates will be merged with the current configuration in the order they are defined. This happens recursively.
 
-  ```yaml
-  type: custom:apexcharts-card
-  config_templates:
-    - template1
-    - template2
-  # or
-  type: custom:apexcharts-card
-  config_templates: template1
-  ```
+    ```yaml
+    type: custom:apexcharts-card
+    config_templates:
+      - template1
+      - template2
+    # or
+    type: custom:apexcharts-card
+    config_templates: template1
+    ```
 
 The card templates will be applied in the order they are defined: `template2` will be merged with `template1` and then the local config will be merged with the result. You can still chain templates together (ie. define template in a apexcharts-card template. It will follow the path recursively).
 
 Make sure which type of Lovelace dashboard you are using before changing the main Lovelace configuration:
-  * **`managed`** changes are managed by Lovelace UI - add the template configuration to the configuration in the raw editor
-      * go to your dashboard
-      * click three dots and the `Edit dashboard` button
-      * click three dots again and click the `Raw configuration editor` button
-  * **`yaml`** - add template configuration to your dashboard file (`ui-lovelace.yaml` for eg.)
+
+    * **`managed`** changes are managed by Lovelace UI - add the template configuration to the configuration in the raw editor
+            * go to your dashboard
+            * click three dots and the `Edit dashboard` button
+            * click three dots again and click the `Raw configuration editor` button
+    * **`yaml`** - add template configuration to your dashboard file (`ui-lovelace.yaml` for eg.)
 
 **Note:** Templates have to be defined in all dashboards, they are not shared.
 

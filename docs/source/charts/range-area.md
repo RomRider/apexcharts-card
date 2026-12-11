@@ -72,20 +72,20 @@ series:
 * When the edges change at different times, each edge is drawn in a straight line between its own changes. An edge starts at its first state, and keeps its last state until the end of the band.
 * `transform`, `fill_raw` and `group_by` apply to both edges. With `group_by: {func: last, duration: 1d}`, the band goes from the last low to the last high of each day, like the line series of the same entities would. Since v2.5.0, for a band from the lowest low to the highest high of each bucket instead, give each edge its own `func`:
 
-  ```yaml
-  - type: rangeArea
-    group_by:
-      duration: 1d
-    range:
-      low:
-        entity: sensor.outside_temperature
-        group_by:
-          func: min
-      high:
-        entity: sensor.outside_temperature
-        group_by:
-          func: max
-  ```
+    ```yaml
+    - type: rangeArea
+      group_by:
+        duration: 1d
+      range:
+        low:
+          entity: sensor.outside_temperature
+          group_by:
+            func: min
+        high:
+          entity: sensor.outside_temperature
+          group_by:
+            func: max
+    ```
 * An edge can come from statistics and the other one from the history, or both from statistics of different periods.
 * Not with a `data_generator`, which already returns the band.
 

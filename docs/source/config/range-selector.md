@@ -84,6 +84,7 @@ A preset is the name of a built-in preset, or an object:
 `config` takes any option of the card except `type`, `series`, `config_templates`, `section_mode`, `experimental` and `range_selector`. Objects are merged into the card's options (eg. `header: { title: Year }` keeps the rest of the `header`), arrays and `span` replace them.
 
 To change the series:
+
 * `all_series_config` in a preset applies to every series, **over** the series' own options (unlike the card's `all_series_config`, which only gives defaults).
 * `series` changes one series: each item picks a series with `entity` (and `attribute` if two series have the same entity) or with `index` (`0` is the first series), and takes the [series options](series.md) to change. A preset can't add or remove series: hide one with `show: { in_chart: false }`.
 
@@ -124,6 +125,7 @@ With `navigation: true`, arrows on each side of a text that says what the chart 
 | `max` | number | `0` | v2.4.0 | How many steps the chart can go past now, into the future (eg. for forecasts) |
 
 While the chart shows another period:
+
 * The header and the legend follow [`in_header`](series.md#series-show-options) and `legend_value`: `true` shows the last value of the period shown, `raw` the current state of the entity, `before_now` and `after_now` the value at the same moment of that period (eg. last week at this time).
 * The `now` line only shows if now is in the period shown.
 * A period that has ended isn't updated any more (`update_interval` and state changes), and the cache isn't used.

@@ -49,6 +49,7 @@ Unquoted `on`, `off`, `yes` and `no` keys work too: Home Assistant's YAML reads 
 ```
 
 Other things to know:
+
 * The header shows the current state of each series.
 * With `show: { datalabels: true }` on a series, its state is written on each bar that is wide enough, in black or white depending on the bar's color.
 * The last state lasts until now, not until the end of the chart: with `span: end: day`, the rest of the day stays empty. Use `extend_to: end` to change that, or `extend_to: false` to stop at the last change.

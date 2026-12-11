@@ -100,27 +100,27 @@ series:
 
 * Change all lines' thickness
 
-  ```yaml
-  type: custom:apexcharts-card
-  graph_span: 1d
-  all_series_config:
-    stroke_width: 2
-  series:
-    - entity: sensor.temperature
-    - entity: sensor.humidity
-  ```
+    ```yaml
+    type: custom:apexcharts-card
+    graph_span: 1d
+    all_series_config:
+      stroke_width: 2
+    series:
+      - entity: sensor.temperature
+      - entity: sensor.humidity
+    ```
 
 * Selective line thickness modification
 
-  ```yaml
-  type: custom:apexcharts-card
-  graph_span: 1d
-  series:
-    - entity: sensor.temperature
-      stroke_width: 2
-    - entity: sensor.humidity
-      stroke_width: 6
-  ```
+    ```yaml
+    type: custom:apexcharts-card
+    graph_span: 1d
+    series:
+      - entity: sensor.temperature
+        stroke_width: 2
+      - entity: sensor.humidity
+        stroke_width: 6
+    ```
 
 ## Use apexcharts-card with auto-entities
 
