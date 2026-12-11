@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { headerStats, statColor, statLines, statName, statsConfigError, statSymbol } from './header-stats';
 import { ChartCardExternalConfig } from './types-config';
-import { HistoryPoint } from './types';
+import { CandlePoint, HistoryPoint } from './types';
 
 describe('headerStats, the stats a series shows under its value in the header', () => {
   // Before the window, in it (one empty bucket), after it
@@ -39,6 +39,36 @@ describe('headerStats, the stats a series shows under its value in the header', 
   it('count the state in effect at the start when asked', () => {
     expect(headerStats(history, 5, 40, ['max', 'min', 'diff'], true)).toEqual([100, 1, -93]);
     expect(headerStats(history, 5, 40, ['max', 'min', 'diff'])).toEqual([7, 1, 3]);
+  });
+});
+
+describe('headerStats of a candlestick series', () => {
+  // The history is the close of each candle; the window takes the middle two
+  const history: HistoryPoint[] = [
+    [0, 50],
+    [10, 342],
+    [20, 348],
+    [30, 1],
+  ];
+  const candles: CandlePoint[] = [
+    [0, [40, 60, 30, 50]],
+    [10, [324, 345, 313, 342]],
+    [20, [342, 353, 340, 348]],
+    [30, [1, 2, 0, 1]],
+  ];
+
+  it('change from the first open, reach the lowest low and the highest high', () => {
+    expect(
+      headerStats(history, 10, 20, ['diff', 'diff_pct', 'first', 'min', 'max', 'range'], false, candles),
+    ).toEqual([24, (24 / 324) * 100, 324, 313, 353, 40]);
+  });
+
+  it('keep the closes for the other stats', () => {
+    expect(headerStats(history, 10, 20, ['last', 'avg', 'sum', 'median'], false, candles)).toEqual([348, 345, 690, 345]);
+  });
+
+  it('are null without a candle in the window', () => {
+    expect(headerStats(history, 12, 18, ['diff_pct', 'min'], false, candles)).toEqual([null, null]);
   });
 });
 

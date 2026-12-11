@@ -1774,7 +1774,7 @@ class ChartsCard extends LitElement {
     const graph = this._graphs?.[serie.index];
     if (!graph || !stats?.length || this._config?.chart_type === 'timeline') return [];
     const [from, to] = this._seriesWindow(serie.index, start, end);
-    return headerStats(graph.history, from, to, stats, serie.group_by.func === 'raw');
+    return headerStats(graph.history, from, to, stats, serie.group_by.func === 'raw', graph.candles);
   }
 
   private _seriesWindow(index: number, start: Date, end: Date): [number, number] {
