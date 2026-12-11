@@ -10,6 +10,8 @@
 #   scripts/test-worktree.sh --current       the build selected last (what HA loads)
 #   scripts/test-worktree.sh --pick          choose from the list of worktrees
 #   scripts/test-worktree.sh ... --no-watch  build once, don't watch
+#   scripts/test-worktree.sh ... --serve     also serve the build on port 5000,
+#                                            for a Home Assistant elsewhere
 #   scripts/test-worktree.sh --status        show which build is loaded
 #
 # Then reload the dashboard after each rebuild. The browser console shows which
@@ -39,6 +41,7 @@ die() {
 }
 
 watch=true
+serve=false
 current=false
 pick=false
 selector=
@@ -46,6 +49,7 @@ for arg in "$@"; do
   case $arg in
     --watch) watch=true ;; # the default, kept for older commands
     --no-watch) watch=false ;;
+    --serve) serve=true ;;
     --current) current=true ;;
     --pick) pick=true ;;
     --status)
@@ -60,6 +64,13 @@ for arg in "$@"; do
     *) [[ -z $selector ]] || die "only one worktree at a time"; selector=$arg ;;
   esac
 done
+
+! $serve || $watch || die "--serve needs the watch: it can't go with --no-watch"
+# Before anything changes: the build Home Assistant loads stays as it is.
+if $serve && (: </dev/tcp/127.0.0.1/5000) 2>/dev/null; then
+  die "port 5000 is busy. Stop the other watch first:
+$(pgrep -af 'rollup -c --watch' || true)"
+fi
 
 # --current: the worktree of the build selected last, if it still exists.
 if $current; then
@@ -173,6 +184,10 @@ cd "$dir"
 npm run --silent build:types-check
 if $watch; then
   echo "Watching. Reload the dashboard after each rebuild."
+  if $serve; then
+    echo "Serving the build: http://localhost:5000/apexcharts-card.js"
+    exec npx rollup -c --watch
+  fi
   # No dev server on port 5000: Home Assistant serves the build, and a second
   # watch would stop on the busy port. Branches older than NO_SERVE still
   # start it: stop early, rollup would quit silently.
