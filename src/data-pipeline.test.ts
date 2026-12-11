@@ -185,9 +185,9 @@ async function run(
     reloadEvery = 7,
     graphSpan = '24h',
     span = undefined as ChartCardSpanExtConfig | undefined,
+    rows = timeline(seed),
   } = {},
 ) {
-  const rows = timeline(seed);
   const clock = { now: T0 };
   const hass = fakeHass(rows, clock);
   const duration = parseDuration(graphSpan, 'graph_span');
@@ -318,6 +318,71 @@ describe('data pipeline: raw series', () => {
     const cachedRequests = hass.requests.filter((_, i) => i % 2 === 0);
     expect(cachedRequests[0]).not.toContain('skip_initial_state');
     expect(cachedRequests.slice(1).every((url) => url.includes('skip_initial_state'))).toBe(true);
+  });
+});
+
+// A sensor that changes every `every` ms from 2 days before T0, like a power meter
+function busyRows(every: number, until: number): Row[] {
+  const rows: Row[] = [];
+  for (let t = T0 - 2 * DAY, i = 0; t <= until; t += every, i++) {
+    rows.push({ updated: t, changed: t, state: String(i % 50), attributes: {} });
+  }
+  return rows;
+}
+
+describe('data pipeline: browser cache', () => {
+  const SEC = 1000;
+
+  for (const [name, extra] of [
+    ['raw', {}],
+    ['group_by', { group_by: { func: 'avg', duration: '5min', fill: 'last', start_with_last: false } }],
+    ['timeline', { timeline: true }],
+  ] as const) {
+    it(`${name}: reads the browser cache on the first load only, and writes it at most once a minute`, async () => {
+      const localForage = (await import('localforage')).default;
+      const reads = vi.spyOn(localForage, 'getItem');
+      const writes = vi.spyOn(localForage, 'setItem');
+      // 10 minutes of a state every 10 s, updated at each state
+      await run(8, extra, () => undefined, {
+        step: 10 * SEC,
+        until: T0 + 10 * MIN,
+        reloadEvery: 1000,
+        rows: busyRows(10 * SEC, T0 + 10 * MIN),
+      });
+      expect(reads).toHaveBeenCalledTimes(1);
+      expect(writes.mock.calls.length).toBeGreaterThanOrEqual(10);
+      expect(writes.mock.calls.length).toBeLessThanOrEqual(11);
+      reads.mockRestore();
+      writes.mockRestore();
+    });
+  }
+
+  // A reload starts from what the browser cache has, up to a minute behind: it fetches the rest
+  it('raw: draws the state in effect at every moment after reloads from a cache a minute behind', async () => {
+    await run(9, {}, drawsTheTruth, {
+      step: 10 * SEC,
+      until: T0 + 20 * MIN,
+      reloadEvery: 5,
+      rows: busyRows(10 * SEC, T0 + 20 * MIN),
+    });
+  });
+
+  it('group_by: the same buckets cached or not after reloads from a cache a minute behind', async () => {
+    const groupBy = { func: 'avg', duration: '5min', fill: 'last', start_with_last: false };
+    await run(10, { group_by: groupBy }, sameBuckets(groupBy), {
+      step: 10 * SEC,
+      until: T0 + 20 * MIN,
+      reloadEvery: 5,
+      rows: busyRows(10 * SEC, T0 + 20 * MIN),
+    });
+  });
+
+  it('timeline: shows the state in effect at every moment after reloads from a cache a minute behind', async () => {
+    await run(11, { timeline: true }, (cached, fresh, start, end, rows) => {
+      const truth = (t: number) => rowAt(rows, t)?.state;
+      sameAt(samples(start, end), (t) => drawnAt(fresh.states, t), truth, 'fresh');
+      sameAt(samples(start, end), (t) => drawnAt(cached.states, t), truth, 'cached');
+    }, { step: 10 * SEC, until: T0 + 20 * MIN, reloadEvery: 5, rows: busyRows(10 * SEC, T0 + 20 * MIN) });
   });
 });
 

@@ -49,6 +49,8 @@ const STATISTICS_MIDDLE: Partial<Record<StatisticsPeriod, number>> = {
   week: 259200000, // 3.5d
 };
 const STATISTICS_MIDDLE_MONTH = 1296000000; // 15d
+// How often a series writes its history to the browser cache at most
+const CACHE_WRITE_EVERY = 60 * 1000;
 
 // Lowest and highest points of a history between start and end, with the state in effect at the start (`carryIn`)
 function minMaxOf(
@@ -96,6 +98,9 @@ export default class GraphEntry {
   private _queue: Promise<unknown> = Promise.resolve();
 
   private _cache: boolean;
+
+  // The browser cache entry last read or written, and when it was last written
+  private _cached?: { data: unknown; written: number };
 
   private _graphSpan: number;
 
@@ -240,14 +245,24 @@ export default class GraphEntry {
     return this.minMaxWithTimestamp(lastTimestampBeforeStart, end, 0);
   }
 
+  // The browser cache is read on the first load only: later updates start from the copy kept here
   private async _getCache<T = EntityEntryCache>(key: string): Promise<T | undefined> {
+    if (this._cached) return { ...(this._cached.data as T) };
     const cache = await historyCache();
     const data: T | undefined | null = await cache.getItem(`${key}_${this._md5Config}-raw`);
+    // Not written yet: the next update writes it, so a series reloaded often still keeps the cache up to date
+    if (data) this._cached = { data, written: -Infinity };
     return data ?? undefined;
   }
 
+  // Written at most once a minute: reading and writing a long history each update is slow. A reload from an
+  // older entry fetches what it misses, from the entry's last_updated on.
   // A cache that can't be written is emptied, and the series carries on without it
   private async _setCache<T = EntityEntryCache>(key: string, data: T): Promise<void> {
+    const now = Date.now();
+    const write = !this._cached || now - this._cached.written >= CACHE_WRITE_EVERY;
+    this._cached = { data, written: write ? now : (this._cached?.written ?? now) };
+    if (!write) return;
     const cache = await historyCache();
     await cache.setItem(`${key}_${this._md5Config}-raw`, data).catch((err) => {
       log(err);
@@ -451,7 +466,8 @@ export default class GraphEntry {
           history.span = this._graphSpan;
           history.last_fetched = new Date();
           history.card_version = pjson.version;
-          history.data.push(...newStateHistory);
+          // A new array: the one kept in memory may be the history drawn now
+          history.data = history.data.concat(newStateHistory);
           history.last_updated = lastUpdated;
         } else {
           history = {
