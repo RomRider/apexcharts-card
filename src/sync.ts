@@ -1,49 +1,70 @@
 import { deepEqual } from './deep-equal';
+import { Duration } from './duration';
+import { ChartCardSpanExtConfig } from './types-config';
 
 // `sync`: cards of the same group on the page show the time hovered on one of them, and share their range_selector
 // preset, its arrows, and zoom/pan. Every card runs from the same bundle, so this module is shared by all of them.
 export interface SyncMember {
   // The time under the pointer on another card, undefined once it left
   hover(time: number | undefined): void;
-  range(value: { preset?: string; shift: number }): void;
+  // `window`: what a follower without that preset needs, see followedPreset
+  range(value: { preset?: string; shift: number; window?: SyncWindow }): void;
   // The zoomed window, undefined for a reset
   zoom(window: { min: number; max: number } | undefined): void;
+}
+// The time window of the main card's preset: `adapt` when it sets the bucket size of the series too
+export interface SyncWindow {
+  graph_span: string;
+  span?: ChartCardSpanExtConfig;
+  step?: Duration;
+  adapt: boolean;
 }
 type Kind = keyof SyncMember;
 type Value<K extends Kind> = Parameters<SyncMember[K]>[0];
 
-const groups = new Map<string, { members: Set<SyncMember>; last: Partial<Record<Kind, unknown>> }>();
-
-// Adds a card to its group. Returns what takes it out again
-export function joinSync(group: string, member: SyncMember): () => void {
-  let entry = groups.get(group);
-  if (!entry) groups.set(group, (entry = { members: new Set(), last: {} }));
-  entry.members.add(member);
-  return () => {
-    entry.members.delete(member);
-    if (!entry.members.size && groups.get(group) === entry) groups.delete(group);
-  };
-}
+// A group keeps what it got last once its cards left (eg. for another view): they get it back when they come back.
+// shortcut: groups are never dropped, a few bytes each; drop empty ones if pages ever use many names
+const groups = new Map<string, { members: Set<SyncMember>; followers: Set<SyncMember>; last: Partial<Record<Kind, unknown>> }>();
 
 let relaying = false;
+
+function relay(apply: () => void) {
+  relaying = true;
+  try {
+    apply();
+  } catch (e) {
+    console.error(e);
+  } finally {
+    relaying = false;
+  }
+}
+
+// Adds a card to its group, which gives it the range and zoom it got last. A `follower` only takes them: its own
+// changes stay on it, its hover is shared. The `range` of a card that is not one starts the group's when it has none,
+// for the followers already there too. Returns what takes it out again
+export function joinSync(group: string, member: SyncMember, follower = false, range?: Value<'range'>): () => void {
+  let entry = groups.get(group);
+  if (!entry) groups.set(group, (entry = { members: new Set(), followers: new Set(), last: {} }));
+  entry.members.add(member);
+  if (follower) entry.followers.add(member);
+  const last = entry.last as { range?: Value<'range'>; zoom?: Value<'zoom'> };
+  if (last.range) relay(() => member.range(last.range as Value<'range'>));
+  else if (range && !follower) syncSend(group, member, 'range', range);
+  if (last.zoom) relay(() => member.zoom(last.zoom));
+  return () => {
+    entry.members.delete(member);
+    entry.followers.delete(member);
+  };
+}
 
 // Tells the other cards of the group. A card applying it changes too, which must not go back to the others: nothing
 // is sent meanwhile, nor later what the group got last (ApexCharts may fire the change after the call)
 export function syncSend<K extends Kind>(group: string, from: SyncMember, kind: K, value: Value<K>): void {
   const entry = groups.get(group);
-  if (relaying || !entry || (kind in entry.last && deepEqual(entry.last[kind], value))) return;
+  if (relaying || !entry || (kind !== 'hover' && entry.followers.has(from))) return;
+  if (kind in entry.last && deepEqual(entry.last[kind], value)) return;
   entry.last[kind] = value;
-  relaying = true;
-  try {
-    entry.members.forEach((member) => {
-      if (member === from) return;
-      try {
-        (member[kind] as (v: Value<K>) => void)(value);
-      } catch (e) {
-        console.error(e);
-      }
-    });
-  } finally {
-    relaying = false;
-  }
+  entry.members.forEach((member) => {
+    if (member !== from) relay(() => (member[kind] as (v: Value<K>) => void)(value));
+  });
 }

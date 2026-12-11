@@ -3762,9 +3762,10 @@ views:
                 type: column
                 group_by: { func: avg, duration: 1h }
           - type: custom:apexcharts-card
-            header: { show: true, title: 'sync: a (6h span, no range_selector)' }
+            header: { show: true, title: 'sync: a, follow (6h span, no range_selector)' }
             graph_span: 6h
-            sync: { group: a }
+            sync: { group: a, follow: true }
+            apex_config: { chart: { zoom: { enabled: true } } }
             series:
               - entity: sensor.random0_100
                 group_by: { func: avg, duration: 10min }

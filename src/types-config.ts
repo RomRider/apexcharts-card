@@ -68,6 +68,8 @@ export interface ChartCardSyncExtConfig {
   group: string;
   // false: the other cards show only the crosshair and the highlighted points, without their tooltip
   tooltip?: boolean;
+  // Takes the range_selector preset, arrows and zoom of the other cards, without giving its own
+  follow?: boolean;
 }
 
 // The tooltip with every series at the time under the mouse

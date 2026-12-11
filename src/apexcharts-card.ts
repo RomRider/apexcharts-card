@@ -95,7 +95,7 @@ import { spanDates } from './span';
 import { sectionGridOptions, sectionMode } from './section-mode';
 import './editor';
 import { stubConfig } from './stub-config';
-import { parseRangeSelector, presetConfig, RangePreset, rangeLabel, rangeNow, RangeSelector } from './range-selector';
+import { followedPreset, parseRangeSelector, presetConfig, RangePreset, rangeLabel, rangeNow, RangeSelector } from './range-selector';
 import { createCheckers } from 'ts-interface-checker';
 import {
   ActionConfig,
@@ -340,7 +340,12 @@ class ChartsCard extends LitElement {
   private _leaveSync?: () => void;
   private _syncMember: SyncMember = {
     hover: (time) => this._syncHover(time),
-    range: ({ preset, shift }) => {
+    range: (value) => {
+      if (this._config?.sync?.follow) {
+        this._followRange(value);
+        return;
+      }
+      const { preset, shift } = value;
       if (preset !== undefined && preset !== this._rangePreset) {
         if (!this._rangeSelector?.presets.some((p) => p.name === preset)) return;
         this._selectRangePreset(preset);
@@ -827,11 +832,56 @@ class ChartsCard extends LitElement {
     }
     this._rangePreset = name;
     this._rangeShift = 0;
-    this._syncSend('range', { preset: name, shift: 0 });
-    // The chart is rebuilt: keep the card's height meanwhile, else a scrolled pop-up or page jumps back to the top
+    const range = this._syncRange();
+    if (range) this._syncSend('range', range);
+    this._rebuildKeepingHeight();
+  }
+
+  // The chart is rebuilt: keep the card's height meanwhile, else a scrolled pop-up or page jumps back to the top
+  private _rebuildKeepingHeight() {
     const card = this.shadowRoot?.querySelector<HTMLElement>('ha-card');
     if (card) card.style.minHeight = `${card.offsetHeight}px`;
     this._rebuild();
+  }
+
+  // The range_selector preset shown and its arrows, for the `sync` group, with the window a follower needs
+  private _syncRange(): Parameters<SyncMember['range']>[0] | undefined {
+    const preset = this._rangeSelector?.presets.find((p) => p.name === this._rangePreset);
+    if (!this._config || !this._rangeSelector || !preset) return undefined;
+    return {
+      preset: preset.name,
+      shift: this._rangeShift,
+      window: {
+        graph_span: this._config.graph_span,
+        span: this._config.span,
+        step: this._rangeStep,
+        adapt: !!preset.builtIn && this._rangeSelector.adapt_period,
+      },
+    };
+  }
+
+  // `sync.follow`: the main card's preset and arrows. Its own preset of that name, else the main card's window
+  private _followRange({ preset, shift, window }: Parameters<SyncMember['range']>[0]) {
+    if (!this._rawConfig || preset === undefined) return;
+    const own = this._rangeSelector?.presets.find((p) => p.name === preset);
+    const changed = preset !== this._rangePreset;
+    if (changed) {
+      try {
+        if (own) this._applyPreset(own);
+        else if (window) this._applyConfig(presetConfig(this._rawConfig, followedPreset(preset, window), window.adapt));
+        else return;
+      } catch (e) {
+        log(e);
+        return;
+      }
+      this._rangePreset = preset;
+    }
+    // The arrows move it by the main card's steps
+    if (window?.step) this._rangeStep = window.step;
+    const moved = shift !== this._rangeShift;
+    this._rangeShift = shift;
+    if (changed) this._rebuildKeepingHeight();
+    else if (moved) this._reloadWindow();
   }
 
   // The arrows of the range_selector: moves the chart by `steps` steps (back when negative)
@@ -840,7 +890,13 @@ class ChartsCard extends LitElement {
     const shift = this._rangeShift + steps;
     if (!navigation || shift > navigation.max) return;
     this._rangeShift = shift;
-    this._syncSend('range', { preset: this._rangePreset, shift });
+    const range = this._syncRange();
+    if (range) this._syncSend('range', range);
+    this._reloadWindow();
+  }
+
+  // The window moved: its data again
+  private _reloadWindow() {
     // A zoom into the old window would stay there, without data: reset, on the other cards of the group too
     if (this._zoom) this._syncSend('zoom', undefined);
     this._zoom = undefined;
@@ -1239,7 +1295,6 @@ class ChartsCard extends LitElement {
       }
       const apexChart = new ApexCharts(graph as HTMLElement, layout);
       this._apexChart = apexChart;
-      if (this._config.sync) this._leaveSync = joinSync(this._config.sync.group, this._syncMember);
       // Hiding or showing a series from the legend changes the automatic range of its y-axis
       apexChart.addEventListener('updated', () => {
         this._applyZIndex(graph, this._config?.series_in_graph);
@@ -1254,7 +1309,12 @@ class ChartsCard extends LitElement {
       }
       await Promise.all(promises);
       this.shadowRoot?.querySelector<HTMLElement>('ha-card')?.style.removeProperty('min-height');
-      this._firstDataLoad();
+      // Once drawn: the group may give it another range at once, which rebuilds it
+      const sync = this._config?.sync;
+      if (sync && this._apexChart === apexChart) {
+        this._leaveSync = joinSync(sync.group, this._syncMember, !!sync.follow, this._syncRange());
+      }
+      if (this._apexChart === apexChart) this._firstDataLoad();
     }
   }
 

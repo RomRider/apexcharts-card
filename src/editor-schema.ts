@@ -270,6 +270,7 @@ export const configForm = {
     section('sync', [
       { name: 'group', selector: text },
       { name: 'tooltip', selector: boolean, default: true },
+      { name: 'follow', selector: boolean },
     ]),
     { name: 'stacked', selector: boolean },
     { name: 'color_list', selector: { text: { multiple: true } } },

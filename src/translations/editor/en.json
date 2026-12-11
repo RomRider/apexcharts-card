@@ -131,6 +131,7 @@
   "sync": { "label": "Synchronized cards" },
   "sync.group": { "label": "Group", "helper": "Cards with the same group share the hovered time, range selector and zoom" },
   "sync.tooltip": { "label": "Tooltip on the other cards", "helper": "Off: they show only the crosshair" },
+  "sync.follow": { "label": "Follow", "helper": "Takes the range selector and zoom of the other cards, without giving its own" },
 
   "stacked": { "label": "Stacked", "helper": "Stacks the values of the series of the same type" },
   "color_list": { "label": "Colours", "helper": "The colours given to the series, in order. A series can also have its own, with its Colour option, which comes first" },

@@ -210,6 +210,11 @@ export function presetConfig(
   return config;
 }
 
+/** `sync.follow`: the preset of the main card for a follower without a preset of that name: its time window only */
+export function followedPreset(name: string, window: { graph_span: string; span?: ChartCardSpanExtConfig }): RangePreset {
+  return { name, label: name, builtIn: { label: name, graph_span: window.graph_span, span: window.span && clone(window.span) } };
+}
+
 /** The "now" of the chart moved by `shift` steps (back when negative), following the calendar for calendar steps */
 export function rangeNow(now: number, step: Duration, shift: number, timezone?: string): number {
   return shift === 0 ? now : subtractDuration(now, step, -shift, timezone);
