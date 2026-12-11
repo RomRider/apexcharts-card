@@ -460,6 +460,20 @@ describe('GraphEntry data_generator errors', () => {
       `TypeError: boom in 'throw new TypeError("boom");'`,
     );
   });
+
+  // #1225: time_delta and offsets add to the timestamp, which would join a Date to the number as a string
+  it('turns Date and date string timestamps into numbers', async () => {
+    const entry = makeEntry(
+      {},
+      { data_generator: `return [[new Date(${T0}), 1], [new Date(${T0 + HOUR}).toISOString(), 2], [${T0 + 2 * HOUR}, 3]];` },
+    );
+    const { data } = await entry._generateData(new Date(T0), new Date(T0 + 2 * HOUR));
+    expect(data).toEqual([
+      [T0, 1],
+      [T0 + HOUR, 2],
+      [T0 + 2 * HOUR, 3],
+    ]);
+  });
 });
 
 describe('GraphEntry timeline states', () => {
