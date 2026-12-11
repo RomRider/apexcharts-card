@@ -125,11 +125,9 @@ Then the card:
 <!-- example: forecast -->
 ```yaml
 type: custom:apexcharts-card
-# From the middle of today to the middle of the 7th day: no empty half days
-graph_span: 6d
+graph_span: 7d
 span:
   start: day
-  offset: +12h
 header:
   title: Next 7 days
   show_states: false
@@ -145,10 +143,6 @@ yaxis:
     decimals: 0
     apex_config:
       tickAmount: 4
-all_series_config:
-  # Each day in the middle of its column
-  time_delta: +12h
-  extend_to: false
 apex_config:
   plotOptions:
     bar:
@@ -166,11 +160,13 @@ series:
     stroke_width: 2
     show:
       legend_value: false
+    # Each day at noon, and the first and last days stretched to the edges of the chart
     data_generator: |
-      return entity.attributes.forecast.map((day) => [
-        new Date(day.datetime).getTime(),
+      const days = entity.attributes.forecast.map((day) => [
+        new Date(day.datetime).getTime() + 12 * 3600 * 1000,
         [day.templow, day.temperature],
       ]);
+      return [[start.getTime(), days[0][1]], ...days, [end.getTime(), days.at(-1)[1]]];
   - entity: sensor.weather_forecast_daily
     name: Rain
     type: column
@@ -180,6 +176,8 @@ series:
     opacity: 0.8
     # In front of the band, drawn over columns by default
     z_index: 1
+    # Each day in the middle of its column
+    time_delta: +12h
     data_generator: |
       return entity.attributes.forecast.map((day) => [
         new Date(day.datetime).getTime(),
