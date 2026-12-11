@@ -82,6 +82,7 @@ A preset is the name of a built-in preset, or an object:
 | `icon` | string | An icon for the button, shown instead of the text, eg. `mdi:calendar-month`. The dropdown shows the `label` |
 | `range_label` | string | The text between the arrows (see [Navigation](#navigation)) for this preset: a [moment.js format](https://momentjs.com/docs/#/displaying/format/) of the start of the period (eg. `YYYY`, or `[Week] W`), or `EVAL:` code giving a function of the start and the end of the period (two `Date`) and `hass`, eg. `EVAL:(start, end) => start.toLocaleDateString()` |
 | `step` | string | How far the arrows move this preset, eg. `1d`. Default: see [Navigation](#navigation) |
+| `max` | number | How many steps the arrows can go past now, into the future (eg. for forecasts). Default: `0` |
 | `skip` | string | `EVAL:` code giving a function of the start and the end of a period (two `Date`) and `hass`, which returns `true` for a period the arrows pass over. See [Skipping periods](#skipping-periods) |
 | `config` | object | The card options this preset changes |
 
@@ -125,7 +126,6 @@ With `navigation: true`, arrows on each side of a text that says what the chart 
 | Name | Type | Default | Description |
 | ---- | :--: | :-----: | ----------- |
 | `show_range` | boolean | `true` | Show the text between the arrows |
-| `max` | number | `0` | How many steps the chart can go past now, into the future (eg. for forecasts) |
 
 While the chart shows another period:
 

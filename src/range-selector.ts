@@ -24,9 +24,11 @@ export interface RangePreset {
   label: string;
   icon?: string;
   range_label?: string;
-  // How far the arrows move this preset, and the `EVAL:` code of the windows they skip
+  // How far the arrows move this preset, the `EVAL:` code of the windows they skip, and how many steps they
+  // can go past now
   step?: Duration;
   skip?: string;
+  max?: number;
   config?: ChartCardRangePresetConfig;
   // Set when the preset is a built-in one, or extends one
   builtIn?: BuiltInRange;
@@ -34,7 +36,6 @@ export interface RangePreset {
 
 export interface RangeNavigation {
   show_range: boolean;
-  max: number;
 }
 
 export interface RangeSelector {
@@ -99,6 +100,9 @@ export function parseRangeSelector(conf: ChartCardRangeSelectorExtConfig): Range
       step: entry.step === undefined ? undefined : parseStep(entry.step, `range_selector.presets[${index}].step`),
     };
     if (preset.step === undefined) delete preset.step;
+    if (entry.max !== undefined && (!Number.isInteger(entry.max) || entry.max < 0)) {
+      throw new Error(`range_selector.presets[${index}].max: '${entry.max}' must be a whole number, 0 or more`);
+    }
     if (entry.skip !== undefined && !String(entry.skip).trim().startsWith('EVAL:')) {
       throw new Error(`range_selector.presets[${index}].skip: must be EVAL: code returning true for a window to skip`);
     }
@@ -127,11 +131,7 @@ export function parseRangeSelector(conf: ChartCardRangeSelectorExtConfig): Range
 function parseNavigation(conf: ChartCardRangeSelectorExtConfig['navigation']): RangeNavigation | undefined {
   if (!conf) return undefined;
   const options = conf === true ? {} : conf;
-  const navigation: RangeNavigation = { show_range: options.show_range ?? true, max: options.max ?? 0 };
-  if (!Number.isInteger(navigation.max) || navigation.max < 0) {
-    throw new Error(`range_selector.navigation.max: '${navigation.max}' must be a whole number, 0 or more`);
-  }
-  return navigation;
+  return { show_range: options.show_range ?? true };
 }
 
 function parseStep(value: string, prefix: string): Duration {

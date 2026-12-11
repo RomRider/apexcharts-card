@@ -910,11 +910,15 @@ class ChartsCard extends LitElement {
     else if (moved) this._reloadWindow();
   }
 
+  // How many steps the arrows of the preset shown can go past now
+  private _rangeMax(): number {
+    return this._rangeSelector?.presets.find((p) => p.name === this._rangePreset)?.max ?? 0;
+  }
+
   // The arrows of the range_selector: moves the chart by `steps` steps (back when negative)
   private _moveRange(steps: number) {
-    const navigation = this._rangeSelector?.navigation;
     const shift = this._rangeShift + steps;
-    if (!navigation || shift > navigation.max) return;
+    if (!this._rangeSelector?.navigation || shift > this._rangeMax()) return;
     this._rangeShift = shift;
     const range = this._syncRange();
     if (range) this._syncSend('range', range);
@@ -1088,7 +1092,7 @@ class ChartsCard extends LitElement {
                 class="range-arrow"
                 aria-label="Next period"
                 title="Next period"
-                ?disabled=${this._rangeShift >= navigation.max}
+                ?disabled=${this._rangeShift >= this._rangeMax()}
                 @click=${() => this._moveRange(1)}
               >
                 <ha-icon icon="mdi:chevron-right"></ha-icon>
