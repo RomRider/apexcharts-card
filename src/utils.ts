@@ -16,6 +16,7 @@ import {
   DEFAULT_SHOW_IN_CHART,
   DEFAULT_SHOW_IN_HEADER,
   DEFAULT_SHOW_IN_LEGEND,
+  DEFAULT_SHOW_IN_TOOLTIP,
   DEFAULT_SHOW_LEGEND_VALUE,
   DEFAULT_SHOW_NAME_IN_HEADER,
   DEFAULT_SHOW_HIGHLIGHT_ON_HOVER,
@@ -431,6 +432,7 @@ export function seriesShowWithDefaults(show: ChartCardSeriesShowConfigExt | unde
   return {
     ...userShow,
     in_legend: orDefault(userShow.in_legend, DEFAULT_SHOW_IN_LEGEND),
+    in_tooltip: orDefault(userShow.in_tooltip, DEFAULT_SHOW_IN_TOOLTIP),
     legend_value: orDefault(userShow.legend_value, DEFAULT_SHOW_LEGEND_VALUE),
     in_chart: inChart,
     // A series only shown in the brush isn't shown in the header unless asked for

@@ -206,6 +206,7 @@ export type HeaderStat = 'min' | 'max' | 'avg' | 'sum' | 'diff';
 export interface ChartCardSeriesShowConfigExt {
   as_duration?: ChartCardPrettyTime;
   in_legend?: boolean;
+  in_tooltip?: boolean;
   legend_value?: boolean | 'raw' | 'before_now' | 'after_now';
   in_header?: boolean | 'raw' | 'before_now' | 'after_now';
   unit?: boolean | 'before_value';

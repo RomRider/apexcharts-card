@@ -59,6 +59,7 @@
   "series.show": { "label": "Display" },
   "series.show.in_chart": { "label": "In the chart" },
   "series.show.in_legend": { "label": "In the legend" },
+  "series.show.in_tooltip": { "label": "In the tooltip" },
   "series.show.legend_value": { "label": "Value in the legend", "helper": "true (the default): the last value; false: none; raw: the state of the entity; before_now or after_now: the value at the current time" },
   "series.show.in_header": { "label": "In the header", "helper": "true (the default): the last value; false: not shown; raw: the state of the entity; before_now or after_now: the value at the current time" },
   "series.show.name_in_header": { "label": "Name in the header" },

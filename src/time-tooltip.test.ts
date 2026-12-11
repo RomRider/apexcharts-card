@@ -123,6 +123,14 @@ describe('timeTooltip', () => {
     expect(html).not.toContain('Humidity:');
   });
 
+  it('leaves out the series the tooltip is not enabled on (show.in_tooltip: false): no row, no highlight', () => {
+    const only = (enabledOnSeries: number[]): TimeTooltipW => ({ ...w(), config: { series: [], tooltip: { enabledOnSeries } } });
+    expect(hoveredPoints(only([1]), 27)).toEqual([{ i: 1, j: 1 }]);
+    const html = timeTooltip(only([1]), 27, formatX, formatY);
+    expect(html).not.toContain('Humidity');
+    expect(html).toContain('Power');
+  });
+
   it('leaves out the hidden series and the empty buckets', () => {
     const html = timeTooltip(w([1]), 27, formatX, formatY);
     expect(html).not.toContain('Power');

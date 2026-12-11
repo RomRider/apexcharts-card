@@ -7,7 +7,10 @@ export interface TimeTooltipW {
   globals: { seriesNames: string[]; colors: unknown[]; collapsedSeriesIndices: number[] };
   seriesData: { seriesX: number[][]; series: (number | null)[][] };
   // The data as the card gave it: a range band's points are [time, [low, high]]
-  config?: { series: { data?: unknown[]; type?: string }[]; tooltip?: { marker?: { fillColors?: unknown[] } } };
+  config?: {
+    series: { data?: unknown[]; type?: string }[];
+    tooltip?: { marker?: { fillColors?: unknown[] }; enabledOnSeries?: number[] };
+  };
 }
 
 // The position of the point nearest `time` in `xs`, sorted. -1 when there is none
@@ -47,11 +50,13 @@ function reach(w: TimeTooltipW, i: number, xs: number[]): number {
   return spacing / 2;
 }
 
-// The point of each visible series shown at `time`: its nearest, when it has a value and, for a column or a candle,
+// The point of each visible series the tooltip is enabled on (show.in_tooltip) shown at `time`: its nearest, when it has a value and, for a column or a candle,
 // when `time` is in its slot. `i` is the series, `j` the point
 export function hoveredPoints(w: TimeTooltipW, time: number): { i: number; j: number }[] {
   return w.seriesData.series.flatMap((data, i) => {
     if (w.globals.collapsedSeriesIndices.includes(i)) return [];
+    const enabledOn = w.config?.tooltip?.enabledOnSeries;
+    if (Array.isArray(enabledOn) && !enabledOn.includes(i)) return [];
     const xs = w.seriesData.seriesX[i] ?? [];
     const j = nearestIndex(xs, time);
     const value = data?.[j];
