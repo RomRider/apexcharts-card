@@ -187,6 +187,7 @@ export const configForm = {
       { name: 'icon', selector: { icon: {} } },
       { name: 'show_states', selector: boolean, default: true },
       { name: 'colorize_states', selector: boolean, default: true },
+      { name: 'states_align', selector: select('start', 'center', 'end', 'spread', 'axis'), default: 'spread' },
       { name: 'floating', selector: boolean },
       { name: 'standard_format', selector: boolean },
       { name: 'disable_actions', selector: boolean },

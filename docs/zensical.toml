@@ -131,4 +131,5 @@ pymdownx.inlinehilite = {}
 pymdownx.snippets.base_path = [".."]
 pymdownx.snippets.check_paths = true
 pymdownx.superfences = {}
+pymdownx.tabbed.alternate_style = true
 pymdownx.tasklist.custom_checkbox = true

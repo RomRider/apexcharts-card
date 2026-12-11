@@ -11,6 +11,7 @@
   "header.title": { "label": "Title" },
   "header.icon": { "label": "Icon", "helper": "Shown before the title" },
   "header.show_states": { "label": "Show the states", "helper": "The last value of each series, in the header" },
+  "header.states_align": { "label": "Placement of the states", "helper": "start, center, end, spread (the default) or axis: the states of the series on an opposite y-axis on the right" },
   "header.colorize_states": { "label": "Colour the states", "helper": "In the colour of their series" },
   "header.floating": { "label": "Header above the chart", "helper": "The header floats over the chart instead of taking its own space" },
   "header.standard_format": { "label": "Standard title", "helper": "The title looks like the title of the other Home Assistant cards" },
