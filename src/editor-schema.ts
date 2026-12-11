@@ -99,6 +99,9 @@ const actions = single([
   { name: 'entity', selector: { entity: {} } },
 ]);
 
+// The stats offered in the editor that are a level of the series (chart_stats draws those)
+const LEVEL_STATS = ['min', 'avg', 'time_avg', 'median', 'max', 'first', 'last', 'p5', 'p95'];
+
 const show = single([
   { name: 'in_chart', selector: boolean, default: true },
   { name: 'in_legend', selector: boolean, default: true },
@@ -109,7 +112,12 @@ const show = single([
   { name: 'highlight_on_hover', selector: boolean, default: true },
   { name: 'null_in_header', selector: boolean, default: true },
   { name: 'zero_in_header', selector: boolean, default: true },
-  { name: 'header_stats', selector: { select: { multiple: true, mode: 'list', options: ['min', 'avg', 'max', 'sum', 'diff'] } } },
+  // custom_value: a percentile, `p95`
+  {
+    name: 'header_stats',
+    selector: { select: { multiple: true, custom_value: true, options: [...LEVEL_STATS, 'sum', 'diff', 'range'] } },
+  },
+  { name: 'chart_stats', selector: { select: { multiple: true, custom_value: true, options: LEVEL_STATS } } },
   { name: 'header_color_threshold', selector: boolean },
   { name: 'unit', selector: select('true', 'false', 'before_value') },
   { name: 'as_duration', selector: select('millisecond', 'second', 'minute', 'hour', 'day', 'week', 'month', 'year') },

@@ -1,19 +1,81 @@
-import { HeaderStat } from './types-config';
+import { ChartCardExternalConfig, HeaderStat } from './types-config';
 import { HistoryPoint } from './types';
 import { windowPoints } from './window-points';
+import { timeWeightedAverage } from './time-weighted';
 
-// How the header writes each stat, and the name its tooltip gives
-export const HEADER_STAT_SYMBOLS: Record<HeaderStat, string> = { min: '↓', max: '↑', avg: '⌀', sum: 'Σ', diff: 'Δ' };
-export const HEADER_STAT_NAMES: Record<HeaderStat, string> = {
+// How the header writes each stat, and the name its tooltip gives. A percentile `p<N>` is written `P<N>`
+const STAT_SYMBOLS: Record<string, string> = {
+  min: '↓',
+  max: '↑',
+  avg: '⌀',
+  time_avg: '⌀ₜ',
+  median: 'x̃',
+  first: '⇤',
+  last: '⇥',
+  sum: 'Σ',
+  diff: 'Δ',
+  range: '↕',
+};
+const STAT_NAMES: Record<string, string> = {
   min: 'Min',
   max: 'Max',
   avg: 'Average',
+  time_avg: 'Time-weighted average',
+  median: 'Median',
+  first: 'First',
+  last: 'Last',
   sum: 'Sum',
   diff: 'Change',
+  range: 'Range',
 };
+// Not a value of the series: can't be drawn as a line at its level (`show.chart_stats`)
+const NOT_A_LEVEL = ['sum', 'diff', 'range'];
+
+// The N of a percentile `p<N>`, from 0 to 100; undefined for any other stat
+function percentile(stat: HeaderStat): number | undefined {
+  const match = /^p(\d+(?:\.\d+)?)$/.exec(stat);
+  const value = match ? Number(match[1]) : undefined;
+  return value !== undefined && value <= 100 ? value : undefined;
+}
+
+export function statSymbol(stat: HeaderStat): string {
+  return STAT_SYMBOLS[stat] ?? `P${percentile(stat)}`;
+}
+
+export function statName(stat: HeaderStat): string {
+  return STAT_NAMES[stat] ?? `${percentile(stat)}th percentile`;
+}
+
+// `show.header_stats` and `show.chart_stats` only take the stats this module knows
+export function statsConfigError(config: ChartCardExternalConfig): string | undefined {
+  for (const [index, serie] of (config.series || []).entries()) {
+    for (const option of ['header_stats', 'chart_stats'] as const) {
+      const stats = serie.show?.[option];
+      if (!stats) continue;
+      const name = `series[${index}].show.${option}`;
+      const unknown = stats.find((stat) => !(stat in STAT_NAMES) && percentile(stat) === undefined);
+      if (unknown !== undefined) return `${name}: unknown stat '${unknown}'`;
+      if (option !== 'chart_stats') continue;
+      const notALevel = stats.find((stat) => NOT_A_LEVEL.includes(stat));
+      if (notALevel) return `${name}: '${notALevel}' can't be drawn as a line`;
+      if (config.stacked) return `${name} is not supported with stacked: true`;
+      if (config.chart_type === 'timeline') return `${name} is not supported with chart_type: timeline`;
+    }
+  }
+  return undefined;
+}
+
+// The value at `p` percent of `sorted`, between the two closest values (like a spreadsheet's PERCENTILE)
+function percentileOf(sorted: number[], p: number): number {
+  const position = (p / 100) * (sorted.length - 1);
+  const below = Math.floor(position);
+  const above = Math.min(below + 1, sorted.length - 1);
+  return sorted[below] + (sorted[above] - sorted[below]) * (position - below);
+}
 
 // `show.header_stats`: each stat over the values of the points drawn between `from` and `to`, in the order asked.
-// null when there is no value. `avg` is the mean of the points, as drawn (after group_by), not weighted by time.
+// null when there is no value. `avg` is the mean of the points, as drawn (after group_by), not weighted by time:
+// `time_avg` is, each value holding until the next point, the last one until `to`.
 // `carryIn`: the state in effect at `from` counts too (see windowPoints).
 export function headerStats(
   history: HistoryPoint[],
@@ -22,15 +84,59 @@ export function headerStats(
   stats: HeaderStat[],
   carryIn = false,
 ): (number | null)[] {
-  const values = windowPoints(history, from, to, carryIn).flatMap(([, value]) => (value !== null ? [value] : []));
+  const points = windowPoints(history, from, to, carryIn);
+  const values = points.flatMap(([, value]) => (value !== null ? [value] : []));
   if (!values.length) return stats.map(() => null);
   const sum = values.reduce((total, value) => total + value, 0);
-  const result: Record<HeaderStat, number> = {
-    min: Math.min(...values),
-    max: Math.max(...values),
-    avg: sum / values.length,
-    sum,
-    diff: values[values.length - 1] - values[0],
+  const sorted = [...values].sort((a, b) => a - b);
+  const min = sorted[0];
+  const max = sorted[sorted.length - 1];
+  const result: Record<string, () => number | null> = {
+    min: () => min,
+    max: () => max,
+    avg: () => sum / values.length,
+    time_avg: () => timeWeightedAverage(points, to),
+    median: () => percentileOf(sorted, 50),
+    first: () => values[0],
+    last: () => values[values.length - 1],
+    sum: () => sum,
+    diff: () => values[values.length - 1] - values[0],
+    range: () => max - min,
   };
-  return stats.map((stat) => result[stat]);
+  return stats.map((stat) => result[stat]?.() ?? percentileOf(sorted, percentile(stat) ?? 0));
+}
+
+export interface StatLineStyle {
+  color: string;
+  textColor: string;
+  yAxisIndex: number;
+  format: (value: number) => string | number | null;
+  invert?: boolean;
+}
+
+// `show.chart_stats`: a dashed line across the chart at each stat, in the series' color, labelled on the right
+export function statLines(
+  stats: HeaderStat[],
+  values: (number | null)[],
+  style: StatLineStyle,
+): ApexCharts.YAxisAnnotations[] {
+  return stats.flatMap((stat, i) => {
+    const value = values[i];
+    if (value === null || value === undefined) return [];
+    return [
+      {
+        y: style.invert ? -value : value,
+        yAxisIndex: style.yAxisIndex,
+        borderColor: style.color,
+        strokeDashArray: 4,
+        label: {
+          text: `${statSymbol(stat)} ${style.format(value)}`,
+          position: 'right',
+          textAnchor: 'end',
+          borderColor: style.color,
+          style: { color: style.textColor, background: style.color },
+        },
+      },
+    ];
+  });
 }
