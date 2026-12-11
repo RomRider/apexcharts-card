@@ -1,3 +1,17 @@
+## [3.0.0-dev.3](https://github.com/RomRider/apexcharts-card/compare/v3.0.0-dev.2...v3.0.0-dev.3) (2026-12-11)
+
+### Bug Fixes
+
+* **data_generator:** elements after the value of a point reach the chart again ([#1237](https://github.com/RomRider/apexcharts-card/issues/1237)) ([#1239](https://github.com/RomRider/apexcharts-card/issues/1239)) ([4b9ba2d](https://github.com/RomRider/apexcharts-card/commit/4b9ba2db1dbeae3bd796637da0e6b48ef75c45be))
+* **data_generator:** points returned as {x, y, fillColor} objects draw again, with their own colour ([#1241](https://github.com/RomRider/apexcharts-card/issues/1241)) ([#1242](https://github.com/RomRider/apexcharts-card/issues/1242)) ([d934e40](https://github.com/RomRider/apexcharts-card/commit/d934e4048efccd8cf50c87af9e39b3dcfe4ae1cb))
+* **data_generator:** points with a Date timestamp show again with time_delta or offset ([#1225](https://github.com/RomRider/apexcharts-card/issues/1225)) ([#1238](https://github.com/RomRider/apexcharts-card/issues/1238)) ([0a5ee44](https://github.com/RomRider/apexcharts-card/commit/0a5ee445b403f56294231fb7ffecdf0cc0b89504))
+* **extremas:** the value at the start of the chart counts in the extremas and header stats ([#1244](https://github.com/RomRider/apexcharts-card/issues/1244)) ([580c2ea](https://github.com/RomRider/apexcharts-card/commit/580c2ea6c79d831f4d5136a6291deccc703e9067)), closes [#1234](https://github.com/RomRider/apexcharts-card/issues/1234) [#1234](https://github.com/RomRider/apexcharts-card/issues/1234)
+
+  The header stats and extremas now include the value at the start of the chart and its first group_by bucket.
+  `diff` is the last value minus the value at the start of the chart.
+
+* **touch:** the modern tooltip follows the finger, and picking a range preset keeps a pop-up's scroll position ([#1240](https://github.com/RomRider/apexcharts-card/issues/1240)) ([584643d](https://github.com/RomRider/apexcharts-card/commit/584643dcfdd3637ae69be7834c2601382a088414))
+
 ## [3.0.0-dev.2](https://github.com/RomRider/apexcharts-card/compare/v3.0.0-dev.1...v3.0.0-dev.2) (2026-12-11)
 
 ### Bug Fixes
