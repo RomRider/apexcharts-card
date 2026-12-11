@@ -3735,6 +3735,44 @@ views:
 
   # Screenshots of the documentation (docs/source/images). One card per image: screenshot the
   # ha-card at a 540px wide viewport (1 column). Generated data where the test HA has no good history.
+  - title: Sync
+    path: sync
+    panel: true
+    cards:
+      - type: vertical-stack
+        cards:
+          # Same group: hover, range_selector and zoom shared
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'sync: a (tooltip)' }
+            graph_span: 12h
+            sync: { group: a }
+            apex_config: { chart: { zoom: { enabled: true } } }
+            range_selector: { navigation: true, presets: [last_24h, today, yesterday] }
+            series:
+              - entity: sensor.random0_100
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'sync: a (columns, other y-axis, crosshair only)' }
+            graph_span: 12h
+            sync: { group: a, tooltip: false }
+            apex_config: { chart: { zoom: { enabled: true } } }
+            range_selector: { navigation: true, presets: [last_24h, today, yesterday] }
+            yaxis: [{ min: 0, max: 2000, decimals: 0 }]
+            series:
+              - entity: sensor.random_0_1000
+                type: column
+                group_by: { func: avg, duration: 1h }
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'sync: a (6h span, no range_selector)' }
+            graph_span: 6h
+            sync: { group: a }
+            series:
+              - entity: sensor.random0_100
+                group_by: { func: avg, duration: 10min }
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'not synced' }
+            graph_span: 12h
+            series:
+              - entity: sensor.humidity
   - title: Docs screenshots
     path: docs
     cards:

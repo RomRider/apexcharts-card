@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hoveredPoints, placeTooltip, TooltipContext, spansDays, hoverTime, nearestIndex, nearestPoint, overPlot, timeTooltip, TimeTooltipW, HighlightW } from './time-tooltip';
+import { hoveredPoints, placeTooltip, TooltipContext, spansDays, hoverTime, timeClientX, nearestIndex, nearestPoint, overPlot, timeTooltip, TimeTooltipW, HighlightW } from './time-tooltip';
 
 describe('nearestIndex', () => {
   it('is the point nearest in time', () => {
@@ -19,6 +19,19 @@ describe('hoverTime', () => {
     // plot from x=50 to x=250 (200px), from 1000 to 3000
     expect(hoverTime(150, 50, 200, 1000, 3000)).toBe(2000);
     expect(hoverTime(50, 50, 200, 1000, 3000)).toBe(1000);
+  });
+});
+
+describe('timeClientX', () => {
+  it('is where a time is over the plot, the reverse of hoverTime', () => {
+    expect(timeClientX(2000, 50, 200, 1000, 3000)).toBe(150);
+    expect(timeClientX(1000, 50, 200, 1000, 3000)).toBe(50);
+    expect(timeClientX(3000, 50, 200, 1000, 3000)).toBe(250);
+  });
+
+  it('is undefined for a time the plot does not show', () => {
+    expect(timeClientX(999, 50, 200, 1000, 3000)).toBeUndefined();
+    expect(timeClientX(3001, 50, 200, 1000, 3000)).toBeUndefined();
   });
 });
 

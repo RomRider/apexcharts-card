@@ -42,6 +42,7 @@ export interface ChartCardExternalConfig extends ChartCardOptionsExternalConfig 
   };
   series: ChartCardSeriesExternalConfig[];
   range_selector?: ChartCardRangeSelectorExtConfig;
+  sync?: ChartCardSyncExtConfig;
   // Support to define style (card-mod/card-mod-v3.0 or picture-entity)
   style?: unknown;
   card_mod?: unknown;
@@ -59,6 +60,14 @@ export interface ChartCardExternalConfig extends ChartCardOptionsExternalConfig 
   ll_priority?: number;
   index?: number;
   view_index?: number;
+}
+
+// Cards of the same `group` show the time hovered on one of them, and share their range_selector preset, its arrows,
+// and zoom/pan
+export interface ChartCardSyncExtConfig {
+  group: string;
+  // false: the other cards show only the crosshair and the highlighted points, without their tooltip
+  tooltip?: boolean;
 }
 
 // The tooltip with every series at the time under the mouse
