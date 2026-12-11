@@ -1,3 +1,12 @@
+## [3.0.0-dev.5](https://github.com/RomRider/apexcharts-card/compare/v3.0.0-dev.4...v3.0.0-dev.5) (2026-12-11)
+
+### Features
+
+* **stats:** `show.chart_stats` draws stat lines in the chart, more stats for `header_stats` ([#1252](https://github.com/RomRider/apexcharts-card/issues/1252)) ([bd2c6a2](https://github.com/RomRider/apexcharts-card/commit/bd2c6a23149298e9afb0c58a58e59a527a65d865))
+* **tooltip:** `show.in_tooltip: false` leaves a series out of the tooltip ([#1251](https://github.com/RomRider/apexcharts-card/issues/1251)) ([7852fb4](https://github.com/RomRider/apexcharts-card/commit/7852fb4255420ce49a996e0652efbe5c42ff8ae9)), closes [#1249](https://github.com/RomRider/apexcharts-card/issues/1249)
+
+  A series with `show.in_tooltip: false` is left out of the tooltip, the modern one and ApexCharts' own, on time charts. Useful for an average or a threshold line you don't need to read on hover.
+
 ## [3.0.0-dev.4](https://github.com/RomRider/apexcharts-card/compare/v3.0.0-dev.3...v3.0.0-dev.4) (2026-12-11)
 
 ### Bug Fixes
