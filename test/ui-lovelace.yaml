@@ -3730,3 +3730,375 @@ views:
                 group_by: { func: avg, duration: 10min }
                 show:
                   chart_stats: [avg, min, max]
+
+  # Screenshots of the documentation (docs/source/images). One card per image: screenshot the
+  # ha-card at a 540px wide viewport (1 column). Generated data where the test HA has no good history.
+  - title: Docs screenshots
+    path: docs
+    cards:
+      # aggregate_func.png
+      - type: custom:apexcharts-card
+        graph_span: 1h
+        header: { show: false }
+        series:
+          - { entity: sensor.random0_100, name: AVG, curve: smooth, type: line, group_by: { duration: 10min, func: avg } }
+          - { entity: sensor.random0_100, name: MIN, curve: smooth, type: line, group_by: { duration: 10min, func: min } }
+          - { entity: sensor.random0_100, name: MAX, curve: smooth, type: line, group_by: { duration: 10min, func: max } }
+          - { entity: sensor.random0_100, name: LAST, curve: smooth, type: line, group_by: { duration: 10min, func: last } }
+          - { entity: sensor.random0_100, name: FIRST, curve: smooth, type: line, group_by: { duration: 10min, func: first } }
+      # brush.png
+      - type: custom:apexcharts-card
+        graph_span: 2h
+        brush: { selection_span: 10m }
+        series:
+          - entity: sensor.random0_100
+            color: blue
+            type: area
+            stroke_width: 1
+            color_threshold:
+              - { value: 0, color: red }
+              - { value: 50, color: yellow }
+              - { value: 100, color: green }
+          - entity: sensor.random0_100
+            color: blue
+            stroke_width: 1
+            float_precision: 0
+            show: { in_brush: true, in_chart: false }
+      # candlestick.png
+      - type: custom:apexcharts-card
+        graph_span: 12h
+        header: { show: true, title: Electricity price, show_states: true }
+        series:
+          - entity: sensor.temperature
+            name: Price
+            unit: c€/kWh
+            type: candlestick
+            data_generator: |
+              const price = (t) => {
+                const h = new Date(t).getHours() + new Date(t).getMinutes() / 60;
+                return 20 + 7 * Math.sin(((h - 9) / 24) * 2 * Math.PI) + 3 * Math.sin(h / 1.7) + 1.5 * Math.sin(t / 9.7e5);
+              };
+              const candles = [];
+              const last = Math.min(end.getTime(), Date.now());
+              for (let t = moment(start).startOf('hour').valueOf(); t < last; t += 3600 * 1000) {
+                const values = [];
+                for (let m = 0; m <= 60; m += 5) values.push(price(t + m * 60 * 1000) + 1.2 * Math.sin((t / 3.6e6) * 7.3 + m));
+                candles.push([t, [values[0], Math.max(...values), Math.min(...values), values[values.length - 1]]]);
+              }
+              return candles;
+      # minimal.png
+      - type: custom:apexcharts-card
+        layout: minimal
+        graph_span: 24h
+        header: { show: true, title: Outside, show_states: true }
+        series:
+          - entity: sensor.temperature
+            name: Temperature
+            type: area
+            data_generator: &temperature |
+              const pts = [];
+              const last = Math.min(end.getTime(), Date.now());
+              for (let t = moment(start).startOf('hour').valueOf(); t <= last; t += 15 * 60 * 1000) {
+                const h = new Date(t).getHours() + new Date(t).getMinutes() / 60;
+                pts.push([t, 12 + 6 * Math.sin(((h - 9) / 24) * 2 * Math.PI) + 0.8 * Math.sin(t / 2.3e6)]);
+              }
+              return pts;
+          - entity: sensor.humidity
+            name: Humidity
+            data_generator: &humidity |
+              const pts = [];
+              const last = Math.min(end.getTime(), Date.now());
+              for (let t = moment(start).startOf('hour').valueOf(); t <= last; t += 15 * 60 * 1000) {
+                const h = new Date(t).getHours() + new Date(t).getMinutes() / 60;
+                pts.push([t, 65 - 15 * Math.sin(((h - 9) / 24) * 2 * Math.PI) + 4 * Math.sin(t / 1.9e6)]);
+              }
+              return pts;
+      # multi-graph.png
+      - type: custom:apexcharts-card
+        graph_span: 6h
+        header: { show: false }
+        series:
+          - entity: sensor.humidity
+            type: line
+            name: Outside Humidity
+            group_by: { func: avg, duration: 30min }
+            data_generator: *humidity
+          - entity: sensor.random0_100
+            type: column
+            name: Office Humidity
+            group_by: { func: avg, duration: 30min }
+      # multi_y_axis.png
+      - type: custom:apexcharts-card
+        graph_span: 20min
+        yaxis:
+          - { id: first, decimals: 0, apex_config: { tickAmount: 4 } }
+          - { id: second, opposite: true, decimals: 0, apex_config: { tickAmount: 4 } }
+        all_series_config: { stroke_width: 2 }
+        series:
+          - { entity: sensor.random0_100, yaxis_id: first }
+          - { entity: sensor.random_0_1000, yaxis_id: second }
+          - { entity: sensor.random0_100, yaxis_id: first, transform: 'return Number(x) + 30;' }
+          - { entity: sensor.random0_100, yaxis_id: first, transform: 'return Number(x) - 30;' }
+      # now-marker.png
+      - type: custom:apexcharts-card
+        graph_span: 1d
+        span: { start: day }
+        now: { show: true, label: Now }
+        header: { show: true, title: Temperature forecast, show_states: true }
+        series:
+          - entity: sensor.temperature
+            name: Forecast
+            type: area
+            show: { in_header: before_now }
+            data_generator: |
+              const pts = [];
+              for (let t = start.getTime(); t <= end.getTime(); t += 30 * 60 * 1000) {
+                const h = new Date(t).getHours() + new Date(t).getMinutes() / 60;
+                pts.push([t, 12 + 6 * Math.sin(((h - 9) / 24) * 2 * Math.PI) + 0.8 * Math.sin(t / 2.3e6)]);
+              }
+              return pts;
+      # range_area.png
+      - type: custom:apexcharts-card
+        graph_span: 3d
+        header: { show: true, title: Outside temperature, show_states: true }
+        series:
+          - entity: sensor.temperature
+            name: Min/max
+            type: rangeArea
+            opacity: 0.3
+            show: { in_header: false, legend_value: false }
+            data_generator: &band |
+              const pts = [];
+              const last = Math.min(end.getTime(), Date.now());
+              for (let t = moment(start).startOf('hour').valueOf(); t <= last; t += 3600 * 1000) {
+                const h = new Date(t).getHours();
+                const mean = 4 + 6 * Math.sin(((h - 9) / 24) * 2 * Math.PI) + 2 * Math.sin(t / 1.1e8);
+                const spread = 1.2 + 0.8 * Math.abs(Math.sin(t / 2.7e7));
+                pts.push([t, [mean - spread, mean + spread], mean]);
+              }
+              return pts;
+          - entity: sensor.temperature
+            name: Mean
+            data_generator: &mean |
+              const pts = [];
+              const last = Math.min(end.getTime(), Date.now());
+              for (let t = moment(start).startOf('hour').valueOf(); t <= last; t += 3600 * 1000) {
+                const h = new Date(t).getHours();
+                pts.push([t, 4 + 6 * Math.sin(((h - 9) / 24) * 2 * Math.PI) + 2 * Math.sin(t / 1.1e8)]);
+              }
+              return pts;
+      # range_selector.png
+      - type: custom:apexcharts-card
+        header: { show: true, title: Energy, show_states: true }
+        all_series_config: { type: column }
+        series:
+          - entity: sensor.temperature
+            name: Consumption
+            unit: kWh
+            float_precision: 1
+            group_by: { func: sum, duration: 1h, fill: 'null' }
+            data_generator: |
+              const points = [];
+              const last = Math.min(end.getTime(), Date.now());
+              for (let t = moment(start).startOf('hour').valueOf(); t < last; t += 3600 * 1000) {
+                const d = new Date(t);
+                const day = 0.7 + 0.6 * Math.abs(Math.sin(d.getDate() * 1.7 + d.getMonth()));
+                points.push([t, day * (1.5 + Math.sin((d.getHours() / 24) * 2 * Math.PI))]);
+              }
+              return points;
+        range_selector:
+          default: this_week
+          navigation: true
+          presets:
+            - today
+            - this_week
+            - { name: this_month, icon: mdi:calendar-month }
+            - { name: this_year, config: { header: { title: Energy this year } } }
+      # timeline.png
+      - type: custom:apexcharts-card
+        chart_type: timeline
+        graph_span: 8min
+        header: { show: true, title: House, show_states: true, colorize_states: true }
+        all_series_config: { show: { datalabels: true } }
+        series:
+          - entity: input_boolean.test_boolean
+            name: Pump
+            state_map:
+              'on': { color: '#e74c3c', label: Running }
+              'off': { color: '#2ecc71', label: Stopped }
+          - { entity: cover.garage_door, name: Garage }
+          - { entity: lock.front_door, name: Front door }
+          - { entity: climate.hvac, attribute: hvac_action, name: HVAC }
+
+  # Screenshots of the documentation, wide ones: the grid at a 1240px wide viewport.
+  - title: Docs screenshots (wide)
+    path: docs-wide
+    panel: true
+    cards:
+      - type: vertical-stack
+        cards:
+          # charts_type.png
+          - type: grid
+            columns: 3
+            square: false
+            cards:
+              - type: custom:apexcharts-card
+                chart_type: radialBar
+                header: { show: true, title: radialBar, show_states: true }
+                series:
+                  - { entity: sensor.humidity, name: Battery, unit: '%', data_generator: 'return [[Date.now(), 72]];' }
+                  - { entity: sensor.humidity, name: Humidity, unit: '%', data_generator: 'return [[Date.now(), 48]];' }
+              - type: custom:apexcharts-card
+                chart_type: pie
+                header: { show: true, title: pie, show_states: true }
+                all_series_config: { unit: kWh }
+                series: &shares
+                  - { entity: sensor.temperature, name: Solar, data_generator: 'return [[Date.now(), 12.4]];' }
+                  - { entity: sensor.temperature, name: Grid, data_generator: 'return [[Date.now(), 7.1]];' }
+                  - { entity: sensor.temperature, name: Battery, data_generator: 'return [[Date.now(), 4.3]];' }
+              - type: custom:apexcharts-card
+                chart_type: donut
+                header: { show: true, title: donut, show_states: true }
+                all_series_config: { unit: kWh }
+                series: *shares
+              - type: custom:apexcharts-card
+                graph_span: 24h
+                header: { show: true, title: line, show_states: true }
+                series:
+                  - { entity: sensor.temperature, name: Temperature, data_generator: *temperature }
+                  - { entity: sensor.humidity, name: Humidity, data_generator: *humidity }
+              - type: custom:apexcharts-card
+                chart_type: scatter
+                graph_span: 24h
+                header: { show: true, title: scatter, show_states: true }
+                series:
+                  - entity: sensor.temperature
+                    name: Temperature
+                    data_generator: |
+                      const pts = [];
+                      for (let t = moment(start).startOf('hour').valueOf(); t <= Math.min(end.getTime(), Date.now()); t += 40 * 60 * 1000) {
+                        const h = new Date(t).getHours();
+                        pts.push([t, 12 + 6 * Math.sin(((h - 9) / 24) * 2 * Math.PI) + 3 * Math.sin(t * 7.3e-5)]);
+                      }
+                      return pts;
+                  - entity: sensor.humidity
+                    name: Humidity
+                    data_generator: |
+                      const pts = [];
+                      for (let t = moment(start).startOf('hour').valueOf(); t <= Math.min(end.getTime(), Date.now()); t += 40 * 60 * 1000) {
+                        const h = new Date(t).getHours();
+                        pts.push([t, 60 - 15 * Math.sin(((h - 9) / 24) * 2 * Math.PI) + 8 * Math.sin(t * 3.1e-5)]);
+                      }
+                      return pts;
+              - type: custom:apexcharts-card
+                chart_type: timeline
+                graph_span: 20min
+                header: { show: true, title: timeline, show_states: true }
+                # As tall as the line and scatter charts next to it: a timeline is as tall as its rows
+                apex_config: { chart: { height: 206 } }
+                series:
+                  - { entity: input_boolean.test_boolean, name: Pump }
+                  - { entity: cover.garage_door, name: Garage }
+                  - { entity: lock.front_door, name: Front door }
+          # color_threshold.png
+          - type: grid
+            columns: 3
+            square: false
+            cards:
+              - type: custom:apexcharts-card
+                header: { show: false }
+                series:
+                  - entity: sensor.temperature
+                    name: Temperature
+                    stroke_width: 4
+                    data_generator: &wild |
+                      const pts = [];
+                      const last = Math.min(end.getTime(), Date.now());
+                      for (let t = moment(start).startOf('hour').valueOf(); t <= last; t += 20 * 60 * 1000) {
+                        pts.push([t, 10 + 18 * Math.sin(t / 1.6e7) + 8 * Math.sin(t / 4.3e6)]);
+                      }
+                      return pts;
+                    color_threshold: &thresholds
+                      - { value: -10, color: blue }
+                      - { value: 0, color: cyan }
+                      - { value: 15, color: green }
+                      - { value: 25, color: orange }
+              - type: custom:apexcharts-card
+                header: { show: false }
+                series:
+                  - { entity: sensor.temperature, name: Temperature, type: area, data_generator: *wild, color_threshold: *thresholds }
+              - type: custom:apexcharts-card
+                header: { show: false }
+                series:
+                  - entity: sensor.temperature
+                    name: Temperature
+                    type: column
+                    group_by: { func: avg, duration: 1h }
+                    data_generator: *wild
+                    color_threshold: *thresholds
+          # Header.png, in light and dark
+          - type: grid
+            columns: 1
+            square: false
+            cards:
+              - type: custom:apexcharts-card
+                graph_span: 24h
+                header: { show: true, title: Living room }
+                series:
+                  - entity: sensor.humidity
+                    name: Humidity
+                    type: area
+                    data_generator: *humidity
+                  - entity: sensor.temperature
+                    name: Power
+                    type: column
+                    unit: W
+                    group_by: { func: avg, duration: 2h }
+                    data_generator: |
+                      const pts = [];
+                      const last = Math.min(end.getTime(), Date.now());
+                      for (let t = moment(start).startOf('hour').valueOf(); t <= last; t += 30 * 60 * 1000) {
+                        pts.push([t, 30 + 12 * Math.abs(Math.sin(t / 5.1e6)) + 6 * Math.sin(t / 1.3e6)]);
+                      }
+                      return pts;
+              - type: custom:apexcharts-card
+                graph_span: 3d
+                header: { show: true, title: Outside temperature }
+                series:
+                  - entity: sensor.temperature
+                    name: Min/max
+                    color: '#039be5'
+                    type: rangeArea
+                    opacity: 0.3
+                    show: { in_header: false, legend_value: false }
+                    data_generator: *band
+                  - entity: sensor.temperature
+                    name: Mean
+                    color: '#039be5'
+                    data_generator: *mean
+
+  # sections.png: the card in a sections view, default size and smaller ones
+  - title: Docs screenshots (sections)
+    path: docs-sections
+    type: sections
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Living room
+          - type: custom:apexcharts-card
+            grid_options: { columns: 6 }
+            header: { show: true, title: Humidity, show_states: true }
+            series:
+              - { entity: sensor.humidity, name: Humidity, color: '#039be5', type: area, data_generator: *humidity }
+          - type: custom:apexcharts-card
+            grid_options: { columns: 6, rows: 3 }
+            header: { show: true, title: Temperature, show_states: true }
+            series:
+              - { entity: sensor.temperature, name: Temperature, data_generator: *temperature }
+          - type: custom:apexcharts-card
+            grid_options: { columns: 6, rows: 3 }
+            graph_span: 6h
+            header: { show: true, title: Office, show_states: true }
+            series:
+              - { entity: sensor.random0_100, name: Office, color: '#9c27b0', type: column, group_by: { func: avg, duration: 30min } }
