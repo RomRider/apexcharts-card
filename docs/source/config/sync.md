@@ -6,11 +6,11 @@ Cards in the same `sync` group work together:
 * picking a [`range_selector`](range-selector.md) preset or moving with its arrows does the same on the others
 * zooming, panning or resetting the zoom of one chart does the same on the others
 
-| Name | Type | Default | Since | Description |
-| ---- | :--: | :-----: | :---: | ----------- |
-| `group` | string | | NEXT_VERSION | Any name. Every card with the same `group` on the page is synchronized |
-| `tooltip` | boolean | `true` | NEXT_VERSION | `false`: the other cards show only the crosshair and the highlighted points, without their tooltip |
-| `follow` | boolean | `false` | NEXT_VERSION | The card takes the `range_selector` preset, arrows and zoom of the other cards, but its own changes stay on it. Its hover is still shared. See [One main card](#one-main-card) |
+| Name | Type | Default | Description |
+| ---- | :--: | :-----: | ----------- |
+| `group` | string | | Any name. Every card with the same `group` on the page is synchronized |
+| `tooltip` | boolean | `true` | `false`: the other cards show only the crosshair and the highlighted points, without their tooltip |
+| `follow` | boolean | `false` | The card takes the `range_selector` preset, arrows and zoom of the other cards, but its own changes stay on it. Its hover is still shared. See [One main card](#one-main-card) |
 
 ```yaml
 type: vertical-stack

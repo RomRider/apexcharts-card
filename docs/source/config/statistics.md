@@ -1,10 +1,10 @@
 # `statistics` options
 
-| Name | Type | Default | Since | Description |
-| ---- | :--: | :-----: | :---: | ----------- |
-| `type` | string | `mean` | v2.0.0 | Type of long term statistic to pull. Can be one of `min`, `max`, `mean`, `sum` `state` or `change`. With `type: rangeArea`, the value shown in the header and the legend, see [Min/max band](../charts/range-area.md) |
-| `period` | string | `hour` | v2.0.0 | Period of statistics to pull. Can be one of `5minute`, `hour`, `day`, `week` or `month` |
-| `align` | string | `middle` | v2.0.0 | Align the data points to the `start`, `end` or `middle` of the period of the statistics |
+| Name | Type | Default | Description |
+| ---- | :--: | :-----: | ----------- |
+| `type` | string | `mean` | Type of long term statistic to pull. Can be one of `min`, `max`, `mean`, `sum` `state` or `change`. With `type: rangeArea`, the value shown in the header and the legend, see [Min/max band](../charts/range-area.md) |
+| `period` | string | `hour` | Period of statistics to pull. Can be one of `5minute`, `hour`, `day`, `week` or `month` |
+| `align` | string | `middle` | Align the data points to the `start`, `end` or `middle` of the period of the statistics |
 
 ## Statistics without an entity
 
