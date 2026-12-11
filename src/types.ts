@@ -59,6 +59,9 @@ export interface EntityEntryCache {
   span: number;
   card_version: string;
   last_fetched: Date;
+  // The last_updated of the last history entry fetched: the next fetch starts after it. Not the last point, which is
+  // stamped with last_changed: entries where only an attribute changed would be fetched again, and counted twice.
+  last_updated?: number;
   data: EntityCachePoints;
 }
 

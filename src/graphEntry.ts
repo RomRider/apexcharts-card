@@ -348,12 +348,13 @@ export default class GraphEntry {
       }
       const lastCachedPoint = history?.data?.[history.data.length - 1];
 
-      // if data in cache, get data from last data's time + 1ms. HA stamps the state in effect at the start with the start.
-      const fetchStart = lastCachedPoint ? new Date(lastCachedPoint[0] + 1) : startHistory;
+      // if data in cache, get data from the last entry fetched + 1ms. HA stamps the state in effect at the start with the start.
+      const fetchStart = lastCachedPoint ? new Date((history?.last_updated ?? lastCachedPoint[0]) + 1) : startHistory;
       const fetchEnd = end;
 
       let newStateHistory: EntityCachePoints = [];
       let updateGraphHistory = false;
+      let lastUpdated = history?.last_updated;
       // rangeArea and candlestick from statistics: their min and max. Statistics are never cached, so they are always fetched whole.
       const minMax = this._config.type === 'rangeArea' || (candle && !!this._config.statistics);
       lowData = minMax ? [] : undefined;
@@ -431,6 +432,8 @@ export default class GraphEntry {
           if ((this._config.attribute || this._config.transform) && skipInitialState) {
             newHistory[0].shift();
           }
+          const lastEntry = newHistory[0][newHistory[0].length - 1];
+          if (lastEntry) lastUpdated = new Date(lastEntry.last_updated).getTime();
           newStateHistory = newHistory[0].map((item) => {
             let stateParsed: number | null = null;
             [lastNonNull, stateParsed] = this._transformAndFill(this._rawState(item) ?? null, item, lastNonNull);
@@ -445,11 +448,13 @@ export default class GraphEntry {
           history.last_fetched = new Date();
           history.card_version = pjson.version;
           history.data.push(...newStateHistory);
+          history.last_updated = lastUpdated;
         } else {
           history = {
             span: this._graphSpan,
             card_version: pjson.version,
             last_fetched: new Date(),
+            last_updated: lastUpdated,
             data: newStateHistory,
           };
         }
@@ -653,6 +658,9 @@ export default class GraphEntry {
     // so a binary search keeps this fast with many points and small group_by durations.
     // `before[i]`: the last real state strictly before bucket i starts, for start_with_last
     const before: (EntityCachePoints[number] | undefined)[] = [];
+    // The last point before the first bucket: a cached history has it there, where a fresh one has the state in
+    // effect at the start of the first bucket. fill: last carries it either way.
+    let beforeFirst: EntityCachePoints[number] | undefined;
     history?.data.forEach((entry) => {
       let lo = 0;
       let hi = buckets.length;
@@ -663,10 +671,11 @@ export default class GraphEntry {
         else lo = mid + 1;
       }
       if (lo > 0 && lo < buckets.length) buckets[lo - 1].data.push(entry);
+      if (lo === 0 && (beforeFirst?.[0] ?? -Infinity) <= entry[0]) beforeFirst = entry;
       if (entry[1] !== null && lo < buckets.length && (before[lo]?.[0] ?? -Infinity) <= entry[0]) before[lo] = entry;
     });
     for (let i = 1; i < buckets.length; i++) before[i] ??= before[i - 1];
-    let lastNonNullBucketValue: number | null = null;
+    let lastNonNullBucketValue: number | null = beforeFirst?.[1] ?? null;
     const now = new Date().getTime();
     const fill = this._config.group_by.fill;
     const timeAvg = this._config.group_by.func === 'time_avg';
