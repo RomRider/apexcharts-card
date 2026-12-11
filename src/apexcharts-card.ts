@@ -333,6 +333,9 @@ class ChartsCard extends LitElement {
     tooltip.dataset.cardPlaced = '';
   }
 
+  // The window the user zoomed or panned to. ApexCharts drops it whenever the series are updated: put back after each
+  private _zoom?: { min: number; max: number };
+
   // `sync`: what the other cards of the group tell this one (see sync.ts)
   private _leaveSync?: () => void;
   private _syncMember: SyncMember = {
@@ -560,6 +563,7 @@ class ChartsCard extends LitElement {
   private _destroyCharts() {
     this._leaveSync?.();
     this._leaveSync = undefined;
+    this._zoom = undefined;
     this._evalPending = undefined;
     this._rerunUpdate = false;
     this._stateChanged = false;
@@ -837,6 +841,9 @@ class ChartsCard extends LitElement {
     if (!navigation || shift > navigation.max) return;
     this._rangeShift = shift;
     this._syncSend('range', { preset: this._rangePreset, shift });
+    // A zoom into the old window would stay there, without data: reset, on the other cards of the group too
+    if (this._zoom) this._syncSend('zoom', undefined);
+    this._zoom = undefined;
     // The brush selection starts again at the end of the new window
     this._brushInit = false;
     if (this._updating) {
@@ -1204,12 +1211,17 @@ class ChartsCard extends LitElement {
       if (this._config.series_in_brush.length && layout.chart) {
         layout.chart.id = chartId;
       }
-      // shortcut: no zoom sync with a brush, which follows the chart's zoom only when no `zoomed` handler is set
-      if (this._config.sync && !this._config.series_in_brush.length && layout.chart) {
+      // The zoom, kept through the updates and shared with the `sync` group.
+      // shortcut: not with a brush, which follows the chart's zoom only when no `zoomed` handler is set
+      if (!this._config.series_in_brush.length && layout.chart) {
         let resetting = false;
         const zoomed = (_chart: unknown, { xaxis }: { xaxis: { min: number; max: number } }) => {
-          if (resetting) resetting = false;
-          else this._syncSend('zoom', { min: xaxis.min, max: xaxis.max });
+          if (resetting) {
+            resetting = false;
+            return;
+          }
+          this._zoom = { min: xaxis.min, max: xaxis.max };
+          this._syncSend('zoom', this._zoom);
         };
         // The user's own handlers from apex_config come first
         layout.chart.events = {
@@ -1218,6 +1230,7 @@ class ChartsCard extends LitElement {
           // A reset fires `zoomed` too, with the whole window: the others reset instead
           beforeResetZoom: () => {
             resetting = true;
+            this._zoom = undefined;
             this._syncSend('zoom', undefined);
             return undefined;
           },
@@ -1459,6 +1472,7 @@ class ChartsCard extends LitElement {
       ]);
       // The legend only changes with the chart's options: draw it again when its values don't come from them (#828)
       if (legendChanged && this._apexChart === chart) await redrawChart(chart);
+      if (this._zoom && this._apexChart === chart) chart.zoomX(this._zoom.min, this._zoom.max);
       if (this._apexChart === chart) await this._redrawThresholdFills(graphData, brushData);
       if (this._apexChart === chart && annotationsNow) await this._redrawExtremaLabels(graphData, start, end, annotationsNow);
     } catch (err) {
