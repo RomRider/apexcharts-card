@@ -10,7 +10,7 @@ The tooltip of a chart over time shows every series at the time under the mouse 
 
 ## Which series show
 
-Since NEXT_VERSION, the tooltip of a chart over time shows every series at the time under the mouse: for each, its point the nearest to that time. Over a column, it shows the column's value even when another series is drawn in front of it, and series with points at different times (eg. different `group_by` durations) show together. A series without a value at that time is left out, and so is a column or a candle away from the mouse, in a hole of its data: it shows only within half the spacing of its points. Lines and areas, drawn across holes, show their nearest point. With no value at all, there is no tooltip. With `tooltip.custom` or `tooltip.x.format` in `apex_config`, or with `modern_tooltip.enabled: false`, the chart keeps ApexCharts' own tooltip (see the options above).
+The tooltip of a chart over time shows every series at the time under the mouse: for each, its point the nearest to that time. Over a column, it shows the column's value even when another series is drawn in front of it, and series with points at different times (eg. different `group_by` durations) show together. A series without a value at that time is left out, and so is a column or a candle away from the mouse, in a hole of its data: it shows only within half the spacing of its points. Lines and areas, drawn across holes, show their nearest point. With no value at all, there is no tooltip. With `tooltip.custom` or `tooltip.x.format` in `apex_config`, or with `modern_tooltip.enabled: false`, the chart keeps ApexCharts' own tooltip (see the options above).
 
 ```yaml
 type: custom:apexcharts-card
@@ -22,7 +22,7 @@ series:
 
 ## Custom tooltip
 
-Since NEXT_VERSION, `custom` replaces the content of the tooltip with your own HTML, while the card keeps finding the series at the time under the mouse, highlighting them and placing the tooltip. To only change how values are written, `apex_config`'s `tooltip.y.formatter` is enough: the tooltip uses it.
+`custom` replaces the content of the tooltip with your own HTML, while the card keeps finding the series at the time under the mouse, highlighting them and placing the tooltip. To only change how values are written, `apex_config`'s `tooltip.y.formatter` is enough: the tooltip uses it.
 
 The function gets one object with:
 

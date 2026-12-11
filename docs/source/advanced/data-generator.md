@@ -9,8 +9,8 @@ You'll need to write a javascript function which returns a `[timestamp, value][]
 * `timestamp` is the timestamp of the data in ms
 * `value` is the value of the data as a number or a float, make sure you parse it if it's a string.
 * for a [`rangeArea`](../charts/range-area.md) series (since v2.4.0), return `[timestamp, [low, high], value][]` instead, `value` being optional
-* anything you add after the value, like `[timestamp, value, { label: 'Peak' }]`, is kept and reaches ApexCharts as part of the point (since NEXT_VERSION), unless a `group_by` function merges the points. A custom tooltip or formatter in `apex_config` can read it from `w.config.series[seriesIndex].data[dataPointIndex]`
-* a point can also be an object, ApexCharts' format for options of its own, like the colour of a single column: `{ x: timestamp, y: value, fillColor: '#2ecc71' }` (since NEXT_VERSION, not for `rangeArea` and `candlestick`). The card reads `x` and `y` like `timestamp` and `value`, and passes the other options on to ApexCharts, unless a `group_by` function merges the points
+* anything you add after the value, like `[timestamp, value, { label: 'Peak' }]`, is kept and reaches ApexCharts as part of the point, unless a `group_by` function merges the points. A custom tooltip or formatter in `apex_config` can read it from `w.config.series[seriesIndex].data[dataPointIndex]`
+* a point can also be an object, ApexCharts' format for options of its own, like the colour of a single column: `{ x: timestamp, y: value, fillColor: '#2ecc71' }` (not for `rangeArea` and `candlestick`). The card reads `x` and `y` like `timestamp` and `value`, and passes the other options on to ApexCharts, unless a `group_by` function merges the points
 
 Inside your javascript code, you'll have access to those variables:
 

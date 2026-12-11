@@ -24,7 +24,7 @@ The card strictly validates all the options available (but not for the `apex_con
 | `hours_12` | boolean | | If undefined, it will follow Home-Assistant's user time format. If `true`, it will force time to be displayed in 12h format. If `false` it will force the time to be displayed in 24h format. |
 | `cache` | boolean | `true` | Use in-browser data caching to reduce the load on Home Assistant's server |
 | `stacked` | boolean | `false` | Enable if you want the data to be stacked on the graph. Each series type stacks on its own: columns with columns, areas with areas and lines with lines. Values only stack when they share the same timestamp, so use the same [`group_by`](group-by.md) on every series. When you mix types, the Y axis is sized for the sum of all the series: set the Y axis `max` (see [yaxis](yaxis.md)) if it's too high. With `yaxis`, the series of the same Y axis stack together, and an automatic `min`/`max` makes room for the whole stack |
-| `layout` | string | `modern` | See [layouts](layouts.md). The default was the `classic` look before NEXT_VERSION |
+| `layout` | string | `modern` | See [layouts](layouts.md). The default was the `classic` look before 3.0.0 |
 | `modern_tooltip` | object | | See [modern_tooltip](tooltip.md) |
 | `header` | object | | See [header](header.md) |
 | `now` | object | | See [now](now.md) |
@@ -48,7 +48,7 @@ The card strictly validates all the options available (but not for the `apex_con
 
 :warning: You enter the danger zone :warning:
 
-Before NEXT_VERSION, [`color_threshold`](color-threshold.md), [`hidden_by_default`](series.md#series-show-options) and [`brush`](brush.md) needed an `experimental` flag. They now work without it, and the flag is ignored.
+Before 3.0.0, [`color_threshold`](color-threshold.md), [`hidden_by_default`](series.md#series-show-options) and [`brush`](brush.md) needed an `experimental` flag. They now work without it, and the flag is ignored.
 
 | Name | Type | Default | Description |
 | ---- | :--: | :-----: | ----------- |

@@ -42,7 +42,7 @@ range_selector:
 
 The card opens on the `default` preset again when the page is reloaded.
 
-With a single preset, its button isn't shown (since NEXT_VERSION): only the arrows, if `navigation` is on. A card in a [`sync`](sync.md) group with `follow: true` shows no range_selector: its presets are only used when the main card picks one of the same `name`.
+With a single preset, its button isn't shown: only the arrows, if `navigation` is on. A card in a [`sync`](sync.md) group with `follow: true` shows no range_selector: its presets are only used when the main card picks one of the same `name`.
 
 ## Built-in presets
 
@@ -116,7 +116,7 @@ range_selector:
 
 ## Navigation
 
-With `navigation: true`, arrows on each side of a text that says what the chart shows (eg. _Today_, _Yesterday_, _Dec 7 – 13, 2026_, _December 2026_, _Last 24 hours_) move the chart one period back or forward. A week goes to the week before, a month to the month before (whatever its length), the last 24 hours to the 24 hours before. Clicking the active preset again, or picking another preset, brings the chart back to now. So does clicking the text between the arrows (since NEXT_VERSION).
+With `navigation: true`, arrows on each side of a text that says what the chart shows (eg. _Today_, _Yesterday_, _Dec 7 – 13, 2026_, _December 2026_, _Last 24 hours_) move the chart one period back or forward. A week goes to the week before, a month to the month before (whatever its length), the last 24 hours to the 24 hours before. Clicking the active preset again, or picking another preset, brings the chart back to now. So does clicking the text between the arrows.
 
 `navigation` can also be an object:
 
