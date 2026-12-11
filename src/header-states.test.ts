@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createCheckers } from 'ts-interface-checker';
 import exportedTypeSuite from './types-config-ti';
-import { statesAlignClass, stateOnRight } from './header-states';
+import { statesAlignClass, stateOnRight, statesPosition, tableStatColumns } from './header-states';
 import { ChartCardYAxisExternal } from './types-config';
 
 describe('header.states_align', () => {
@@ -41,5 +41,54 @@ describe('stateOnRight, with states_align: axis', () => {
     expect(stateOnRight({ states_align: 'axis' }, yaxis, { yaxis_id: 'other' })).toBe(false);
     expect(stateOnRight({ states_align: 'spread' }, yaxis, { yaxis_id: 'hum' })).toBe(false);
     expect(stateOnRight(undefined, yaxis, { yaxis_id: 'hum' })).toBe(false);
+  });
+});
+
+describe('header.position', () => {
+  it('is top by default, and while the header floats', () => {
+    expect(statesPosition(undefined)).toBe('top');
+    expect(statesPosition({})).toBe('top');
+    expect(statesPosition({ position: 'left', floating: true })).toBe('top');
+  });
+
+  it('moves the states', () => {
+    for (const position of ['top', 'bottom', 'left', 'right'] as const) {
+      expect(statesPosition({ position })).toBe(position);
+    }
+  });
+
+  it('aligns the states vertically on the sides, from the top by default', () => {
+    expect(statesAlignClass({ position: 'left' })).toBe('valign-start');
+    expect(statesAlignClass({ position: 'right', states_align: 'center' })).toBe('valign-center');
+    expect(statesAlignClass({ position: 'right', states_align: 'spread' })).toBe('valign-spread');
+    // axis has no meaning in a column
+    expect(statesAlignClass({ position: 'left', states_align: 'axis' })).toBe('valign-start');
+    expect(statesAlignClass({ position: 'bottom', states_align: 'axis' })).toBe('align-axis');
+  });
+
+  it('keeps every state on the left of a side column', () => {
+    const yaxis: ChartCardYAxisExternal[] = [{ id: 'hum', opposite: true }];
+    expect(stateOnRight({ states_align: 'axis', position: 'right' }, yaxis, { yaxis_id: 'hum' })).toBe(false);
+    expect(stateOnRight({ states_align: 'axis', position: 'bottom' }, yaxis, { yaxis_id: 'hum' })).toBe(true);
+  });
+});
+
+describe('header.mode: table', () => {
+  it('has a column for each stat of any series, in the order they first appear', () => {
+    expect(tableStatColumns([undefined, []])).toEqual([]);
+    expect(tableStatColumns([['min', 'max'], undefined, ['avg', 'max', 'min']])).toEqual(['min', 'max', 'avg']);
+  });
+});
+
+describe('header position, size and mode options', () => {
+  const check = createCheckers(exportedTypeSuite).ChartCardExternalConfig;
+  const valid = (header: unknown) => () =>
+    check.strictCheck({ type: 'custom:apexcharts-card', series: [], header });
+
+  it('accept only their values', () => {
+    expect(valid({ position: 'right', size: 'large', mode: 'table' })).not.toThrow();
+    expect(valid({ position: 'middle' })).toThrow();
+    expect(valid({ size: 'huge' })).toThrow();
+    expect(valid({ mode: 'grid' })).toThrow();
   });
 });

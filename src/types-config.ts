@@ -264,6 +264,9 @@ export interface ChartCardHeaderExternalConfig {
   standard_format?: boolean;
   disable_actions?: boolean;
   states_align?: 'start' | 'center' | 'end' | 'spread' | 'axis';
+  position?: 'top' | 'bottom' | 'left' | 'right';
+  size?: 'small' | 'medium' | 'large';
+  mode?: 'stacked' | 'compact' | 'table';
   title_actions?: ActionsConfig;
 }
 

@@ -22,6 +22,77 @@ export const stylesApex: CSSResultGroup = css`
     grid-template-areas: 'header' 'graph' 'range';
     grid-template-rows: min-content 1fr min-content;
   }
+  /* header.position: the states in their own area, around the chart */
+  .wrapper.states-bottom {
+    grid-template-areas: 'header' 'range' 'graph' 'states';
+    grid-template-rows: min-content min-content 1fr min-content;
+  }
+  .wrapper.states-bottom.range-bottom {
+    grid-template-areas: 'header' 'graph' 'states' 'range';
+    grid-template-rows: min-content 1fr min-content min-content;
+  }
+  /* On a side, the states are as wide as their content, up to 40% of the card */
+  .wrapper.states-left {
+    grid-template-areas: 'header header' 'range range' 'states graph';
+    grid-template-columns: fit-content(40%) minmax(0, 1fr);
+  }
+  .wrapper.states-right {
+    grid-template-areas: 'header header' 'range range' 'graph states';
+    grid-template-columns: minmax(0, 1fr) fit-content(40%);
+  }
+  /* A table beside the chart takes half the card: its names are cut first, then its last columns */
+  .wrapper.states-left.header-table,
+  .wrapper.states-right.header-table {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .wrapper.states-left.range-bottom {
+    grid-template-areas: 'header header' 'states graph' 'range range';
+  }
+  .wrapper.states-right.range-bottom {
+    grid-template-areas: 'header header' 'graph states' 'range range';
+  }
+  #states-box {
+    grid-area: states;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    padding: 4px 16px 8px;
+  }
+  .states-left #states-box {
+    padding: 8px 0px 8px 16px;
+  }
+  .states-right #states-box {
+    padding: 8px 16px 8px 0px;
+  }
+  ha-card.section #states-box {
+    overflow-y: auto;
+  }
+  /* Stacked in a column: states_align is vertical */
+  .states-left div#header__states,
+  .states-right div#header__states {
+    flex-flow: column nowrap;
+    height: calc(100% + 10px);
+  }
+  #header__states.valign-start {
+    justify-content: flex-start;
+  }
+  #header__states.valign-center {
+    justify-content: center;
+  }
+  #header__states.valign-end {
+    justify-content: flex-end;
+  }
+
+  /* header.size, and the CSS variables a theme or card-mod can set, which win over the preset */
+  .wrapper.header-small {
+    --ac-header-scale: 0.8;
+    --ac-header-title-size: 14px;
+  }
+  .wrapper.header-large {
+    --ac-header-scale: 1.25;
+    --ac-header-title-size: 20px;
+  }
+
   ha-card.section .wrapper {
     height: 100%;
     min-width: 0;
@@ -81,7 +152,7 @@ export const stylesApex: CSSResultGroup = css`
 
   #header__title {
     color: var(--secondary-text-color);
-    font-size: 16px;
+    font-size: var(--apexcharts-card-header-title-font-size, var(--ac-header-title-size, 16px));
     font-weight: 500;
     overflow: hidden;
     white-space: nowrap;
@@ -90,6 +161,7 @@ export const stylesApex: CSSResultGroup = css`
   }
 
   #header__states {
+    font-size: var(--apexcharts-card-header-font-size, calc(var(--ac-header-scale, 1) * 1em));
     display: flex;
     justify-content: space-between;
     flex-flow: row wrap;
@@ -151,7 +223,7 @@ export const stylesApex: CSSResultGroup = css`
     position: relative;
   }
   #header__title > ha-icon {
-    --mdc-icon-size: 20px;
+    --mdc-icon-size: 1.25em;
     margin-right: 6px;
     vertical-align: top;
     /* centres the icon on the capitals rather than on the line box */
@@ -315,7 +387,7 @@ export const stylesApex: CSSResultGroup = css`
   }
 
   #state__value > #state {
-    font-size: 1.8em;
+    font-size: var(--apexcharts-card-header-state-font-size, 1.8em);
     font-weight: 500;
     white-space: nowrap;
   }
@@ -328,7 +400,7 @@ export const stylesApex: CSSResultGroup = css`
   }
 
   #state__name {
-    font-size: 0.8em;
+    font-size: var(--apexcharts-card-header-name-font-size, 0.8em);
     font-weight: 300;
     overflow: hidden;
     white-space: nowrap;
@@ -409,7 +481,7 @@ export const stylesApex: CSSResultGroup = css`
   #state__stats {
     display: flex;
     column-gap: 8px;
-    font-size: 0.75em;
+    font-size: var(--apexcharts-card-header-stats-font-size, 0.75em);
     color: var(--secondary-text-color);
     white-space: nowrap;
   }
@@ -422,6 +494,76 @@ export const stylesApex: CSSResultGroup = css`
   #state__stats .stat__value {
     margin-left: 2px;
     font-weight: 500;
+  }
+
+  /* header.mode: compact: the name, value and stats of a series on one line */
+  #header__states.mode-compact #states__state {
+    display: flex;
+    align-items: baseline;
+    column-gap: 6px;
+    /* Lines close together: no margin above and below, less room for the ripple */
+    margin-top: 0px;
+    margin-bottom: 0px;
+    padding-top: 2px;
+    padding-bottom: 2px;
+    line-height: 1.4;
+  }
+  #header__states.mode-compact #state__name {
+    order: -1;
+    font-size: var(--apexcharts-card-header-name-font-size, 1em);
+    min-width: 0;
+  }
+  #header__states.mode-compact #state__value > #state {
+    font-size: var(--apexcharts-card-header-state-font-size, 1.15em);
+  }
+
+  /* header.mode: table: a row per series, a column per stat */
+  table#header__states {
+    display: table;
+    width: 100%;
+    margin: 0px;
+    border-collapse: collapse;
+  }
+  table#header__states th,
+  table#header__states td {
+    padding: 2px 6px;
+    text-align: right;
+    white-space: nowrap;
+  }
+  table#header__states th {
+    font-weight: 400;
+    color: var(--secondary-text-color);
+  }
+  table#header__states th:first-child,
+  table#header__states td:first-child {
+    text-align: left;
+    padding-left: 0px;
+  }
+  /* The name takes the room the values and stats leave, and is cut rather than widening the card */
+  table#header__states td:first-child {
+    width: 100%;
+    max-width: 0px;
+    /* min-width wins over max-width: a few letters of the name always show */
+    min-width: 4em;
+  }
+  table#header__states td:first-child #state__name {
+    font-size: var(--apexcharts-card-header-name-font-size, 1em);
+  }
+  table#header__states #state__value {
+    display: block;
+  }
+  table#header__states #state__value > #state {
+    font-size: var(--apexcharts-card-header-state-font-size, 1em);
+  }
+  table#header__states .stat__value {
+    margin-left: 0px;
+    font-size: var(--apexcharts-card-header-stats-font-size, 0.9em);
+  }
+  table#header__states tr.actions {
+    cursor: pointer;
+  }
+  table#header__states tbody tr.actions:hover {
+    background: rgba(127, 127, 127, 0.1);
   }
 
   /* layout: modern, when the header is the legend: a dot of the series' color before its name */
