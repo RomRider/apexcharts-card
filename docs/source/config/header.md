@@ -6,10 +6,13 @@
 | `title` | string | | The title of the chart you want to display |
 | `icon` | string | | An icon shown before the title (eg. `mdi:flash`). Not shown with `standard_format: true` |
 | `title_actions` | object | | Actions to perform while tapping the title of the chart. See [title_actions](#header_actions-or-title_actions-options) |
-| `floating` | boolean | `false` | Makes the header float above the graph. Positionning will be supported later |
+| `floating` | boolean | `false` | Makes the header float above the graph. The states then stay in it, whatever `position` |
 | `show_states` | boolean | `true` | Show or hide the states in the header. `false` by default before 3.0.0 |
 | `colorize_states` | boolean | `true` | Colorize the states based on the color of the series. `false` by default before 3.0.0 |
 | `states_align` | string | `spread` | Where the states sit in the header: `start`, `center`, `end`, `spread` or `axis`. See [states_align](#states_align) |
+| `position` | string | `top` | Where the states are: `top` (in the header), `bottom` (under the chart), `left` or `right` (beside the chart). The title stays on top. See [position](#position) |
+| `mode` | string | `stacked` | How the states look: `stacked`, `compact` or `table`. See [mode](#mode) |
+| `size` | string | `medium` | The size of the title and the states: `small`, `medium` or `large`. See [size](#size) |
 | `standard_format` | boolean | `false` | Display the title using the standard Home-Assistant card format |
 | `disable_actions` | boolean | `false` | If `true`, disable all header actions |
 
@@ -62,6 +65,108 @@ series:
 === "axis"
 
     ![states_align: axis](../images/header_states_axis.png)
+
+With the states on the `left` or the `right` of the chart, they are stacked from top to bottom: `start` (the default there), `center`, `end` and `spread` place them vertically, and `axis` is the same as `start`.
+
+## `position`
+
+Where the states of the series are, with `show_states: true`. The title stays on top of the card.
+
+| Value | Placement |
+| ----- | --------- |
+| `top` | The default. In the header, above the chart |
+| `bottom` | Under the chart, like a legend. Above a `range_selector` at the `bottom` |
+| `left` | On the left of the chart, one under the other. As wide as the states, up to 40% of the card; longer names are cut |
+| `right` | The same, on the right of the chart |
+
+```yaml
+type: custom:apexcharts-card
+header:
+  title: 'position: right'
+  position: right
+series:
+  - entity: sensor.temperature
+  - entity: sensor.humidity
+```
+
+=== "bottom"
+
+    ![position: bottom](../images/header_position_bottom.png)
+
+=== "left"
+
+    ![position: left](../images/header_position_left.png)
+
+=== "right"
+
+    ![position: right](../images/header_position_right.png)
+
+## `mode`
+
+How the state of each series looks.
+
+| Value | Look |
+| ----- | ---- |
+| `stacked` | The default. The value in large, the name under it, then the [`header_stats`](series.md#series-show-options) |
+| `compact` | The name, the value and the stats on one line |
+| `table` | A row per series: its name, its value, and a column for each stat any series shows in `header_stats`. A series without that stat leaves its cell empty. Beside the chart (`position: left` or `right`), the table takes half the card |
+
+Tapping or hovering a row of the table does what tapping or hovering the state does in the other modes.
+
+```yaml
+type: custom:apexcharts-card
+header:
+  title: 'mode: table'
+  mode: table
+series:
+  - entity: sensor.temperature
+    show:
+      header_stats: [min, avg, max]
+  - entity: sensor.humidity
+    show:
+      header_stats: [min, max, diff]
+```
+
+=== "compact"
+
+    ![mode: compact](../images/header_mode_compact.png)
+
+=== "table"
+
+    ![mode: table](../images/header_mode_table.png)
+
+=== "table, position: bottom"
+
+    ![mode: table, position: bottom](../images/header_mode_table_bottom.png)
+
+## `size`
+
+The size of the title, its icon and the states: `small`, `medium` (the default) or `large`.
+
+=== "small"
+
+    ![size: small](../images/header_size_small.png)
+
+=== "large"
+
+    ![size: large](../images/header_size_large.png)
+
+For finer control, set these CSS variables in your theme or with card-mod. They win over `size`:
+
+| Variable | Default | What it sizes |
+| -------- | :-----: | ------------- |
+| `--apexcharts-card-header-title-font-size` | `16px` | The title (and its icon) |
+| `--apexcharts-card-header-font-size` | `1em` | All the states: the sizes below are relative to it |
+| `--apexcharts-card-header-state-font-size` | `1.8em` | The value (`1.15em` with `mode: compact`, `1em` with `mode: table`) |
+| `--apexcharts-card-header-name-font-size` | `0.8em` | The name of the series (`1em` with `mode: compact` and `table`) |
+| `--apexcharts-card-header-stats-font-size` | `0.75em` | The `header_stats` (`0.9em` with `mode: table`) |
+
+```yaml
+# In a theme
+my-theme:
+  apexcharts-card-header-font-size: 0.9em
+  apexcharts-card-header-state-font-size: 2.4em
+```
 
 ## `header_actions` or `title_actions` options
 

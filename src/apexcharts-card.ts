@@ -71,7 +71,7 @@ import {
   toggleSeriesAt,
 } from './series-toggle';
 import { CHANGE_STATS, headerStats, statColor, statLines, statName, statsConfigError, statSymbol } from './header-stats';
-import { stateOnRight, statesAlignClass } from './header-states';
+import { stateOnRight, statesAlignClass, statesPosition, tableStatColumns } from './header-states';
 import { applyZIndex } from './z-index';
 import { clearHighlight, highlightPoints, HighlightW, overPlot, placeTooltip, pointerTime, timeClientX } from './time-tooltip';
 import { joinSync, syncSend, SyncMember } from './sync';
@@ -105,6 +105,7 @@ import {
   ChartCardExternalConfig,
   ChartCardSeriesExternalConfig,
   ChartCardSeriesShowConfigExt,
+  HeaderStat,
 } from './types-config';
 import exportedTypeSuite from './types-config-ti';
 import { entityNameFormatterChanged, withSeriesName } from './entity-name';
@@ -960,10 +961,15 @@ class ChartsCard extends LitElement {
     // In the header, next to the title: above the chart when there is no header
     const range = rangeControls(this._rangeSelector, !!this._config.sync?.follow) && this._rangeSelector;
     const rangeInHeader = range && range.position === 'header' && headerShown;
+    // header.position: the states leave the header for their own place around the chart
+    const statesAt = this._config.header?.show && this._config.header.show_states ? statesPosition(this._config.header) : 'top';
     const wrapperClasses: ClassInfo = {
       wrapper: true,
       'with-header': true,
       'range-bottom': !!range && range.position === 'bottom',
+      [`states-${statesAt}`]: statesAt !== 'top',
+      [`header-${this._config.header?.size}`]: !!this._config.header?.size,
+      'header-table': this._config.header?.mode === 'table',
     };
 
     return html`
@@ -977,12 +983,13 @@ class ChartsCard extends LitElement {
           </div>
         </div>
         <div class=${classMap(wrapperClasses)}>
-          ${headerShown ? this._renderHeader(!!rangeInHeader) : html``}
+          ${headerShown ? this._renderHeader(!!rangeInHeader, statesAt === 'top') : html``}
           ${range && !rangeInHeader ? this._renderRangeSelector() : html``}
           <div id="graph-wrapper">
             <div id="graph-box"><div id="graph"></div></div>
             ${this._config.series_in_brush.length ? html`<div id="brush"></div>` : ``}
           </div>
+          ${statesAt !== 'top' ? html`<div id="states-box">${this._renderStates()}</div>` : html``}
         </div>
         ${this._renderLastUpdated()} ${this._renderVersion()}
       </ha-card>
@@ -1004,18 +1011,19 @@ class ChartsCard extends LitElement {
     `;
   }
 
-  private _renderHeader(withRange = false): TemplateResult {
+  private _renderHeader(withRange = false, withStates = true): TemplateResult {
     const classes: ClassInfo = {
       floating: this._config?.header?.floating || false,
     };
-    const title =
-      !this._config?.header?.standard_format && (this._config?.header?.title || this._config?.header?.icon)
-        ? this._renderTitle()
-        : html``;
+    const hasTitle =
+      !this._config?.header?.standard_format && !!(this._config?.header?.title || this._config?.header?.icon);
+    // The states went elsewhere (header.position): no empty header left above the chart
+    if (!withStates && !hasTitle && !withRange) return html``;
+    const title = hasTitle ? this._renderTitle() : html``;
     return html`
       <div id="header" class=${classMap(classes)}>
         ${withRange ? html`<div id="header__top">${title}${this._renderRangeSelector()}</div>` : title}
-        ${this._config?.header?.show_states ? this._renderStates() : html``}
+        ${withStates && this._config?.header?.show_states ? this._renderStates() : html``}
       </div>
     `;
   }
@@ -1208,80 +1216,133 @@ class ChartsCard extends LitElement {
   }
 
   private _renderStates(): TemplateResult {
+    const header = this._config?.header;
+    const series = (this._config?.series || []).filter((serie) => this._stateShown(serie));
+    if (header?.mode === 'table') return this._renderStatesTable(series);
     return html`
-      <div id="header__states" class="${statesAlignClass(this._config?.header)}">
-        ${this._config?.series.map((serie, index) => {
-          const timeline = this._config?.chart_type === 'timeline';
-          const text = this._headerText[index];
-          if (
-            serie.show.in_header &&
-            (timeline
-              ? serie.show.null_in_header || !!text
-              : (serie.show.null_in_header || this._headerState?.[index] !== null) &&
-                (serie.show.zero_in_header || this._headerState?.[index] !== 0))
-          ) {
-            const actions = headerActions(
-              serie.header_actions,
-              !!this._statisticEntities[serie.entity],
-              this._config?.layout === 'modern',
-            );
-            const inChart = this._config?.series_in_graph.findIndex((graphSerie) => graphSerie.index === index) ?? -1;
-            const hidden = inChart >= 0 && this._hiddenInChart.includes(inChart);
-            const disabled = this._config?.header?.disable_actions || noActions(actions);
-            return html`
-              <div
-                id="states__state"
-                class="${disabled ? 'disabled' : 'actions'}${hidden ? ' hidden' : ''}${stateOnRight(
-                  this._config?.header,
-                  this._config?.yaxis,
-                  serie,
-                )
-                  ? ' right'
-                  : ''}"
-                @action=${(ev: CustomEvent<ActionHandlerDetail | undefined>) =>
-                  this._handleAction(ev, actions, serie.entity, inChart)}
-                @mousemove=${() =>
-                  inChart >= 0 && !hidden && serie.show.highlight_on_hover && this._highlightSeries(inChart)}
-                @mouseleave=${() => this._highlightSeries(undefined)}
-                .actionHandler=${actionHandler(actionHandlerOptions(actions))}
-              >
-                ${timeline
-                  ? html`<div id="state__value">
-                      <span id="state" style="${text && this._config?.header?.colorize_states ? `color: ${text.color};` : ''}"
-                        >${text?.label ?? NO_VALUE}</span
-                      >
-                    </div>`
-                  : html`<div id="state__value">
-                  ${!serie.show.as_duration && serie.show.unit === 'before_value'
-                    ? html`<span id="uom">${computeUom(index, this._config?.series, this._entities)}</span>`
-                    : ''}
-                  <span id="state" style="${this._computeHeaderStateColor(serie, this._headerState?.[index])}"
-                    >${this._headerState?.[index] === 0
-                      ? 0
-                      : serie.show.as_duration
-                      ? prettyPrintTime(this._headerState?.[index], serie.show.as_duration)
-                      : this._computeLastState(this._headerState?.[index], index) || NO_VALUE}</span
-                  >
-                  ${!serie.show.as_duration && serie.show.unit === true
-                    ? html`<span id="uom">${computeUom(index, this._config?.series, this._entities)}</span>`
-                    : ''}
-                </div>`}
-                ${serie.show.name_in_header
-                  ? html`<div id="state__name">
-                      ${this._config && headerIsLegend(this._config)
-                        ? html`<span class="legend-dot" style="background: ${this._headerColors[index]}"></span>`
-                        : ''}${computeName(index, this._config?.series, this._hass, this._entities[index])}
-                    </div>`
-                  : ''}
-                ${this._renderHeaderStats(serie, index)}
-                ${disabled ? '' : html`<ha-ripple></ha-ripple>`}
-              </div>
-            `;
-          }
-          return html``;
+      <div id="header__states" class="${statesAlignClass(header)} mode-${header?.mode || 'stacked'}">
+        ${series.map((serie) => {
+          const entry = this._stateEntry(serie);
+          return html`
+            <div
+              id="states__state"
+              class="${entry.classes}"
+              @action=${entry.onAction}
+              @mousemove=${entry.onMove}
+              @mouseleave=${() => this._highlightSeries(undefined)}
+              .actionHandler=${entry.handler}
+            >
+              ${this._renderStateValue(serie)} ${this._renderStateName(serie)} ${this._renderHeaderStats(serie, serie.index)}
+              ${entry.disabled ? '' : html`<ha-ripple></ha-ripple>`}
+            </div>
+          `;
         })}
       </div>
     `;
+  }
+
+  // header.mode: table: a row per series, a column per stat
+  private _renderStatesTable(series: ChartCardSeriesConfig[]): TemplateResult {
+    const columns = tableStatColumns(series.map((serie) => serie.show.header_stats));
+    return html`
+      <table id="header__states" class="mode-table">
+        ${columns.length
+          ? html`<thead>
+              <tr>
+                <th></th>
+                <th></th>
+                ${columns.map((stat) => html`<th title="${statName(stat)}">${statSymbol(stat)}</th>`)}
+              </tr>
+            </thead>`
+          : ''}
+        <tbody>
+          ${series.map((serie) => {
+            const entry = this._stateEntry(serie);
+            const stats = serie.show.header_stats || [];
+            return html`<tr
+              id="states__state"
+              class="${entry.classes}"
+              @action=${entry.onAction}
+              @mousemove=${entry.onMove}
+              @mouseleave=${() => this._highlightSeries(undefined)}
+              .actionHandler=${entry.handler}
+            >
+              <td>${this._renderStateName(serie)}</td>
+              <td>${this._renderStateValue(serie)}</td>
+              ${columns.map((stat) => {
+                const i = stats.indexOf(stat);
+                return html`<td>${i < 0 ? '' : this._renderStatValue(serie, stat, this._headerStats[serie.index]?.[i])}</td>`;
+              })}
+            </tr>`;
+          })}
+        </tbody>
+      </table>
+    `;
+  }
+
+  // Whether the header shows the state of this series now
+  private _stateShown(serie: ChartCardSeriesConfig): boolean {
+    if (!serie.show.in_header) return false;
+    if (this._config?.chart_type === 'timeline') return !!serie.show.null_in_header || !!this._headerText[serie.index];
+    const state = this._headerState?.[serie.index];
+    return (!!serie.show.null_in_header || state !== null) && (!!serie.show.zero_in_header || state !== 0);
+  }
+
+  // What tapping and hovering the state of a series does, and its classes
+  private _stateEntry(serie: ChartCardSeriesConfig) {
+    const actions = headerActions(
+      serie.header_actions,
+      !!this._statisticEntities[serie.entity],
+      this._config?.layout === 'modern',
+    );
+    const inChart = this._config?.series_in_graph.findIndex((graphSerie) => graphSerie.index === serie.index) ?? -1;
+    const hidden = inChart >= 0 && this._hiddenInChart.includes(inChart);
+    const disabled = !!this._config?.header?.disable_actions || noActions(actions);
+    const right = stateOnRight(this._config?.header, this._config?.yaxis, serie);
+    return {
+      disabled,
+      classes: `${disabled ? 'disabled' : 'actions'}${hidden ? ' hidden' : ''}${right ? ' right' : ''}`,
+      onAction: (ev: CustomEvent<ActionHandlerDetail | undefined>) =>
+        this._handleAction(ev, actions, serie.entity, inChart),
+      onMove: () => inChart >= 0 && !hidden && serie.show.highlight_on_hover && this._highlightSeries(inChart),
+      handler: actionHandler(actionHandlerOptions(actions)),
+    };
+  }
+
+  private _renderStateValue(serie: ChartCardSeriesConfig): TemplateResult {
+    const index = serie.index;
+    if (this._config?.chart_type === 'timeline') {
+      const text = this._headerText[index];
+      return html`<div id="state__value">
+        <span id="state" style="${text && this._config?.header?.colorize_states ? `color: ${text.color};` : ''}"
+          >${text?.label ?? NO_VALUE}</span
+        >
+      </div>`;
+    }
+    return html`<div id="state__value">
+      ${!serie.show.as_duration && serie.show.unit === 'before_value'
+        ? html`<span id="uom">${computeUom(index, this._config?.series, this._entities)}</span>`
+        : ''}
+      <span id="state" style="${this._computeHeaderStateColor(serie, this._headerState?.[index])}"
+        >${this._headerState?.[index] === 0
+          ? 0
+          : serie.show.as_duration
+          ? prettyPrintTime(this._headerState?.[index], serie.show.as_duration)
+          : this._computeLastState(this._headerState?.[index], index) || NO_VALUE}</span
+      >
+      ${!serie.show.as_duration && serie.show.unit === true
+        ? html`<span id="uom">${computeUom(index, this._config?.series, this._entities)}</span>`
+        : ''}
+    </div>`;
+  }
+
+  private _renderStateName(serie: ChartCardSeriesConfig): TemplateResult | string {
+    if (!serie.show.name_in_header) return '';
+    return html`<div id="state__name">
+      ${this._config && headerIsLegend(this._config)
+        ? html`<span class="legend-dot" style="background: ${this._headerColors[serie.index]}"></span>`
+        : ''}${computeName(serie.index, this._config?.series, this._hass, this._entities[serie.index])}
+    </div>`;
   }
 
   private _renderLastUpdated(): TemplateResult {
@@ -2148,21 +2209,26 @@ class ChartsCard extends LitElement {
     const stats = serie.show.header_stats;
     const values = this._headerStats[index];
     if (!stats?.length || !values?.length) return '';
-    const colored = serie.show.header_stats_color;
     return html`<div id="state__stats">
-      ${stats.map((stat, i) => {
-        const color = colored ? statColor(stat, values[i], colored === 'inverted') : undefined;
-        return html`<span title="${statName(stat)}"
-            ><span class="stat__symbol">${statSymbol(stat)}</span><span class="stat__value" style="color: ${color || 'inherit'}"
-              >${CHANGE_STATS.includes(stat) && (values[i] ?? 0) > 0 ? '+' : ''}${values[i] === null
-                ? NO_VALUE
-                : stat === 'diff_pct'
-                  ? `${this._computeLastState(values[i], index)}%`
-                  : this._formatStat(serie, values[i], index)}</span
-            ></span
-          >`;
-      })}
+      ${stats.map(
+        (stat, i) =>
+          html`<span title="${statName(stat)}"
+            ><span class="stat__symbol">${statSymbol(stat)}</span>${this._renderStatValue(serie, stat, values[i])}</span
+          >`,
+      )}
     </div>`;
+  }
+
+  private _renderStatValue(serie: ChartCardSeriesConfig, stat: HeaderStat, value: number | null | undefined): TemplateResult {
+    const colored = serie.show.header_stats_color;
+    const color = colored && value !== undefined ? statColor(stat, value, colored === 'inverted') : undefined;
+    return html`<span class="stat__value" style="color: ${color || 'inherit'}"
+      >${CHANGE_STATS.includes(stat) && (value ?? 0) > 0 ? '+' : ''}${value === null || value === undefined
+        ? NO_VALUE
+        : stat === 'diff_pct'
+          ? `${this._computeLastState(value, serie.index)}%`
+          : this._formatStat(serie, value, serie.index)}</span
+    >`;
   }
 
   private _formatStat(serie: ChartCardSeriesConfig, value: number, index: number): string | number | null {
