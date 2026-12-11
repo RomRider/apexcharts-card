@@ -6,6 +6,7 @@ repo_name = "RomRider/apexcharts-card"
 edit_uri = "edit/dev/docs/source/"
 docs_dir = "source"
 site_dir = "public"
+extra_css = ["stylesheets/extra.css"]
 
 nav = [
   { "Home" = "index.md" },
