@@ -7,6 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import GraphEntry from './graphEntry';
 import { EntityCachePoints } from './types';
 import { StatePoint } from './timeline';
+import { ChartCardSpanExtConfig } from './types-config';
+import { historyStart, parseDuration, parseOffset } from './duration';
+import { spanDates } from './span';
 
 const store = vi.hoisted(() => new Map<string, unknown>());
 // localForage keeps copies (IndexedDB), never the objects the card goes on changing
@@ -143,44 +146,56 @@ function drawnAt(points: EntityCachePoints | StatePoint[], t: number) {
   return last<EntityCachePoints[number] | StatePoint>(points.filter((point) => point[0] <= t))?.[1];
 }
 
-function makeEntry(cache: boolean, extra: Record<string, unknown>, span = DAY) {
+function makeEntry(cache: boolean, extra: Record<string, unknown>, graphSpan = DAY, span?: ChartCardSpanExtConfig) {
   return new GraphEntry(
     0,
-    span,
+    graphSpan,
     cache,
     {
       entity: ENTITY,
       group_by: { func: 'raw', duration: '1h', fill: 'last', start_with_last: false },
       ...extra,
     } as any,
-    undefined,
+    span,
   );
 }
 
 // Moves time on from T0 by `step` until `until`, updating a cached series (rebuilt now and then, like when the
 // page is reloaded) and a fresh one at each step, and hands both to `check`.
+// The chart's start and end come from `graph_span` and `span`, like in the card: they may be in the future.
 async function run(
   seed: number,
   extra: Record<string, unknown>,
-  check: (cached: GraphEntry, fresh: GraphEntry, start: number, end: number, rows: Row[]) => void,
-  { step = 17 * MIN + 3001, until = T0 + 2 * DAY, reloadEvery = 7 } = {},
+  check: (cached: GraphEntry, fresh: GraphEntry, start: number, end: number, rows: Row[], now: number) => void,
+  {
+    step = 17 * MIN + 3001,
+    until = T0 + 2 * DAY,
+    reloadEvery = 7,
+    graphSpan = '24h',
+    span = undefined as ChartCardSpanExtConfig | undefined,
+  } = {},
 ) {
   const rows = timeline(seed);
   const clock = { now: T0 };
   const hass = fakeHass(rows, clock);
-  let cached = makeEntry(true, extra);
+  const duration = parseDuration(graphSpan, 'graph_span');
+  const offset = span?.offset ? parseOffset(span.offset, 'span.offset') : undefined;
+  const entry = (cache: boolean) => {
+    const series = makeEntry(cache, extra, duration.ms, span);
+    series.hass = hass as any;
+    return series;
+  };
+  let cached = entry(true);
   let i = 0;
   for (clock.now = T0; clock.now < until; clock.now += step, i++) {
     vi.setSystemTime(clock.now);
-    if (i % reloadEvery === reloadEvery - 1) cached = makeEntry(true, extra);
+    if (i % reloadEvery === reloadEvery - 1) cached = entry(true);
     cached.hass = hass as any;
-    const fresh = makeEntry(false, extra);
-    fresh.hass = hass as any;
-    const start = clock.now - DAY;
-    const end = clock.now;
-    await cached._updateHistory(new Date(start), new Date(end));
-    await fresh._updateHistory(new Date(start), new Date(end));
-    check(cached, fresh, start, end, rows);
+    const fresh = entry(false);
+    const { start, end } = spanDates(clock.now, duration, span, offset);
+    await cached._updateHistory(start, end);
+    await fresh._updateHistory(start, end);
+    check(cached, fresh, start.getTime(), end.getTime(), rows, clock.now);
   }
   return hass;
 }
@@ -193,23 +208,50 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('data pipeline: raw series', () => {
-  // Every minute of the chart, and the edges
-  const samples = (start: number, end: number) => {
-    const times: number[] = [];
-    for (let t = start; t < end; t += MIN + 7) times.push(t);
-    return [...times, end - 1];
+// Every minute of the chart, and the edges
+function samples(start: number, end: number) {
+  const times: number[] = [];
+  for (let t = start; t < end; t += MIN + 7) times.push(t);
+  return [...times, end - 1];
+}
+
+// A raw series draws the state (or `value`) in effect at every moment of the chart up to now, cached or not
+function drawsTheTruth(
+  cached: GraphEntry,
+  fresh: GraphEntry,
+  start: number,
+  end: number,
+  rows: Row[],
+  now: number,
+  value = (row: Row): unknown => row.state,
+) {
+  for (const t of samples(start, Math.min(end, now + 1))) {
+    const row = rowAt(rows, t);
+    const truth = row ? num(value(row)) : undefined;
+    expect(drawnAt(fresh.history, t), `fresh at ${new Date(t).toISOString()}`).toBe(truth);
+    expect(drawnAt(cached.history, t), `cached at ${new Date(t).toISOString()}`).toBe(truth);
+  }
+}
+
+// A group_by series has the same buckets cached or not. A fresh load that starts on an unavailable state can't open
+// its first bucket on the last real state with start_with_last, the cache can: they only agree on it when the load
+// starts on a real state.
+function sameBuckets(groupBy: { duration: string; start_with_last: boolean }) {
+  const duration = parseDuration(groupBy.duration, 'group_by.duration');
+  return (cached: GraphEntry, fresh: GraphEntry, start: number, end: number, rows: Row[], now: number) => {
+    const realStart = num(rowAt(rows, historyStart(start, end, duration))?.state) !== null;
+    const from = groupBy.start_with_last && !realStart ? 1 : 0;
+    // Not empty once the chart has past buckets: the checks never compare two empty series only
+    if (now - start > 2 * duration.ms) expect(fresh.history.length).toBeGreaterThan(0);
+    expect(cached.history.slice(from), `at ${new Date(now).toISOString()}`).toEqual(fresh.history.slice(from));
   };
+}
+
+describe('data pipeline: raw series', () => {
 
   for (const seed of [1, 2, 3]) {
     it(`draws the state in effect at every moment of the chart, cached or not (seed ${seed})`, async () => {
-      await run(seed, {}, (cached, fresh, start, end, rows) => {
-        for (const t of samples(start, end)) {
-          const truth = num(rowAt(rows, t)?.state);
-          expect(drawnAt(fresh.history, t), `fresh at ${new Date(t).toISOString()}`).toBe(truth);
-          expect(drawnAt(cached.history, t), `cached at ${new Date(t).toISOString()}`).toBe(truth);
-        }
-      });
+      await run(seed, {}, drawsTheTruth);
     });
   }
 
@@ -273,6 +315,37 @@ describe('data pipeline: timeline series', () => {
         expect(drawnAt(fresh.states, t), `fresh at ${new Date(t).toISOString()}`).toBe(truth);
         expect(drawnAt(cached.states, t), `cached at ${new Date(t).toISOString()}`).toBe(truth);
       }
+      // The same changes as a fresh load after the start: a row is never cached twice
+      const after = (states: StatePoint[]) => states.filter(([t]) => t > start);
+      expect(after(cached.states)).toEqual(after(fresh.states));
+    });
+  });
+});
+
+describe('data pipeline: rangeArea range edges', () => {
+  // The low edge reads the power attribute, the high one the state
+  const range = { low: { attribute: 'power' }, high: {} };
+
+  // The band is interpolated between the points of its edges (#1204): each edge draws its truth, and the band is the
+  // same cached or not once both edges have a point in the chart. Before, a cached edge enters the chart from its
+  // last point before the start, a fresh one from the start: the first segment of the band differs.
+  it('draws each edge from its own truth, and the same band cached or not', async () => {
+    const edges = (series: GraphEntry) => (series as unknown as { _edges: GraphEntry[] })._edges;
+    await run(50, { type: 'rangeArea', range }, (cached, fresh, start, end, rows, now) => {
+      drawsTheTruth(edges(cached)[0], edges(fresh)[0], start, end, rows, now, (row) => row.attributes.power);
+      drawsTheTruth(edges(cached)[1], edges(fresh)[1], start, end, rows, now);
+      const settled = Math.max(...edges(fresh).map((edge) => edge.history.find(([x]) => x > start)?.[0] ?? end));
+      const after = (series: GraphEntry) => series.range.filter(([x]) => x >= settled);
+      expect(after(cached)).toEqual(after(fresh));
+    });
+  });
+
+  it('with group_by, the same band cached or not', async () => {
+    const group_by = { func: 'avg', duration: '1h', fill: 'last', start_with_last: true };
+    await run(51, { type: 'rangeArea', range, group_by }, (cached, fresh, start, end, rows, now) => {
+      sameBuckets(group_by)(cached, fresh, start, end, rows, now);
+      expect(cached.range.length).toBeGreaterThan(0);
+      expect(cached.range).toEqual(fresh.range);
     });
   });
 });
@@ -288,13 +361,7 @@ describe('data pipeline: group_by', () => {
           await run(
             10 + funcs.indexOf(func),
             { group_by },
-            (cached, fresh, _start, end, rows) => {
-              // A fresh load that starts on an unavailable state can't open its first bucket on the last real state
-              // with start_with_last, the cache can: they only agree on it when the load starts on a real state.
-              const realStart = num(rowAt(rows, end - DAY - HOUR)?.state) !== null;
-              const from = startWithLast && !realStart ? 1 : 0;
-              expect(cached.history.slice(from), `at ${new Date(end).toISOString()}`).toEqual(fresh.history.slice(from));
-            },
+            sameBuckets(group_by),
             { step: 41 * MIN + 1234, until: T0 + DAY + 12 * HOUR },
           );
         });
@@ -339,4 +406,32 @@ describe('data pipeline: group_by', () => {
       expect(cached.history).toEqual(fresh.history);
     });
   });
+});
+
+describe('data pipeline: charts that do not end now', () => {
+  const spans: [string, ChartCardSpanExtConfig | undefined][] = [
+    ['24h', { end: 'day' }],
+    ['24h', { start: 'day' }],
+    ['24h', { end: 'hour' }],
+    ['12h', { end: 'hour', offset: '-2h' }],
+    ['24h', { end: 'day', offset: '-1d' }],
+    ['2d', { start: 'day', offset: '-1d' }],
+  ];
+  for (const [graphSpan, span] of spans) {
+    const name = `graph_span: ${graphSpan}, span: ${JSON.stringify(span)}`;
+    it(`${name}: draws the state in effect at every moment up to now, cached or not`, async () => {
+      await run(40, {}, drawsTheTruth, { graphSpan, span });
+    });
+    for (const group_by of [
+      { func: 'avg', duration: '1h', fill: 'last', start_with_last: false },
+      { func: 'sum', duration: '30min', fill: 'zero', start_with_last: false },
+      { func: 'max', duration: '1h', fill: 'null', start_with_last: true },
+      { func: 'time_avg', duration: '2h', fill: 'last', start_with_last: false },
+      { func: 'diff', duration: '1d', fill: 'last', start_with_last: true },
+    ]) {
+      it(`${name}, group_by ${group_by.func} ${group_by.duration}: the same buckets cached or not`, async () => {
+        await run(41, { group_by }, sameBuckets(group_by), { graphSpan, span, step: 41 * MIN + 1234 });
+      });
+    }
+  }
 });

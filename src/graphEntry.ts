@@ -33,6 +33,8 @@ interface StateEntryCache {
   span: number;
   card_version: string;
   last_fetched: Date;
+  // The last_updated of the last entry fetched, see EntityEntryCache
+  last_updated?: number;
   data: StatePoint[];
 }
 
@@ -519,7 +521,8 @@ export default class GraphEntry {
   // Timeline series: the raw states as text, cached like the numeric history.
   private async _fetchStates(start: Date, end: Date): Promise<boolean> {
     const cached = this._cache ? await this._getCache<StateEntryCache>(this._entityID) : undefined;
-    const resumed = resumeStateCache(cached?.span === this._graphSpan ? cached.data : undefined, start.getTime());
+    const usable = cached?.span === this._graphSpan ? cached : undefined;
+    const resumed = resumeStateCache(usable?.data, start.getTime(), usable?.last_updated);
     const readsMore = !!(this._config.attribute || this._config.transform);
     const fetched = await this._fetchRecent(
       new Date(resumed.fetchStart),
@@ -535,11 +538,13 @@ export default class GraphEntry {
       return [this._changeTime(item), timelineState(value)];
     });
     const points = [...resumed.points, ...newPoints];
+    const lastEntry = entries[entries.length - 1];
     if (this._cache && newPoints.length > 0) {
       const toCache: StateEntryCache = {
         span: this._graphSpan,
         card_version: pjson.version,
         last_fetched: new Date(),
+        last_updated: lastEntry && new Date(lastEntry.last_updated).getTime(),
         data: points,
       };
       await this._setCache(this._entityID, toCache);
