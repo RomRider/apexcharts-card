@@ -125,9 +125,11 @@ Then the card:
 <!-- example: forecast -->
 ```yaml
 type: custom:apexcharts-card
-graph_span: 7d
+# From the middle of today to the middle of the 7th day: no empty half days
+graph_span: 6d
 span:
   start: day
+  offset: +12h
 header:
   title: Next 7 days
   show_states: false
@@ -147,6 +149,11 @@ all_series_config:
   # Each day in the middle of its column
   time_delta: +12h
   extend_to: false
+apex_config:
+  plotOptions:
+    bar:
+      # Thinner columns: ApexCharts leaves a column's width empty at each end of the chart
+      columnWidth: 50%
 series:
   - entity: sensor.weather_forecast_daily
     name: Temperature
