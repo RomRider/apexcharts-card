@@ -72,7 +72,8 @@ async (page) => {
 
     // Energy: a year and a bit of hourly statistics for sensor.energy_consumption
     const hour = 3600 * 1000;
-    const end = Math.floor(Date.now() / hour) * hour - hour;
+    // Up to the last complete hour
+    const end = Math.floor(Date.now() / hour) * hour;
     const start = end - 400 * 24 * hour;
     let sum = 0;
     let state = 0;
@@ -102,8 +103,8 @@ async (page) => {
       },
       stats,
     });
+    // No state_class: Home Assistant would compile its own statistics from this fake state
     await setState('sensor.energy_consumption', state.toFixed(1), {
-      state_class: 'total_increasing',
       unit_of_measurement: 'kWh',
       device_class: 'energy',
       friendly_name: 'Energy consumption',
