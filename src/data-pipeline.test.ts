@@ -435,3 +435,102 @@ describe('data pipeline: charts that do not end now', () => {
     }
   }
 });
+
+// Home Assistant's `recorder/statistics_during_period` over hourly statistics, as checked against HA 2026.12: rows
+// are left out for the hours without statistics. `hour` returns the hours starting from start_time (not the one it
+// is in) to before end_time. `day` and `month` (in UTC here) start from the period start_time is in, and return up to
+// the period end_time is in, the one starting right on end_time included, each with all its hours.
+interface HourStat {
+  start: number;
+  mean: number;
+  min: number;
+  max: number;
+  sum: number;
+}
+function fakeStatistics(hours: HourStat[]) {
+  const periodStart = (t: number, period: string) => {
+    const d = new Date(t);
+    if (period === 'day') return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+    if (period === 'month') return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1);
+    return t;
+  };
+  const next = (t: number, period: string) => {
+    const d = new Date(t);
+    return period === 'month' ? Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) : t + (period === 'day' ? DAY : HOUR);
+  };
+  return async (msg: { start_time: string; end_time: string; statistic_ids: string[]; period: string }) => {
+    const start = new Date(msg.start_time).getTime();
+    const end = new Date(msg.end_time).getTime();
+    const { period } = msg;
+    const periods = new Map<number, HourStat[]>();
+    for (const hour of hours) {
+      const p = periodStart(hour.start, period);
+      const inside = period === 'hour' ? hour.start >= start && hour.start < end : p >= periodStart(start, period) && p <= end;
+      if (inside) periods.set(p, [...(periods.get(p) ?? []), hour]);
+    }
+    const rows = [...periods.entries()].map(([p, group]) => {
+      const before = last(hours.filter((hour) => hour.start < group[0].start));
+      const sum = group[group.length - 1].sum;
+      return {
+        start: p,
+        end: next(p, period),
+        last_reset: null,
+        mean: group.reduce((total, hour) => total + hour.mean, 0) / group.length,
+        min: Math.min(...group.map((hour) => hour.min)),
+        max: Math.max(...group.map((hour) => hour.max)),
+        sum,
+        state: sum,
+        change: sum - (before?.sum ?? 0),
+      };
+    });
+    return rows.length > 0 ? { [msg.statistic_ids[0]]: rows } : {};
+  };
+}
+
+describe('data pipeline: statistics', () => {
+  // Hourly statistics over December 2023 and January 2024, the mean being the hour of the month, a gap of 3 hours
+  const hours: HourStat[] = [];
+  for (let t = Date.UTC(2023, 11, 1), sum = 0; t < T0 + 31 * DAY; t += HOUR) {
+    if (t >= T0 + 10 * HOUR && t < T0 + 13 * HOUR) continue;
+    sum += 1;
+    const mean = (t - Date.UTC(new Date(t).getUTCFullYear(), new Date(t).getUTCMonth(), 1)) / HOUR;
+    hours.push({ start: t, mean, min: mean - 0.5, max: mean + 0.5, sum });
+  }
+  const statsEntry = (statistics: Record<string, unknown>, span: ChartCardSpanExtConfig, graphSpan: string) => {
+    const series = makeEntry(false, { statistics }, parseDuration(graphSpan, 'graph_span').ms, span);
+    series.hass = { config: { time_zone: 'UTC' }, locale: {}, states: { [ENTITY]: {} }, callWS: fakeStatistics(hours) } as any;
+    return series;
+  };
+  const load = async (series: GraphEntry, now: number, graphSpan: string, span: ChartCardSpanExtConfig) => {
+    vi.setSystemTime(now);
+    const offset = span.offset ? parseOffset(span.offset, 'span.offset') : undefined;
+    const { start, end } = spanDates(now, parseDuration(graphSpan, 'graph_span'), span, offset);
+    await series._updateHistory(start, end);
+    return { start: start.getTime(), end: end.getTime() };
+  };
+  const now = T0 + 2 * DAY + 15 * HOUR + 7 * MIN;
+
+  it('yesterday by day: its own value, not the one of today HA adds', async () => {
+    const span = { end: 'day', offset: '-1d' } as ChartCardSpanExtConfig;
+    const series = statsEntry({ type: 'mean', period: 'day', align: 'start' }, span, '1d');
+    const { start, end } = await load(series, now, '1d', span);
+    expect(series.history.every(([x]) => x >= start && x < end)).toBe(true);
+    expect(series.lastState).toBe(24 + 11.5);
+  });
+
+  it('last month by month: its own change, not the one of this month', async () => {
+    const span = { end: 'month', offset: '-1month' } as ChartCardSpanExtConfig;
+    const series = statsEntry({ type: 'change', period: 'month', align: 'start' }, span, '1month');
+    await load(series, now, '1month', span);
+    expect(series.history).toEqual([[Date.UTC(2023, 11, 1), 31 * 24]]);
+  });
+
+  it('by hour, from the first whole hour of the chart to the current one', async () => {
+    const span = {} as ChartCardSpanExtConfig;
+    const series = statsEntry({ type: 'mean', period: 'hour', align: 'start' }, span, '6h');
+    const { start } = await load(series, now, '6h', span);
+    const first = start - (start % HOUR) + HOUR;
+    expect(series.history[0][0]).toBe(first);
+    expect(series.history[series.history.length - 1][0]).toBe(now - (now % HOUR));
+  });
+});

@@ -648,7 +648,8 @@ export default class GraphEntry {
       period,
     });
     if (statistics && this._entityID in statistics) {
-      return statistics[this._entityID];
+      // By day, week or month, HA also returns the period starting right on end_time: it is after the chart
+      return statistics[this._entityID].filter((row) => !end || row.start < end.getTime());
     }
     return undefined;
   }
