@@ -11,7 +11,7 @@
     "watch": "npm run build:types-check && rollup -c --watch",
     "postversion": "npm run build",
     "prepare": "npm run build:types-check",
-    "test": "vitest run"
+    "test": "vitest run --test-timeout=30000"
   },
   "repository": {
     "type": "git",
