@@ -907,6 +907,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../sync/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Synchronized cards
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../tooltip/" class="md-nav__link">
         
   
@@ -2034,14 +2061,21 @@
 <td style="text-align: center;">array</td>
 <td style="text-align: center;"></td>
 <td style="text-align: center;">NEXT_VERSION</td>
-<td>Only valid if <code>in_header</code> is enabled. Stats shown in a small line under the state in the header, in the order of the list. They are computed over the points the chart shows: after <code>group_by</code> and <code>transform</code>, between the start and the end of the chart. Eg. <code>header_stats: [min, avg, max]</code>. Each stat:<ul><li><code>min</code> (↓), <code>max</code> (↑)</li><li><code>avg</code> (⌀): the mean of the points</li><li><code>time_avg</code> (⌀ₜ): the average weighted by how long each value held, until the next point (the last one until the end of the chart). Better than <code>avg</code> for a sensor that reports more often at some times than others</li><li><code>median</code> (x̃)</li><li><code>first</code> (⇤), <code>last</code> (⇥): the first and the last value the chart shows</li><li><code>sum</code> (Σ)</li><li><code>diff</code> (Δ): the last value minus the first</li><li><code>range</code> (↕): the max minus the min</li><li><code>p&lt;N&gt;</code> (P<N>): the Nth percentile, from <code>p0</code> to <code>p100</code>, decimals allowed. Eg. <code>p95</code> is the value 95% of the points are below</li></ul></td>
+<td>Only valid if <code>in_header</code> is enabled. Stats shown in a small line under the state in the header, in the order of the list. They are computed over the points the chart shows: after <code>group_by</code> and <code>transform</code>, between the start and the end of the chart. Eg. <code>header_stats: [min, avg, max]</code>. Each stat:<ul><li><code>min</code> (↓), <code>max</code> (↑)</li><li><code>avg</code> (⌀): the mean of the points</li><li><code>time_avg</code> (⌀ₜ): the average weighted by how long each value held, until the next point (the last one until the end of the chart). Better than <code>avg</code> for a sensor that reports more often at some times than others</li><li><code>median</code> (x̃)</li><li><code>first</code> (⇤), <code>last</code> (⇥): the first and the last value the chart shows</li><li><code>sum</code> (Σ)</li><li><code>diff</code> (Δ): the last value minus the first, with a <code>+</code> when it went up</li><li><code>diff_pct</code> (Δ%): <code>diff</code> in percent of the first value, eg. <code>+25%</code> from 4 to 5, with a <code>+</code> when it went up. Nothing when the first value is 0</li><li><code>range</code> (↕): the max minus the min</li><li><code>p&lt;N&gt;</code> (P with N in subscript, eg. P₉₅): the Nth percentile, from <code>p0</code> to <code>p100</code>, decimals allowed. Eg. <code>p95</code> is the value 95% of the points are below</li></ul></td>
+</tr>
+<tr>
+<td><code>header_stats_color</code></td>
+<td style="text-align: center;">boolean | <code>inverted</code></td>
+<td style="text-align: center;"><code>false</code></td>
+<td style="text-align: center;">NEXT_VERSION</td>
+<td>If <code>true</code>, the values of <code>diff</code> and <code>diff_pct</code> in <code>header_stats</code> are written in green when the series went up and red when it went down, in the theme's <code>success-color</code> and <code>error-color</code>. <code>inverted</code>: red when it went up and green when it went down, for a series where less is better (eg. energy use)</td>
 </tr>
 <tr>
 <td><code>chart_stats</code></td>
 <td style="text-align: center;">array</td>
 <td style="text-align: center;"></td>
 <td style="text-align: center;">NEXT_VERSION</td>
-<td>Draws a dashed line across the chart in the color of the series at each stat of the list, with its value on the right. The same stats as <code>header_stats</code>, except <code>sum</code>, <code>diff</code> and <code>range</code> which are not a level of the series. Eg. <code>chart_stats: [avg]</code> for an average line, <code>chart_stats: [p5, p95]</code> for the band most values stay in. Lines of a series hidden from the legend or the header are hidden too. Not with <code>stacked: true</code> nor <code>chart_type: timeline</code></td>
+<td>Draws a dashed line across the chart in the color of the series at each stat of the list, with its value on the right. The same stats as <code>header_stats</code>, except <code>sum</code>, <code>diff</code>, <code>diff_pct</code> and <code>range</code> which are not a level of the series. Eg. <code>chart_stats: [avg]</code> for an average line, <code>chart_stats: [p5, p95]</code> for the band most values stay in. Lines of a series hidden from the legend or the header are hidden too. Not with <code>stacked: true</code> nor <code>chart_type: timeline</code></td>
 </tr>
 <tr>
 <td><code>header_color_threshold</code></td>

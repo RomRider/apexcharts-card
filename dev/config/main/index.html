@@ -907,6 +907,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../sync/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Synchronized cards
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../tooltip/" class="md-nav__link">
         
   
@@ -1872,6 +1899,20 @@
 <td style="text-align: center;"></td>
 <td style="text-align: center;">v1.8.0</td>
 <td>See <a href="../brush/">brush</a></td>
+</tr>
+<tr>
+<td><code>zoom</code></td>
+<td style="text-align: center;">boolean</td>
+<td style="text-align: center;"><code>true</code> with the <code>modern</code> layout</td>
+<td style="text-align: center;">NEXT_VERSION</td>
+<td>Drag over the chart to zoom into that time window. On a phone, a sweep shows the tooltip: hold your finger still for half a second first, then drag. The button at the top right of the chart (or <kbd>Esc</kbd>) zooms back out. Off by default with a <a href="../brush/">brush</a>, which already zooms the chart, and can't be <code>true</code> with it. Not for <code>chart_type: timeline</code></td>
+</tr>
+<tr>
+<td><code>sync</code></td>
+<td style="text-align: center;">object</td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;">NEXT_VERSION</td>
+<td>Cards of the same group share the hovered time, the range selector and the zoom. See <a href="../sync/">sync</a></td>
 </tr>
 </tbody>
 </table>
