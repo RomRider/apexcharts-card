@@ -33,7 +33,7 @@ The card strictly validates all the options available (but not for the `apex_con
 | `apex_config`| object | | v1.0.0 | Apexcharts API 1:1 mapping. You can see all the options [here](https://apexcharts.com/docs/installation/) --> `Options (Reference)` in the Menu. See [Apex Charts](../advanced/apex-config.md) |
 | `experimental` | object | | v1.6.0 | See [experimental](#experimental-options) |
 | `locale` | string | | v1.7.0 | Default is to inherit from Home-Assistant's user configuration. This overrides it and forces the locale. Eg: `en`, or `fr`. Reverts to `en` if the locale is unknown. Since v2.4.0, Home Assistant languages with a region or script (eg. `pt-BR`, `de-CH`, `zh-Hans`) use the matching chart language instead of falling back to English. |
-| `brush` | object | | v1.8.0 | See [brush](../advanced/brush.md) |
+| `brush` | object | | v1.8.0 | See [brush](brush.md) |
 
 ## Main `show` Options
 
@@ -47,7 +47,7 @@ The card strictly validates all the options available (but not for the `apex_con
 
 :warning: You enter the danger zone :warning:
 
-Before NEXT_VERSION, [`color_threshold`](color-threshold.md), [`hidden_by_default`](series.md#series-show-options) and [`brush`](../advanced/brush.md) needed an `experimental` flag. They now work without it, and the flag is ignored.
+Before NEXT_VERSION, [`color_threshold`](color-threshold.md), [`hidden_by_default`](series.md#series-show-options) and [`brush`](brush.md) needed an `experimental` flag. They now work without it, and the flag is ignored.
 
 | Name | Type | Default | Since | Description |
 | ---- | :--: | :-----: | :---: | ----------- |

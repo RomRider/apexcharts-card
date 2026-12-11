@@ -21,6 +21,7 @@ nav = [
     { "Range selector" = "config/range-selector.md" },
     { "Y axis" = "config/yaxis.md" },
     { "Color threshold" = "config/color-threshold.md" },
+    { "Brush" = "config/brush.md" },
     { "Tooltip" = "config/tooltip.md" },
     { "Now marker" = "config/now.md" },
     { "Layouts" = "config/layouts.md" },
@@ -38,7 +39,6 @@ nav = [
     { "Data generator" = "advanced/data-generator.md" },
     { "ApexCharts options" = "advanced/apex-config.md" },
     { "Configuration templates" = "advanced/templates.md" },
-    { "Brush" = "advanced/brush.md" },
   ] },
   { "Examples" = [
     { "Basic examples" = "examples/basics.md" },

@@ -3746,24 +3746,6 @@ views:
           - { entity: sensor.random0_100, name: MAX, curve: smooth, type: line, group_by: { duration: 10min, func: max } }
           - { entity: sensor.random0_100, name: LAST, curve: smooth, type: line, group_by: { duration: 10min, func: last } }
           - { entity: sensor.random0_100, name: FIRST, curve: smooth, type: line, group_by: { duration: 10min, func: first } }
-      # brush.png
-      - type: custom:apexcharts-card
-        graph_span: 2h
-        brush: { selection_span: 10m }
-        series:
-          - entity: sensor.random0_100
-            color: blue
-            type: area
-            stroke_width: 1
-            color_threshold:
-              - { value: 0, color: red }
-              - { value: 50, color: yellow }
-              - { value: 100, color: green }
-          - entity: sensor.random0_100
-            color: blue
-            stroke_width: 1
-            float_precision: 0
-            show: { in_brush: true, in_chart: false }
       # candlestick.png
       - type: custom:apexcharts-card
         graph_span: 12h
@@ -4179,6 +4161,19 @@ views:
               # Orange from 20.5
               - value: 20.5
                 color: '#fb8c00'
+      # brush.png
+      - type: custom:apexcharts-card
+        graph_span: 7d
+        header:
+          title: Living room
+        brush:
+          selection_span: 1d
+        series:
+          - entity: sensor.living_room_temperature
+            name: Temperature
+            curve: monotoneCubic
+            show:
+              in_brush: true
       # prices.png
       - type: custom:apexcharts-card
         graph_span: 1d

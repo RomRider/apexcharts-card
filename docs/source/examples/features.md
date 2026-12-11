@@ -109,3 +109,25 @@ series:
       - value: 20.5
         color: '#fb8c00'
 ```
+
+## Zoom on a period with the brush
+
+The [brush](../config/brush.md) below the chart shows the whole week. Drag or resize its selection to choose the day the main chart shows.
+
+![Brush](../images/examples/brush.png)
+
+<!-- example: brush -->
+```yaml
+type: custom:apexcharts-card
+graph_span: 7d
+header:
+  title: Living room
+brush:
+  selection_span: 1d
+series:
+  - entity: sensor.living_room_temperature
+    name: Temperature
+    curve: monotoneCubic
+    show:
+      in_brush: true
+```
