@@ -8,3 +8,7 @@
 
 # Playwright MCP screenshots and snapshots
 .playwright-mcp/
+
+# Documentation build
+/docs/public/
+/docs/.cache/

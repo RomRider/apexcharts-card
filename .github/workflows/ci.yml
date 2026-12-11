@@ -36,3 +36,19 @@ jobs:
         run: npm run build
       - name: Run the tests
         run: npm test
+
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Setup python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: docs/requirements.txt
+      - name: Install dependencies
+        run: pip install -r docs/requirements.txt
+      - name: Build the documentation (fails on broken links)
+        working-directory: docs
+        run: zensical build --strict

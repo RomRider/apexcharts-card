@@ -1,0 +1,15 @@
+# Layouts
+
+A layout changes the look of the chart. You can still change anything with `apex_config`.
+
+* `modern` (since NEXT_VERSION, the default): the look of Home Assistant's own charts. Thin lines, areas that fade out towards the bottom, rounded columns, faint horizontal grid lines and axes without borders or ticks, the legend at the top. When the header shows the state of every series of the chart, the header is the legend: each name gets a dot of the series' color, and a tap on a series hides or shows it in the chart (see [`toggle-series`](actions.md)), and hovering it fades the other series (see [`highlight_on_hover`](series.md#series-show-options)). A series' own `stroke_width` and `opacity` still apply: with `opacity`, an area fades out from it.
+
+    ![modern](../images/modern.png)
+
+* `classic`: the look of the card before NEXT_VERSION, with ApexCharts' own styles and the legend at the bottom. `layout: default` gives it too.
+
+* `minimal`: removes the grid and the axes, and shows the legend at the top.
+
+    ![minimal](../images/minimal.png)
+
+For code junkies, you'll find the default options I use in [`src/apex-layouts.ts`](https://github.com/RomRider/apexcharts-card/blob/master/src/apex-layouts.ts)

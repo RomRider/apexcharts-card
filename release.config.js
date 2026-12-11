@@ -42,7 +42,7 @@ module.exports = {
     [
       '@semantic-release/git',
       {
-        assets: ['CHANGELOG.md', 'README.md', 'package.json', 'package-lock.json', 'npm-shrinkwrap.json'],
+        assets: ['CHANGELOG.md', 'README.md', 'docs/source/**/*.md', 'package.json', 'package-lock.json', 'npm-shrinkwrap.json'],
       },
     ],
     [

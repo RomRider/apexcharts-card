@@ -1,0 +1,3 @@
+zensical==0.1.6
+# Zensical's fork of mike, until Zensical versions the docs itself
+mike @ git+https://github.com/squidfunk/mike.git@2d4ad799442f4592db8ad53b179bfb33db8c69ac
