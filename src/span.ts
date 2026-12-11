@@ -7,8 +7,6 @@ import { ChartCardSpanExtConfig } from './types-config';
  * beginning of that unit; with `span.end`, it ends at the end of that unit. `graphSpan` and `offset` follow the
  * calendar when they are whole days, weeks, months or years (see Duration), counted in `timezone` (the browser's
  * when undefined): `graph_span: 1month` with `span: { end: month }` covers exactly the current month.
- *
- * The start is 1 ms after `end - graphSpan`, except with `span.start`.
  */
 export function spanDates(
   now: number,
@@ -25,7 +23,7 @@ export function spanDates(
     end = addDuration(start, graphSpan, timezone);
   } else {
     end = span?.end ? nowMoment.endOf(span.end).valueOf() + 1 : now;
-    start = subtractDuration(end, graphSpan, 1, timezone) + 1;
+    start = subtractDuration(end, graphSpan, 1, timezone);
   }
   if (offset) {
     start = addDuration(start, offset, timezone);

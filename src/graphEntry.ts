@@ -26,6 +26,7 @@ import * as pjson from '../package.json';
 import { resumeStateCache, StatePoint, timelineState } from './timeline';
 import { edgeConfig, mergeEdges, rangePoints, splitGeneratedRange } from './range-area';
 import { candlePoints, splitGeneratedCandles } from './candlestick';
+import { windowPoints } from './window-points';
 
 // The cached states of a timeline series
 interface StateEntryCache {
@@ -47,18 +48,18 @@ const STATISTICS_MIDDLE: Partial<Record<StatisticsPeriod, number>> = {
 };
 const STATISTICS_MIDDLE_MONTH = 1296000000; // 15d
 
-// Lowest and highest points of a history between start and end
+// Lowest and highest points of a history between start and end, with the state in effect at the start (`carryIn`)
 function minMaxOf(
   history: EntityCachePoints,
   start: number,
   end: number,
+  carryIn: boolean,
 ): { min: HistoryPoint; max: HistoryPoint } | undefined {
   if (history.length === 0) return undefined;
   if (history.length === 1) return { min: [start, history[0][1]], max: [end, history[0][1]] };
-  return history.reduce(
+  return windowPoints(history, start, end, carryIn).reduce(
     (acc: { min: HistoryPoint; max: HistoryPoint }, point) => {
       if (point[1] === null) return acc;
-      if (point[0] > end || point[0] < start) return acc;
       if (acc.max[1] === null || acc.max[1] < point[1]) acc.max = [...point];
       if (acc.min[1] === null || (point[1] !== null && acc.min[1] > point[1])) acc.min = [...point];
       return acc;
@@ -207,13 +208,15 @@ export default class GraphEntry {
   ): { min: HistoryPoint; max: HistoryPoint } | undefined {
     if (!this._computedHistory) return undefined;
     let minMax: { min: HistoryPoint; max: HistoryPoint } | undefined;
+    // A group_by bucket is on the start of the chart; a raw series enters it with the state in effect then
+    const carryIn = this._config.group_by.func === 'raw';
     if (this._computedLow && this._computedHigh) {
       // A band goes from its low to its high edge
-      const low = minMaxOf(this._computedLow, start, end);
-      const high = minMaxOf(this._computedHigh, start, end);
+      const low = minMaxOf(this._computedLow, start, end, carryIn);
+      const high = minMaxOf(this._computedHigh, start, end, carryIn);
       minMax = low && high ? { min: low.min, max: high.max } : undefined;
     } else {
-      minMax = minMaxOf(this._computedHistory, start, end);
+      minMax = minMaxOf(this._computedHistory, start, end, carryIn);
     }
     if (!minMax) return undefined;
     if (offset) {
@@ -345,11 +348,8 @@ export default class GraphEntry {
       }
       const lastCachedPoint = history?.data?.[history.data.length - 1];
 
-      // if data in cache, get data from last data's time + 1ms. Raw history starts 1ms early for the initial state, not
-      // statistics: HA rounds their start down to the period, so it would add the whole previous day, week or month.
-      const fetchStart = lastCachedPoint
-        ? new Date(lastCachedPoint[0] + 1)
-        : new Date(startHistory.getTime() + (this._config.group_by.func !== 'raw' || this._config.statistics ? 0 : -1));
+      // if data in cache, get data from last data's time + 1ms. HA stamps the state in effect at the start with the start.
+      const fetchStart = lastCachedPoint ? new Date(lastCachedPoint[0] + 1) : startHistory;
       const fetchEnd = end;
 
       let newStateHistory: EntityCachePoints = [];

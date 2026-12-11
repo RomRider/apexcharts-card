@@ -236,7 +236,6 @@ export function timelineRowEnd(
 /**
  * The time axis of a timeline, ending at `end`: ApexCharts rounds the end of a horizontal bar
  * chart's time axis when its range is not a round number, leaving an empty space after now.
- * The span starts 1 ms after end - graph_span (see spanDates()), so the range is made whole.
  */
 export function timelineAxisRange(start: number, end: number): { min: number; max: number } {
   return { min: end - Math.ceil((end - start) / 1000) * 1000, max: end };

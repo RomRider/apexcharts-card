@@ -955,6 +955,31 @@ describe('GraphEntry.nowValue', () => {
   });
 });
 
+// From the cache, a raw series keeps its last changes before the start of the chart: the line enters the chart
+// with the state in effect then, and so do its extremas (#1234)
+describe('GraphEntry extremas with the state in effect at the start', () => {
+  const cached: EntityCachePoints = [
+    [T0 - 3 * HOUR, 29],
+    [T0 + 2 * HOUR, 28.5],
+    [T0 + 3 * HOUR, 26],
+  ];
+
+  it('count it, at the start, for a raw series', () => {
+    const entry = makeEntry({ func: 'raw' });
+    entry._computedHistory = cached;
+    expect(entry.minMaxWithTimestamp(T0, T0 + 4 * HOUR, 0)).toEqual({ min: [T0 + 3 * HOUR, 26], max: [T0, 29] });
+  });
+
+  it('not for group_by, whose first bucket is on the start', () => {
+    const entry = makeEntry({ func: 'avg' });
+    entry._computedHistory = cached;
+    expect(entry.minMaxWithTimestamp(T0, T0 + 4 * HOUR, 0)).toEqual({
+      min: [T0 + 3 * HOUR, 26],
+      max: [T0 + 2 * HOUR, 28.5],
+    });
+  });
+});
+
 describe('GraphEntry transform', () => {
   const iso = (t: number) => new Date(t).toISOString();
   const states = [1, 2, 3].map((value, i) => ({
@@ -1016,6 +1041,10 @@ describe('GraphEntry history request', () => {
   }
   const lean = /[?&]no_attributes(&|$)/;
   const minimal = /[?&]minimal_response(&|$)/;
+
+  it('starts at the start of the chart: HA stamps the state in effect then with that time', async () => {
+    expect(await requestOf({})).toContain(`history/period/${iso(T0)}?`);
+  });
 
   it('leaves the attributes out when it only reads the state', async () => {
     expect(await requestOf({})).toMatch(lean);
