@@ -1,3 +1,4 @@
+import { formatOffset } from './localize';
 import { HassEntityState } from 'home-assistant-js-websocket';
 import { ChartCardConfig, ChartCardSeriesShowConfig, EntityCachePoints } from './types';
 import { TinyColor } from '@ctrl/tinycolor';
@@ -105,7 +106,7 @@ export function computeName(
   const name =
     typeof serie.name === 'string' ? serie.name || formatEntityName(hass, entity, undefined) : formatEntityName(hass, entity, serie.name);
   if (!name) return '';
-  return name + (serie.show?.offset_in_name && serie.offset ? ` (${serie.offset})` : '');
+  return name + (serie.show?.offset_in_name && serie.offset ? ` (${formatOffset(serie.offset, hass?.language)})` : '');
 }
 
 // ApexCharts finds series by name (y-axis `seriesName`, `hideSeries`), so the names it gets must be unique.

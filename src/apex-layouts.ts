@@ -30,6 +30,7 @@ import { getLocales, getDefaultLocale, resolveLocaleName } from './locales';
 import GraphEntry from './graphEntry';
 import { legendClusterGroupedSeries } from './yaxis';
 import { evalString, liveHass } from './eval-hass';
+import { formatOffset, localize } from './localize';
 import { TIMELINE_AXIS_HEIGHT, TIMELINE_ROW_HEIGHT, TimelinePoint, timelineTooltip } from './timeline';
 import { changePct } from './header-stats';
 import { zoomOn } from './zoom';
@@ -129,7 +130,7 @@ export function getLayoutConfig(
       ...(getPointerX && timeTooltipOn(config) ? { hover: { size: 0 } } : {}),
     },
     noData: {
-      text: 'Loading...',
+      text: localize(getLang(config, hass), 'loading'),
     },
     // ApexCharts lightens the column it finds nearest, which can be another one than the highlight's, or one in a gap
     ...(getPointerX && timeTooltipOn(config) ? { states: { hover: { filter: { type: 'none' } } } } : {}),
@@ -210,7 +211,7 @@ function getTimelineLayout(config: ChartCardConfig, getHass: () => HomeAssistant
         return point ? timelineTooltip(point, formatTime) : '';
       },
     },
-    noData: { text: 'Loading...' },
+    noData: { text: localize(getLang(config, hass), 'loading') },
   } as ApexOptions;
 }
 
@@ -278,7 +279,7 @@ export function getBrushLayoutConfig(
       showNullDataPoints: false,
     },
     noData: {
-      text: 'Loading...',
+      text: localize(getLang(config, hass), 'loading'),
     },
   };
   const defaultLocales = def.chart.locales;
@@ -419,7 +420,7 @@ function getTimeTooltip(
     const line = serie.stroke_dash !== undefined;
     return {
       of,
-      label: serie.offset,
+      label: formatOffset(serie.offset, getLang(config, getHass())),
       color: serie.color ?? '',
       dash: serie.stroke_dash,
       width: serie.stroke_width,
@@ -499,7 +500,7 @@ function getYTooltipFormatter(config: ChartCardConfig, getHass: () => HomeAssist
     // An empty bucket, such as the ones that fill the rest of a column chart (#1130): no value to show
     if (value === null || value === undefined) return [''];
     const serie = config.series_in_graph[opts.seriesIndex];
-    if (serie.type === 'candlestick') return [candleTooltip(serie, getHass(), opts)];
+    if (serie.type === 'candlestick') return [candleTooltip(serie, getHass(), getLang(config, getHass()), opts)];
     return [formatValue(value, serie, getHass())];
   };
 }
@@ -513,16 +514,21 @@ interface CandleTooltipOptions {
 
 // The open, high, low and close of a candle. The card draws candles in a line chart, where ApexCharts' own
 // candlestick tooltip doesn't run: its formatter only gets the close.
-function candleTooltip(serie: ChartCardSeriesConfig, hass: HomeAssistant | undefined, opts: CandleTooltipOptions): string {
+function candleTooltip(
+  serie: ChartCardSeriesConfig,
+  hass: HomeAssistant | undefined,
+  lang: string,
+  opts: CandleTooltipOptions,
+): string {
   const data = opts.w?.candleData;
   const at = (values?: number[][]) => values?.[opts.seriesIndex]?.[opts.dataPointIndex];
   // An inverted candle is drawn [-o, -l, -h, -c]: its drawn low is its high
   const [high, low] = serie.invert ? [data?.seriesCandleL, data?.seriesCandleH] : [data?.seriesCandleH, data?.seriesCandleL];
   const values: [string, number | undefined][] = [
-    ['Open', at(data?.seriesCandleO)],
-    ['High', at(high)],
-    ['Low', at(low)],
-    ['Close', at(data?.seriesCandleC)],
+    [localize(lang, 'candle.open'), at(data?.seriesCandleO)],
+    [localize(lang, 'candle.high'), at(high)],
+    [localize(lang, 'candle.low'), at(low)],
+    [localize(lang, 'candle.close'), at(data?.seriesCandleC)],
   ];
   // One row per value (see .candle-tooltip in styles.ts): on one line, the tooltip overflows the chart
   const rows = values
@@ -533,7 +539,7 @@ function candleTooltip(serie: ChartCardSeriesConfig, hass: HomeAssistant | undef
   const sign = serie.invert ? -1 : 1;
   const change = typeof open === 'number' && typeof close === 'number' ? changePct(sign * open, sign * close) : null;
   if (change !== null) {
-    rows.push(`<span>Change</span><strong>${change > 0 ? '+' : ''}${myFormatNumber(change, hass?.locale, serie.float_precision)}%</strong>`);
+    rows.push(`<span>${localize(lang, 'candle.change')}</span><strong>${change > 0 ? '+' : ''}${myFormatNumber(change, hass?.locale, serie.float_precision)}%</strong>`);
   }
   return `<span class="candle-tooltip">${rows.join('')}</span>`;
 }

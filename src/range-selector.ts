@@ -1,3 +1,4 @@
+import { CardKey, localize } from './localize';
 import { HomeAssistant } from 'custom-card-helpers';
 import { moment } from './const';
 import { Duration, parseDuration, subtractDuration } from './duration';
@@ -53,15 +54,16 @@ export interface RangeSelector {
   presets: RangePreset[];
 }
 
-const CALENDAR_PRESETS: Record<string, BuiltInRange> = {
-  today: { label: 'Today', graph_span: '1d', span: { start: 'day' } },
-  yesterday: { label: 'Yesterday', graph_span: '1d', span: { start: 'day', offset: '-1d' } },
-  this_week: { label: 'Week', graph_span: '1w', span: { start: 'isoWeek' } },
-  last_week: { label: 'Last week', graph_span: '1w', span: { start: 'isoWeek', offset: '-1w' } },
-  this_month: { label: 'Month', graph_span: '1month', span: { start: 'month' } },
-  last_month: { label: 'Last month', graph_span: '1month', span: { start: 'month', offset: '-1month' } },
-  this_year: { label: 'Year', graph_span: '1year', span: { start: 'year' } },
-  last_year: { label: 'Last year', graph_span: '1year', span: { start: 'year', offset: '-1year' } },
+// Their label is the text `range.<name>`
+const CALENDAR_PRESETS: Record<string, Omit<BuiltInRange, 'label'>> = {
+  today: { graph_span: '1d', span: { start: 'day' } },
+  yesterday: { graph_span: '1d', span: { start: 'day', offset: '-1d' } },
+  this_week: { graph_span: '1w', span: { start: 'isoWeek' } },
+  last_week: { graph_span: '1w', span: { start: 'isoWeek', offset: '-1w' } },
+  this_month: { graph_span: '1month', span: { start: 'month' } },
+  last_month: { graph_span: '1month', span: { start: 'month', offset: '-1month' } },
+  this_year: { graph_span: '1year', span: { start: 'year' } },
+  last_year: { graph_span: '1year', span: { start: 'year', offset: '-1year' } },
 };
 
 export const CALENDAR = 'calendar';
@@ -75,9 +77,9 @@ const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
  * The built-in preset of that name: a calendar period (`today`, `this_week`, `last_month`...), or `last_`
  * followed by a duration for the window of that length ending now (`last_24h`, `last_7d`).
  */
-export function builtInRange(name: string): BuiltInRange | undefined {
+export function builtInRange(name: string, lang?: string): BuiltInRange | undefined {
   const calendar = CALENDAR_PRESETS[name];
-  if (calendar) return clone(calendar);
+  if (calendar) return { ...clone(calendar), label: localize(lang, `range.${name}` as CardKey) };
   const match = /^last_(\d.*)$/.exec(name);
   if (!match) return undefined;
   try {
@@ -89,10 +91,10 @@ export function builtInRange(name: string): BuiltInRange | undefined {
 }
 
 /** The `range_selector` of the config with its defaults, its presets resolved. Throws on a mistake. */
-export function parseRangeSelector(conf: ChartCardRangeSelectorExtConfig): RangeSelector {
+export function parseRangeSelector(conf: ChartCardRangeSelectorExtConfig, lang?: string): RangeSelector {
   if (!conf.presets?.length) throw new Error('range_selector.presets: at least one preset is needed');
   const barNames = conf.presets.map((entry) => (typeof entry === 'string' ? entry : entry.name));
-  const presets = conf.presets.map((entry, index) => parsePreset(entry, `range_selector.presets[${index}]`, barNames));
+  const presets = conf.presets.map((entry, index) => parsePreset(entry, `range_selector.presets[${index}]`, lang, barNames));
   const names = new Set<string>();
   presets.flatMap((preset) => [preset, ...(preset.calendar?.ranges ?? [])]).forEach((preset) => {
     if (names.has(preset.name)) throw new Error(`range_selector.presets: '${preset.name}' is there twice`);
@@ -119,18 +121,19 @@ export function parseRangeSelector(conf: ChartCardRangeSelectorExtConfig): Range
 function parsePreset(
   entry: string | ChartCardRangePresetExtConfig,
   prefix: string,
+  lang: string | undefined,
   barNames?: string[],
 ): RangePreset {
   const name = typeof entry === 'string' ? entry : entry.name;
   if (name === CALENDAR) {
     if (!barNames) throw new Error(`${prefix}: the calendar can't be a range`);
-    return parseCalendar(typeof entry === 'string' ? { name } : entry, prefix, barNames);
+    return parseCalendar(typeof entry === 'string' ? { name } : entry, prefix, lang, barNames);
   }
   if (typeof entry !== 'string' && entry.ranges !== undefined) {
     throw new Error(`${prefix}.ranges: only the calendar preset has ranges`);
   }
   if (typeof entry === 'string') {
-    const builtIn = builtInRange(entry);
+    const builtIn = builtInRange(entry, lang);
     if (!builtIn) {
       throw new Error(
         `${prefix}: '${entry}' is not a built-in preset (${Object.keys(CALENDAR_PRESETS).join(
@@ -138,12 +141,12 @@ function parsePreset(
         )}, or last_ followed by a duration, like last_24h). Your own presets need a name and a config.`,
       );
     }
-    return { name: entry, label: rangeListLabel(builtIn, barNames) ?? builtIn.label, builtIn };
+    return { name: entry, label: rangeListLabel(builtIn, lang, barNames) ?? builtIn.label, builtIn };
   }
-  const builtIn = builtInRange(entry.name);
+  const builtIn = builtInRange(entry.name, lang);
   const preset: RangePreset = {
     ...clone(entry),
-    label: entry.label ?? (builtIn && (rangeListLabel(builtIn, barNames) ?? builtIn.label)) ?? entry.name,
+    label: entry.label ?? (builtIn && (rangeListLabel(builtIn, lang, barNames) ?? builtIn.label)) ?? entry.name,
     step: entry.step === undefined ? undefined : parseStep(entry.step, `${prefix}.step`),
   };
   if (preset.step === undefined) delete preset.step;
@@ -158,13 +161,18 @@ function parsePreset(
 }
 
 // A rolling built-in in the calendar's list (no `barNames`): "Last 24 hours", not just "24h" as on a button
-function rangeListLabel(builtIn: BuiltInRange, barNames?: string[]): string | undefined {
+function rangeListLabel(builtIn: BuiltInRange, lang: string | undefined, barNames?: string[]): string | undefined {
   if (barNames || builtIn.span) return undefined;
-  return lastDurationLabel(parseDuration(builtIn.graph_span, 'graph_span'));
+  return lastDurationLabel(parseDuration(builtIn.graph_span, 'graph_span'), lang);
 }
 
 // The `calendar` preset: its period is picked in its pop-up, so it has no step nor max of its own
-function parseCalendar(entry: ChartCardRangePresetExtConfig, prefix: string, barNames: string[]): RangePreset {
+function parseCalendar(
+  entry: ChartCardRangePresetExtConfig,
+  prefix: string,
+  lang: string | undefined,
+  barNames: string[],
+): RangePreset {
   if (entry.max !== undefined) throw new Error(`${prefix}.max: the calendar has no max, its dates can be any`);
   if (entry.step !== undefined) {
     throw new Error(`${prefix}.step: the calendar has no step, its arrows move by the length of the period picked`);
@@ -178,11 +186,11 @@ function parseCalendar(entry: ChartCardRangePresetExtConfig, prefix: string, bar
   const preset: RangePreset = {
     ...rest,
     name: CALENDAR,
-    label: entry.label ?? 'Custom',
+    label: entry.label ?? localize(lang, 'range.custom'),
     icon: entry.icon ?? 'mdi:calendar',
     calendar: {
       sampling: sampling ?? true,
-      ranges: list.map((range, index) => parsePreset(range, `${prefix}.ranges[${index}]`)),
+      ranges: list.map((range, index) => parsePreset(range, `${prefix}.ranges[${index}]`, lang)),
     },
   };
   return preset;
@@ -408,8 +416,8 @@ function formatRange(format: Intl.DateTimeFormat, start: number, end: number): s
   return `${format.format(start)} – ${format.format(end)}`;
 }
 
-// "Last 24 hours", for a window of that length ending now. English only: the card has no translations.
-function lastDurationLabel(graphSpan: Duration): string {
+// "Last 24 hours", for a window of that length ending now
+function lastDurationLabel(graphSpan: Duration, lang: string | undefined): string {
   let count: number;
   let unit: string;
   if (graphSpan.calendar) {
@@ -424,7 +432,7 @@ function lastDurationLabel(graphSpan: Duration): string {
     count = graphSpan.ms / ms;
     unit = name;
   }
-  return count === 1 ? `Last ${unit}` : `Last ${count} ${unit}s`;
+  return localize(lang, `range.last.${unit}`, { count });
 }
 
 /**
@@ -490,7 +498,7 @@ export function rangeLabel(o: RangeLabelOptions): string {
     return new Intl.DateTimeFormat(o.lang, { month: 'long', year: 'numeric', timeZone }).format(o.start);
   }
   if (whole && unit === 'year') return new Intl.DateTimeFormat(o.lang, { year: 'numeric', timeZone }).format(o.start);
-  if (o.shift === 0 && !o.span?.start && !o.span?.end && !o.span?.offset) return lastDurationLabel(o.graphSpan);
+  if (o.shift === 0 && !o.span?.start && !o.span?.end && !o.span?.offset) return lastDurationLabel(o.graphSpan, o.lang);
   return formatRange(
     new Intl.DateTimeFormat(o.lang, {
       day: 'numeric',
