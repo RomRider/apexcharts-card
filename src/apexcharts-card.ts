@@ -1938,7 +1938,15 @@ class ChartsCard extends LitElement {
             if (serie.type === 'column') {
               const bucket = columnBucketDuration(serie);
               if (bucket) {
-                data = padColumnBuckets(data as EntityCachePoints, bucket, chartStart, this._findEndOfChart(new Date(chartEnd), false, false));
+                // Statistics are cut in Home Assistant's calendar, which isn't the browser's unless the card moved them there
+                const timezone = serie.statistics && !isUsingServerTimezone(this._hass) ? this._hass?.config.time_zone : undefined;
+                data = padColumnBuckets(
+                  data as EntityCachePoints,
+                  bucket,
+                  chartStart,
+                  this._findEndOfChart(new Date(chartEnd), false, false),
+                  timezone,
+                );
               }
             } else if (!candle) {
               // Not for candles: a copy of the last candle would be a candle that never was
