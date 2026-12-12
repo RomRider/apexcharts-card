@@ -1,3 +1,26 @@
+## [3.0.0-dev.12](https://github.com/RomRider/apexcharts-card/compare/v3.0.0-dev.11...v3.0.0-dev.12) (2026-12-12)
+
+### Bug Fixes
+
+* **compare:** series keep their index and their apex_config lists when comparing periods ([#1293](https://github.com/RomRider/apexcharts-card/issues/1293)) ([42dd69d](https://github.com/RomRider/apexcharts-card/commit/42dd69d33a4fa22ee1a0821e0e78b8f56e23052a))
+
+  With `compare`, your series keep their position in the chart: the lists in
+  `apex_config` (gradients, strokes, markers, `yaxis`...) and the functions using
+  `seriesIndex` apply to the same series whether comparing is on or off.
+
+* **deps:** update ApexCharts to 8.10.1 ([#1292](https://github.com/RomRider/apexcharts-card/issues/1292)) ([8742c5f](https://github.com/RomRider/apexcharts-card/commit/8742c5f8713a327a6827b9559d98c5e6297bcb95))
+
+  Charts with `stacked: true`, `stackType: '100%'` and a `yaxis` go from 0 to
+  100 again. Columns that cover only a part of the graph no longer leave wide
+  empty margins, and zooming again and again stops before the chart is empty.
+  HTML in a series' `name` is now shown as text in the legend, like in the
+  header.
+
+
+### Documentation
+
+* migration guide from v2 to v3 ([#1289](https://github.com/RomRider/apexcharts-card/issues/1289)) ([f01c0d8](https://github.com/RomRider/apexcharts-card/commit/f01c0d89309a5dc69f7f36a78693cd9a9d87fbb2))
+
 ## [3.0.0-dev.11](https://github.com/RomRider/apexcharts-card/compare/v3.0.0-dev.10...v3.0.0-dev.11) (2026-12-12)
 
 ### Features
