@@ -1435,3 +1435,131 @@ describe('GraphEntry group_by fill on a sensor that goes unavailable', () => {
     ]);
   });
 });
+
+describe('GraphEntry.dataKey: whether two configs of a series load the same data', () => {
+  const key = (extra: Record<string, unknown> = {}, groupBy: Record<string, unknown> = {}) => makeEntry(groupBy, extra).dataKey;
+
+  it('is the same when only the look of the series differs', () => {
+    const look = {
+      index: 3,
+      name: 'A',
+      color: 'red',
+      opacity: 0.5,
+      curve: 'stepline',
+      stroke_width: 1,
+      unit: 'W',
+      show: { legend_value: false },
+      color_threshold: [{ value: 1, color: 'red' }],
+    };
+    expect(key(look)).toBe(key());
+  });
+
+  it.each([
+    ['entity', { entity: 'sensor.other' }],
+    ['attribute', { attribute: 'a' }],
+    ['type', { type: 'column' }],
+    ['transform', { transform: 'return x * 2;' }],
+    ['data_generator', { data_generator: 'return [];' }],
+    ['statistics', { statistics: { type: 'mean' } }],
+    ['offset', { offset: '-1d' }],
+    ['fill_raw', { fill_raw: 'zero' }],
+    ['range', { range: { low: { entity: 'sensor.low' } } }],
+    ['an option it does not know', { some_new_option: 1 }],
+  ])('differs with another %s', (_name, extra) => {
+    expect(key(extra)).not.toBe(key());
+  });
+
+  it('differs with another group_by, graph_span or span', () => {
+    expect(key({}, { duration: '2h' })).not.toBe(key());
+    const entry = (graphSpan: number, span?: any) =>
+      new GraphEntry(0, graphSpan, false, { entity: 'sensor.test', group_by: { func: 'raw', duration: '1h' } } as any, span);
+    expect(entry(HOUR).dataKey).not.toBe(entry(2 * HOUR).dataKey);
+    expect(entry(HOUR, { end: 'day' }).dataKey).not.toBe(entry(HOUR).dataKey);
+  });
+});
+
+describe('GraphEntry.loaded', () => {
+  const load = async (callApi: () => Promise<unknown>) => {
+    const entry = makeEntry({ func: 'raw' });
+    entry.hass = { states: { 'sensor.test': { state: '1' } }, callApi };
+    const before = entry.loaded;
+    await entry._updateHistory(new Date(T0), new Date(T0 + HOUR)).catch(() => undefined);
+    return [before, entry.loaded];
+  };
+
+  it('is set once the data came, even without any point', async () => {
+    expect(await load(async () => [])).toEqual([false, true]);
+  });
+
+  it('is not set by a failed load', async () => {
+    expect(await load(async () => Promise.reject(new Error('offline')))).toEqual([false, false]);
+  });
+});
+
+describe('GraphEntry loads', () => {
+  // A history that answers when told to, and the ends of the windows asked for
+  const slow = () => {
+    const answers: (() => void)[] = [];
+    const asked: string[] = [];
+    const entry = makeEntry({ func: 'raw' });
+    entry.hass = {
+      states: { 'sensor.test': { state: '1' } },
+      callApi: (_method: string, url: string) => {
+        asked.push(decodeURIComponent(url).replace(/.*end_time=([^&]*).*/, '$1'));
+        return new Promise((resolve) => answers.push(() => resolve([])));
+      },
+    };
+    return { entry, answers, asked };
+  };
+  const at = (hours: number) => new Date(T0 + hours * HOUR);
+  const tick = () => new Promise((resolve) => setTimeout(resolve));
+
+  it('updates asked for while one runs are one update, over the last window asked for', async () => {
+    const { entry, answers, asked } = slow();
+    const updates = [entry._updateHistory(at(0), at(1))];
+    await tick();
+    for (let i = 2; i <= 5; i++) updates.push(entry._updateHistory(at(0), at(i)));
+    answers[0]();
+    await tick();
+    answers[1]();
+    await Promise.all(updates);
+    expect(asked).toEqual([at(1).toISOString(), at(5).toISOString()]);
+  });
+
+  it('loadOnce waits for the load that runs, and does nothing once loaded', async () => {
+    const { entry, answers, asked } = slow();
+    const loads = [entry.loadOnce(at(0), at(1)), entry.loadOnce(at(0), at(2))];
+    await tick();
+    answers[0]();
+    await Promise.all(loads);
+    await entry.loadOnce(at(0), at(3));
+    expect(asked).toHaveLength(1);
+    expect(entry.loaded).toBe(true);
+  });
+
+  it('settled waits for the load that runs, without another one, even if it fails', async () => {
+    const { entry, answers, asked } = slow();
+    await entry.settled();
+    const update = entry._updateHistory(at(0), at(1));
+    await tick();
+    let settled = false;
+    const wait = entry.settled().then(() => (settled = true));
+    await tick();
+    expect(settled).toBe(false);
+    answers[0]();
+    await Promise.all([update, wait]);
+    expect(asked).toHaveLength(1);
+    entry.hass = { states: { 'sensor.test': { state: '1' } }, callApi: async () => Promise.reject(new Error('offline')) };
+    entry._updateHistory(at(0), at(1)).catch(() => undefined);
+    await entry.settled();
+  });
+
+  it('loadOnce loads again after a failure', async () => {
+    const entry = makeEntry({ func: 'raw' });
+    const callApi = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue([]);
+    entry.hass = { states: { 'sensor.test': { state: '1' } }, callApi };
+    await expect(entry.loadOnce(at(0), at(1))).rejects.toThrow('offline');
+    await entry.loadOnce(at(0), at(1));
+    expect(entry.loaded).toBe(true);
+  });
+});

@@ -16,7 +16,10 @@ series:
 ```
 
 * The code gives one value: a text, a number, `true` or `false`. An option whose code returns nothing is not set: the card's default applies.
-* The card runs the code before it reads its config, and again when an entity the code read changes: the chart is then drawn anew with the new values. With a sensor that changes every few seconds, that's a new chart every few seconds.
+* The card runs the code before it reads its config, and again when an entity the code read changes. What happens then depends on the options that changed:
+    * Only options of the [`header`](../config/header.md), like its `title`: the chart stays as it is.
+    * Only the look of the chart, like a `color`, a `name` or `apex_config`: the chart is drawn anew, at once, with the data it already has. Your zoom and the place you moved to with the arrows stay.
+    * An option that changes the data, like `entity`, `graph_span`, `group_by` or the `type` of a series: the card stays as it is while the new history loads, then the chart and the header change together. The chart stays on the period you moved to with the arrows, but a zoom is reset.
 * A mistake in the code shows in the card, with the option it is in.
 * That includes `entity`: `entity: "[[[ return states['input_select.room'].state; ]]]"` charts the entity picked in `input_select.room`, and the card loads its history again when the pick changes.
 * Some options call their code themselves, each time they need it, with values of their own: see [below](#options-that-call-their-code).
@@ -29,7 +32,7 @@ series:
 | `states` | The states of all the entities, the same as `hass.states`: `states['sensor.power'].state` |
 | `user` | The user who looks at the dashboard, the same as `hass.user`: `user.name`, `user.is_admin` |
 
-The card follows the entities the code reads through `states['...']` or `hass.states['...']`: when one of them changes, it runs the code again and draws the chart again.
+The card follows the entities the code reads through `states['...']` or `hass.states['...']`: when one of them changes, it runs the code again, and updates the card when the result is different.
 
 ## Options that call their code
 

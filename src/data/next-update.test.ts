@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { nextUpdate } from './next-update';
 
-const idle = { moved: false, stateChanged: false, rangeEnded: false };
+const idle = { moved: false, loadRuns: false, stateChanged: false, rangeEnded: false };
 
 describe('nextUpdate', () => {
   it('nothing when nothing happened during the update', () => {
@@ -18,6 +18,11 @@ describe('nextUpdate', () => {
 
   it('updates again at once when the arrows moved the chart, before anything else', () => {
     expect(nextUpdate({ ...idle, moved: true, stateChanged: true, evalPending: 'redraw' })).toBe('now');
+  });
+
+  it('waits for the load the chart before started, after a move and before anything else', () => {
+    expect(nextUpdate({ ...idle, loadRuns: true, stateChanged: true, evalPending: 'redraw' })).toBe('running');
+    expect(nextUpdate({ ...idle, loadRuns: true, moved: true })).toBe('now');
   });
 
   it('a state change goes before a refresh for EVAL code: the update refreshes it too', () => {

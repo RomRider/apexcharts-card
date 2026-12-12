@@ -72,6 +72,32 @@ function minMaxOf(
   );
 }
 
+// The options of a series that don't change its data, left out of its dataKey. An option missing here only costs a
+// load: one that changes the data must not be added.
+const LOOK: { [option in keyof ChartCardSeriesConfig]?: undefined } = {
+  index: undefined,
+  compare_of: undefined,
+  name: undefined,
+  color: undefined,
+  opacity: undefined,
+  curve: undefined,
+  stroke_width: undefined,
+  stroke_dash: undefined,
+  stack_group: undefined,
+  z_index: undefined,
+  yaxis_id: undefined,
+  extend_to: undefined,
+  invert: undefined,
+  unit: undefined,
+  float_precision: undefined,
+  min: undefined,
+  max: undefined,
+  show: undefined,
+  color_threshold: undefined,
+  state_map: undefined,
+  header_actions: undefined,
+};
+
 export default class GraphEntry {
   private _computedHistory?: EntityCachePoints;
 
@@ -97,6 +123,11 @@ export default class GraphEntry {
   // The update of the data that runs, or the last one
   private _queue: Promise<unknown> = Promise.resolve();
 
+  private _running = false;
+
+  // The update that waits for the one that runs, with the window it will load
+  private _waiting?: { window: [Date, Date]; update: Promise<boolean> };
+
   private _cache: boolean;
 
   // The browser cache entry last read or written, and when it was last written
@@ -110,7 +141,11 @@ export default class GraphEntry {
 
   private _groupByDuration: Duration;
 
-  private _md5Config: string;
+  // The same for two series that load the same data: the card keeps the data loaded when only their look differs
+  public readonly dataKey: string;
+
+  // Whether the data came once
+  public loaded = false;
 
   // The series' `transform`, compiled once: it runs for every point of the history
   private _transform?: Transform;
@@ -141,7 +176,7 @@ export default class GraphEntry {
     this._config = config;
     this._func = aggregateFuncMap[config.group_by.func];
     this._groupByDuration = parseDuration(config.group_by.duration, `series[${index}].group_by.duration`);
-    this._md5Config = SparkMD5.hash(`${this._graphSpan}${JSON.stringify(this._config)}${JSON.stringify(span)}`);
+    this.dataKey = SparkMD5.hash(`${this._graphSpan}${JSON.stringify({ ...config, ...LOOK })}${JSON.stringify(span)}`);
     if (config.type === 'rangeArea' && config.range) {
       this._edges = [
         new GraphEntry(index, graphSpan, cache, edgeConfig(config, 'low'), span),
@@ -249,7 +284,7 @@ export default class GraphEntry {
   private async _getCache<T = EntityEntryCache>(key: string): Promise<T | undefined> {
     if (this._cached) return { ...(this._cached.data as T) };
     const cache = await historyCache();
-    const data: T | undefined | null = await cache.getItem(`${key}_${this._md5Config}-raw`);
+    const data: T | undefined | null = await cache.getItem(`${key}_${this.dataKey}-raw`);
     // Not written yet: the next update writes it, so a series reloaded often still keeps the cache up to date
     if (data) this._cached = { data, written: -Infinity };
     return data ?? undefined;
@@ -264,7 +299,7 @@ export default class GraphEntry {
     this._cached = { data, written: write ? now : (this._cached?.written ?? now) };
     if (!write) return;
     const cache = await historyCache();
-    await cache.setItem(`${key}_${this._md5Config}-raw`, data).catch((err) => {
+    await cache.setItem(`${key}_${this.dataKey}-raw`, data).catch((err) => {
       log(err);
       cache.clear();
     });
@@ -280,19 +315,46 @@ export default class GraphEntry {
     return new Date(this._config.attribute ? item.last_updated : item.last_changed).getTime();
   }
 
+  // Loads the data when it isn't there yet: several calls meanwhile are one load
+  public async loadOnce(start: Date, end: Date): Promise<void> {
+    if (this._running) await this.settled();
+    if (!this.loaded) await this._updateHistory(start, end);
+  }
+
+  // Once no update runs or waits any more
+  public async settled(): Promise<void> {
+    await this._queue.catch(() => undefined);
+  }
+
   public async _updateHistory(start: Date, end: Date): Promise<boolean> {
     if (!this._entityState) return false;
     // An update asked for while another one runs (the card rebuilt while loading) waits for it, then loads its own
     // data: two at once would mix their results, and one turned away would leave its chart without data.
+    // Only one waits, for the last window asked for: they would pile up when they are asked for faster than they load.
     // A failed update (network drop, HA restart...) doesn't stop the next ones.
-    const update = this._queue
+    if (this._waiting) {
+      this._waiting.window = [start, end];
+      return this._waiting.update;
+    }
+    const waiting = { window: [start, end] as [Date, Date], update: Promise.resolve(false) };
+    if (this._running) this._waiting = waiting;
+    this._running = true;
+    waiting.update = this._queue
       .catch(() => undefined)
       .then(() => {
-        if (this._config.timeline) return this._fetchStates(start, end);
-        return this._edges ? this._fetchBand(this._edges, start, end) : this._fetchAndComputeHistory(start, end);
-      });
-    this._queue = update;
-    return update;
+        if (this._waiting === waiting) this._waiting = undefined;
+        this._running = true;
+        const [from, to] = waiting.window;
+        if (this._config.timeline) return this._fetchStates(from, to);
+        return this._edges ? this._fetchBand(this._edges, from, to) : this._fetchAndComputeHistory(from, to);
+      })
+      .then((hasData) => {
+        this.loaded = true;
+        return hasData;
+      })
+      .finally(() => (this._running = false));
+    this._queue = waiting.update;
+    return waiting.update;
   }
 
   // A rangeArea series with a `range`: its value (unless band_only) and the band between the histories of its edges

@@ -41,7 +41,7 @@ range_selector:
 | `navigation` | boolean or object | | `true` to show arrows that move the chart back and forth in time. See [Navigation](#navigation) |
 | `compare` | boolean, number or object | | A control to compare the series with their previous periods. See [Comparing](#comparing) |
 
-The card opens on the `default` preset again when the page is reloaded.
+When you pick another preset, the chart and the header keep showing the previous period, with the loading spinner, until the new one is loaded. The card opens on the `default` preset again when the page is reloaded.
 
 With a single preset, its button isn't shown: only the arrows, if `navigation` is on. A card in a [`sync`](sync.md) group with `follow: true` shows no range_selector: its presets are only used when the main card picks one of the same `name`.
 

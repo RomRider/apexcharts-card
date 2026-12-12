@@ -1,0 +1,143 @@
+title: Template changes
+path: template-changes
+# What the card does when `[[[ ]]]` code gives another value. Flip the toggle: the title of each card says what to expect.
+cards:
+  - type: vertical-stack
+    cards:
+      - type: entities
+        entities:
+          - input_boolean.test_boolean
+          - sensor.counter
+      # The header only: zoom, hover or hide a series first, nothing of the chart may move
+      - type: custom:apexcharts-card
+        header:
+          show: true
+          title: "[[[ return '1. Header only, chart untouched: ' + states['input_boolean.test_boolean'].state; ]]]"
+          icon: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? 'mdi:lightbulb-on' : 'mdi:lightbulb-off'; ]]]"
+          position: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? 'bottom' : 'top'; ]]]"
+        graph_span: 6h
+        series:
+          - entity: sensor.random0_100
+            group_by: { func: avg, duration: 10min }
+      # The look: no empty chart, no N/A in the header, a zoom stays
+      - type: custom:apexcharts-card
+        header: { show: true, title: "2. Look: new chart at once, zoom kept" }
+        graph_span: 6h
+        series:
+          - entity: sensor.random0_100
+            name: "[[[ return 'Toggle is ' + states['input_boolean.test_boolean'].state; ]]]"
+            color: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? 'red' : 'blue'; ]]]"
+            curve: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? 'stepline' : 'smooth'; ]]]"
+            group_by: { func: avg, duration: 10min }
+      - type: custom:apexcharts-card
+        header: { show: true, title: "3. apex_config: new chart at once" }
+        graph_span: 6h
+        series:
+          - entity: sensor.random0_100
+            group_by: { func: avg, duration: 10min }
+        apex_config:
+          stroke:
+            width: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? 1 : 6; ]]]"
+  - type: vertical-stack
+    cards:
+      # The color changes every second, which also tests that nothing piles up
+      - type: custom:apexcharts-card
+        header: { show: true, title: "4. Color every second: no blinking" }
+        graph_span: 6h
+        series:
+          - entity: sensor.random0_100
+            color: "[[[ return `hsl(${(Number(states['sensor.counter'].state) * 20) % 360}, 80%, 50%)`; ]]]"
+            group_by: { func: avg, duration: 10min }
+      # Statistics are never cached: they were fetched again for each change
+      - type: custom:apexcharts-card
+        header: { show: true, title: "5. Statistics: new chart at once" }
+        graph_span: 2d
+        series:
+          - entity: sensor.outside_temperature
+            type: column
+            color: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? 'orange' : 'teal'; ]]]"
+            statistics: { type: mean, period: hour }
+      # Move back with the arrows first: the chart stays on that period
+      - type: custom:apexcharts-card
+        header: { show: true, title: "6. Arrows: stays on the period shown" }
+        range_selector:
+          default: 1h
+          navigation: true
+          presets:
+            - { name: 1h, config: { graph_span: 1h } }
+            - { name: 6h, config: { graph_span: 6h } }
+        series:
+          - entity: sensor.random0_100
+            color: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? 'purple' : 'green'; ]]]"
+            data_generator: |
+              const points = [];
+              for (let t = start.getTime(); t <= Math.min(end.getTime(), Date.now()); t += 60000) {
+                points.push([t, 50 + 30 * Math.sin(t / 1200000) + 10 * Math.sin(t / 170000)]);
+              }
+              return points;
+  - type: vertical-stack
+    cards:
+      - type: custom:apexcharts-card
+        header: { show: true, title: "7. Pie: new colors at once, no animation" }
+        chart_type: pie
+        series:
+          - entity: sensor.random0_100
+            color: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? 'red' : 'blue'; ]]]"
+          - entity: sensor.random_0_1000
+            color: gray
+      # A slow generator: the chart would stay empty for 2 s if it loaded again
+      - type: custom:apexcharts-card
+        header: { show: true, title: "8. Slow data (2 s), color only: at once" }
+        graph_span: 6h
+        series:
+          - entity: sensor.random0_100
+            name: Slow
+            color: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? 'red' : 'blue'; ]]]"
+            data_generator: |
+              await new Promise((resolve) => setTimeout(resolve, 2000));
+              return Array.from({ length: 37 }, (_, i) => [start.getTime() + i * 600000, Math.sin(i / 4) * 10]);
+      # The data itself changes: the chart and the header stay until the history is there, then change together
+      - type: custom:apexcharts-card
+        header: { show: true, title: "9. Entity and span: swapped once loaded" }
+        graph_span: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? '1h' : '3h'; ]]]"
+        series:
+          - entity: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? 'sensor.random_0_1000' : 'sensor.random0_100'; ]]]"
+      # The same with 2 s to load: spinner on the old chart, then chart, title and value change together
+      - type: custom:apexcharts-card
+        header:
+          show: true
+          title: "[[[ return '10. Slow swap (2 s): ' + (states['input_boolean.test_boolean'].state === 'on' ? '2h' : '8h'); ]]]"
+        graph_span: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? '2h' : '8h'; ]]]"
+        series:
+          - entity: sensor.random0_100
+            name: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? 'Over 2h' : 'Over 8h'; ]]]"
+            color: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? 'red' : 'blue'; ]]]"
+            data_generator: |
+              await new Promise((resolve) => setTimeout(resolve, 2000));
+              const step = (end - start) / 72;
+              return Array.from({ length: 73 }, (_, i) => [start.getTime() + i * step, 20 + Math.sin((i * step) / 900000) * 10]);
+      # The color changes every second, faster than the data loads (2 s): the chart still shows, its loads don't pile up
+      - type: custom:apexcharts-card
+        header: { show: true, title: "11. Slow data, color every second" }
+        graph_span: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? '3h' : '6h'; ]]]"
+        series:
+          - entity: sensor.random0_100
+            color: "[[[ return `hsl(${(Number(states['sensor.counter'].state) * 20) % 360}, 80%, 50%)`; ]]]"
+            data_generator: |
+              await new Promise((resolve) => setTimeout(resolve, 2000));
+              return Array.from({ length: 73 }, (_, i) => [start.getTime() + (i * (end - start)) / 72, Math.cos(i / 8) * 10]);
+      # Presets, calendar and compare with 2 s to load: the button and the dates change at once, the chart and the
+      # header's value once the data is there. Click fast, or use the arrows meanwhile: the last pick wins
+      - type: custom:apexcharts-card
+        header: { show: true, title: "12. Range selector: swapped once loaded (2 s)" }
+        range_selector:
+          navigation: true
+          compare: true
+          presets: [last_24h, today, this_week, calendar]
+        series:
+          - entity: sensor.random0_100
+            name: Wave
+            data_generator: |
+              await new Promise((resolve) => setTimeout(resolve, 2000));
+              const step = (end - start) / 72;
+              return Array.from({ length: 73 }, (_, i) => [start.getTime() + i * step, 20 + Math.sin((i * step) / 9000000) * 10]);
