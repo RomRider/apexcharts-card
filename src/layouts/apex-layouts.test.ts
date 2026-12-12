@@ -1,0 +1,610 @@
+import { describe, expect, it } from 'vitest';
+import { HomeAssistant } from 'custom-card-helpers';
+import {
+  evalApexConfig,
+  EXTREMA_TIME_PADDING,
+  getBrushLayoutConfig,
+  getLayoutConfig,
+  timeTooltipOn,
+  tooltipTimeFormatter,
+} from './apex-layouts';
+import { liveHass } from '../data/eval-hass';
+import { TIMELINE_ROW_HEIGHT } from '../series/timeline';
+import { DEFAULT_AREA_OPACITY } from '../card/const';
+import { ChartCardConfig, ChartCardSeriesConfig } from '../types/types';
+type ApexYAxis = ApexCharts.ApexYAxis;
+
+function makeConfig(show: Partial<ChartCardSeriesConfig['show']> = {}): ChartCardConfig {
+  const series = [
+    { entity: 'sensor.s0', index: 0, unit: 'kWh', show: { in_chart: true, ...show } } as unknown as ChartCardSeriesConfig,
+  ];
+  return {
+    type: 'custom:apexcharts-card',
+    chart_type: 'line',
+    graph_span: '1h',
+    series,
+    series_in_graph: series,
+    series_in_brush: [],
+  } as unknown as ChartCardConfig;
+}
+
+const hass = {
+  states: { 'sensor.s0': { entity_id: 'sensor.s0', attributes: { friendly_name: 'Energy' } } },
+} as unknown as HomeAssistant;
+
+function tooltipValue(config: ChartCardConfig, value: number | null): string {
+  const formatter = getLayoutConfig(config, () => hass, undefined).tooltip?.y as unknown as {
+    formatter: (value: number | null, opts: { seriesIndex: number }) => string[];
+  };
+  return formatter.formatter(value, { seriesIndex: 0 }).join('');
+}
+
+describe('tooltip value', () => {
+  it('shows the value and its unit', () => {
+    expect(tooltipValue(makeConfig({ unit: true }), 12)).toBe('<strong>12 kWh</strong>');
+  });
+
+  it('shows nothing for an empty bucket (#1130)', () => {
+    expect(tooltipValue(makeConfig({ unit: true }), null)).toBe('');
+    expect(tooltipValue(makeConfig({ unit: 'before_value' }), null)).toBe('');
+    expect(tooltipValue(makeConfig({ unit: false }), null)).toBe('');
+    expect(tooltipValue(makeConfig({ unit: true, as_duration: 'second' }), null)).toBe('');
+  });
+});
+
+describe('zoom', () => {
+  const zoomEnabled = (extra: Partial<ChartCardConfig>) =>
+    getLayoutConfig({ ...makeConfig(), ...extra } as ChartCardConfig, () => hass, undefined).chart?.zoom?.enabled;
+
+  it('follows the zoom option and its modern default', () => {
+    expect(zoomEnabled({ layout: 'modern' })).toBe(true);
+    expect(zoomEnabled({ layout: 'modern', zoom: false })).toBe(false);
+    expect(zoomEnabled({ layout: 'classic' })).toBe(false);
+  });
+  it('lets apex_config override it', () => {
+    expect(zoomEnabled({ layout: 'modern', apex_config: { chart: { zoom: { enabled: false } } } })).toBe(false);
+  });
+});
+
+describe('downsample', () => {
+  const reducer = (extra: Partial<ChartCardConfig>) =>
+    getLayoutConfig({ ...makeConfig(), ...extra } as ChartCardConfig, () => hass, undefined).chart?.dataReducer;
+
+  it('is off by default', () => {
+    expect(reducer({})).toBeUndefined();
+    expect(reducer({ downsample: false })).toBeUndefined();
+  });
+  it('uses 500 points above 1000 with true', () => {
+    expect(reducer({ downsample: true })).toEqual({ enabled: true, threshold: 1000, targetPoints: 500 });
+  });
+  it('takes the threshold and points given', () => {
+    expect(reducer({ downsample: { points: 300 } })).toEqual({ enabled: true, threshold: 1000, targetPoints: 300 });
+    expect(reducer({ downsample: { threshold: 2000, points: 800 } })).toEqual({
+      enabled: true,
+      threshold: 2000,
+      targetPoints: 800,
+    });
+  });
+  it('lets apex_config override it', () => {
+    expect(reducer({ downsample: true, apex_config: { chart: { dataReducer: { enabled: false } } } })?.enabled).toBe(false);
+  });
+  it('is never on for a timeline, which it would break', () => {
+    expect(reducer({ chart_type: 'timeline', downsample: true })).toBeUndefined();
+  });
+});
+
+describe('candlestick tooltip', () => {
+  // What ApexCharts gives the formatter: the drawn open, high, low and close of each candle
+  function candleTooltip(invert = false): string {
+    const config = makeConfig({ unit: true });
+    config.series[0].type = 'candlestick';
+    config.series[0].invert = invert;
+    const formatter = getLayoutConfig(config, () => hass, undefined).tooltip?.y as unknown as {
+      formatter: (value: number | null, opts: unknown) => string[];
+    };
+    const sign = invert ? -1 : 1;
+    // An inverted candle is drawn [-o, -l, -h, -c]
+    const [o, h, l, c] = invert ? [10, 8, 20, 14] : [10, 20, 8, 14];
+    const w = {
+      candleData: {
+        seriesCandleO: [[0, sign * o]],
+        seriesCandleH: [[0, sign * h]],
+        seriesCandleL: [[0, sign * l]],
+        seriesCandleC: [[0, sign * c]],
+      },
+    };
+    return formatter.formatter(sign * c, { seriesIndex: 0, dataPointIndex: 1, w }).join('');
+  }
+
+  it('names the open, high, low and close of the candle', () => {
+    expect(candleTooltip()).toBe(
+      '<span class="candle-tooltip"><span>Open</span><strong>10 kWh</strong><span>High</span><strong>20 kWh</strong>' +
+        '<span>Low</span><strong>8 kWh</strong><span>Close</span><strong>14 kWh</strong>' +
+        '<span>Change</span><strong>+40%</strong></span>',
+    );
+  });
+
+  it('shows the real values of an inverted candle, its high above its low', () => {
+    expect(candleTooltip(true)).toBe(
+      '<span class="candle-tooltip"><span>Open</span><strong>10 kWh</strong><span>High</span><strong>20 kWh</strong>' +
+        '<span>Low</span><strong>8 kWh</strong><span>Close</span><strong>14 kWh</strong>' +
+        '<span>Change</span><strong>+40%</strong></span>',
+    );
+  });
+});
+
+describe('evalApexConfig and hass', () => {
+  const hassWith = (state: string) =>
+    ({ states: { 'sensor.daylight': { state } }, language: 'en' }) as unknown as HomeAssistant;
+
+  it('gives EVAL: functions the hass of the moment they are called, not of the moment they were evaluated', () => {
+    let hass: HomeAssistant | undefined = hassWith('10');
+    const result: any = evalApexConfig(
+      { formatter: "EVAL:function (v) { return v / parseFloat(hass.states['sensor.daylight'].state); }" },
+      liveHass(() => hass).hass,
+    );
+    expect(result.formatter(50)).toBe(5);
+    hass = hassWith('25');
+    expect(result.formatter(50)).toBe(2);
+  });
+
+  it('works when the config is evaluated before the card has hass', () => {
+    const card: { hass?: HomeAssistant } = {};
+    const result: any = evalApexConfig(
+      { formatter: "EVAL:function () { return hass.states ? hass.states['sensor.daylight'].state : 'none'; }" },
+      liveHass(() => card.hass).hass,
+    );
+    expect(result.formatter()).toBe('none');
+    card.hass = hassWith('12');
+    expect(result.formatter()).toBe('12');
+  });
+
+  it('lets plain EVAL: values read hass when it is there', () => {
+    const result: any = evalApexConfig(
+      { max: "EVAL:parseFloat(hass.states['sensor.daylight'].state) * 2" },
+      liveHass(() => hassWith('7')).hass,
+    );
+    expect(result.max).toBe(14);
+  });
+
+  it('still runs the snippets in sloppy mode and without hass', () => {
+    const result: any = evalApexConfig({ f: 'EVAL:function () { undeclared615 = 4; return undeclared615; }' });
+    expect(result.f()).toBe(4);
+    delete (globalThis as any).undeclared615;
+  });
+});
+
+describe('timeline layout', () => {
+  function timelineConfig(extra: Record<string, unknown> = {}): ChartCardConfig {
+    return { ...makeConfig(), chart_type: 'timeline', ...extra } as unknown as ChartCardConfig;
+  }
+
+  it('draws horizontal bars on a time axis, one row per series', () => {
+    const layout = getLayoutConfig(timelineConfig(), () => hass, undefined);
+    expect(layout.chart?.type).toBe('rangeBar');
+    expect(layout.plotOptions?.bar?.horizontal).toBe(true);
+    expect(layout.plotOptions?.bar?.rangeBarGroupRows).toBe(true);
+    expect(layout.xaxis?.type).toBe('datetime');
+    expect(layout.legend?.show).toBe(false);
+    expect(layout.series).toEqual([{ name: 'Energy', data: [] }]);
+  });
+
+  it('is as tall as its rows', () => {
+    const two = [
+      { entity: 'sensor.s0', index: 0, show: { in_chart: true } },
+      { entity: 'sensor.s1', index: 1, show: { in_chart: true } },
+    ];
+    const one = getLayoutConfig(timelineConfig(), () => hass, undefined).chart?.height as number;
+    const twoRows = getLayoutConfig(timelineConfig({ series: two, series_in_graph: two }), () => hass, undefined).chart
+      ?.height as number;
+    expect(typeof one).toBe('number');
+    expect(twoRows - one).toBe(TIMELINE_ROW_HEIGHT);
+  });
+
+  it('fills its cell in sections mode', () => {
+    expect(getLayoutConfig(timelineConfig({ section_mode: true }), () => hass, undefined).chart?.height).toBe('100%');
+  });
+
+  it('shows the state in a custom tooltip', () => {
+    const layout = getLayoutConfig(timelineConfig(), () => hass, undefined);
+    const custom = layout.tooltip?.custom as (opts: unknown) => string;
+    const html = custom({
+      seriesIndex: 0,
+      dataPointIndex: 0,
+      w: {
+        config: {
+          series: [{ data: [{ x: 'Energy', y: [0, 3600e3], fillColor: '#ff0000', state: 'on', label: 'Open' }] }],
+        },
+      },
+    });
+    expect(html).toContain('<strong>Open</strong>');
+    expect(html).toContain('1h');
+  });
+
+  it('writes no state on the bars by default', () => {
+    expect(getLayoutConfig(timelineConfig(), () => hass, undefined).dataLabels?.enabled).toBe(false);
+  });
+
+  it('writes the state on the bars of the series with show.datalabels, in a readable color', () => {
+    const series = [
+      { entity: 'sensor.s0', index: 0, show: { in_chart: true } },
+      { entity: 'sensor.s1', index: 1, show: { in_chart: true, datalabels: true } },
+    ];
+    const layout = getLayoutConfig(timelineConfig({ series, series_in_graph: series }), () => hass, undefined);
+    const dataLabels = layout.dataLabels as unknown as {
+      enabled: boolean;
+      enabledOnSeries: number[];
+      formatter: (value: unknown, opts: unknown) => string;
+      style: { colors: ((opts: unknown) => string)[] };
+    };
+    expect(dataLabels.enabled).toBe(true);
+    expect(dataLabels.enabledOnSeries).toEqual([1]);
+    const point = { x: 'S1', y: [0, 3600e3], fillColor: '#123456', state: 'on', label: 'Open', textColor: '#fff' };
+    const opts = { seriesIndex: 1, dataPointIndex: 0, w: { config: { series: [{ data: [] }, { data: [point] }] } } };
+    expect(dataLabels.formatter(undefined, opts)).toBe('Open');
+    expect(dataLabels.style.colors[0](opts)).toBe('#fff');
+    // Labels too wide for their bar are hidden
+    expect(layout.plotOptions?.bar?.dataLabels?.hideOverflowingLabels).toBe(true);
+  });
+
+  it('lets apex_config override the layout', () => {
+    const layout = getLayoutConfig(
+      timelineConfig({ apex_config: { plotOptions: { bar: { barHeight: '30%' } }, legend: { show: true } } }),
+      () => hass,
+      undefined,
+    );
+    expect(layout.plotOptions?.bar?.barHeight).toBe('30%');
+    expect(layout.plotOptions?.bar?.horizontal).toBe(true);
+    expect(layout.legend?.show).toBe(true);
+  });
+});
+
+describe('brush stroke dashes', () => {
+  // The chart shows a dashed series, the brush only a solid one
+  function brushConfig(): ChartCardConfig {
+    const dashed = {
+      entity: 'sensor.s0',
+      index: 0,
+      stroke_dash: 4,
+      show: { in_chart: true, in_brush: false },
+    } as unknown as ChartCardSeriesConfig;
+    const solid = {
+      entity: 'sensor.s1',
+      index: 1,
+      stroke_dash: 0,
+      show: { in_chart: false, in_brush: true },
+    } as unknown as ChartCardSeriesConfig;
+    return {
+      type: 'custom:apexcharts-card',
+      graph_span: '1h',
+      series: [dashed, solid],
+      series_in_graph: [dashed],
+      series_in_brush: [solid],
+      experimental: { brush: true },
+    } as unknown as ChartCardConfig;
+  }
+
+  it("uses the brush's own series", () => {
+    expect(getBrushLayoutConfig(brushConfig(), hass, 'chart').stroke?.dashArray).toEqual([0]);
+  });
+
+  it('leaves the main chart as it is', () => {
+    expect(getLayoutConfig(brushConfig(), () => hass, undefined).stroke?.dashArray).toEqual([4]);
+  });
+});
+
+describe('legend value', () => {
+  const legendHass = {
+    states: {
+      'sensor.s0': {
+        entity_id: 'sensor.s0',
+        state: '7.25',
+        attributes: { friendly_name: 'Energy', unit_of_measurement: 'kWh' },
+      },
+    },
+  } as unknown as HomeAssistant;
+
+  // The chart's own series: its last point is 30, as ApexCharts holds it (inverted if `invert`)
+  function legend(
+    show: Partial<ChartCardSeriesConfig['show']>,
+    legendState?: (index: number) => number | null | undefined,
+    extra: Partial<ChartCardSeriesConfig> = {},
+  ): string {
+    const config = makeConfig({ in_legend: true, unit: true, ...show });
+    Object.assign(config.series[0], { unit: undefined, float_precision: 2, ...extra });
+    const formatter = getLayoutConfig(config, () => legendHass, undefined, legendState).legend?.formatter as unknown as (
+      name: string,
+      opts: unknown,
+    ) => string[];
+    const last = extra.invert ? -30 : 30;
+    return formatter('', { seriesIndex: 0, w: { globals: { series: [[10, 20, last]] } } }).join(' ');
+  }
+
+  it('shows the last value of the series with true', () => {
+    expect(legend({ legend_value: true })).toBe('Energy: <strong>30.00 kWh</strong>');
+  });
+
+  it('shows only the name with false', () => {
+    expect(legend({ legend_value: false })).toBe('Energy');
+  });
+
+  it('shows the value the card gives with true, when it gives one (a rangeArea series)', () => {
+    expect(legend({ legend_value: true }, () => 12.5)).toBe('Energy: <strong>12.50 kWh</strong>');
+    // It was never inverted
+    expect(legend({ legend_value: true }, () => 12.5, { invert: true })).toBe('Energy: <strong>12.50 kWh</strong>');
+    // undefined: the chart's own last value
+    expect(legend({ legend_value: true }, () => undefined)).toBe('Energy: <strong>30.00 kWh</strong>');
+  });
+
+  it("shows the value the card computed for now with before_now and after_now (#828)", () => {
+    expect(legend({ legend_value: 'after_now' }, () => 20)).toBe('Energy: <strong>20.00 kWh</strong>');
+    expect(legend({ legend_value: 'before_now' }, (index) => (index === 0 ? 10 : 99))).toBe(
+      'Energy: <strong>10.00 kWh</strong>',
+    );
+  });
+
+  it('shows no value when there is none now', () => {
+    expect(legend({ legend_value: 'after_now' }, () => null)).toBe('Energy: <strong>N/A kWh</strong>');
+  });
+
+  it("falls back to the series' last value when the card has none for now", () => {
+    expect(legend({ legend_value: 'after_now' }, () => undefined)).toBe('Energy: <strong>30.00 kWh</strong>');
+  });
+
+  it("doesn't invert the value computed for now, it comes from the history", () => {
+    expect(legend({ legend_value: 'after_now' }, () => 20, { invert: true })).toBe('Energy: <strong>20.00 kWh</strong>');
+    expect(legend({ legend_value: true }, undefined, { invert: true })).toBe('Energy: <strong>30.00 kWh</strong>');
+  });
+
+  it("shows the entity's own state, computed by the card, with raw", () => {
+    expect(legend({ legend_value: 'raw' }, () => 7.25)).toBe('Energy: <strong>7.25 kWh</strong>');
+  });
+});
+
+describe('rangeArea series', () => {
+  function rangeConfig(serie: Record<string, unknown> = {}): ChartCardConfig {
+    const config = makeConfig();
+    const band = { ...config.series[0], type: 'rangeArea', ...serie } as unknown as ChartCardSeriesConfig;
+    const line = { ...config.series[0], index: 1 } as unknown as ChartCardSeriesConfig;
+    return { ...config, series: [band, line], series_in_graph: [band, line] };
+  }
+
+  it('is see-through and has no edges by default, like a band behind a line', () => {
+    const layout = getLayoutConfig(rangeConfig(), () => hass, undefined);
+    expect(layout.fill?.opacity).toEqual([DEFAULT_AREA_OPACITY, 1]);
+    expect(layout.stroke?.width).toEqual([0, 5]);
+  });
+
+  it('keeps the opacity and stroke_width set on the series', () => {
+    const layout = getLayoutConfig(rangeConfig({ opacity: 0.2, stroke_width: 1 }), () => hass, undefined);
+    expect(layout.fill?.opacity).toEqual([0.2, 1]);
+    expect(layout.stroke?.width).toEqual([1, 5]);
+  });
+
+  it('tells ApexCharts the type of each series, and keeps a line chart', () => {
+    const layout = getLayoutConfig(rangeConfig(), () => hass, undefined);
+    expect(layout.series?.map((s) => (s as { type?: string }).type)).toEqual(['rangeArea', undefined]);
+    expect(layout.chart?.type).toBe('line');
+  });
+});
+
+describe('room for the extremas time', () => {
+  const layout = (config: ChartCardConfig) => getLayoutConfig(config, () => hass, undefined);
+
+  it('adds room above the plot when a series shows the time of its extremas', () => {
+    expect(EXTREMA_TIME_PADDING).toBeGreaterThan(0);
+    for (const extremas of ['time', 'max+time', 'min+time'] as const) {
+      expect(layout(makeConfig({ extremas })).grid?.padding?.top).toBe(EXTREMA_TIME_PADDING);
+    }
+  });
+
+  it("doesn't change the plot without the time", () => {
+    for (const extremas of [true, false, 'min', 'max'] as const) {
+      expect(layout(makeConfig({ extremas })).grid?.padding?.top).toBeUndefined();
+    }
+  });
+
+  it('lets apex_config set the padding', () => {
+    const config = { ...makeConfig({ extremas: 'time' }), apex_config: { grid: { padding: { top: 2 } } } };
+    expect(layout(config).grid?.padding?.top).toBe(2);
+  });
+});
+
+describe('modern layout', () => {
+  function modernConfig(series: Record<string, unknown>[], options: Record<string, unknown> = {}): ChartCardConfig {
+    const config = makeConfig();
+    const all = series.map(
+      (serie, index) => ({ ...config.series[0], index, ...serie }) as unknown as ChartCardSeriesConfig,
+    );
+    return { ...config, layout: 'modern', series: all, series_in_graph: all, ...options } as ChartCardConfig;
+  }
+  const layout = (config: ChartCardConfig) => getLayoutConfig(config, () => hass, undefined);
+
+  it('draws thin lines, keeping the stroke_width of a series', () => {
+    const config = modernConfig([{}, { type: 'area' }, { stroke_width: 4 }, { type: 'column' }]);
+    expect(layout(config).stroke?.width).toEqual([2, 2, 4, 0]);
+  });
+
+  it('fades areas out towards the bottom, from their opacity', () => {
+    const fill = layout(modernConfig([{}, { type: 'area' }, { type: 'area', opacity: 0.8 }, { type: 'column' }])).fill;
+    expect(fill?.type).toEqual(['solid', 'gradient', 'gradient', 'solid']);
+    expect(fill?.gradient?.opacityFrom).toEqual([1, 0.5, 0.8, 1]);
+    expect(fill?.gradient?.opacityTo).toBe(0);
+    expect(fill?.gradient?.shadeIntensity).toBe(0);
+  });
+
+  it('keeps the gradients of color_threshold', () => {
+    const config = modernConfig([{ color_threshold: [{ value: 0, color: 'red' }] }, { type: 'area' }, {}]);
+    expect(layout(config).fill?.type).toEqual(['gradient', 'gradient', 'solid']);
+  });
+
+  it('draws color_threshold gradients in the classic layout too, and keeps apex_config.fill.type without them', () => {
+    const threshold = { ...modernConfig([{ color_threshold: [{ value: 0, color: 'red' }] }, {}]), layout: 'classic' };
+    expect(layout(threshold).fill?.type).toEqual(['gradient', 'solid']);
+    const plain = { ...modernConfig([{}, {}]), layout: 'classic', apex_config: { fill: { type: 'pattern' } } };
+    expect(layout(plain).fill?.type).toBe('pattern');
+  });
+
+  it('shows faint horizontal grid lines only, and axes without borders or ticks', () => {
+    const options = layout(modernConfig([{}]));
+    expect(options.grid?.borderColor).toBe('var(--divider-color)');
+    expect(options.grid?.strokeDashArray).toBe(0);
+    expect(options.grid?.xaxis?.lines?.show).toBe(false);
+    expect(options.grid?.yaxis?.lines?.show).toBe(true);
+    expect(options.xaxis?.axisBorder?.show).toBe(false);
+    expect(options.xaxis?.axisTicks?.show).toBe(false);
+    expect(options.xaxis?.labels?.style?.colors).toBe('var(--secondary-text-color)');
+    expect((options.yaxis as ApexYAxis).labels?.style?.colors).toBe('var(--secondary-text-color)');
+    // The card's own options are still there
+    expect(options.xaxis?.type).toBe('datetime');
+    expect((options.yaxis as ApexYAxis).decimalsInFloat).toBe(1);
+  });
+
+  it('rounds the top of columns', () => {
+    expect(layout(modernConfig([{ type: 'column' }])).plotOptions?.bar?.borderRadius).toBe(4);
+  });
+
+  it('keeps the bars of a timeline square: its states follow each other', () => {
+    const options = layout(modernConfig([{}], { chart_type: 'timeline' }));
+    expect(options.plotOptions?.bar?.borderRadius).toBeUndefined();
+    expect(options.grid?.borderColor).toBe('var(--divider-color)');
+  });
+
+  it('lets apex_config override it', () => {
+    const config = modernConfig([{}], { apex_config: { grid: { strokeDashArray: 5 }, stroke: { width: 3 } } });
+    expect(layout(config).grid?.strokeDashArray).toBe(5);
+    expect(layout(config).stroke?.width).toBe(3);
+  });
+
+  it('hides the legend when the header shows every series of the chart: the header is the legend', () => {
+    const header = { header: { show: true, show_states: true } };
+    const inHeader = { show: { in_chart: true, in_header: true } };
+    expect(layout(modernConfig([inHeader, inHeader], header)).legend?.show).toBe(false);
+    // A series missing from the header still needs the legend
+    expect(layout(modernConfig([inHeader, { show: { in_chart: true, in_header: false } }], header)).legend?.show).toBe(true);
+    expect(layout(modernConfig([inHeader], { header: { show: true } })).legend?.show).toBe(true);
+    expect(layout(modernConfig([inHeader], { header: { show: false, show_states: true } })).legend?.show).toBe(true);
+    expect(layout({ ...modernConfig([inHeader], header), layout: undefined } as ChartCardConfig).legend?.show).toBe(true);
+  });
+
+  it("doesn't change the other layouts", () => {
+    const config = { ...modernConfig([{}, { type: 'area' }]), layout: undefined } as ChartCardConfig;
+    expect(layout(config).stroke?.width).toEqual([5, 5]);
+    expect(layout(config).fill?.type).toBe('solid');
+    expect(layout(config).grid?.strokeDashArray).toBe(3);
+  });
+});
+
+describe('time tooltip', () => {
+  const pointerX = () => 100;
+  const custom = (config: ChartCardConfig, getPointerX: (() => number | undefined) | 'none' = pointerX) =>
+    getLayoutConfig(config, () => hass, undefined, undefined, getPointerX === 'none' ? undefined : getPointerX).tooltip
+      ?.custom;
+
+  it('shows every series at the hovered time on a time chart', () => {
+    expect(custom(makeConfig())).toBeTypeOf('function');
+  });
+
+  it('keeps the tooltip of ApexCharts when apex_config sets its own, or the format of its time', () => {
+    const own = () => 'mine';
+    expect(custom({ ...makeConfig(), apex_config: { tooltip: { custom: own } } })).toBe(own);
+    expect(custom({ ...makeConfig(), apex_config: { tooltip: { x: { format: 'HH:mm' } } } })).toBeUndefined();
+  });
+
+  it("hides ApexCharts' hover marker, which the highlight replaces, unless apex_config sets it", () => {
+    const hover = (config: ChartCardConfig) =>
+      getLayoutConfig(config, () => hass, undefined, undefined, pointerX).markers;
+    expect(hover(makeConfig())?.hover?.size).toBe(0);
+    expect(hover({ ...makeConfig(), apex_config: { markers: { hover: { size: 6 } } } })?.hover?.size).toBe(6);
+    expect(hover({ ...makeConfig(), chart_type: 'pie' } as ChartCardConfig)?.hover).toBeUndefined();
+  });
+
+  it("turns off ApexCharts' hover effect on the column it finds nearest, which the highlight replaces", () => {
+    const states = (config: ChartCardConfig) =>
+      getLayoutConfig(config, () => hass, undefined, undefined, pointerX).states;
+    expect(states(makeConfig())?.hover?.filter?.type).toBe('none');
+    const own = { states: { hover: { filter: { type: 'darken' as const } } } };
+    expect(states({ ...makeConfig(), apex_config: own })?.hover?.filter?.type).toBe('darken');
+    expect(states({ ...makeConfig(), modern_tooltip: { enabled: false } })).toBeUndefined();
+  });
+
+  it('show.in_tooltip: false leaves a series out of both tooltips, through enabledOnSeries', () => {
+    const twoSeries = (inTooltip: boolean[]): ChartCardConfig => {
+      const series = inTooltip.map(
+        (in_tooltip, index) =>
+          ({ entity: 'sensor.s0', index, show: { in_chart: true, in_tooltip } }) as unknown as ChartCardSeriesConfig,
+      );
+      return { ...makeConfig(), series, series_in_graph: series };
+    };
+    const enabledOn = (config: ChartCardConfig) =>
+      getLayoutConfig(config, () => hass, undefined, undefined, pointerX).tooltip?.enabledOnSeries;
+    expect(enabledOn(twoSeries([true, false]))).toEqual([0]);
+    expect(enabledOn({ ...twoSeries([false, true]), modern_tooltip: { enabled: false } })).toEqual([1]);
+    // every series shown: left to ApexCharts
+    expect(enabledOn(twoSeries([true, true]))).toBeUndefined();
+    // only on time charts
+    expect(enabledOn({ ...twoSeries([true, false]), chart_type: 'pie' } as ChartCardConfig)).toBeUndefined();
+  });
+
+  it('follows the mouse, so it does not cover the highlight', () => {
+    const tooltip = (config: ChartCardConfig) =>
+      getLayoutConfig(config, () => hass, undefined, undefined, pointerX).tooltip;
+    expect(tooltip(makeConfig())?.followCursor).toBe(true);
+    expect(tooltip({ ...makeConfig(), apex_config: { tooltip: { followCursor: false } } })?.followCursor).toBe(false);
+  });
+
+  it('modern_tooltip.enabled: false keeps the tooltip of ApexCharts, true shows it even with a time format in apex_config', () => {
+    const off = { ...makeConfig(), modern_tooltip: { enabled: false } };
+    expect(custom(off)).toBeUndefined();
+    const layout = getLayoutConfig(off, () => hass, undefined, undefined, pointerX);
+    expect(layout.tooltip?.followCursor).toBeUndefined();
+    expect(layout.markers?.hover).toBeUndefined();
+    const format = { tooltip: { x: { format: 'HH:mm' } } };
+    const on = { ...makeConfig(), modern_tooltip: { enabled: true }, apex_config: format };
+    expect(custom(on)).toBeTypeOf('function');
+    expect(timeTooltipOn(off)).toBe(false);
+    expect(timeTooltipOn(on)).toBe(true);
+    // unset, or only other options: as without modern_tooltip
+    expect(timeTooltipOn({ ...makeConfig(), modern_tooltip: { time_format: 'HH:mm' } })).toBe(true);
+  });
+
+  it("modern_tooltip.enabled: true leaves apex_config's own tooltip.custom, and non-time charts, alone", () => {
+    const own = () => 'mine';
+    const on = { modern_tooltip: { enabled: true } };
+    expect(timeTooltipOn({ ...makeConfig(), ...on, apex_config: { tooltip: { custom: own } } })).toBe(false);
+    expect(timeTooltipOn({ ...makeConfig(), ...on, chart_type: 'pie' } as ChartCardConfig)).toBe(false);
+  });
+
+  it('modern_tooltip.time_format: a moment format of the time, or EVAL: a function of it and hass', () => {
+    const time = new Date(2026, 2, 5, 14, 7, 9).getTime();
+    const format = (time_format?: string) =>
+      tooltipTimeFormatter({ ...makeConfig(), modern_tooltip: { time_format } }, () => hass);
+    expect(format()).toBeUndefined();
+    expect(format('ddd D MMM, HH:mm')?.(time)).toBe('Thu 5 Mar, 14:07');
+    expect(format('EVAL:(time, hass) => `${time.getHours()}h ${hass ? "with" : "without"} hass`')?.(time)).toBe(
+      '14h with hass',
+    );
+  });
+
+  it('modern_tooltip.custom: EVAL: a function of the rows, the points, the title, the time and hass gives the html', () => {
+    const w = {
+      globals: { seriesNames: ['Power'], colors: ['blue'], collapsedSeriesIndices: [], minX: 0, maxX: 1 },
+      seriesData: { seriesX: [[0]], series: [[5]] },
+      config: { series: [{ data: [[0, 5]] }], tooltip: { y: { formatter: (v: number) => `${v} W` } } },
+    };
+    const config = {
+      ...makeConfig(),
+      modern_tooltip: {
+        custom: 'EVAL:({ rows, points, hass }) => rows[0].html + `<div>${points[0].value * 2} ${hass ? "hass" : ""}</div>`',
+      },
+    };
+    const html = (custom(config, () => undefined) as (o: unknown) => string)({ w, seriesIndex: 0, dataPointIndex: 0 });
+    expect(html).toContain('5 W');
+    expect(html).toContain('<div>10 hass</div>');
+  });
+
+  it('is only for time charts', () => {
+    expect(custom({ ...makeConfig(), chart_type: 'pie' } as ChartCardConfig)).toBeUndefined();
+    expect(custom(makeConfig(), 'none')).toBeUndefined();
+  });
+});

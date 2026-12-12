@@ -1,0 +1,153 @@
+import { describe, expect, it } from 'vitest';
+import {
+  checkEnergyDate,
+  energyCollectionKey,
+  energyConfig,
+  energyPeriod,
+  energySampling,
+} from './energy-date';
+import { moment } from '../card/const';
+import { ChartCardExternalConfig } from '../types/types-config';
+
+const TZ = 'Europe/Paris';
+const at = (date: string) => moment.tz(date, TZ).valueOf();
+// Home Assistant ends a period at the last millisecond of its last day
+const endOf = (date: string) => moment.tz(date, TZ).endOf('day').toDate();
+
+describe('energyCollectionKey, where Home Assistant keeps the period its energy date picker shows', () => {
+  it("is the dashboard's own collection by default, as the picker of that dashboard uses", () => {
+    expect(energyCollectionKey(true, 'lovelace-energy')).toBe('_energy_lovelace-energy');
+  });
+
+  it('is the global one without a dashboard', () => {
+    expect(energyCollectionKey(true, undefined)).toBe('_energy');
+  });
+
+  it("is the picker's collection_key when it has one", () => {
+    expect(energyCollectionKey({ collection_key: 'energy_garage' }, 'lovelace')).toBe('_energy_garage');
+  });
+});
+
+describe('checkEnergyDate', () => {
+  const card = (extra: Partial<ChartCardExternalConfig>) => ({ type: 'custom:apexcharts-card', series: [], ...extra }) as ChartCardExternalConfig;
+
+  it('takes a card without range_selector', () => {
+    expect(() => checkEnergyDate(card({ energy_date_selection: true }))).not.toThrow();
+    expect(() => checkEnergyDate(card({ range_selector: { presets: ['today'] } }))).not.toThrow();
+  });
+
+  it('refuses a range_selector: the picker sets the period', () => {
+    expect(() => checkEnergyDate(card({ energy_date_selection: true, range_selector: { presets: ['today'] } }))).toThrow(
+      /energy_date_selection.*range_selector/,
+    );
+  });
+
+  it("refuses sync.follow: the period can't come from both", () => {
+    expect(() => checkEnergyDate(card({ energy_date_selection: true, sync: { group: 'a', follow: true } }))).toThrow(
+      /energy_date_selection.*sync\.follow/,
+    );
+    expect(() => checkEnergyDate(card({ energy_date_selection: true, sync: { group: 'a' } }))).not.toThrow();
+  });
+
+  it("refuses a collection_key Home Assistant wouldn't take", () => {
+    expect(() => checkEnergyDate(card({ energy_date_selection: { collection_key: 'garage' } }))).toThrow(
+      /collection_key.*energy_/,
+    );
+  });
+});
+
+describe('energyPeriod', () => {
+  it("is the picker's period, its end after its last millisecond", () => {
+    expect(energyPeriod({ start: new Date(at('2026-12-01')), end: endOf('2026-12-31') })).toEqual({
+      start: at('2026-12-01'),
+      end: at('2027-01-01'),
+    });
+  });
+
+  it('ends now without an end', () => {
+    expect(energyPeriod({ start: new Date(at('2026-12-01')) }, at('2026-12-12 10:00')).end).toBe(at('2026-12-12 10:00'));
+  });
+});
+
+describe("energySampling, Home Assistant's energy cards' buckets", () => {
+  const sampling = (start: string, end: string) => energySampling(at(start), endOf(end).getTime() + 1, TZ);
+
+  it('is hours up to 2 days', () => {
+    expect(sampling('2026-12-12', '2026-12-12')).toBe('hour');
+    expect(sampling('2026-12-10', '2026-12-12')).toBe('hour');
+  });
+
+  it('is days beyond', () => {
+    expect(sampling('2026-12-09', '2026-12-12')).toBe('day');
+    expect(sampling('2026-12-07', '2026-12-13')).toBe('day');
+    expect(sampling('2026-12-01', '2026-12-31')).toBe('day');
+  });
+
+  it('is months for whole months over 35 days', () => {
+    expect(sampling('2026-01-01', '2026-12-31')).toBe('month');
+    expect(sampling('2026-10-01', '2026-11-30')).toBe('month');
+    // Not from the first of a month
+    expect(sampling('2026-01-02', '2026-12-31')).toBe('day');
+  });
+});
+
+describe('energyConfig, the config that shows the picked period', () => {
+  const card: ChartCardExternalConfig = {
+    type: 'custom:apexcharts-card',
+    graph_span: '1h',
+    span: { start: 'day' },
+    energy_date_selection: true,
+    all_series_config: { stroke_width: 2 },
+    series: [
+      { entity: 'sensor.energy', statistics: { type: 'change' } },
+      { entity: 'sensor.solar', statistics: { type: 'change', period: '5minute' } },
+      { entity: 'sensor.grid', group_by: { func: 'sum' } },
+      { entity: 'sensor.temp', group_by: { func: 'avg', duration: '10min' } },
+      { entity: 'sensor.raw' },
+    ],
+  };
+  const period = { start: at('2026-12-01'), end: at('2027-01-01') };
+
+  it("shows the period: its length from its start, in the calendar, the card's span left out", () => {
+    const config = energyConfig(card, { period }, TZ);
+    expect(config.graph_span).toBe('1month');
+    expect(config.span).toBeUndefined();
+    expect(config.all_series_config).toBeUndefined();
+    expect(config.series[4]).toEqual({ entity: 'sensor.raw', stroke_width: 2 });
+  });
+
+  it("is a copy of the card's config before the picker gives a period, its buckets left unset", () => {
+    const config = energyConfig(card, undefined, TZ);
+    expect(config).toEqual(card);
+    expect(config.series[2]).not.toBe(card.series[2]);
+  });
+
+  it("gives the series that group their data without a bucket of their own Home Assistant's", () => {
+    const config = energyConfig(card, { period }, TZ);
+    expect(config.series[0].statistics?.period).toBe('day');
+    expect(config.series[1].statistics?.period).toBe('5minute');
+    expect(config.series[2].group_by?.duration).toBe('1d');
+    expect(config.series[3].group_by?.duration).toBe('10min');
+  });
+
+  it('compares the series with the previous period when the picker does, unless they compare more', () => {
+    const series = [{ entity: 'sensor.a' }, { entity: 'sensor.b', compare: 3 }];
+    const compare = { period, compare: at('2026-11-01') };
+    expect(energyConfig({ ...card, series }, compare, TZ).series.map((s) => [s.entity, s.offset])).toEqual([
+      ['sensor.a', undefined],
+      ['sensor.a', '-1month'],
+      ['sensor.b', undefined],
+      ['sensor.b', '-1month'],
+      ['sensor.b', '-2month'],
+      ['sensor.b', '-3month'],
+    ]);
+    // Without the picker comparing, the series' own `compare` is left to the card (see compareSeries)
+    expect(energyConfig({ ...card, series }, { period }, TZ).series.map((s) => s.compare)).toEqual([undefined, 3]);
+  });
+
+  it("goes back as far as the picker's compared period: the same month last year when it compares year over year", () => {
+    const series = [{ entity: 'sensor.a' }];
+    const yoy = energyConfig({ ...card, series }, { period, compare: at('2025-12-01') }, TZ).series;
+    expect(yoy.map((s) => s.offset)).toEqual([undefined, '-1y']);
+  });
+});

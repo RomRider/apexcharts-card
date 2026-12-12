@@ -1,4 +1,4 @@
-import { ChartCardConfig } from '../types';
+import { ChartCardConfig } from '../types/types';
 
 // `layout: modern`: the look of Home Assistant's own charts. Faint horizontal grid lines, axes without borders or
 // ticks, small grey labels. Its thin lines and faded areas are defaults of each series: see `apex-layouts.ts`.

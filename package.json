@@ -5,9 +5,9 @@
   "main": "src/apexcharts-card.ts",
   "scripts": {
     "build": "npm run build:types-check && npm run lint && npm run rollup",
-    "build:types-check": "ts-interface-builder src/types-config.ts",
+    "build:types-check": "ts-interface-builder src/types/types-config.ts",
     "rollup": "rollup -c",
-    "lint": "eslint src/*.ts",
+    "lint": "eslint \"src/**/*.ts\"",
     "watch": "npm run build:types-check && rollup -c --watch",
     "postversion": "npm run build",
     "prepare": "npm run build:types-check",
