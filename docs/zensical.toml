@@ -42,6 +42,7 @@ nav = [
     { "Transform" = "advanced/transform.md" },
     { "Data generator" = "advanced/data-generator.md" },
     { "ApexCharts options" = "advanced/apex-config.md" },
+    { "From EVAL: to [[[ ]]]" = "advanced/eval-migration.md" },
     { "Configuration templates" = "advanced/templates.md" },
   ] },
   { "Examples" = [

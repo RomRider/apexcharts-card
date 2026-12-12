@@ -62,4 +62,4 @@ apex_config:
 
 ### `EVAL:` (deprecated)
 
-`EVAL:` followed by a JavaScript expression still works everywhere `[[[ ]]]` does, but is deprecated: the card says so in the browser's console. `EVAL:function (value) { ... }` becomes `[[[ ... ]]]` in the card's own options, and `[[[ return function (value) { ... }; ]]]` in `apex_config`.
+`EVAL:` followed by a JavaScript expression still works everywhere `[[[ ]]]` does, but is deprecated: the card says so in the browser's console. See [From `EVAL:` to `[[[ ]]]`](eval-migration.md) to move your code to the new format.
