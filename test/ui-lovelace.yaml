@@ -3990,6 +3990,33 @@ views:
             - this_week
             - { name: this_month, icon: mdi:calendar-month }
             - { name: this_year, config: { header: { title: Energy this year } } }
+      # range_calendar.png, range_calendar_popup.png
+      - type: custom:apexcharts-card
+        header: { show: true, title: Energy, show_states: true }
+        all_series_config: { type: column }
+        series:
+          - entity: sensor.temperature
+            name: Consumption
+            unit: kWh
+            float_precision: 1
+            group_by: { func: sum, duration: 1h, fill: 'null' }
+            data_generator: |
+              const points = [];
+              const last = Math.min(end.getTime(), Date.now());
+              for (let t = moment(start).startOf('hour').valueOf(); t < last; t += 3600 * 1000) {
+                const d = new Date(t);
+                const day = 0.7 + 0.6 * Math.abs(Math.sin(d.getDate() * 1.7 + d.getMonth()));
+                points.push([t, day * (1.5 + Math.sin((d.getHours() / 24) * 2 * Math.PI))]);
+              }
+              return points;
+        range_selector:
+          navigation: true
+          presets:
+            - today
+            - this_week
+            - this_month
+            - name: calendar
+              ranges: [yesterday, last_week, last_month, last_7d, last_30d]
       # timeline.png
       - type: custom:apexcharts-card
         chart_type: timeline

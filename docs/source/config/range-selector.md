@@ -124,11 +124,15 @@ range_selector:
 
 The `calendar` preset is a button (a line _Custom…_ in the dropdown) that opens a pop-up to pick the period to show:
 
+![range_calendar_popup](../images/range_calendar_popup.png)
+
 * **From** and **To** dates, past or future, with optional hours: without hours, the period runs from the start of the first day to the end of the last one.
 * **Sampling**: _Auto_, or a bucket size (_5 min_, _Hour_, _Day_, _Week_, _Month_) for the series that group their data. _Auto_ keeps what the config gives them, or the bucket size [`adapt_period`](#built-in-presets) picks for the length of the period. A bucket size that would draw more than 1,000 buckets can't be picked. The choice only shows when a series groups its data.
 * **Ranges**: a list of presets. Clicking one shows its dates in the fields; **Apply** then shows that preset, which follows now like the presets of the bar. Editing a date afterwards gives those dates instead.
 
 **Apply** shows what the pop-up holds; **Cancel** (or <kbd>Esc</kbd>) changes nothing. Clicking the calendar again opens the pop-up on the period shown, and clicking the text between the arrows goes back to the `default` preset.
+
+![range_calendar](../images/range_calendar.png)
 
 ```yaml
 range_selector:
