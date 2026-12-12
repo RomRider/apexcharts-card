@@ -476,15 +476,11 @@ describe('modern layout', () => {
     expect(layout(config).stroke?.width).toBe(3);
   });
 
-  it('hides the legend when the header shows every series of the chart: the header is the legend', () => {
-    const header = { header: { show: true, show_states: true } };
-    const inHeader = { show: { in_chart: true, in_header: true } };
-    expect(layout(modernConfig([inHeader, inHeader], header)).legend?.show).toBe(false);
-    // A series missing from the header still needs the legend
-    expect(layout(modernConfig([inHeader, { show: { in_chart: true, in_header: false } }], header)).legend?.show).toBe(true);
-    expect(layout(modernConfig([inHeader], { header: { show: true } })).legend?.show).toBe(true);
-    expect(layout(modernConfig([inHeader], { header: { show: false, show_states: true } })).legend?.show).toBe(true);
-    expect(layout({ ...modernConfig([inHeader], header), layout: undefined } as ChartCardConfig).legend?.show).toBe(true);
+  it('hides the legend unless apex_config shows it', () => {
+    expect(layout(modernConfig([{}])).legend?.show).toBe(false);
+    expect(layout(modernConfig([{}], { header: { show: false } })).legend?.show).toBe(false);
+    expect(layout(modernConfig([{}], { apex_config: { legend: { show: true } } })).legend?.show).toBe(true);
+    expect(layout({ ...modernConfig([{}]), layout: 'classic' }).legend?.show).toBe(true);
   });
 
   it("doesn't change the other layouts", () => {
