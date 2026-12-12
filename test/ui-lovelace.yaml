@@ -4694,3 +4694,57 @@ views:
           - entity: sensor.random0_100
             type: column
             group_by: { duration: 1h, func: avg }
+  - title: Range calendar
+    path: range-calendar
+    cards:
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'buttons + calendar (default ranges), synced' }
+        sync: { group: calendar }
+        range_selector:
+          navigation: true
+          presets: [today, this_week, this_month, calendar]
+        series:
+          - entity: sensor.random0_100
+            type: column
+            group_by: { func: avg, duration: 1h }
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'follower (sync.follow)' }
+        sync: { group: calendar, follow: true }
+        series:
+          - entity: sensor.random0_100
+            group_by: { func: max, duration: 1h }
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'dropdown, calendar with its own config and ranges' }
+        range_selector:
+          type: dropdown
+          navigation: true
+          presets:
+            - today
+            - name: calendar
+              label: Pick dates
+              config:
+                all_series_config: { type: line }
+              ranges:
+                - yesterday
+                - last_7d
+                - name: season
+                  label: Heating season
+                  max: 1
+                  config:
+                    graph_span: 6month
+                    span: { start: year, offset: +9month }
+                    all_series_config: { group_by: { func: avg, duration: 1w } }
+        series:
+          - entity: sensor.random0_100
+            type: column
+            group_by: { func: avg, duration: 1h }
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'calendar alone, no sampling' }
+        range_selector:
+          navigation: true
+          presets:
+            - name: calendar
+              sampling: false
+              ranges: [last_24h, last_7d]
+        series:
+          - entity: sensor.random0_100

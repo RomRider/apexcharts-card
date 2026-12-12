@@ -115,7 +115,7 @@
   "range_selector.navigation": { "label": "Arrows", "helper": "Arrows that move the chart back and forth in time" },
   "range_selector.navigation.position": { "label": "Arrows position", "helper": "Before (start) or after (end) the presets. Default: start" },
   "range_selector.navigation.show_range": { "label": "Show the period", "helper": "The text between the arrows" },
-  "range_selector.presets": { "label": "Presets", "helper": "At least one. A built-in name (today, this_week, last_7d…) or your own" },
+  "range_selector.presets": { "label": "Presets", "helper": "At least one. A built-in name (today, this_week, last_7d, calendar…) or your own" },
   "range_selector.presets.name": { "label": "Name", "helper": "A built-in preset (today, this_week, last_7d…), or a name of your own" },
   "range_selector.presets.label": { "label": "Label", "helper": "The text of its button or line" },
   "range_selector.presets.icon": { "label": "Icon", "helper": "Shown on its button instead of the label" },
@@ -124,6 +124,8 @@
   "range_selector.presets.max": { "label": "Steps into the future", "helper": "How many steps the arrows can go past now. Default: 0" },
   "range_selector.presets.skip": { "label": "Skip periods", "helper": "EVAL: code returning true for a period the arrows pass over" },
   "range_selector.presets.config": { "label": "Options", "helper": "The card options this preset changes" },
+  "range_selector.presets.sampling": { "label": "Sampling choice", "helper": "calendar only: the sampling picked in its pop-up" },
+  "range_selector.presets.ranges": { "label": "Pop-up ranges", "helper": "calendar only: presets listed in its pop-up, or false for none" },
 
   "now": { "label": "Current time marker" },
   "now.show": { "label": "Show the marker", "helper": "A vertical line at the current time, useful with data from the future" },
