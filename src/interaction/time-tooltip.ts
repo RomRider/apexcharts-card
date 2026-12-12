@@ -158,6 +158,9 @@ export function timeTooltip(
     return [{ seriesIndex: i, dataPointIndex: j, name, color, value: band ? range : value, text, point, html }];
   });
   if (nearest === undefined) return '';
+  // The compared periods come after all the series in the chart: here, right after their own
+  const place = ({ seriesIndex }: TooltipRow) => compared?.[seriesIndex]?.of ?? seriesIndex;
+  points.sort((a, b) => place(a) - place(b) || a.seriesIndex - b.seriesIndex);
   const rows = points.filter(({ seriesIndex }) => !Array.isArray(enabledOn) || enabledOn.includes(seriesIndex));
   const title = escape(formatX(nearest));
   if (custom) {
