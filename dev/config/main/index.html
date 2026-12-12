@@ -1434,6 +1434,60 @@
   
   
     <li class="md-nav__item">
+      <a href="../../advanced/javascript/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  JavaScript code
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/eval-migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  From EVAL: to [[[ ]]]
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../advanced/templates/" class="md-nav__link">
         
   
@@ -1760,6 +1814,7 @@
 <h1 id="main-options">Main Options<a class="headerlink" href="#main-options" title="Permanent link">&para;</a></h1>
 <p><img alt="⚠" aria-hidden="true" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/26a0.svg" title=":warning:" /> Since this card is in its debut, you should expect breaking changes moving forward. <img alt="⚠" aria-hidden="true" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/26a0.svg" title=":warning:" /></p>
 <p>The card strictly validates all the options available (but not for the <code>apex_config</code> object). If there is an error in your configuration, it will tell you where and display a red error card.</p>
+<p>Any option, on this page and the others, can also be JavaScript code between <code>[[[</code> and <code>]]]</code>, which returns its value from the states of Home Assistant: <code>graph_span: "[[[ return states['input_select.span'].state; ]]]"</code>. See <a href="../../advanced/javascript/">JavaScript code</a>.</p>
 <p><img alt="✅" aria-hidden="true" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/2705.svg" title=":white_check_mark:" /> <strong>means required</strong>.</p>
 <table>
 <thead>

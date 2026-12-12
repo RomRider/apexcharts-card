@@ -1423,6 +1423,60 @@
   
   
     <li class="md-nav__item">
+      <a href="../../advanced/javascript/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  JavaScript code
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/eval-migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  From EVAL: to [[[ ]]]
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../advanced/templates/" class="md-nav__link">
         
   
@@ -1757,23 +1811,23 @@
 <td><code>color</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"><code>var(--primary-color)</code></td>
-<td>Color of the marker. The color of the text is computed automatically. It can also be <code>EVAL:</code> code, see <a href="#dynamic-label-and-color">Dynamic label and color</a></td>
+<td>Color of the marker. The color of the text is computed automatically. It can also be <code>[[[ ]]]</code> code, see <a href="#dynamic-label-and-color">Dynamic label and color</a></td>
 </tr>
 <tr>
 <td><code>label</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"></td>
-<td>Text to display on the label. No label if not defined. It can also be <code>EVAL:</code> code, see <a href="#dynamic-label-and-color">Dynamic label and color</a></td>
+<td>Text to display on the label. No label if not defined. It can also be <code>[[[ ]]]</code> code, see <a href="#dynamic-label-and-color">Dynamic label and color</a></td>
 </tr>
 </tbody>
 </table>
 <p><img alt="now_marker" src="../../images/now-marker.png" /></p>
 <h2 id="dynamic-label-and-color">Dynamic label and color<a class="headerlink" href="#dynamic-label-and-color" title="Permanent link">&para;</a></h2>
-<p><code>label</code> and <code>color</code> can be <code>EVAL:</code> code giving a function. It's called with the current time (a <code>Date</code>) and <code>hass</code>, and returns the text or the color. Return nothing to show no label. The marker changes when an entity the function reads changes.</p>
+<p><code>label</code> and <code>color</code> can be <a href="../../advanced/javascript/"><code>[[[ ]]]</code> code</a>. It runs with the current time, <code>now</code> (a <code>Date</code>), and <code>hass</code>, and returns the text or the color. Return nothing to show no label. The marker changes when an entity the code reads changes.</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">now</span><span class="p">:</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="nt">show</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="nt">label</span><span class="p">:</span><span class="w"> </span><span class="s">"EVAL:(now,</span><span class="nv"> </span><span class="s">hass)</span><span class="nv"> </span><span class="s">=&gt;</span><span class="nv"> </span><span class="s">`Now:</span><span class="nv"> </span><span class="s">${hass.states['sensor.electricity_price'].state}</span><span class="nv"> </span><span class="s">öre/kWh`"</span>
-</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="nt">color</span><span class="p">:</span><span class="w"> </span><span class="s">"EVAL:(now,</span><span class="nv"> </span><span class="s">hass)</span><span class="nv"> </span><span class="s">=&gt;</span><span class="nv"> </span><span class="s">Number(hass.states['sensor.electricity_price'].state)</span><span class="nv"> </span><span class="s">&gt;</span><span class="nv"> </span><span class="s">100</span><span class="nv"> </span><span class="s">?</span><span class="nv"> </span><span class="s">'red'</span><span class="nv"> </span><span class="s">:</span><span class="nv"> </span><span class="s">'green'"</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="nt">label</span><span class="p">:</span><span class="w"> </span><span class="s">"[[[</span><span class="nv"> </span><span class="s">return</span><span class="nv"> </span><span class="s">`Now:</span><span class="nv"> </span><span class="s">${hass.states['sensor.electricity_price'].state}</span><span class="nv"> </span><span class="s">öre/kWh`;</span><span class="nv"> </span><span class="s">]]]"</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="nt">color</span><span class="p">:</span><span class="w"> </span><span class="s">"[[[</span><span class="nv"> </span><span class="s">return</span><span class="nv"> </span><span class="s">Number(hass.states['sensor.electricity_price'].state)</span><span class="nv"> </span><span class="s">&gt;</span><span class="nv"> </span><span class="s">100</span><span class="nv"> </span><span class="s">?</span><span class="nv"> </span><span class="s">'red'</span><span class="nv"> </span><span class="s">:</span><span class="nv"> </span><span class="s">'green';</span><span class="nv"> </span><span class="s">]]]"</span>
 </span></code></pre></div>
 
 

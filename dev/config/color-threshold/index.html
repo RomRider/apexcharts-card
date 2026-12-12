@@ -1375,6 +1375,60 @@
   
   
     <li class="md-nav__item">
+      <a href="../../advanced/javascript/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  JavaScript code
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/eval-migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  From EVAL: to [[[ ]]]
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../advanced/templates/" class="md-nav__link">
         
   
@@ -1719,34 +1773,28 @@
 <ul>
 <li>a number: <code>value: 25</code></li>
 <li>a percentage, <code>value: 80%</code>: 0% is the lowest value of the series over the graph span, 100% its highest (after <code>transform</code> and <code>group_by</code>). Useful for prices that change every day: green for the cheapest hours, red for the most expensive ones, whatever the prices are today. Below 0% and above 100% are allowed.</li>
-<li>an entity id, <code>value: sensor.average_price</code>: the state of the entity, followed live. Use an <code>EVAL:</code> function to read an attribute.</li>
+<li>an entity id, <code>value: sensor.average_price</code>: the state of the entity, followed live. Use <code>[[[ ]]]</code> code to read an attribute.</li>
 <li>
-<p><code>EVAL:</code> followed by JavaScript code, as in <a href="../../advanced/apex-config/"><code>apex_config</code></a>:</p>
-<ul>
-<li>code that gives a number: that number, e.g. <code>value: 'EVAL:20 * 1.8 + 32'</code></li>
-<li>
-<p>code that gives a function: the function is called every time the chart is drawn, and the number it returns is the threshold. It gets two arguments:</p>
+<p><a href="../../advanced/javascript/"><code>[[[ ]]]</code> code</a>: it runs every time the chart is drawn, and the number it returns is the threshold, e.g. <code>value: '[[[ return 20 * 1.8 + 32; ]]]'</code>. It gets two values:</p>
 <ul>
 <li><code>min</code>: the lowest value of this series over the graph span, the same value as <code>0%</code></li>
 <li><code>max</code>: the highest value of this series over the graph span, the same value as <code>100%</code></li>
 </ul>
-<p>Both are <code>undefined</code> while the series has no data. The function can also read the state of any entity with <code>hass</code>, and the chart is drawn again when one of the entities it reads changes.</p>
-</li>
-</ul>
+<p>Both are <code>undefined</code> while the series has no data. The code can also read the state of any entity with <code>hass</code>, and the chart is drawn again when one of the entities it reads changes.</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">color_threshold</span><span class="p">:</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="c1"># halfway between the lowest and the highest value of the series (the same as 50%)</span>
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="s">'EVAL:function</span><span class="nv"> </span><span class="s">(min,</span><span class="nv"> </span><span class="s">max)</span><span class="nv"> </span><span class="s">{</span><span class="nv"> </span><span class="s">return</span><span class="nv"> </span><span class="s">(min</span><span class="nv"> </span><span class="s">+</span><span class="nv"> </span><span class="s">max)</span><span class="nv"> </span><span class="s">/</span><span class="nv"> </span><span class="s">2;</span><span class="nv"> </span><span class="s">}'</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="s">'[[[</span><span class="nv"> </span><span class="s">return</span><span class="nv"> </span><span class="s">(min</span><span class="nv"> </span><span class="s">+</span><span class="nv"> </span><span class="s">max)</span><span class="nv"> </span><span class="s">/</span><span class="nv"> </span><span class="s">2;</span><span class="nv"> </span><span class="s">]]]'</span>
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">    </span><span class="nt">color</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">orange</span>
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">  </span><span class="c1"># 10% above the value of another entity (min and max are not needed)</span>
-</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="s">'EVAL:function</span><span class="nv"> </span><span class="s">()</span><span class="nv"> </span><span class="s">{</span><span class="nv"> </span><span class="s">return</span><span class="nv"> </span><span class="s">Number(hass.states["sensor.price_30d_average"].state)</span><span class="nv"> </span><span class="s">*</span><span class="nv"> </span><span class="s">1.1;</span><span class="nv"> </span><span class="s">}'</span>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="s">'[[[</span><span class="nv"> </span><span class="s">return</span><span class="nv"> </span><span class="s">Number(hass.states["sensor.price_30d_average"].state)</span><span class="nv"> </span><span class="s">*</span><span class="nv"> </span><span class="s">1.1;</span><span class="nv"> </span><span class="s">]]]'</span>
 </span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">    </span><span class="nt">color</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">red</span>
 </span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">  </span><span class="c1"># an attribute of an entity</span>
-</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="s">'EVAL:function</span><span class="nv"> </span><span class="s">()</span><span class="nv"> </span><span class="s">{</span><span class="nv"> </span><span class="s">return</span><span class="nv"> </span><span class="s">hass.states["sensor.nordpool"].attributes.average;</span><span class="nv"> </span><span class="s">}'</span>
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="s">'[[[</span><span class="nv"> </span><span class="s">return</span><span class="nv"> </span><span class="s">hass.states["sensor.nordpool"].attributes.average;</span><span class="nv"> </span><span class="s">]]]'</span>
 </span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">    </span><span class="nt">color</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">yellow</span>
 </span></code></pre></div>
 </li>
 </ul>
-<p>A threshold whose value can't be found (no data yet, an entity that isn't a number, a function that throws or gives no number) is left out until it has a value again.</p>
+<p>A threshold whose value can't be found (no data yet, an entity that isn't a number, code that throws or gives no number) is left out until it has a value again.</p>
 <p><img alt="color_threshold" src="../../images/color_threshold.png" /></p>
 <p>See the <a href="../../examples/features/#colors-by-value">feature examples</a> for a gradient and for hard breaks between colors.</p>
 

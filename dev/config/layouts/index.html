@@ -1375,6 +1375,60 @@
   
   
     <li class="md-nav__item">
+      <a href="../../advanced/javascript/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  JavaScript code
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/eval-migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  From EVAL: to [[[ ]]]
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../advanced/templates/" class="md-nav__link">
         
   
@@ -1667,7 +1721,7 @@
 <p>A layout changes the look of the chart. You can still change anything with <code>apex_config</code>.</p>
 <ul>
 <li>
-<p><code>modern</code> (the default): the look of Home Assistant's own charts. Thin lines, areas that fade out towards the bottom, rounded columns, faint horizontal grid lines and axes without borders or ticks, the legend at the top. When the header shows the state of every series of the chart, the header is the legend: each name gets a dot of the series' color, and a tap on a series hides or shows it in the chart (see <a href="../actions/"><code>toggle-series</code></a>), and hovering it fades the other series (see <a href="../series/#series-show-options"><code>highlight_on_hover</code></a>). A series' own <code>stroke_width</code> and <code>opacity</code> still apply: with <code>opacity</code>, an area fades out from it.</p>
+<p><code>modern</code> (the default): the look of Home Assistant's own charts. Thin lines, areas that fade out towards the bottom, rounded columns, faint horizontal grid lines and axes without borders or ticks, and no legend: the header names the series. To get the legend back, at the top, set <code>apex_config: {legend: {show: true}}</code>. When the header shows the state of every series of the chart, the header is the legend: each name gets a dot of the series' color, and a tap on a series hides or shows it in the chart (see <a href="../actions/"><code>toggle-series</code></a>), and hovering it fades the other series (see <a href="../series/#series-show-options"><code>highlight_on_hover</code></a>). A series' own <code>stroke_width</code> and <code>opacity</code> still apply: with <code>opacity</code>, an area fades out from it.</p>
 <p><img alt="modern" src="../../images/modern.png" /></p>
 </li>
 <li>

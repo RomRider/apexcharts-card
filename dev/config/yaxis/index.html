@@ -1434,6 +1434,60 @@
   
   
     <li class="md-nav__item">
+      <a href="../../advanced/javascript/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  JavaScript code
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/eval-migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  From EVAL: to [[[ ]]]
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../advanced/templates/" class="md-nav__link">
         
   
@@ -1841,10 +1895,10 @@
 <li><code>min: '|-input_number.margin|'</code>: the min of the data, minus the state of <code>input_number.margin</code></li>
 </ul>
 </li>
-<li><code>EVAL:function(value) { ... }</code>: a javascript function (see <a href="../../advanced/apex-config/"><code>EVAL:</code></a>) which gets the automatic min or max as <code>value</code> and returns the min or max to use. It can read the state of any entity with <code>hass</code>, and the card updates the y-axis when an entity it reads changes. If the function returns something that isn't a number, the automatic value is used.<ul>
-<li><code>max: 'EVAL:function(max) { return Math.min(max, 200); }'</code>: automatic, but never above <code>200</code></li>
-<li><code>min: 'EVAL:function(min) { return Math.min(min, 0); }'</code>: always shows <code>0</code>, even when all the values are above it</li>
-<li><code>max: "EVAL:function(max) { return hass.states['input_boolean.zoom'].state === 'on' ? max : 100; }"</code>: automatic, or <code>100</code> depending on another entity</li>
+<li><code>[[[ ... ]]]</code>: <a href="../../advanced/javascript/"><code>[[[ ]]]</code> code</a> which gets the automatic min or max as <code>value</code> and returns the min or max to use. It can read the state of any entity with <code>hass</code>, and the card updates the y-axis when an entity it reads changes. If the code returns something that isn't a number, the automatic value is used.<ul>
+<li><code>max: '[[[ return Math.min(value, 200); ]]]'</code>: automatic, but never above <code>200</code></li>
+<li><code>min: '[[[ return Math.min(value, 0); ]]]'</code>: always shows <code>0</code>, even when all the values are above it</li>
+<li><code>max: "[[[ return hass.states['input_boolean.zoom'].state === 'on' ? value : 100; ]]]"</code>: automatic, or <code>100</code> depending on another entity</li>
 </ul>
 </li>
 </ul>

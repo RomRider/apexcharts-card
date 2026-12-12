@@ -1445,6 +1445,60 @@
   
   
     <li class="md-nav__item">
+      <a href="../../advanced/javascript/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  JavaScript code
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/eval-migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  From EVAL: to [[[ ]]]
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../advanced/templates/" class="md-nav__link">
         
   
@@ -1944,7 +1998,7 @@
 <td><code>color_threshold</code></td>
 <td style="text-align: center;">object</td>
 <td style="text-align: center;"></td>
-<td>See <a href="../color-threshold/">color_threshold</a>. Since v2.4.0, a <code>value</code> can be a percentage of the series range, an entity or <code>EVAL:</code> code, see <a href="../color-threshold/">color_threshold</a></td>
+<td>See <a href="../color-threshold/">color_threshold</a>. Since v2.4.0, a <code>value</code> can be a percentage of the series range, an entity or <code>[[[ ]]]</code> code, see <a href="../color-threshold/">color_threshold</a></td>
 </tr>
 <tr>
 <td><code>state_map</code></td>
@@ -1989,8 +2043,8 @@
 </span></code></pre></div>
 <ul>
 <li>Each previous period is in the series' colour, fainter the further back it is: a lighter column, or a thinner line, dashed, then dotted, then dash-dot. A line fades only with a hex colour (<code>#ff9800</code>, the default colours are), a named or CSS colour keeps its strength. Its name says how far back it is: <code>Consumption (-1w)</code>. It isn't in the header.</li>
-<li>Under the series' value, the header shows the change against the same moment of the previous period: <code>-64.7% vs -1w</code>. In a <code>table</code> header (<code>header.mode: table</code>), it's a <code>vs -1w</code> column. <a href="#series-show-options"><code>show.header_stats_color</code></a> colours it.</li>
-<li>In the tooltip, the previous periods are listed under their series, with how far back they are and a sample of their line or column: <code>-1w  29.2 kWh</code>. When the series itself has no value at that time, they keep their full name. In the series' list, they come right after their series: code that counts series by their index (<code>seriesIndex</code> in <code>apex_config</code>, <code>EVAL:</code> functions, <code>modern_tooltip.custom</code>'s rows) counts them too.</li>
+<li>Beside the series' value, the header shows the change against the same moment of the previous period: <code>-64.7%</code> (hovering it says what it is against: <em>vs -1w</em>). In a <code>table</code> header (<code>header.mode: table</code>), it's a <code>vs -1w</code> column. <a href="#series-show-options"><code>show.header_stats_color</code></a> colours it.</li>
+<li>In the tooltip, the previous periods are listed under their series, with how far back they are and a sample of their line or column: <code>-1w  29.2 kWh</code>. When the series itself has no value at that time, they keep their full name. In the series' list, they come right after their series: code that counts series by their index (<code>seriesIndex</code> in <code>apex_config</code>, <code>[[[ ]]]</code> code, <code>modern_tooltip.custom</code>'s rows) counts them too.</li>
 <li>With a <a href="../range-selector/"><code>range_selector</code></a>, the periods follow the preset shown: the days before on <code>today</code>, the weeks before on <code>this_week</code>.</li>
 <li>A series with an <code>offset</code> of its own isn't compared, and charts without a time axis (<code>chart_type</code>) aren't either.</li>
 </ul>

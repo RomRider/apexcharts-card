@@ -1434,6 +1434,60 @@
   
   
     <li class="md-nav__item">
+      <a href="../../advanced/javascript/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  JavaScript code
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/eval-migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  From EVAL: to [[[ ]]]
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../advanced/templates/" class="md-nav__link">
         
   
@@ -1779,13 +1833,13 @@
 <td><code>time_format</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"></td>
-<td>The time at the top of the tooltip. Either a <a href="https://momentjs.com/docs/#/displaying/format/">moment.js format</a>, eg. <code>ddd D MMM, HH:mm</code>, or <code>EVAL:</code> code giving a function of the time (a <code>Date</code>) and <code>hass</code> that returns the text, eg. <code>EVAL:(time) =&gt; time.toLocaleTimeString()</code>. Without it, the time is shown like on the rest of the card, following <code>locale</code> and <code>hours_12</code></td>
+<td>The time at the top of the tooltip. Either a <a href="https://momentjs.com/docs/#/displaying/format/">moment.js format</a>, eg. <code>ddd D MMM, HH:mm</code>, or <a href="../../advanced/javascript/"><code>[[[ ]]]</code> code</a> that returns the text, with <code>time</code> (a <code>Date</code>) and <code>hass</code>, eg. <code>[[[ return time.toLocaleTimeString(); ]]]</code>. Without it, the time is shown like on the rest of the card, following <code>locale</code> and <code>hours_12</code></td>
 </tr>
 <tr>
 <td><code>custom</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"></td>
-<td><code>EVAL:</code> code giving a function that returns the tooltip's HTML, see <a href="#custom-tooltip">below</a>. If it returns nothing, or fails, the tooltip is the usual one</td>
+<td><a href="../../advanced/javascript/"><code>[[[ ]]]</code> code</a> that returns the tooltip's HTML, see <a href="#custom-tooltip">below</a>. If it returns nothing, or fails, the tooltip is the usual one</td>
 </tr>
 </tbody>
 </table>
@@ -1892,12 +1946,12 @@
 </span><span id="__span-1-15"><a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="w">      </span><span class="nt">in_tooltip</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
 </span><span id="__span-1-16"><a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="nt">modern_tooltip</span><span class="p">:</span>
 </span><span id="__span-1-17"><a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="w">  </span><span class="nt">custom</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
-</span><span id="__span-1-18"><a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a><span class="w">    </span><span class="no">EVAL:({ title, rows, points }) =&gt; {</span>
+</span><span id="__span-1-18"><a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a><span class="w">    </span><span class="no">[[[</span>
 </span><span id="__span-1-19"><a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a><span class="w">      </span><span class="no">const bedroom = points.find((p) =&gt; p.seriesIndex === 1);</span>
 </span><span id="__span-1-20"><a id="__codelineno-1-20" name="__codelineno-1-20" href="#__codelineno-1-20"></a><span class="w">      </span><span class="no">return `&lt;div class="apexcharts-tooltip-title"&gt;${title}&lt;/div&gt;` +</span>
 </span><span id="__span-1-21"><a id="__codelineno-1-21" name="__codelineno-1-21" href="#__codelineno-1-21"></a><span class="w">        </span><span class="no">rows.map((r) =&gt; r.html + (r.seriesIndex === 0 &amp;&amp; bedroom</span>
 </span><span id="__span-1-22"><a id="__codelineno-1-22" name="__codelineno-1-22" href="#__codelineno-1-22"></a><span class="w">          </span><span class="no">? `&lt;div class="tooltip-sub"&gt;Bedroom ${bedroom.text}&lt;/div&gt;` : '')).join('');</span>
-</span><span id="__span-1-23"><a id="__codelineno-1-23" name="__codelineno-1-23" href="#__codelineno-1-23"></a><span class="w">    </span><span class="no">}</span>
+</span><span id="__span-1-23"><a id="__codelineno-1-23" name="__codelineno-1-23" href="#__codelineno-1-23"></a><span class="w">    </span><span class="no">]]]</span>
 </span></code></pre></div>
 <p><img alt="A line under a series" src="../../images/tooltip_sub_line.png" /></p>
 <p>The change from yesterday:</p>
@@ -1919,13 +1973,13 @@
 </span><span id="__span-2-16"><a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="w">    </span><span class="nt">offset</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">-1d</span>
 </span><span id="__span-2-17"><a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="nt">modern_tooltip</span><span class="p">:</span>
 </span><span id="__span-2-18"><a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a><span class="w">  </span><span class="nt">custom</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
-</span><span id="__span-2-19"><a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a><span class="w">    </span><span class="no">EVAL:({ title, rows, points }) =&gt; {</span>
+</span><span id="__span-2-19"><a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a><span class="w">    </span><span class="no">[[[</span>
 </span><span id="__span-2-20"><a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a><span class="w">      </span><span class="no">const [now, before] = [0, 1].map((i) =&gt; points.find((p) =&gt; p.seriesIndex === i)?.value);</span>
 </span><span id="__span-2-21"><a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a><span class="w">      </span><span class="no">const change = now != null &amp;&amp; before ? ((now - before) / Math.abs(before)) * 100 : undefined;</span>
 </span><span id="__span-2-22"><a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a><span class="w">      </span><span class="no">return `&lt;div class="apexcharts-tooltip-title"&gt;${title}&lt;/div&gt;` + rows.map((r) =&gt; r.html).join('') +</span>
 </span><span id="__span-2-23"><a id="__codelineno-2-23" name="__codelineno-2-23" href="#__codelineno-2-23"></a><span class="w">        </span><span class="no">(change === undefined ? '' :</span>
 </span><span id="__span-2-24"><a id="__codelineno-2-24" name="__codelineno-2-24" href="#__codelineno-2-24"></a><span class="w">          </span><span class="no">`&lt;div class="tooltip-sub"&gt;${change &gt;= 0 ? '▲' : '▼'} ${change.toFixed(1)} % from yesterday&lt;/div&gt;`);</span>
-</span><span id="__span-2-25"><a id="__codelineno-2-25" name="__codelineno-2-25" href="#__codelineno-2-25"></a><span class="w">    </span><span class="no">}</span>
+</span><span id="__span-2-25"><a id="__codelineno-2-25" name="__codelineno-2-25" href="#__codelineno-2-25"></a><span class="w">    </span><span class="no">]]]</span>
 </span></code></pre></div>
 <p><img alt="The change from yesterday" src="../../images/tooltip_change.png" /></p>
 <p>With different <code>group_by</code> durations, the nearest points of two series cover periods of different lengths: give both the same <code>group_by</code> to compare them.</p>
