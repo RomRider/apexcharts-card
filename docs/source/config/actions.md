@@ -20,6 +20,8 @@ series:
 
 `isolate-series` shows only that series in the chart and hides all the others. A second tap on the same series, while it's the only one shown, shows every series again. A tap on another series shows only that one instead.
 
+A series drawn again over its previous periods (when the [energy date picker](energy-date.md) compares) takes them along: `toggle-series` hides or shows them with it, `isolate-series` keeps them with it, and hovering it keeps them highlighted.
+
 ```yaml
 type: custom:apexcharts-card
 header:

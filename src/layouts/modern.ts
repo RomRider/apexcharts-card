@@ -39,12 +39,18 @@ export const layoutModern = {
   },
 };
 
+// The width of a line or an area's line without stroke_width, see getStrokeWidth
+export function defaultLineWidth(layout: string | undefined): number {
+  return layout === 'modern' ? MODERN_STROKE_WIDTH : 5;
+}
+
 // The header shows the value of every series of the chart, each with a dot of its color: the legend would repeat it
 export function headerIsLegend(config: ChartCardConfig): boolean {
   return (
     config.layout === 'modern' &&
     !!config.header?.show &&
     !!config.header.show_states &&
-    config.series_in_graph.every((serie) => serie.show.in_header)
+    // The copies drawn over the previous periods go with their series (see compareSeries)
+    config.series_in_graph.every((serie) => serie.show.in_header || serie.compare_of !== undefined)
   );
 }

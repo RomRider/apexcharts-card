@@ -40,34 +40,43 @@ export function seriesHiddenAt(chart: ApexSeriesInternals, index: number): boole
   return collapsedSeriesIndices.includes(index) || ancillaryCollapsedSeriesIndices.includes(index);
 }
 
-// Hides the series in the chart, or shows it again, like a click on its legend
-export function toggleSeriesAt(chart: ApexSeriesInternals, index: number) {
-  chart.legend?.legendHelpers.toggleDataSeries(index, seriesHiddenAt(chart, index));
+// Hides the series in the chart, or shows it again, like a click on its legend. `companions` (its compared periods)
+// follow it: those in the state it was in change with it
+export function toggleSeriesAt(chart: ApexSeriesInternals, index: number, companions: number[] = []) {
+  const hidden = seriesHiddenAt(chart, index);
+  [index, ...companions.filter((i) => seriesHiddenAt(chart, i) === hidden)].forEach((i) =>
+    chart.legend?.legendHelpers.toggleDataSeries(i, hidden),
+  );
 }
 
-// `count`: the number of series in the chart. Shows the series first, so the chart never has none shown
-export function isolateSeriesAt(chart: ApexSeriesInternals, index: number, count: number) {
-  const others = Array.from({ length: count }, (_, i) => i).filter((i) => i !== index);
+// `count`: the number of series in the chart. Shows the series first, so the chart never has none shown. Its
+// `companions` (its compared periods) are kept with it
+export function isolateSeriesAt(chart: ApexSeriesInternals, index: number, count: number, companions: number[] = []) {
+  const kept = [index, ...companions];
+  const others = Array.from({ length: count }, (_, i) => i).filter((i) => !kept.includes(i));
   const isolated = !seriesHiddenAt(chart, index) && others.every((i) => seriesHiddenAt(chart, i));
-  if (!isolated && seriesHiddenAt(chart, index)) toggleSeriesAt(chart, index);
+  const toggle = (i: number) => chart.legend?.legendHelpers.toggleDataSeries(i, seriesHiddenAt(chart, i));
+  if (!isolated) kept.filter((i) => seriesHiddenAt(chart, i)).forEach(toggle);
   // shortcut: one redraw per series that changes, fine for a card's few series; batch it if charts get many
-  others.filter((i) => seriesHiddenAt(chart, i) === isolated).forEach((i) => toggleSeriesAt(chart, i));
+  others.filter((i) => seriesHiddenAt(chart, i) === isolated).forEach(toggle);
 }
 
-// Fades every other series, with their data labels and y axes, like a hover on the legend. `undefined` unfades them all
-export function highlightSeriesAt(chart: ApexSeriesInternals, index: number | undefined) {
+// Fades every other series than `index` (or those listed), with their data labels and y axes, like a hover on the
+// legend. `undefined` unfades them all
+export function highlightSeriesAt(chart: ApexSeriesInternals, index: number | number[] | undefined) {
   const { globals, dom } = chart.w;
   const root = dom.baseEl;
   if (!root) return;
-  const fadeAllBut = (selectors: string, attribute: string, value: unknown) =>
+  const kept = index === undefined ? undefined : [index].flat();
+  const fadeAllBut = (selectors: string, attribute: string, values: unknown[] | undefined) =>
     Array.from(root.querySelectorAll(selectors)).forEach((el) =>
-      el.classList.toggle(INACTIVE, index !== undefined && el.getAttribute(attribute) !== String(value)),
+      el.classList.toggle(INACTIVE, values !== undefined && !values.map(String).includes(el.getAttribute(attribute) ?? '')),
     );
   if (globals.axisCharts) {
-    fadeAllBut('.apexcharts-series, .apexcharts-datalabels', 'data:realIndex', index);
-    fadeAllBut('.apexcharts-yaxis', 'rel', index === undefined ? undefined : globals.seriesYAxisReverseMap[index]);
+    fadeAllBut('.apexcharts-series, .apexcharts-datalabels', 'data:realIndex', kept);
+    fadeAllBut('.apexcharts-yaxis', 'rel', kept?.map((i) => globals.seriesYAxisReverseMap[i]));
   } else {
     // A pie or donut slice is found by its `rel`, counted from 1
-    fadeAllBut('.apexcharts-series', 'rel', (index ?? 0) + 1);
+    fadeAllBut('.apexcharts-series', 'rel', kept?.map((i) => i + 1));
   }
 }

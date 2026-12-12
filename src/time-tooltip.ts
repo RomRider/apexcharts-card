@@ -101,15 +101,37 @@ export interface TooltipContext {
   w: TimeTooltipW;
 }
 
+// A series drawn over a previous period of another (see compareSeries): that series' index, the offset, and how it's
+// drawn: a line with its `dash` and `width`, else a column of that `opacity`
+export interface ComparedSeries {
+  of: number;
+  label: string;
+  color: string;
+  dash?: number | number[];
+  width?: number;
+  opacity?: number;
+}
+
+// A sample of how a compared period is drawn, 12px like the dots: a bit of its line, or a square of its column
+function swatch({ color, dash, width, opacity }: ComparedSeries): string {
+  const fill = escape(color);
+  const shape =
+    dash !== undefined
+      ? `<line x1="0" y1="6" x2="12" y2="6" stroke="${fill}" stroke-width="${Math.max(1.5, width ?? 2)}" stroke-dasharray="${[dash].flat().join(' ')}"/>`
+      : `<rect x="1" y="1" width="10" height="10" rx="2" fill="${fill}" fill-opacity="${opacity ?? 1}"/>`;
+  return `<svg width="12" height="12" viewBox="0 0 12 12">${shape}</svg>`;
+}
+
 // The tooltip's HTML, in ApexCharts' own markup so it looks the same. `formatY` returns ApexCharts' parts of a value
 // (see the y formatter), `formatX` the time. Empty when no series has a value. `custom` gives the HTML instead, when
-// it returns some
+// it returns some. `compared`, by series index: the previous periods, shown under their series with their offset
 export function timeTooltip(
   w: TimeTooltipW,
   time: number,
   formatX: (time: number) => string,
   formatY: (value: number, seriesIndex: number, dataPointIndex: number) => string[],
   custom?: (context: TooltipContext) => unknown,
+  compared?: (ComparedSeries | undefined)[],
 ): string {
   const enabledOn = w.config?.tooltip?.enabledOnSeries;
   let nearest: number | undefined;
@@ -146,7 +168,20 @@ export function timeTooltip(
       console.error('apexcharts-card: modern_tooltip.custom failed', e);
     }
   }
-  return `<div class="apexcharts-tooltip-title">${title}</div>${rows.map(({ html }) => html).join('')}`;
+  const listed = new Set(rows.map(({ seriesIndex }) => seriesIndex));
+  const html = rows.map(({ seriesIndex, html, text }) => {
+    const sub = compared?.[seriesIndex];
+    if (!sub || !listed.has(sub.of)) return html;
+    // Under its series: its offset and its value, a sample of how it's drawn in place of the dot
+    return (
+      `<div class="apexcharts-tooltip-series-group apexcharts-active compare-row" style="display: flex;">` +
+      `<span class="apexcharts-tooltip-marker compare-swatch">${swatch(sub)}</span>` +
+      `<div class="apexcharts-tooltip-text"><div class="apexcharts-tooltip-y-group">` +
+      `<span class="apexcharts-tooltip-text-y-label">${escape(sub.label)}</span>` +
+      `<span class="apexcharts-tooltip-text-y-value">${text}</span></div></div></div>`
+    );
+  });
+  return `<div class="apexcharts-tooltip-title">${title}</div>${html.join('')}`;
 }
 
 // Of `points`, the one nearest `time`: the first of them on a tie

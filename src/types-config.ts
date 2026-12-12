@@ -52,6 +52,8 @@ export interface ChartCardExternalConfig extends ChartCardOptionsExternalConfig 
   series: ChartCardSeriesExternalConfig[];
   range_selector?: ChartCardRangeSelectorExtConfig;
   sync?: ChartCardSyncExtConfig;
+  // Follows the period of Home Assistant's energy date picker
+  energy_date_selection?: boolean | { collection_key?: string };
   // Support to define style (card-mod/card-mod-v3.0 or picture-entity)
   style?: unknown;
   card_mod?: unknown;
