@@ -1,6 +1,6 @@
 import { deepEqual } from './deep-equal';
 import { Duration } from './duration';
-import { ChartCardSpanExtConfig } from './types-config';
+import { ChartCardSpanExtConfig, StatisticsPeriod } from './types-config';
 
 // `sync`: cards of the same group on the page show the time hovered on one of them, and share their range_selector
 // preset, its arrows, and zoom/pan. Every card runs from the same bundle, so this module is shared by all of them.
@@ -20,6 +20,9 @@ export interface SyncWindow {
   // The main card's preset `skip`, see rangeNow
   skip?: string;
   adapt: boolean;
+  // A period picked in the calendar: its end (its length is graph_span), and the sampling picked there
+  end?: number;
+  sampling?: StatisticsPeriod;
 }
 type Kind = keyof SyncMember;
 type Value<K extends Kind> = Parameters<SyncMember[K]>[0];

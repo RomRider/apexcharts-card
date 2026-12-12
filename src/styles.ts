@@ -367,6 +367,157 @@ export const stylesApex: CSSResultGroup = css`
     font-family: inherit;
     font-size: 13px;
   }
+  /* The calendar's pop-up: a modal <dialog>, above everything. Margins, not flex gap (older browsers) */
+  #calendar {
+    width: calc(100% - 32px);
+    max-width: 560px;
+    box-sizing: border-box;
+    padding: 20px;
+    border: none;
+    border-radius: var(--ha-card-border-radius, 12px);
+    background: var(--card-background-color, #fff);
+    color: var(--primary-text-color);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+  }
+  #calendar::backdrop {
+    background: rgba(0, 0, 0, 0.45);
+  }
+  .calendar-title {
+    font-size: 18px;
+    font-weight: 500;
+    margin-bottom: 14px;
+  }
+  .calendar-body {
+    display: flex;
+  }
+  .calendar-ranges {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    padding-right: 12px;
+    margin-right: 16px;
+    border-right: 1px solid var(--divider-color);
+  }
+  .calendar-range {
+    height: 32px;
+    padding: 0px 10px;
+    margin-bottom: 2px;
+    border: 0px;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--primary-text-color);
+    font-family: inherit;
+    font-size: 14px;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .calendar-range[aria-pressed='true'] {
+    background: var(--primary-color);
+    color: var(--text-primary-color, #fff);
+  }
+  .calendar-range:hover:not([aria-pressed='true']) {
+    background: rgba(127, 127, 127, 0.15);
+  }
+  .calendar-fields {
+    flex: 1 1 auto;
+    min-width: 0px;
+  }
+  .calendar-fields > * + * {
+    margin-top: 12px;
+  }
+  .calendar-label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 13px;
+    color: var(--secondary-text-color);
+  }
+  .calendar-inputs {
+    display: flex;
+  }
+  .calendar-inputs > input:first-child {
+    flex: 1 1 auto;
+    min-width: 0px;
+    margin-right: 8px;
+  }
+  .calendar-inputs > input:last-child {
+    flex: 0 0 110px;
+  }
+  #calendar input,
+  #calendar select {
+    height: 38px;
+    box-sizing: border-box;
+    padding: 0px 8px;
+    border: 1px solid var(--divider-color);
+    border-radius: 8px;
+    background: var(--card-background-color, #fff);
+    color: var(--primary-text-color);
+    font-family: inherit;
+    font-size: 14px;
+  }
+  #calendar select {
+    width: 100%;
+  }
+  .calendar-hint,
+  .calendar-error {
+    margin: 0px;
+    font-size: 12px;
+    color: var(--secondary-text-color);
+  }
+  .calendar-error {
+    font-size: 13px;
+    color: var(--error-color, #db4437);
+  }
+  .calendar-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 16px;
+  }
+  .calendar-actions button {
+    height: 36px;
+    padding: 0px 16px;
+    margin-left: 8px;
+    border: 0px;
+    border-radius: 18px;
+    background: transparent;
+    color: var(--primary-color);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .calendar-actions button.apply {
+    background: var(--primary-color);
+    color: var(--text-primary-color, #fff);
+  }
+  .calendar-actions button:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  /* On a phone, the ranges become chips above the fields */
+  @media (max-width: 600px) {
+    .calendar-body {
+      flex-direction: column;
+    }
+    .calendar-ranges {
+      flex-direction: row;
+      flex-wrap: wrap;
+      padding: 0px;
+      margin: 0px 0px 12px;
+      border: 0px;
+    }
+    .calendar-range {
+      height: 30px;
+      margin: 0px 6px 6px 0px;
+      border: 1px solid var(--divider-color);
+      border-radius: 16px;
+      font-size: 13px;
+    }
+  }
+  .calendar-range:focus-visible,
+  .calendar-actions button:focus-visible,
+  #calendar input:focus-visible,
+  #calendar select:focus-visible,
   .range-label:focus-visible,
   .range-arrow:focus-visible,
   .range-preset:focus-visible,

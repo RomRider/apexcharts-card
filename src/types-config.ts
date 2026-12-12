@@ -123,6 +123,9 @@ export interface ChartCardRangePresetExtConfig {
   // How many steps the arrows can go past now, into the future
   max?: number;
   config?: ChartCardRangePresetConfig;
+  // The `calendar` preset only: the sampling choice in its pop-up, and the presets listed there (false: none)
+  sampling?: boolean;
+  ranges?: false | (string | ChartCardRangePresetExtConfig)[];
 }
 
 export interface ChartCardRangePresetConfig extends ChartCardOptionsExternalConfig {

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   bucketSize,
   builtInRange,
+  findPreset,
   parseRangeSelector,
   presetConfig,
   followedPreset,
@@ -146,6 +147,106 @@ describe('parseRangeSelector', () => {
     expect(() => selector({ presets: [{ name: 'a', max: -1 }] })).toThrow(/range_selector.presets\[0\].max/);
     expect(() => selector({ presets: [{ name: 'a', max: 1.5 }] })).toThrow(/range_selector.presets\[0\].max/);
   });
+
+  describe('the calendar preset', () => {
+    const DEFAULT_RANGES = ['yesterday', 'last_week', 'last_month', 'last_year', 'last_24h', 'last_7d', 'last_30d'];
+
+    it('is a built-in: the pop-up, with sampling and the default ranges', () => {
+      const cal = selector({ presets: ['today', 'calendar'] }).presets[1];
+      expect(cal.name).toBe('calendar');
+      expect(cal.label).toBe('Custom');
+      expect(cal.icon).toBe('mdi:calendar');
+      expect(cal.builtIn).toBeUndefined();
+      expect(cal.calendar?.sampling).toBe(true);
+      expect(cal.calendar?.ranges.map((r) => r.name)).toEqual(DEFAULT_RANGES);
+      expect(cal.calendar?.ranges[1]).toEqual({ name: 'last_week', label: 'Last week', builtIn: builtInRange('last_week') });
+      // In the pop-up's list, a rolling window says what it is, not just its length as on a button
+      expect(cal.calendar?.ranges.slice(4).map((r) => r.label)).toEqual(['Last 24 hours', 'Last 7 days', 'Last 30 days']);
+    });
+
+    it("leaves out of the default ranges those the bar has, and none with ranges: false", () => {
+      const cal = selector({ presets: ['last_week', 'calendar'] }).presets[1];
+      expect(cal.calendar?.ranges.map((r) => r.name)).toEqual(DEFAULT_RANGES.filter((n) => n !== 'last_week'));
+      expect(selector({ presets: ['today', { name: 'calendar', ranges: false }] }).presets[1].calendar?.ranges).toEqual([]);
+    });
+
+    it('reads its own config, label, icon, sampling and ranges, which are full presets', () => {
+      const cal = selector({
+        presets: [
+          {
+            name: 'calendar',
+            label: 'Dates',
+            icon: 'mdi:calendar-range',
+            sampling: false,
+            config: { chart_type: 'line' },
+            ranges: [
+              'yesterday',
+              { name: 'season', label: 'Heating season', max: 1, config: { graph_span: '6month', span: { start: 'year', offset: '+9month' } } },
+            ],
+          },
+        ],
+      }).presets[0];
+      expect(cal).toEqual({
+        name: 'calendar',
+        label: 'Dates',
+        icon: 'mdi:calendar-range',
+        config: { chart_type: 'line' },
+        calendar: {
+          sampling: false,
+          ranges: [
+            { name: 'yesterday', label: 'Yesterday', builtIn: builtInRange('yesterday') },
+            {
+              name: 'season',
+              label: 'Heating season',
+              max: 1,
+              config: { graph_span: '6month', span: { start: 'year', offset: '+9month' } },
+            },
+          ],
+        },
+      });
+    });
+
+    it('finds the presets and the ranges by name; a range can be the default', () => {
+      const sel = selector({ presets: ['today', { name: 'calendar', ranges: ['last_month'] }], default: 'last_month' });
+      expect(sel.default).toBe('last_month');
+      expect(findPreset(sel, 'today')?.name).toBe('today');
+      expect(findPreset(sel, 'last_month')?.builtIn?.graph_span).toBe('1month');
+      expect(findPreset(sel, 'calendar')?.calendar).toBeDefined();
+      expect(findPreset(sel, 'nope')).toBeUndefined();
+    });
+
+    it('starts on the first other preset, or the first range, as it has no dates before one is picked', () => {
+      expect(selector({ presets: ['calendar', 'today'] }).default).toBe('today');
+      expect(selector({ presets: [{ name: 'calendar', ranges: ['last_month'] }] }).default).toBe('last_month');
+      expect(() => selector({ presets: [{ name: 'calendar', ranges: false }] })).toThrow(
+        /range_selector.presets: the calendar needs another preset or a range to start on/,
+      );
+    });
+
+    it('rejects mistakes', () => {
+      expect(() => selector({ presets: [{ name: 'calendar', max: 1 }] })).toThrow(
+        /range_selector.presets\[0\].max: the calendar has no max/,
+      );
+      expect(() => selector({ presets: [{ name: 'calendar', step: '1d' }] })).toThrow(
+        /range_selector.presets\[0\].step: the calendar has no step/,
+      );
+      expect(() => selector({ presets: ['today', 'calendar'], default: 'calendar' })).toThrow(
+        /range_selector.default: the calendar can't be the default/,
+      );
+      expect(() => selector({ presets: [{ name: 'x', ranges: ['yesterday'] }] })).toThrow(
+        /range_selector.presets\[0\].ranges: only the calendar preset has ranges/,
+      );
+      expect(() => selector({ presets: [{ name: 'calendar', ranges: ['calendar'] }] })).toThrow(
+        /range_selector.presets\[0\].ranges\[0\]: the calendar can't be a range/,
+      );
+      expect(() => selector({ presets: [{ name: 'calendar', ranges: ['tomorrow'] }] })).toThrow(
+        /range_selector.presets\[0\].ranges\[0\]: 'tomorrow' is not a built-in/,
+      );
+      expect(() => selector({ presets: ['yesterday', { name: 'calendar', ranges: ['yesterday'] }] })).toThrow(
+        /'yesterday' is there twice/,
+      );
+    });
+  });
 });
 
 describe('rangeStep', () => {
@@ -223,6 +324,22 @@ describe('presetConfig', () => {
     expect(presetConfig(card(), builtIn('this_year'), false).series[0].statistics?.period).toBe('hour');
     const custom = presetConfig(card(), preset({ config: { graph_span: '1y' } }), true);
     expect(custom.series[0].statistics?.period).toBe('hour');
+  });
+
+  it('sets the sampling picked in the pop-up on the series that group their data, over everything else', () => {
+    const cfg = presetConfig(
+      card(),
+      builtIn('this_month', { config: { series: [{ index: 1, group_by: { duration: '5min' } }] } }),
+      true,
+      'week',
+    );
+    expect(cfg.series[0].statistics).toEqual({ type: 'change', period: 'week' });
+    expect(cfg.series[1].group_by).toEqual({ func: 'avg', duration: '1w' });
+    expect(cfg.series[2].group_by).toBeUndefined();
+    expect(cfg.series[3].group_by).toEqual({ duration: '5min' });
+    const custom = presetConfig(card(), preset({}), false, '5minute');
+    expect(custom.series[0].statistics?.period).toBe('5minute');
+    expect(custom.series[1].group_by?.duration).toBe('5min');
   });
 
   it("merges the card's all_series_config into the series, as a default", () => {
@@ -367,7 +484,7 @@ describe('rangeLabel', () => {
     end: string,
     graphSpan: string,
     span: object | undefined,
-    extra: { shift?: number; rangeLabel?: string } = {},
+    extra: { shift?: number; rangeLabel?: string; pinned?: boolean } = {},
   ) =>
     // The browser's Intl decides the spaces (thin or not) and commas: compare the words
     rangeLabel({
@@ -380,6 +497,7 @@ describe('rangeLabel', () => {
       lang: 'en-GB',
       timezone: TZ,
       rangeLabel: extra.rangeLabel,
+      pinned: extra.pinned,
       hass: {} as HomeAssistant,
     }).replace(/[\u2009\u202f\u00a0]/g, ' ');
 
@@ -411,6 +529,14 @@ describe('rangeLabel', () => {
       '25 Nov, 14:20 – 2 Dec, 14:20',
     );
     expect(label('2026-12-09 06:00', '2026-12-09 18:00', '12h', { start: 'hour' })).toBe('9 Dec, 06:00–18:00');
+  });
+
+  it('gives the dates of a period picked in the calendar, its hours unless whole days', () => {
+    const pinned = { pinned: true };
+    expect(label('2026-12-07', '2026-12-14', '7d', undefined, pinned)).toBe('7 – 13 Dec 2026');
+    expect(label('2026-12-09', '2026-12-10', '1d', undefined, pinned)).toBe('9 Dec 2026');
+    expect(label('2026-12-07 08:00', '2026-12-13 20:30', '6d', undefined, pinned)).toBe('7 Dec, 08:00 – 13 Dec, 20:30');
+    expect(label('2026-11-25', '2026-12-02', '7d', undefined, { ...pinned, shift: -1 })).toBe('25 Nov – 1 Dec 2026');
   });
 
   it("uses the preset's range_label: a moment format of the start, or EVAL: code", () => {
@@ -458,6 +584,10 @@ describe('rangeControls', () => {
   it('hides a single preset: the arrows only, or nothing without them', () => {
     expect(rangeControls(selector(['today'], true), false)).toEqual({ presets: false, navigation: true });
     expect(rangeControls(selector(['today']), false)).toBeUndefined();
+  });
+
+  it('shows the calendar even alone: its pop-up has the ranges', () => {
+    expect(rangeControls(selector(['calendar']), false)).toEqual({ presets: true, navigation: false });
   });
 
   it('shows nothing on a follower, nor without a range_selector', () => {

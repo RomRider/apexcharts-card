@@ -74,7 +74,7 @@ import { CHANGE_STATS, headerStats, statColor, statLines, statName, statsConfigE
 import { stateOnRight, statesAlignClass, statesPosition, tableStatColumns } from './header-states';
 import { applyZIndex } from './z-index';
 import { clearHighlight, highlightPoints, HighlightW, overPlot, placeTooltip, pointerTime, timeClientX, tooltipGap } from './time-tooltip';
-import { joinSync, syncSend, SyncMember } from './sync';
+import { joinSync, syncSend, SyncMember, SyncWindow } from './sync';
 import { headerIsLegend } from './layouts/modern';
 import { withCardDefaults } from './card-defaults';
 import {
@@ -97,7 +97,29 @@ import { spanDates } from './span';
 import { sectionGridOptions, sectionMode } from './section-mode';
 import './editor';
 import { stubConfig } from './stub-config';
-import { followedPreset, parseRangeSelector, rangeControls, presetConfig, RangePreset, rangeLabel, rangeNow, RangeSelector, rangeStep } from './range-selector';
+import {
+  findPreset,
+  followedPreset,
+  parseRangeSelector,
+  rangeControls,
+  presetConfig,
+  RangePreset,
+  rangeLabel,
+  rangeNow,
+  RangeSelector,
+  rangeStep,
+} from './range-selector';
+import {
+  autoSampling,
+  CalendarFields,
+  calendarFields,
+  CalendarPeriod,
+  calendarPeriod,
+  calendarPreset,
+  presetWindow,
+  samplingOptions,
+  syncedPeriod,
+} from './range-calendar';
 import { createCheckers } from 'ts-interface-checker';
 import {
   ActionConfig,
@@ -106,6 +128,7 @@ import {
   ChartCardSeriesExternalConfig,
   ChartCardSeriesShowConfigExt,
   HeaderStat,
+  StatisticsPeriod,
 } from './types-config';
 import exportedTypeSuite from './types-config-ti';
 import { entityNameFormatterChanged, withSeriesName } from './entity-name';
@@ -200,6 +223,15 @@ function seriesData(serie: SeriesUpdate | TimelineSeries[number] | number | unde
   const data: unknown[] = serie.data;
   return data.every((point) => Array.isArray(point)) ? (data as ChartPoints) : undefined;
 }
+
+// The sampling choices of the calendar's pop-up
+const SAMPLING_LABELS: Record<StatisticsPeriod, string> = {
+  '5minute': '5 min',
+  hour: 'Hour',
+  day: 'Day',
+  week: 'Week',
+  month: 'Month',
+};
 
 function hasAction(action: ActionConfig | undefined): boolean {
   return !!action?.action && action.action !== 'none';
@@ -350,10 +382,10 @@ class ChartsCard extends LitElement {
         this._followRange(value);
         return;
       }
-      const { preset, shift } = value;
-      if (preset !== undefined && preset !== this._rangePreset) {
-        if (!this._rangeSelector?.presets.some((p) => p.name === preset)) return;
-        this._selectRangePreset(preset);
+      const { preset, shift, window } = value;
+      if (preset !== undefined && this._rangeChanged(preset, window)) {
+        if (!this._showRange(preset, syncedPeriod(window), window?.sampling)) return;
+        this._rebuildKeepingHeight();
       }
       if (this._rangeSelector?.navigation && shift !== this._rangeShift) this._moveRange(shift - this._rangeShift);
     },
@@ -420,6 +452,15 @@ class ChartsCard extends LitElement {
   // The preset's `skip`: its code, and the function it gives
   private _rangeSkipCode?: string;
   private _rangeSkip?: (start: Date, end: Date, hass: HomeAssistant) => unknown;
+  // The period picked in the calendar's pop-up (not for presets nor ranges), and the sampling picked there
+  private _rangePeriod?: CalendarPeriod;
+  private _rangeSampling?: StatisticsPeriod;
+  // The calendar's pop-up while it is open: its fields, the range picked in its list, and the sampling picked
+  @property({ attribute: false }) private _calendarDraft?: {
+    fields: CalendarFields;
+    range?: string;
+    sampling?: StatisticsPeriod;
+  };
 
   // The chart must load its data again after the update that runs: the arrows moved it meanwhile
   private _rerunUpdate = false;
@@ -644,12 +685,25 @@ class ChartsCard extends LitElement {
       const selector = this._rangeSelector;
       if (selector) {
         // Every preset is applied once, so that a mistake in any of them shows now, not on a click
-        selector.presets.forEach((preset) => this._applyPreset(preset));
-        // Keep the preset shown when the config comes again (dashboard editor, card wrappers), if it still exists
-        const current = selector.presets.find((preset) => preset.name === this._rangePreset);
-        const shown = current ?? selector.presets.find((preset) => preset.name === selector.default);
+        selector.presets.forEach((preset) => {
+          this._applyPreset(preset);
+          preset.calendar?.ranges.forEach((range) => this._applyPreset(range));
+        });
+        // Keep what is shown when the config comes again (dashboard editor, card wrappers), if it still exists
+        const current = findPreset(selector, this._rangePreset);
+        const kept = current && (!current.calendar || this._rangePeriod) ? current : undefined;
+        if (!kept) {
+          this._rangePeriod = undefined;
+          this._rangeSampling = undefined;
+        }
+        const shown = kept ?? findPreset(selector, selector.default);
         this._rangePreset = shown?.name;
-        if (shown) this._applyPreset(shown);
+        if (shown) {
+          this._applyPreset(
+            shown.calendar && this._rangePeriod ? calendarPreset(shown, this._rangePeriod) : shown,
+            this._rangeSampling,
+          );
+        }
       } else {
         this._rangePreset = undefined;
         this._applyConfig(configDup);
@@ -665,9 +719,9 @@ class ChartsCard extends LitElement {
   }
 
   // Applies a preset of the range_selector to the config
-  private _applyPreset(preset: RangePreset) {
+  private _applyPreset(preset: RangePreset, sampling?: StatisticsPeriod) {
     if (!this._rawConfig || !this._rangeSelector) return;
-    const config = presetConfig(this._rawConfig, preset, this._rangeSelector.adapt_period);
+    const config = presetConfig(this._rawConfig, preset, this._rangeSelector.adapt_period, sampling);
     try {
       this._applyConfig(config);
     } catch (e) {
@@ -842,23 +896,71 @@ class ChartsCard extends LitElement {
 
   // A preset of the range_selector was picked. Picking the one shown brings the chart back to now.
   private _selectRangePreset(name: string) {
-    const preset = this._rangeSelector?.presets.find((p) => p.name === name);
+    const preset = findPreset(this._rangeSelector, name);
     if (!preset) return;
-    if (name === this._rangePreset) {
+    if (preset.calendar) {
+      this._openCalendar();
+      return;
+    }
+    if (name === this._rangePreset && !this._rangeSampling) {
       if (this._rangeShift !== 0) this._moveRange(-this._rangeShift);
       return;
     }
-    try {
-      this._applyPreset(preset);
-    } catch (e) {
-      log(e);
-      return;
-    }
-    this._rangePreset = name;
-    this._rangeShift = 0;
+    this._pickRange(name);
+  }
+
+  // Shows a preset or range, or the calendar with a `period`: for this card and the others of its sync group
+  private _pickRange(name: string, period?: CalendarPeriod, sampling?: StatisticsPeriod) {
+    if (!this._showRange(name, period, sampling)) return;
     const range = this._syncRange();
     if (range) this._syncSend('range', range);
     this._rebuildKeepingHeight();
+  }
+
+  // Applies a preset or range, or the calendar preset with the `period` picked in its pop-up, with the sampling
+  // picked there. False when there's nothing to show
+  private _showRange(name: string, period?: CalendarPeriod, sampling?: StatisticsPeriod): boolean {
+    const preset = findPreset(this._rangeSelector, name);
+    if (!preset || (preset.calendar && !period)) return false;
+    try {
+      this._applyPreset(preset.calendar && period ? calendarPreset(preset, period) : preset, sampling);
+    } catch (e) {
+      log(e);
+      return false;
+    }
+    this._rangePreset = name;
+    this._rangePeriod = preset.calendar ? period : undefined;
+    this._rangeSampling = sampling;
+    this._rangeShift = 0;
+    return true;
+  }
+
+  private _timezone(): string | undefined {
+    return isUsingServerTimezone(this._hass) ? this._hass?.config.time_zone : undefined;
+  }
+
+  // The calendar's pop-up, on what the chart shows: the range shown if it's one of its list, else its dates
+  private async _openCalendar() {
+    const calendar = this._rangeSelector?.presets.find((p) => p.calendar)?.calendar;
+    if (!calendar) return;
+    const { start, end } = this._getSpanDates();
+    const inList = calendar.ranges.some((r) => r.name === this._rangePreset);
+    this._calendarDraft = {
+      fields: calendarFields({ start: start.getTime(), end: end.getTime() }, this._timezone()),
+      range: inList && this._rangeShift === 0 ? this._rangePreset : undefined,
+      sampling: inList || this._rangePeriod ? this._rangeSampling : undefined,
+    };
+    await this.updateComplete;
+    this.shadowRoot?.querySelector<HTMLDialogElement>('#calendar')?.showModal();
+  }
+
+  // Whether the group's range differs from the one shown
+  private _rangeChanged(preset: string, window?: SyncWindow): boolean {
+    return (
+      preset !== this._rangePreset ||
+      window?.end !== this._rangePeriod?.end ||
+      window?.sampling !== this._rangeSampling
+    );
   }
 
   // The chart is rebuilt: keep the card's height meanwhile, else a scrolled pop-up or page jumps back to the top
@@ -870,7 +972,7 @@ class ChartsCard extends LitElement {
 
   // The range_selector preset shown and its arrows, for the `sync` group, with the window a follower needs
   private _syncRange(): Parameters<SyncMember['range']>[0] | undefined {
-    const preset = this._rangeSelector?.presets.find((p) => p.name === this._rangePreset);
+    const preset = findPreset(this._rangeSelector, this._rangePreset);
     if (!this._config || !this._rangeSelector || !preset) return undefined;
     return {
       preset: preset.name,
@@ -880,7 +982,9 @@ class ChartsCard extends LitElement {
         span: this._config.span,
         step: this._rangeStep,
         skip: this._rangeSkipCode,
-        adapt: !!preset.builtIn && this._rangeSelector.adapt_period,
+        adapt: (!!preset.builtIn || !!this._rangePeriod) && this._rangeSelector.adapt_period,
+        end: this._rangePeriod?.end,
+        sampling: this._rangeSampling,
       },
     };
   }
@@ -888,18 +992,23 @@ class ChartsCard extends LitElement {
   // `sync.follow`: the main card's preset and arrows. Its own preset of that name, else the main card's window
   private _followRange({ preset, shift, window }: Parameters<SyncMember['range']>[0]) {
     if (!this._rawConfig || preset === undefined) return;
-    const own = this._rangeSelector?.presets.find((p) => p.name === preset);
-    const changed = preset !== this._rangePreset;
+    const own = findPreset(this._rangeSelector, preset);
+    const period = syncedPeriod(window);
+    const changed = this._rangeChanged(preset, window);
     if (changed) {
       try {
-        if (own) this._applyPreset(own);
-        else if (window) this._applyConfig(presetConfig(this._rawConfig, followedPreset(preset, window), window.adapt));
-        else return;
+        if (own && (!own.calendar || period)) {
+          this._applyPreset(own.calendar && period ? calendarPreset(own, period) : own, window?.sampling);
+        } else if (window) {
+          this._applyConfig(presetConfig(this._rawConfig, followedPreset(preset, window), window.adapt, window.sampling));
+        } else return;
       } catch (e) {
         log(e);
         return;
       }
       this._rangePreset = preset;
+      this._rangePeriod = period;
+      this._rangeSampling = window?.sampling;
     }
     // The arrows move it by the main card's steps
     if (window?.step) this._rangeStep = window.step;
@@ -912,7 +1021,9 @@ class ChartsCard extends LitElement {
 
   // How many steps the arrows of the preset shown can go past now
   private _rangeMax(): number {
-    return this._rangeSelector?.presets.find((p) => p.name === this._rangePreset)?.max ?? 0;
+    // A period picked in the calendar has no limit, future included
+    if (this._rangePeriod) return Infinity;
+    return findPreset(this._rangeSelector, this._rangePreset)?.max ?? 0;
   }
 
   // The arrows of the range_selector: moves the chart by `steps` steps (back when negative)
@@ -956,12 +1067,14 @@ class ChartsCard extends LitElement {
           return false;
         }
       });
-    return rangeNow(now, this._rangeStep ?? this._graphSpanDuration, this._rangeShift, timezone, skip);
+    // A period picked in the calendar moves from its own end, not from now
+    const from = this._rangePeriod?.end ?? now;
+    return rangeNow(from, this._rangeStep ?? this._graphSpanDuration, this._rangeShift, timezone, skip);
   }
 
   // The arrows moved the chart to a window that has ended: its data won't change any more
   private _rangeEnded(): boolean {
-    return this._rangeShift < 0 && this._getSpanDates().end.getTime() <= Date.now();
+    return (this._rangeShift < 0 || !!this._rangePeriod) && this._getSpanDates().end.getTime() <= Date.now();
   }
 
   // The names ApexCharts knows the series in the chart by. They come from the entities' friendly names,
@@ -1026,7 +1139,7 @@ class ChartsCard extends LitElement {
           </div>
           ${statesAt !== 'top' ? html`<div id="states-box">${this._renderStates()}</div>` : html``}
         </div>
-        ${this._renderLastUpdated()} ${this._renderVersion()}
+        ${this._renderLastUpdated()} ${this._renderVersion()} ${this._renderCalendar()}
       </ha-card>
     `;
   }
@@ -1069,7 +1182,13 @@ class ChartsCard extends LitElement {
     const controls = rangeControls(selector, !!this._config?.sync?.follow);
     if (!selector || !controls) return html``;
     const navigation = selector.navigation;
-    const backToNow = () => this._moveRange(-this._rangeShift);
+    // A period picked in the calendar goes back to the default preset, the others to now
+    const backToNow = () =>
+      this._rangePeriod ? this._selectRangePreset(selector.default) : this._moveRange(-this._rangeShift);
+    // The calendar is the one shown for its periods and its ranges
+    const shown = (preset: RangePreset) =>
+      preset.name === this._rangePreset || !!preset.calendar?.ranges.some((r) => r.name === this._rangePreset);
+    const shownName = selector.presets.find(shown)?.name;
     const classes: ClassInfo = { [`align-${selector.align}`]: true, 'nav-end': navigation?.position === 'end' };
     return html`
       <div id="range" class=${classMap(classes)}>
@@ -1083,7 +1202,7 @@ class ChartsCard extends LitElement {
                 ? html`<button
                     class="range-label"
                     title="Back to now"
-                    ?disabled=${this._rangeShift === 0}
+                    ?disabled=${this._rangeShift === 0 && !this._rangePeriod}
                     @click=${backToNow}
                   >
                     ${this._rangeLabel()}
@@ -1106,18 +1225,24 @@ class ChartsCard extends LitElement {
           ? html`<select
               class="range-select"
               aria-label="Chart period"
-              @change=${(ev: Event) => this._selectRangePreset((ev.target as HTMLSelectElement).value)}
+              @change=${(ev: Event) => {
+                const select = ev.target as HTMLSelectElement;
+                const name = select.value;
+                // The calendar only opens its pop-up: what is shown stays selected until Apply
+                if (shownName) select.value = shownName;
+                this._selectRangePreset(name);
+              }}
             >
               ${selector.presets.map(
                 (preset) =>
-                  html`<option value=${preset.name} ?selected=${preset.name === this._rangePreset}>
-                    ${preset.label}
+                  html`<option value=${preset.name} .selected=${shown(preset)}>
+                    ${preset.calendar ? `${preset.label}…` : preset.label}
                   </option>`,
               )}
             </select>`
           : html`<div class="range-presets" role="group" aria-label="Chart period">
               ${selector.presets.map((preset) => {
-                const active = preset.name === this._rangePreset;
+                const active = shown(preset);
                 return html`<button
                   class=${classMap({ 'range-preset': true, active })}
                   aria-pressed=${active ? 'true' : 'false'}
@@ -1133,11 +1258,130 @@ class ChartsCard extends LitElement {
     `;
   }
 
+  // The calendar's pop-up: a period, or a range of its list, with the sampling. Apply shows what it holds
+  private _renderCalendar(): TemplateResult {
+    const calendar = this._rangeSelector?.presets.find((p) => p.calendar);
+    if (!calendar?.calendar || !this._rawConfig || !this._rangeSelector) return html``;
+    const draft = this._calendarDraft;
+    const close = () => this.shadowRoot?.querySelector<HTMLDialogElement>('#calendar')?.close();
+    return html`<dialog id="calendar" aria-labelledby="calendar-title" @close=${() => (this._calendarDraft = undefined)}>
+      ${draft ? this._renderCalendarForm(calendar, draft, close) : ''}
+    </dialog>`;
+  }
+
+  private _renderCalendarForm(
+    calendar: RangePreset,
+    draft: NonNullable<typeof this._calendarDraft>,
+    close: () => void,
+  ): TemplateResult {
+    const raw = this._rawConfig as ChartCardExternalConfig;
+    const adapt = !!this._rangeSelector?.adapt_period;
+    const timezone = this._timezone();
+    const ranges = calendar.calendar?.ranges ?? [];
+    const range = ranges.find((r) => r.name === draft.range);
+    const period = range ? undefined : calendarPeriod(draft.fields, timezone);
+    const picked = range ?? (period ? calendarPreset(calendar, period) : undefined);
+    let config: ChartCardExternalConfig | undefined;
+    try {
+      config = picked && presetConfig(raw, picked, adapt);
+    } catch (e) {
+      log(e);
+    }
+    const window = range && config ? presetWindow(config, Date.now(), timezone) : period;
+    // Sampling only shows when a series groups its data: it would change nothing else
+    const auto = config && autoSampling(config);
+    const options = window ? samplingOptions(window.end - window.start) : [];
+    const sampling = options.some((o) => o.id === draft.sampling && !o.tooMany) ? draft.sampling : undefined;
+    // Editing a field leaves the range picked in the list: Apply then shows those dates
+    const edit = (key: keyof CalendarFields) => (ev: Event) =>
+      (this._calendarDraft = {
+        ...draft,
+        range: undefined,
+        fields: { ...draft.fields, [key]: (ev.target as HTMLInputElement).value },
+      });
+    const pickRange = (r: RangePreset) => {
+      try {
+        const window = presetWindow(presetConfig(raw, r, adapt), Date.now(), timezone);
+        this._calendarDraft = { ...draft, range: r.name, fields: calendarFields(window, timezone) };
+      } catch (e) {
+        log(e);
+      }
+    };
+    const apply = () => {
+      if (!picked) return;
+      close();
+      this._pickRange(range ? range.name : calendar.name, period, sampling);
+    };
+    const f = draft.fields;
+    return html`
+      <div id="calendar-title" class="calendar-title">Choose a period</div>
+      <div class="calendar-body">
+        ${ranges.length
+          ? html`<div class="calendar-ranges" role="group" aria-label="Ranges">
+              ${ranges.map(
+                (r) =>
+                  html`<button
+                    type="button"
+                    class="calendar-range"
+                    aria-pressed=${r.name === draft.range ? 'true' : 'false'}
+                    @click=${() => pickRange(r)}
+                  >
+                    ${r.label}
+                  </button>`,
+              )}
+            </div>`
+          : ''}
+        <div class="calendar-fields">
+          <div>
+            <span class="calendar-label">From</span>
+            <div class="calendar-inputs">
+              <input type="date" aria-label="From date" .value=${f.from} @change=${edit('from')} />
+              <input type="time" aria-label="From hour, optional" .value=${f.fromTime ?? ''} @change=${edit('fromTime')} />
+            </div>
+          </div>
+          <div>
+            <span class="calendar-label">To</span>
+            <div class="calendar-inputs">
+              <input type="date" aria-label="To date" .value=${f.to} @change=${edit('to')} />
+              <input type="time" aria-label="To hour, optional" .value=${f.toTime ?? ''} @change=${edit('toTime')} />
+            </div>
+          </div>
+          <p class="calendar-hint">Hours are optional: empty means the whole day.</p>
+          ${calendar.calendar?.sampling && auto
+            ? html`<label>
+                <span class="calendar-label">Sampling</span>
+                <select
+                  @change=${(ev: Event) =>
+                    (this._calendarDraft = {
+                      ...draft,
+                      sampling: ((ev.target as HTMLSelectElement).value || undefined) as StatisticsPeriod | undefined,
+                    })}
+                >
+                  <option value="" ?selected=${!sampling}>Auto (${auto})</option>
+                  ${options.map(
+                    (o) =>
+                      html`<option value=${o.id} ?disabled=${o.tooMany} ?selected=${o.id === sampling}>
+                        ${SAMPLING_LABELS[o.id]}
+                      </option>`,
+                  )}
+                </select>
+              </label>`
+            : ''}
+          ${!picked && f.from && f.to ? html`<p class="calendar-error" role="alert">The end must come after the start.</p>` : ''}
+        </div>
+      </div>
+      <div class="calendar-actions">
+        <button type="button" @click=${close}>Cancel</button>
+        <button type="button" class="apply" ?disabled=${!picked} @click=${apply}>Apply</button>
+      </div>
+    `;
+  }
+
   // The text between the arrows: the window the chart shows
   private _rangeLabel(): string {
     if (!this._config) return '';
     const { start, end } = this._getSpanDates();
-    const preset = this._rangeSelector?.presets.find((p) => p.name === this._rangePreset);
+    const preset = findPreset(this._rangeSelector, this._rangePreset);
     const options = {
       start: start.getTime(),
       end: end.getTime(),
@@ -1149,6 +1393,7 @@ class ChartsCard extends LitElement {
       timezone: isUsingServerTimezone(this._hass) ? this._hass?.config.time_zone : undefined,
       hour12: is12Hour(this._config, this._hass),
       rangeLabel: preset?.range_label,
+      pinned: !!this._rangePeriod,
       hass: this._hass as HomeAssistant,
     };
     try {
@@ -1798,7 +2043,8 @@ class ChartsCard extends LitElement {
   private _computeAnnotations(start: Date, end: Date, now: Date) {
     // Once the arrows of the range_selector moved the chart, now shows only when it is in the window
     const real = Date.now();
-    const nowShown = this._rangeShift === 0 || (real >= start.getTime() && real <= end.getTime());
+    const atNow = this._rangeShift === 0 && !this._rangePeriod;
+    const nowShown = atNow || (real >= start.getTime() && real <= end.getTime());
     return {
       ...this._computeMinMaxPointsAnnotations(start, end),
       ...(nowShown ? this._computeNowAnnotation(now) : {}),

@@ -5,6 +5,7 @@ import { evalString } from './eval-hass';
 import {
   ChartCardExternalConfig,
   ChartCardRangePresetConfig,
+  ChartCardRangePresetExtConfig,
   ChartCardRangeSelectorExtConfig,
   ChartCardSeriesExternalConfig,
   ChartCardSpanExtConfig,
@@ -32,6 +33,8 @@ export interface RangePreset {
   config?: ChartCardRangePresetConfig;
   // Set when the preset is a built-in one, or extends one
   builtIn?: BuiltInRange;
+  // The `calendar` preset: its pop-up picks a period, or one of its `ranges`, presets of their own
+  calendar?: { sampling: boolean; ranges: RangePreset[] };
 }
 
 export interface RangeNavigation {
@@ -61,6 +64,11 @@ const CALENDAR_PRESETS: Record<string, BuiltInRange> = {
   last_year: { label: 'Last year', graph_span: '1year', span: { start: 'year', offset: '-1year' } },
 };
 
+export const CALENDAR = 'calendar';
+
+// The ranges of the calendar's pop-up when it sets none: those the bar doesn't have already
+const DEFAULT_RANGES = ['yesterday', 'last_week', 'last_month', 'last_year', 'last_24h', 'last_7d', 'last_30d'];
+
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
 /**
@@ -83,39 +91,16 @@ export function builtInRange(name: string): BuiltInRange | undefined {
 /** The `range_selector` of the config with its defaults, its presets resolved. Throws on a mistake. */
 export function parseRangeSelector(conf: ChartCardRangeSelectorExtConfig): RangeSelector {
   if (!conf.presets?.length) throw new Error('range_selector.presets: at least one preset is needed');
-  const presets: RangePreset[] = conf.presets.map((entry, index) => {
-    if (typeof entry === 'string') {
-      const builtIn = builtInRange(entry);
-      if (!builtIn) {
-        throw new Error(
-          `range_selector.presets[${index}]: '${entry}' is not a built-in preset (${Object.keys(CALENDAR_PRESETS).join(
-            ', ',
-          )}, or last_ followed by a duration, like last_24h). Your own presets need a name and a config.`,
-        );
-      }
-      return { name: entry, label: builtIn.label, builtIn };
-    }
-    const builtIn = builtInRange(entry.name);
-    const preset: RangePreset = {
-      ...clone(entry),
-      label: entry.label ?? builtIn?.label ?? entry.name,
-      step: entry.step === undefined ? undefined : parseStep(entry.step, `range_selector.presets[${index}].step`),
-    };
-    if (preset.step === undefined) delete preset.step;
-    if (entry.max !== undefined && (!Number.isInteger(entry.max) || entry.max < 0)) {
-      throw new Error(`range_selector.presets[${index}].max: '${entry.max}' must be a whole number, 0 or more`);
-    }
-    if (entry.skip !== undefined && !String(entry.skip).trim().startsWith('EVAL:')) {
-      throw new Error(`range_selector.presets[${index}].skip: must be EVAL: code returning true for a window to skip`);
-    }
-    if (builtIn) preset.builtIn = builtIn;
-    return preset;
-  });
+  const barNames = conf.presets.map((entry) => (typeof entry === 'string' ? entry : entry.name));
+  const presets = conf.presets.map((entry, index) => parsePreset(entry, `range_selector.presets[${index}]`, barNames));
   const names = new Set<string>();
-  presets.forEach((preset) => {
+  presets.flatMap((preset) => [preset, ...(preset.calendar?.ranges ?? [])]).forEach((preset) => {
     if (names.has(preset.name)) throw new Error(`range_selector.presets: '${preset.name}' is there twice`);
     names.add(preset.name);
   });
+  if (conf.default === CALENDAR) {
+    throw new Error("range_selector.default: the calendar can't be the default, it has no dates before one is picked");
+  }
   if (conf.default !== undefined && !names.has(conf.default)) {
     throw new Error(`range_selector.default: no preset is named '${conf.default}'`);
   }
@@ -123,11 +108,102 @@ export function parseRangeSelector(conf: ChartCardRangeSelectorExtConfig): Range
     type: conf.type ?? 'buttons',
     position: conf.position ?? 'top',
     align: conf.align ?? 'end',
-    default: conf.default ?? presets[0].name,
+    default: conf.default ?? firstShown(presets),
     adapt_period: conf.adapt_period ?? true,
     navigation: parseNavigation(conf.navigation),
     presets,
   };
+}
+
+// A preset of the bar, or of the calendar's `ranges` (without `barNames`)
+function parsePreset(
+  entry: string | ChartCardRangePresetExtConfig,
+  prefix: string,
+  barNames?: string[],
+): RangePreset {
+  const name = typeof entry === 'string' ? entry : entry.name;
+  if (name === CALENDAR) {
+    if (!barNames) throw new Error(`${prefix}: the calendar can't be a range`);
+    return parseCalendar(typeof entry === 'string' ? { name } : entry, prefix, barNames);
+  }
+  if (typeof entry !== 'string' && entry.ranges !== undefined) {
+    throw new Error(`${prefix}.ranges: only the calendar preset has ranges`);
+  }
+  if (typeof entry === 'string') {
+    const builtIn = builtInRange(entry);
+    if (!builtIn) {
+      throw new Error(
+        `${prefix}: '${entry}' is not a built-in preset (${Object.keys(CALENDAR_PRESETS).join(
+          ', ',
+        )}, or last_ followed by a duration, like last_24h). Your own presets need a name and a config.`,
+      );
+    }
+    return { name: entry, label: rangeListLabel(builtIn, barNames) ?? builtIn.label, builtIn };
+  }
+  const builtIn = builtInRange(entry.name);
+  const preset: RangePreset = {
+    ...clone(entry),
+    label: entry.label ?? (builtIn && (rangeListLabel(builtIn, barNames) ?? builtIn.label)) ?? entry.name,
+    step: entry.step === undefined ? undefined : parseStep(entry.step, `${prefix}.step`),
+  };
+  if (preset.step === undefined) delete preset.step;
+  if (entry.max !== undefined && (!Number.isInteger(entry.max) || entry.max < 0)) {
+    throw new Error(`${prefix}.max: '${entry.max}' must be a whole number, 0 or more`);
+  }
+  if (entry.skip !== undefined && !String(entry.skip).trim().startsWith('EVAL:')) {
+    throw new Error(`${prefix}.skip: must be EVAL: code returning true for a window to skip`);
+  }
+  if (builtIn) preset.builtIn = builtIn;
+  return preset;
+}
+
+// A rolling built-in in the calendar's list (no `barNames`): "Last 24 hours", not just "24h" as on a button
+function rangeListLabel(builtIn: BuiltInRange, barNames?: string[]): string | undefined {
+  if (barNames || builtIn.span) return undefined;
+  return lastDurationLabel(parseDuration(builtIn.graph_span, 'graph_span'));
+}
+
+// The `calendar` preset: its period is picked in its pop-up, so it has no step nor max of its own
+function parseCalendar(entry: ChartCardRangePresetExtConfig, prefix: string, barNames: string[]): RangePreset {
+  if (entry.max !== undefined) throw new Error(`${prefix}.max: the calendar has no max, its dates can be any`);
+  if (entry.step !== undefined) {
+    throw new Error(`${prefix}.step: the calendar has no step, its arrows move by the length of the period picked`);
+  }
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { ranges, sampling, step, max, ...rest } = clone(entry);
+  const list = ranges === false ? [] : ranges ?? DEFAULT_RANGES.filter((name) => !barNames.includes(name));
+  if (rest.skip !== undefined && !String(rest.skip).trim().startsWith('EVAL:')) {
+    throw new Error(`${prefix}.skip: must be EVAL: code returning true for a window to skip`);
+  }
+  const preset: RangePreset = {
+    ...rest,
+    name: CALENDAR,
+    label: entry.label ?? 'Custom',
+    icon: entry.icon ?? 'mdi:calendar',
+    calendar: {
+      sampling: sampling ?? true,
+      ranges: list.map((range, index) => parsePreset(range, `${prefix}.ranges[${index}]`)),
+    },
+  };
+  return preset;
+}
+
+/** The preset of that name: in the bar, or among the calendar's ranges */
+export function findPreset(selector: RangeSelector | undefined, name: string | undefined): RangePreset | undefined {
+  if (!selector || name === undefined) return undefined;
+  for (const preset of selector.presets) {
+    if (preset.name === name) return preset;
+    const range = preset.calendar?.ranges.find((r) => r.name === name);
+    if (range) return range;
+  }
+  return undefined;
+}
+
+// The preset shown first when none is the default: the calendar has no dates before one is picked
+function firstShown(presets: RangePreset[]): string {
+  const first = presets.find((preset) => !preset.calendar) ?? presets.find((preset) => preset.calendar?.ranges.length)?.calendar?.ranges[0];
+  if (!first) throw new Error('range_selector.presets: the calendar needs another preset or a range to start on');
+  return first.name;
 }
 
 function parseNavigation(conf: ChartCardRangeSelectorExtConfig['navigation']): RangeNavigation | undefined {
@@ -153,6 +229,25 @@ export function rangeStep(graphSpan: Duration, span: ChartCardSpanExtConfig | un
   return graphSpan.ms < one.ms ? one : graphSpan;
 }
 
+// The sampling picked in the calendar's pop-up: a statistics period, and the group_by duration that matches it
+export const SAMPLINGS: Record<StatisticsPeriod, string> = {
+  '5minute': '5min',
+  hour: '1h',
+  day: '1d',
+  week: '1w',
+  month: '1month',
+};
+
+// Sets the bucket size of the series that group their data: statistics, or a group_by function other than raw
+function setBucket(series: ChartCardSeriesExternalConfig[], period: StatisticsPeriod) {
+  series.forEach((serie) => {
+    if (serie.statistics) serie.statistics = { ...serie.statistics, period };
+    else if (serie.group_by?.func && serie.group_by.func !== 'raw') {
+      serie.group_by = { ...serie.group_by, duration: SAMPLINGS[period] };
+    }
+  });
+}
+
 /** The bucket size that suits a window of that length, for `statistics.period` and for `group_by.duration` */
 export function bucketSize(windowMs: number): { statistics: StatisticsPeriod; group_by: string } {
   const HOUR = 3600 * 1000;
@@ -166,14 +261,22 @@ export function bucketSize(windowMs: number): { statistics: StatisticsPeriod; gr
  * The card's config with a preset applied. The series get, from weakest to strongest: their own values, the
  * card's `all_series_config` (a default, merged into them here), the bucket size of a built-in preset (with
  * `adaptPeriod`, only for series that group their data), the preset's `all_series_config`, then the preset's
- * changes to that series. The preset's options are merged into the card's, except `span` and arrays, which
- * replace them. Throws when a change to a series doesn't pick exactly one series.
+ * changes to that series, then the `sampling` picked in the calendar's pop-up. The preset's options are merged into
+ * the card's, except `span` and arrays, which replace them. Throws when a change to a series doesn't pick exactly
+ * one series.
  */
 export function presetConfig(
   card: ChartCardExternalConfig,
   preset: RangePreset,
   adaptPeriod: boolean,
+  sampling?: StatisticsPeriod,
 ): ChartCardExternalConfig {
+  const config = presetChanges(card, preset, adaptPeriod);
+  if (sampling) setBucket(config.series, sampling);
+  return config;
+}
+
+function presetChanges(card: ChartCardExternalConfig, preset: RangePreset, adaptPeriod: boolean): ChartCardExternalConfig {
   const config = clone(card);
   const allSeries = config.all_series_config;
   delete config.all_series_config;
@@ -186,15 +289,7 @@ export function presetConfig(
     config.graph_span = preset.builtIn.graph_span;
     if (preset.builtIn.span) config.span = clone(preset.builtIn.span);
     else delete config.span;
-    if (adaptPeriod) {
-      const size = bucketSize(parseDuration(preset.builtIn.graph_span, 'graph_span').ms);
-      config.series.forEach((serie) => {
-        if (serie.statistics) serie.statistics = { ...serie.statistics, period: size.statistics };
-        else if (serie.group_by?.func && serie.group_by.func !== 'raw') {
-          serie.group_by = { ...serie.group_by, duration: size.group_by };
-        }
-      });
-    }
+    if (adaptPeriod) setBucket(config.series, bucketSize(parseDuration(preset.builtIn.graph_span, 'graph_span').ms).statistics);
   }
   if (!preset.config) return config;
   const { series: changes, all_series_config: presetAllSeries, span, ...options } = clone(preset.config);
@@ -242,7 +337,10 @@ export function rangeControls(
   follow: boolean,
 ): { presets: boolean; navigation: boolean } | undefined {
   if (!selector || follow) return undefined;
-  const controls = { presets: selector.presets.length > 1, navigation: !!selector.navigation };
+  const controls = {
+    presets: selector.presets.length > 1 || selector.presets.some((preset) => preset.calendar),
+    navigation: !!selector.navigation,
+  };
   return controls.presets || controls.navigation ? controls : undefined;
 }
 
@@ -296,6 +394,8 @@ export interface RangeLabelOptions {
   hour12?: boolean;
   // The preset's `range_label`
   rangeLabel?: string;
+  // A period picked in the calendar: its dates, never "Today" or "Last 7 days"
+  pinned?: boolean;
   hass: HomeAssistant;
 }
 
@@ -343,10 +443,28 @@ export function rangeLabel(o: RangeLabelOptions): string {
     return (o.timezone ? moment.tz(o.start, o.timezone) : moment(o.start)).format(o.rangeLabel);
   }
   const timeZone = o.timezone;
+  const at = (ts: number) => (timeZone ? moment.tz(ts, timeZone) : moment(ts));
+  if (o.pinned) {
+    const midnight = (ts: number) => at(ts).valueOf() === at(ts).startOf('day').valueOf();
+    if (midnight(o.start) && midnight(o.end)) {
+      return formatRange(new Intl.DateTimeFormat(o.lang, { day: 'numeric', month: 'short', year: 'numeric', timeZone }), o.start, last);
+    }
+    return formatRange(
+      new Intl.DateTimeFormat(o.lang, {
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+        ...(o.hour12 === undefined ? {} : o.hour12 ? { hour12: true } : { hourCycle: 'h23' }),
+        timeZone,
+      }),
+      o.start,
+      o.end,
+    );
+  }
   const spanUnit = o.span?.start ?? o.span?.end;
   const unit = spanUnit === 'isoWeek' ? 'week' : spanUnit;
   const whole = o.graphSpan.calendar?.count === 1 && o.graphSpan.calendar.unit === unit;
-  const at = (ts: number) => (timeZone ? moment.tz(ts, timeZone) : moment(ts));
   if (whole && unit === 'day') {
     const days = Math.round(at(o.start).startOf('day').diff(at(o.now).startOf('day'), 'days', true));
     if (Math.abs(days) <= 1 && typeof Intl.RelativeTimeFormat === 'function') {

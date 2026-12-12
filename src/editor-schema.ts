@@ -252,6 +252,8 @@ export const configForm = {
             { name: 'skip', selector: text },
             { name: 'max', selector: { number: { mode: 'box', min: 0, step: 1 } } },
             { name: 'config', selector: yaml },
+            { name: 'sampling', selector: boolean, default: true },
+            { name: 'ranges', selector: yaml },
           ],
           'name',
         ),

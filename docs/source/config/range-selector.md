@@ -57,6 +57,7 @@ With a single preset, its button isn't shown: only the arrows, if `navigation` i
 | `this_year` | Year | the current year |
 | `last_year` | Last year | the year before |
 | `last_` and a duration | the duration | the period of that length that ends now: `last_24h`, `last_7d`, `last_30d`, `last_1y`... (any value `graph_span` accepts) |
+| `calendar` | a calendar icon | a pop-up to pick any period, its sampling, or one of a list of ranges. See [Calendar](#calendar) |
 
 The days, weeks, months and years always show in full: the days still to come show empty. A built-in preset replaces the card's `graph_span` and `span` (`offset` included).
 
@@ -85,6 +86,8 @@ A preset is the name of a built-in preset, or an object:
 | `max` | number | How many steps the arrows can go past now, into the future (eg. for forecasts). Default: `0` |
 | `skip` | string | `EVAL:` code giving a function of the start and the end of a period (two `Date`) and `hass`, which returns `true` for a period the arrows pass over. See [Skipping periods](#skipping-periods) |
 | `config` | object | The card options this preset changes |
+| `sampling` | boolean | `calendar` only: `false` hides the sampling choice of its pop-up. Default: `true` |
+| `ranges` | array or `false` | `calendar` only: the presets listed in its pop-up, or `false` for none. See [Calendar](#calendar) |
 
 `config` takes any option of the card except `type`, `series`, `config_templates`, `section_mode`, `experimental` and `range_selector`. Objects are merged into the card's options (eg. `header: { title: Year }` keeps the rest of the `header`), arrays and `span` replace them.
 
@@ -116,6 +119,55 @@ range_selector:
             show:
               in_chart: false
 ```
+
+## Calendar
+
+The `calendar` preset is a button (a line _Custom…_ in the dropdown) that opens a pop-up to pick the period to show:
+
+![range_calendar_popup](../images/range_calendar_popup.png)
+
+* **From** and **To** dates, past or future, with optional hours: without hours, the period runs from the start of the first day to the end of the last one.
+* **Sampling**: _Auto_, or a bucket size (_5 min_, _Hour_, _Day_, _Week_, _Month_) for the series that group their data. _Auto_ keeps what the config gives them, or the bucket size [`adapt_period`](#built-in-presets) picks for the length of the period. A bucket size that would draw more than 1,000 buckets can't be picked. The choice only shows when a series groups its data.
+* **Ranges**: a list of presets. Clicking one shows its dates in the fields; **Apply** then shows that preset, which follows now like the presets of the bar. Editing a date afterwards gives those dates instead.
+
+**Apply** shows what the pop-up holds; **Cancel** (or <kbd>Esc</kbd>) changes nothing. Clicking the calendar again opens the pop-up on the period shown, and clicking the text between the arrows goes back to the `default` preset.
+
+![range_calendar](../images/range_calendar.png)
+
+```yaml
+range_selector:
+  navigation: true
+  presets:
+    - today
+    - this_week
+    - this_month
+    - name: calendar
+      # For the dates picked in the pop-up
+      config:
+        all_series_config:
+          type: line
+      ranges:
+        - yesterday
+        - last_month
+        - last_30d
+        - name: heating_season
+          label: Heating season
+          max: 1
+          config:
+            graph_span: 6month
+            span:
+              start: year
+              offset: +9month
+            all_series_config:
+              group_by:
+                duration: 1w
+```
+
+* The dates picked use the calendar preset's own `config`, like any preset's. The `ranges` are presets like the others, with their own `config`, `step`, `max`, `skip`...: they take nothing from the calendar preset.
+* Without `ranges`, the pop-up lists `yesterday`, `last_week`, `last_month`, `last_year`, `last_24h`, `last_7d` and `last_30d`, less those the bar already has.
+* The arrows move a period picked in the pop-up by its own length, into the future too. The calendar preset takes no `step` nor `max`.
+* A range can be the `default`, the calendar preset can't: it has no dates before one is picked. Without `default`, a card whose first preset is the calendar starts on the next preset, or on the first range.
+* The pop-up's sampling applies to what it shows (dates or a range) only, over the bucket size of every series that groups its data, wherever it was set. The other presets always use their own.
 
 ## Navigation
 
