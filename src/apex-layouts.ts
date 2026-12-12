@@ -30,7 +30,7 @@ import { getLocales, getDefaultLocale, resolveLocaleName } from './locales';
 import GraphEntry from './graphEntry';
 import { legendClusterGroupedSeries } from './yaxis';
 import { evalString, liveHass } from './eval-hass';
-import { localize } from './localize';
+import { formatOffset, localize } from './localize';
 import { TIMELINE_AXIS_HEIGHT, TIMELINE_ROW_HEIGHT, TimelinePoint, timelineTooltip } from './timeline';
 import { changePct } from './header-stats';
 import { zoomOn } from './zoom';
@@ -420,7 +420,7 @@ function getTimeTooltip(
     const line = serie.stroke_dash !== undefined;
     return {
       of,
-      label: serie.offset,
+      label: formatOffset(serie.offset, getLang(config, getHass())),
       color: serie.color ?? '',
       dash: serie.stroke_dash,
       width: serie.stroke_width,
