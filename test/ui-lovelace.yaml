@@ -5101,3 +5101,9 @@ views:
             group_by:
               func: avg
               duration: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? '1min' : '10min'; ]]]"
+      # The entity itself from code: the toggle switches the series between two sensors
+      - type: custom:apexcharts-card
+        header: { show: true, title: Entity from code, show_states: true }
+        graph_span: 1h
+        series:
+          - entity: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? 'sensor.random_0_1000' : 'sensor.random0_100'; ]]]"

@@ -18,6 +18,7 @@ series:
 * The code gives one value: a text, a number, `true` or `false`. An option whose code returns nothing is not set: the card's default applies.
 * The card runs the code before it reads its config, and again when an entity the code read changes: the chart is then drawn anew with the new values. With a sensor that changes every few seconds, that's a new chart every few seconds.
 * A mistake in the code shows in the card, with the option it is in.
+* That includes `entity`: `entity: "[[[ return states['input_select.room'].state; ]]]"` charts the entity picked in `input_select.room`, and the card loads its history again when the pick changes.
 * Some options call their code themselves, each time they need it, with values of their own: see [below](#options-that-call-their-code).
 
 ## In every `[[[ ]]]`
