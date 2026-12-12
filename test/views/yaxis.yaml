@@ -213,6 +213,18 @@ cards:
           - { entity: sensor.random0_100, type: column, stack_group: a, color: orange, group_by: { func: max, duration: 10min } }
           - { entity: sensor.random0_100, type: column, stack_group: b, color: blue, group_by: { func: avg, duration: 10min } }
           - { entity: sensor.random0_100, type: column, stack_group: b, color: green, group_by: { func: last, duration: 10min } }
+      # 100% stacking with a `yaxis`: 0 to 100, S1 and S2 both drawn, also after a refresh (broken before ApexCharts 8.10.1).
+      - type: custom:apexcharts-card
+        graph_span: 1h
+        stacked: true
+        header: { show: true, title: 'stackType 100% with yaxis: 0 to 100' }
+        apex_config: { chart: { stackType: '100%' } }
+        yaxis:
+          - id: first
+            decimals: 0
+        series:
+          - { entity: sensor.random0_100, name: S1, type: column, group_by: { func: avg, duration: 10min } }
+          - { entity: sensor.random0_100, name: S2, type: column, group_by: { func: max, duration: 10min } }
       # H1 is hidden when the chart loads: the axis fits H2 alone (50–150). Show H1: the axis goes 0–150.
       - type: custom:apexcharts-card
         graph_span: 1h

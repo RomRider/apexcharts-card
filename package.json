@@ -32,7 +32,7 @@
   "homepage": "https://github.com/RomRider/apexcharts-card#readme",
   "dependencies": {
     "@ctrl/tinycolor": "^4.3.2",
-    "apexcharts": "^8.10.0",
+    "apexcharts": "^8.10.1",
     "custom-card-helpers": "^2.2.1",
     "lit": "^3.3.3",
     "localforage": "^1.10.0",
