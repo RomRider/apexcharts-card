@@ -10,6 +10,18 @@ export const stylesApex: CSSResultGroup = css`
     height: 100%;
   }
 
+  /* A range bar: its range_selector alone, centred in its cell of a section */
+  ha-card.range-bar .wrapper {
+    height: 100%;
+    align-content: center;
+    /* No row for a chart: in a section it would keep its minimum height under the bar */
+    grid-template-areas: 'header' 'range';
+    grid-template-rows: auto auto;
+  }
+  ha-card.range-bar #range {
+    padding-bottom: 4px;
+  }
+
   /* show.background: false */
   ha-card.no-background {
     background: none;

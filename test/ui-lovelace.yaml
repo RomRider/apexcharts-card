@@ -3990,6 +3990,33 @@ views:
             - this_week
             - { name: this_month, icon: mdi:calendar-month }
             - { name: this_year, config: { header: { title: Energy this year } } }
+      # range_bar.png (this card and the next)
+      - type: custom:apexcharts-card
+        sync: { group: docs-bar }
+        range_selector:
+          navigation: true
+          align: center
+          default: this_month
+          presets: [today, this_week, this_month, calendar]
+      - type: custom:apexcharts-card
+        header: { show: true, title: Energy, show_states: true }
+        sync: { group: docs-bar, follow: true }
+        all_series_config: { type: column }
+        series:
+          - entity: sensor.temperature
+            name: Consumption
+            unit: kWh
+            float_precision: 1
+            group_by: { func: sum, duration: 1d, fill: 'null' }
+            data_generator: |
+              const points = [];
+              const last = Math.min(end.getTime(), Date.now());
+              for (let t = moment(start).startOf('hour').valueOf(); t < last; t += 3600 * 1000) {
+                const d = new Date(t);
+                const day = 0.7 + 0.6 * Math.abs(Math.sin(d.getDate() * 1.7 + d.getMonth()));
+                points.push([t, day * (1.5 + Math.sin((d.getHours() / 24) * 2 * Math.PI))]);
+              }
+              return points;
       # range_calendar.png, range_calendar_popup.png
       - type: custom:apexcharts-card
         header: { show: true, title: Energy, show_states: true }
@@ -4775,3 +4802,58 @@ views:
               ranges: [last_24h, last_7d]
         series:
           - entity: sensor.random0_100
+  - title: Range bar
+    path: range-bar
+    cards:
+      - type: custom:apexcharts-card
+        sync: { group: bar }
+        range_selector:
+          navigation: true
+          align: center
+          presets: [today, this_week, this_month, calendar]
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'follower 1 (columns)' }
+        sync: { group: bar, follow: true }
+        series:
+          - entity: sensor.random0_100
+            type: column
+            group_by: { func: avg, duration: 1h }
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'follower 2 (line, own this_month)' }
+        sync: { group: bar, follow: true }
+        range_selector:
+          presets:
+            - name: this_month
+              config: { all_series_config: { type: line } }
+        series:
+          - entity: sensor.random0_100
+            group_by: { func: max, duration: 1h }
+      - type: custom:apexcharts-card
+        header: { show: true, title: Energy }
+        show: { background: false }
+        sync: { group: bar }
+        range_selector:
+          position: header
+          presets: [today, this_week, this_month]
+      - type: custom:apexcharts-card
+        range_selector:
+          presets: [today]
+  - title: Range bar (sections)
+    path: range-bar-sections
+    type: sections
+    sections:
+      - type: grid
+        cards:
+          - type: custom:apexcharts-card
+            sync: { group: bar-sections }
+            range_selector:
+              navigation: true
+              align: center
+              presets: [today, this_week, this_month, calendar]
+          - type: custom:apexcharts-card
+            header: { show: true, title: follower }
+            sync: { group: bar-sections, follow: true }
+            series:
+              - entity: sensor.random0_100
+                type: column
+                group_by: { func: avg, duration: 1h }
