@@ -6,6 +6,8 @@
   "range.back_to_now": "กลับไปยังปัจจุบัน",
   "range.chart_period": "ช่วงเวลาของแผนภูมิ",
   "range.custom": "กำหนดเอง",
+  "range.compare": "เปรียบเทียบกับช่วงก่อนหน้า",
+  "range.compare_off": "ไม่เปรียบเทียบ",
   "range.today": "วันนี้",
   "range.yesterday": "เมื่อวาน",
   "range.this_week": "สัปดาห์",

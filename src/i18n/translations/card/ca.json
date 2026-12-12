@@ -6,6 +6,8 @@
   "range.back_to_now": "Torna a ara",
   "range.chart_period": "Període del gràfic",
   "range.custom": "Personalitzat",
+  "range.compare": "Compara amb períodes anteriors",
+  "range.compare_off": "Sense comparació",
   "range.today": "Avui",
   "range.yesterday": "Ahir",
   "range.this_week": "Setmana",

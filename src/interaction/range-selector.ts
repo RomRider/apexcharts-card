@@ -1,8 +1,9 @@
-import { CardKey, localize } from '../i18n/localize';
+import { CardKey, formatOffset, localize } from '../i18n/localize';
 import { HomeAssistant } from 'custom-card-helpers';
 import { moment } from '../card/const';
 import { Duration, parseDuration, subtractDuration } from '../data/duration';
 import { evalString } from '../data/eval-hass';
+import { compareOffsets } from '../data/compare';
 import {
   ChartCardExternalConfig,
   ChartCardRangePresetConfig,
@@ -51,6 +52,8 @@ export interface RangeSelector {
   default: string;
   adapt_period: boolean;
   navigation?: RangeNavigation;
+  // The compare control: how many previous periods it offers, and how many it starts with
+  compare?: { max: number; default: number };
   presets: RangePreset[];
 }
 
@@ -113,6 +116,7 @@ export function parseRangeSelector(conf: ChartCardRangeSelectorExtConfig, lang?:
     default: conf.default ?? firstShown(presets),
     adapt_period: conf.adapt_period ?? true,
     navigation: parseNavigation(conf.navigation),
+    compare: parseCompare(conf.compare),
     presets,
   };
 }
@@ -220,6 +224,31 @@ function parseNavigation(conf: ChartCardRangeSelectorExtConfig['navigation']): R
   return { show_range: options.show_range ?? true, position: options.position ?? 'start' };
 }
 
+function parseCompare(conf: ChartCardRangeSelectorExtConfig['compare']): RangeSelector['compare'] {
+  if (conf === undefined || conf === false) return undefined;
+  const options = conf === true ? {} : typeof conf === 'number' ? { max: conf } : conf;
+  const prefix = typeof conf === 'number' ? 'range_selector.compare' : 'range_selector.compare.max';
+  const max = options.max ?? 1;
+  if (!Number.isInteger(max) || max < 1) throw new Error(`${prefix}: '${max}' must be a number of periods, 1 or more`);
+  const first = options.default ?? 0;
+  if (!Number.isInteger(first) || first < 0 || first > max) {
+    throw new Error(`range_selector.compare.default: '${first}' must be a number of periods from 0 to ${max}`);
+  }
+  return { max, default: first };
+}
+
+/** The choices of the compare control: none, then each number of previous periods of that graph_span up to `max` */
+export function compareChoices(max: number, graphSpan: string, lang?: string): { count: number; label: string }[] {
+  const offsets = compareOffsets(graphSpan, max).map((offset) => formatOffset(offset, lang));
+  return [
+    { count: 0, label: localize(lang, 'range.compare_off') },
+    ...offsets.map((_, index) => ({
+      count: index + 1,
+      label: localize(lang, 'compare.vs', { offset: offsets.slice(0, index + 1).join(', ') }),
+    })),
+  ];
+}
+
 function parseStep(value: string, prefix: string): Duration {
   const step = parseDuration(value, prefix);
   if (step.ms <= 0) throw new Error(`${prefix}: '${value}' must be a positive duration`);
@@ -269,7 +298,8 @@ export function bucketSize(windowMs: number): { statistics: StatisticsPeriod; gr
  * The card's config with a preset applied. The series get, from weakest to strongest: their own values, the
  * card's `all_series_config` (a default, merged into them here), the bucket size of a built-in preset (with
  * `adaptPeriod`, only for series that group their data), the preset's `all_series_config`, then the preset's
- * changes to that series, then the `sampling` picked in the calendar's pop-up. The preset's options are merged into
+ * changes to that series, then the `sampling` picked in the calendar's pop-up. The series without a `compare` of their
+ * own then compare `compare` previous periods (the range_selector's compare control). The preset's options are merged into
  * the card's, except `span` and arrays, which replace them. Throws when a change to a series doesn't pick exactly
  * one series.
  */
@@ -278,9 +308,11 @@ export function presetConfig(
   preset: RangePreset,
   adaptPeriod: boolean,
   sampling?: StatisticsPeriod,
+  compare = 0,
 ): ChartCardExternalConfig {
   const config = presetChanges(card, preset, adaptPeriod);
   if (sampling) setBucket(config.series, sampling);
+  if (compare) config.series.forEach((serie) => (serie.compare ??= compare));
   return config;
 }
 
@@ -343,13 +375,14 @@ function presetChanges(card: ChartCardExternalConfig, preset: RangePreset, adapt
 export function rangeControls(
   selector: RangeSelector | undefined,
   follow: boolean,
-): { presets: boolean; navigation: boolean } | undefined {
+): { presets: boolean; navigation: boolean; compare: boolean } | undefined {
   if (!selector || follow) return undefined;
   const controls = {
     presets: selector.presets.length > 1 || selector.presets.some((preset) => preset.calendar),
     navigation: !!selector.navigation,
+    compare: !!selector.compare,
   };
-  return controls.presets || controls.navigation ? controls : undefined;
+  return controls.presets || controls.navigation || controls.compare ? controls : undefined;
 }
 
 /** `sync.follow`: the preset of the main card for a follower without a preset of that name: its time window only */

@@ -6,6 +6,8 @@
   "range.back_to_now": "Tillbaka till nu",
   "range.chart_period": "Diagramperiod",
   "range.custom": "Anpassad",
+  "range.compare": "Jämför med tidigare perioder",
+  "range.compare_off": "Ingen jämförelse",
   "range.today": "Idag",
   "range.yesterday": "Igår",
   "range.this_week": "Vecka",

@@ -6,6 +6,8 @@
   "range.back_to_now": "Vissza a jelenhez",
   "range.chart_period": "Diagram időszaka",
   "range.custom": "Egyéni",
+  "range.compare": "Összehasonlítás korábbi időszakokkal",
+  "range.compare_off": "Nincs összehasonlítás",
   "range.today": "Ma",
   "range.yesterday": "Tegnap",
   "range.this_week": "Hét",

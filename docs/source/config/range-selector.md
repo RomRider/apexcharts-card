@@ -39,6 +39,7 @@ range_selector:
 | `default` | string | the first preset | The name of the preset the card shows first |
 | `adapt_period` | boolean | `true` | With the built-in presets, series that group their data get a bucket size that suits the period shown. See [Built-in presets](#built-in-presets) |
 | `navigation` | boolean or object | | `true` to show arrows that move the chart back and forth in time. See [Navigation](#navigation) |
+| `compare` | boolean, number or object | | A control to compare the series with their previous periods. See [Comparing](#comparing) |
 
 The card opens on the `default` preset again when the page is reloaded.
 
@@ -168,6 +169,43 @@ range_selector:
 * The arrows move a period picked in the pop-up by its own length, into the future too. The calendar preset takes no `step` nor `max`.
 * A range can be the `default`, the calendar preset can't: it has no dates before one is picked. Without `default`, a card whose first preset is the calendar starts on the next preset, or on the first range.
 * The pop-up's sampling applies to what it shows (dates or a range) only, over the bucket size of every series that groups its data, wherever it was set. The other presets always use their own.
+
+## Comparing
+
+With `compare`, the range_selector gets a control that draws the series again over their previous periods, the same way as the series option [`compare`](series.md#comparing-with-previous-periods). Each period is one period of the chart further back: the last weeks on a week, the last days on today.
+
+![range_compare](../images/range_compare.png)
+
+```yaml
+type: custom:apexcharts-card
+header:
+  show: true
+  title: Energy
+  show_states: true
+series:
+  - entity: sensor.energy_consumption
+    type: column
+    statistics:
+      type: change
+      period: day
+range_selector:
+  navigation: true
+  compare:
+    max: 3
+    default: 1
+  presets:
+    - this_week
+    - this_month
+```
+
+`compare: true` is a toggle button for the previous period. A number, or an object, is the same button with the number of periods compared: clicking it lists them (_No comparison_, _vs -1w_, _vs -1w, -2w_…):
+
+| Name | Type | Default | Description |
+| ---- | :--: | :-----: | ----------- |
+| `max` | number | `1` | How many previous periods can be picked. With `1`, the button is a toggle |
+| `default` | number | `0` | How many previous periods the card compares when it opens |
+
+The periods picked stay while you switch presets, move with the arrows or pick dates in the calendar. A series with a `compare` of its own keeps it (`compare: false` leaves it out), and so does a series that a preset gives one. In a [`sync`](sync.md) group, the main card's comparison also applies to the cards that follow it, so a range bar can compare the charts of a whole dashboard.
 
 ## Navigation
 

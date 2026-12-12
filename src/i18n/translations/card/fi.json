@@ -6,6 +6,8 @@
   "range.back_to_now": "Takaisin nykyhetkeen",
   "range.chart_period": "Kaavion jakso",
   "range.custom": "Mukautettu",
+  "range.compare": "Vertaa aiempiin jaksoihin",
+  "range.compare_off": "Ei vertailua",
   "range.today": "Tänään",
   "range.yesterday": "Eilen",
   "range.this_week": "Viikko",

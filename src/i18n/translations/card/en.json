@@ -6,6 +6,8 @@
   "range.back_to_now": "Back to now",
   "range.chart_period": "Chart period",
   "range.custom": "Custom",
+  "range.compare": "Compare with previous periods",
+  "range.compare_off": "No comparison",
   "range.today": "Today",
   "range.yesterday": "Yesterday",
   "range.this_week": "Week",

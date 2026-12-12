@@ -6,6 +6,8 @@
   "range.back_to_now": "Atpakaļ uz tagadni",
   "range.chart_period": "Diagrammas periods",
   "range.custom": "Pielāgots",
+  "range.compare": "Salīdzināt ar iepriekšējiem periodiem",
+  "range.compare_off": "Bez salīdzinājuma",
   "range.today": "Šodien",
   "range.yesterday": "Vakar",
   "range.this_week": "Nedēļa",

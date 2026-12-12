@@ -6,6 +6,8 @@
   "range.back_to_now": "Tilbake til nå",
   "range.chart_period": "Diagramperiode",
   "range.custom": "Egendefinert",
+  "range.compare": "Sammenlign med tidligere perioder",
+  "range.compare_off": "Ingen sammenligning",
   "range.today": "I dag",
   "range.yesterday": "I går",
   "range.this_week": "Uke",

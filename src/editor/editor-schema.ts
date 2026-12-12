@@ -242,6 +242,21 @@ export const configForm = {
         fromForm: (value) => (isObject(value) && !Object.keys(value).length ? true : value),
       },
       {
+        name: 'compare',
+        selector: single([
+          { name: 'max', selector: { number: { min: 1, step: 1, mode: 'box' } } },
+          { name: 'default', selector: { number: { min: 0, step: 1, mode: 'box' } } },
+        ]),
+        // `true` is one period, a number that many: the form shows them as max
+        toForm: (value) => (value === true ? {} : typeof value === 'number' ? { max: value } : value),
+        fromForm: (value) => {
+          if (!isObject(value)) return value;
+          const keys = Object.keys(value);
+          if (!keys.length) return true;
+          return keys.length === 1 && keys[0] === 'max' ? (value as { max: number }).max : value;
+        },
+      },
+      {
         name: 'presets',
         selector: list(
           [

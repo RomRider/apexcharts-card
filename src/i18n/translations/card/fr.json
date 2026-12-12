@@ -6,6 +6,8 @@
   "range.back_to_now": "Revenir à maintenant",
   "range.chart_period": "Période du graphique",
   "range.custom": "Personnalisé",
+  "range.compare": "Comparer aux périodes précédentes",
+  "range.compare_off": "Pas de comparaison",
   "range.today": "Aujourd’hui",
   "range.yesterday": "Hier",
   "range.this_week": "Semaine",

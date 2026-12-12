@@ -6,6 +6,8 @@
   "range.back_to_now": "현재로 돌아가기",
   "range.chart_period": "차트 기간",
   "range.custom": "사용자 지정",
+  "range.compare": "이전 기간과 비교",
+  "range.compare_off": "비교 안 함",
   "range.today": "오늘",
   "range.yesterday": "어제",
   "range.this_week": "주",

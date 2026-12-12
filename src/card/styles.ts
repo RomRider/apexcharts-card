@@ -373,6 +373,27 @@ export const stylesApex: CSSResultGroup = css`
   .range-preset:hover:not(.active) {
     background: rgba(127, 127, 127, 0.15);
   }
+  /* range_selector.compare with several periods: the select is invisible over the icon and count */
+  .range-compare {
+    position: relative;
+  }
+  .range-compare select {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+    font-size: 16px;
+    z-index: 1;
+  }
+  .range-compare-count {
+    margin-left: 4px;
+  }
+  .range-compare:not(.pointer) select:focus-visible + .range-preset {
+    box-shadow: inset 0 0 0 2px var(--primary-color);
+  }
   .range-select {
     height: 32px;
     padding: 0px 8px;
@@ -578,6 +599,17 @@ export const stylesApex: CSSResultGroup = css`
     font-weight: 400;
     opacity: 0.8;
     white-space: nowrap;
+  }
+
+  /* compare: the change against the previous period, beside the value */
+  #state__value > #state__compare {
+    margin-left: 6px;
+    font-size: var(--apexcharts-card-header-stats-font-size, 0.75em);
+    color: var(--secondary-text-color);
+    white-space: nowrap;
+  }
+  #state__compare .stat__value {
+    font-weight: 500;
   }
 
   #state__name {

@@ -103,8 +103,17 @@ export interface ChartCardRangeSelectorExtConfig {
   // The built-in presets set the bucket size of the series that group their data
   adapt_period?: boolean;
   navigation?: boolean | ChartCardRangeNavigationExtConfig;
+  // A control to compare the series with their previous periods: true for one, a number for up to that many
+  compare?: boolean | number | ChartCardRangeCompareExtConfig;
   // A string is a built-in preset
   presets: (string | ChartCardRangePresetExtConfig)[];
+}
+
+export interface ChartCardRangeCompareExtConfig {
+  // How many previous periods can be picked
+  max?: number;
+  // How many the card compares first
+  default?: number;
 }
 
 export interface ChartCardRangeNavigationExtConfig {
