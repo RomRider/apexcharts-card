@@ -3,13 +3,16 @@
   "image": "romrider/hass-custom-devcontainer:latest",
   "runArgs": ["--env-file", "${localWorkspaceFolder}/test/.env"],
   "appPort": ["8123:8123", "5000:5000"],
-  "postCreateCommand": "sudo chown -R vscode:vscode /home/vscode/.config /home/vscode/.cache && ln -sfn /config/test/configuration.yaml /config/configuration.yaml && npm ci && npx playwright install --with-deps chromium",
+  "postCreateCommand": "sudo chown -R vscode:vscode /home/vscode/.config /home/vscode/.cache && ln -sfn /config/test/configuration.yaml /config/configuration.yaml && npm ci && npx playwright install --with-deps chromium && if [ -n \"$CLAUDE_MEMORY_REPO\" ] && [ -n \"$CLAUDE_MEMORY_USER\" ] && [ -n \"$CLAUDE_MEMORY_TOKEN\" ]; then timeout 60 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=10 -c credential.helper= -c \"credential.helper=!f() { echo username=\\$CLAUDE_MEMORY_USER; echo password=\\$CLAUDE_MEMORY_TOKEN; }; f\" clone -q \"$CLAUDE_MEMORY_REPO\" ~/claude-memory && ~/claude-memory/devcontainer-setup.sh ${localWorkspaceFolderBasename}; fi",
   "features": {
     "ghcr.io/devcontainers/features/github-cli:1": {},
     "ghcr.io/anthropics/devcontainer-features/claude-code:1": {}
   },
   "containerEnv": {
-    "CLAUDE_CONFIG_DIR": "/home/vscode/.claude"
+    "CLAUDE_CONFIG_DIR": "/home/vscode/.claude",
+    "CLAUDE_MEMORY_REPO": "${localEnv:CLAUDE_MEMORY_REPO}",
+    "CLAUDE_MEMORY_USER": "${localEnv:CLAUDE_MEMORY_USER}",
+    "CLAUDE_MEMORY_TOKEN": "${localEnv:CLAUDE_MEMORY_TOKEN}"
   },
   "mounts": [
     "source=apexcharts-card-vscode-claude-config,target=/home/vscode/.claude,type=volume",
