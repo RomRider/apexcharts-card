@@ -57,19 +57,32 @@ export function compareOffsets(graphSpan: string, count: number): string[] {
   );
 }
 
+export function compareConfigError(config: ChartCardExternalConfig): string | undefined {
+  for (const [index, serie] of (config.series || []).entries()) {
+    const compare = serie.compare;
+    if (compare === undefined || typeof compare === 'boolean') continue;
+    if (!Number.isInteger(compare) || compare < 1) {
+      return `series[${index}].compare: ${compare} should be true or a number of periods (1, 2...)`;
+    }
+  }
+  return undefined;
+}
+
 /**
- * The series drawn again over each of the `periods` previous periods, right after them, nearest period first: the
- * tooltip lists them together. A period goes back by `span`, the graph_span unless given another. A copy has its series' colour, faded (a lighter fill, or a dashed
+ * The series with those that `compare` drawn again over each of their previous periods, right after them, nearest
+ * period first: the tooltip lists them together. A period goes back by `span`, the graph_span unless given another.
+ * A copy has its series' colour, faded (a lighter fill, or a dashed
  * line) more for each period back, and stays out of the header; `compare_of` is its series' index. Each series keeps
- * the colour of its place in the card's config, which the copies move. Not for series with an `offset` of their own,
+ * the colour of its place in the card's config, which the copies move. The series given back have no `compare` any
+ * more: a second pass adds nothing. Not for series with an `offset` of their own,
  * those out of the chart, or charts without a time axis.
  */
 export function compareSeries(
   config: ChartCardExternalConfig,
-  periods: number,
   span: string = config.graph_span || DEFAULT_GRAPH_SPAN,
 ): ChartCardSeriesExternalConfig[] {
-  const compared = (serie: ChartCardSeriesExternalConfig) => (serie.offset || serie.show?.in_chart === false ? 0 : periods);
+  const compared = (serie: ChartCardSeriesExternalConfig) =>
+    serie.offset || serie.show?.in_chart === false ? 0 : serie.compare === true ? 1 : serie.compare || 0;
   const most = Math.max(0, ...config.series.map(compared));
   if (!most || config.chart_type) return config.series;
   const colors = config.color_list || DEFAULT_COLORS;
@@ -78,7 +91,9 @@ export function compareSeries(
   config.series.forEach((serie, index) => {
     const color = serie.color || colors[index % colors.length];
     const at = series.length;
-    series.push({ ...serie, color });
+    const original = { ...serie, color };
+    delete original.compare;
+    series.push(original);
     offsets.slice(0, compared(serie)).forEach((offset, period) => {
       const copy: ChartCardSeriesExternalConfig & { compare_of: number } = {
         ...JSON.parse(JSON.stringify(serie)),
@@ -87,6 +102,7 @@ export function compareSeries(
         color,
         show: { ...serie.show, in_header: false, offset_in_name: true },
       };
+      delete copy.compare;
       const type = serie.type || DEFAULT_SERIE_TYPE;
       if (type === 'line' || type === 'area') {
         // Each period back fainter, thinner, and dashed, then dotted

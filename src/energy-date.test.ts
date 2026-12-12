@@ -130,16 +130,19 @@ describe('energyConfig, the config that shows the picked period', () => {
     expect(config.series[3].group_by?.duration).toBe('10min');
   });
 
-  it('draws each series again over the previous period when the picker compares (see compareSeries)', () => {
-    const series = [{ entity: 'sensor.a' }, { entity: 'sensor.b' }];
-    const compared = energyConfig({ ...card, series }, { period, compare: at('2026-11-01') }, TZ).series;
-    expect(compared.map((s) => [s.entity, s.offset])).toEqual([
+  it('compares the series with the previous period when the picker does, unless they compare more', () => {
+    const series = [{ entity: 'sensor.a' }, { entity: 'sensor.b', compare: 3 }];
+    const compare = { period, compare: at('2026-11-01') };
+    expect(energyConfig({ ...card, series }, compare, TZ).series.map((s) => [s.entity, s.offset])).toEqual([
       ['sensor.a', undefined],
       ['sensor.a', '-1month'],
       ['sensor.b', undefined],
       ['sensor.b', '-1month'],
+      ['sensor.b', '-2month'],
+      ['sensor.b', '-3month'],
     ]);
-    expect(energyConfig({ ...card, series }, { period }, TZ).series).toHaveLength(2);
+    // Without the picker comparing, the series' own `compare` is left to the card (see compareSeries)
+    expect(energyConfig({ ...card, series }, { period }, TZ).series.map((s) => s.compare)).toEqual([undefined, 3]);
   });
 
   it("goes back as far as the picker's compared period: the same month last year when it compares year over year", () => {

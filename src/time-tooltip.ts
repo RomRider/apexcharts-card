@@ -101,7 +101,7 @@ export interface TooltipContext {
   w: TimeTooltipW;
 }
 
-// A series drawn over a previous period of another (see compareSeries): that series' index, the offset, and how it's
+// A series drawn over a previous period of another (series `compare`): that series' index, the offset, and how it's
 // drawn: a line with its `dash` and `width`, else a column of that `opacity`
 export interface ComparedSeries {
   of: number;

@@ -623,7 +623,7 @@ export const stylesApex: CSSResultGroup = css`
   ha-card.time-tooltip .apexcharts-tooltip-y-group {
     padding: 0;
   }
-  /* A previous period of a series (see compareSeries), under it: smaller and dimmer */
+  /* A previous period of a series (series compare), under it: smaller and dimmer */
   ha-card.time-tooltip .compare-row {
     padding-top: 0;
   }

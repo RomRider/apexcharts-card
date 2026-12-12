@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareChange, compareOffsets, compareSeries, periodSpan } from './compare';
+import { compareChange, compareConfigError, compareOffsets, compareSeries, periodSpan } from './compare';
 import { DEFAULT_COLORS, moment } from './const';
 import { ChartCardConfig } from './types';
 import { ChartCardExternalConfig } from './types-config';
@@ -43,25 +43,41 @@ describe('compareOffsets, how far back each compared period is', () => {
   });
 });
 
-describe('compareSeries, the series drawn again over their previous periods', () => {
+describe('compareConfigError', () => {
+  const card = (compare: unknown) => ({ series: [{ entity: 'sensor.a' }, { entity: 'sensor.b', compare }] }) as ChartCardExternalConfig;
+
+  it('takes true or a whole number of periods', () => {
+    expect(compareConfigError(card(true))).toBeUndefined();
+    expect(compareConfigError(card(3))).toBeUndefined();
+    expect(compareConfigError(card(undefined))).toBeUndefined();
+  });
+
+  it('refuses anything else', () => {
+    expect(compareConfigError(card(0))).toMatch(/series\[1\]\.compare/);
+    expect(compareConfigError(card(1.5))).toMatch(/series\[1\]\.compare/);
+  });
+});
+
+describe('compareSeries, series drawn again over their previous periods', () => {
   const card: ChartCardExternalConfig = {
     type: 'custom:apexcharts-card',
     graph_span: '1w',
     series: [
-      { entity: 'sensor.a', type: 'column' },
-      { entity: 'sensor.b' },
+      { entity: 'sensor.a', type: 'column', compare: 2 },
+      { entity: 'sensor.b', compare: true },
+      { entity: 'sensor.c' },
     ],
   };
 
   it('puts the copies right after their series, nearest period first, out of the header', () => {
-    const series = compareSeries(card, 2);
+    const series = compareSeries(card);
     expect(series.map((s) => [s.entity, s.offset])).toEqual([
       ['sensor.a', undefined],
       ['sensor.a', '-1w'],
       ['sensor.a', '-2w'],
       ['sensor.b', undefined],
       ['sensor.b', '-1w'],
-      ['sensor.b', '-2w'],
+      ['sensor.c', undefined],
     ]);
     expect(series[1]).toEqual({
       entity: 'sensor.a',
@@ -76,34 +92,32 @@ describe('compareSeries, the series drawn again over their previous periods', ()
   });
 
   it('keeps the colour of each series where the copies move it', () => {
-    const series = compareSeries({ ...card, series: [...card.series, { entity: 'sensor.c' }] }, 1);
+    const series = compareSeries(card);
     expect(series.filter((s) => compareOf(s) === undefined).map((s) => s.color)).toEqual(DEFAULT_COLORS.slice(0, 3));
   });
 
   it("takes its series' colour, faded more for each period back: a lighter fill, or a dashed line", () => {
-    const series = compareSeries(
-      {
-        ...card,
-        color_list: ['blue', 'green', 'pink'],
-        series: [
-          { entity: 'sensor.a', type: 'column', color: 'red' },
-          { entity: 'sensor.b', type: 'line' },
-          { entity: 'sensor.c', type: 'area', opacity: 0.6 },
-        ],
-      },
-      2,
-    );
-    // a, a -1, a -2, b, b -1, b -2, c, c -1, c -2
+    const series = compareSeries({
+      ...card,
+      color_list: ['blue', 'green', 'pink'],
+      series: [
+        { entity: 'sensor.a', type: 'column', color: 'red', compare: 2 },
+        { entity: 'sensor.b', type: 'line', compare: 1 },
+        { entity: 'sensor.c', type: 'area', opacity: 0.6, compare: 1 },
+      ],
+    });
+    // a, a -1, a -2, b, b -1, c, c -1
     expect(series[1]).toMatchObject({ color: 'red', opacity: 0.35 });
     expect(series[2].opacity).toBeLessThan(0.35);
     expect(series[4]).toMatchObject({ color: 'green', stroke_dash: [6, 4] });
     expect(series[4].opacity).toBeUndefined();
-    expect(series[7]).toMatchObject({ color: 'pink', stroke_dash: [6, 4] });
-    expect(series[7].opacity).toBeCloseTo(0.21);
+    expect(series[6]).toMatchObject({ color: 'pink', stroke_dash: [6, 4] });
+    expect(series[6].opacity).toBeCloseTo(0.21);
+
   });
 
   it('draws the lines of each period back fainter, thinner, and dashed then dotted', () => {
-    const series = compareSeries({ ...card, series: [{ entity: 'sensor.a', color: '#ff9800' }] }, 3);
+    const series = compareSeries({ ...card, series: [{ entity: 'sensor.a', color: '#ff9800', compare: 3 }] });
     expect(series.slice(1).map((s) => [s.color, s.stroke_width, s.stroke_dash])).toEqual([
       ['#ff980099', 1.5, [6, 4]],
       ['#ff98005c', 1, [2, 3]],
@@ -112,39 +126,53 @@ describe('compareSeries, the series drawn again over their previous periods', ()
   });
 
   it("thins the lines from the series' own width, or the layout's", () => {
-    const thick = compareSeries({ ...card, series: [{ entity: 'sensor.a', stroke_width: 4 }] }, 1);
+    const thick = compareSeries({ ...card, series: [{ entity: 'sensor.a', stroke_width: 4, compare: 1 }] });
     expect(thick[1].stroke_width).toBe(3);
-    const classic = compareSeries({ ...card, layout: 'classic', series: [{ entity: 'sensor.a' }] }, 1);
+    const classic = compareSeries({ ...card, layout: 'classic', series: [{ entity: 'sensor.a', compare: 1 }] });
     expect(classic[1].stroke_width).toBe(3.75);
   });
 
   it('fades a short hex colour too, and keeps any other colour as it is', () => {
-    const series = compareSeries(
-      { ...card, series: [{ entity: 'sensor.a', color: '#f90' }, { entity: 'sensor.b', color: 'var(--accent-color)' }] },
-      1,
-    );
+    const series = compareSeries({
+      ...card,
+      series: [
+        { entity: 'sensor.a', color: '#f90', compare: 1 },
+        { entity: 'sensor.b', color: 'var(--accent-color)', compare: 1 },
+      ],
+    });
     expect(series[1].color).toBe('#ff990099');
     expect(series[3].color).toBe('var(--accent-color)');
   });
 
   it("keeps the series' own show options", () => {
-    const series = compareSeries({ ...card, series: [{ entity: 'sensor.a', show: { in_legend: false } }] }, 1);
+    const series = compareSeries({ ...card, series: [{ entity: 'sensor.a', compare: true, show: { in_legend: false } }] });
     expect(series[1].show).toEqual({ in_legend: false, in_header: false, offset_in_name: true });
   });
 
   it('leaves out series with an offset of their own, those out of the chart, and charts without a time axis', () => {
-    const series = [{ entity: 'sensor.a', offset: '-1d' }, { entity: 'sensor.b', show: { in_chart: false } }, { entity: 'sensor.c' }];
-    expect(compareSeries({ ...card, series }, 1).map((s) => s.entity)).toEqual(['sensor.a', 'sensor.b', 'sensor.c', 'sensor.c']);
-    expect(compareOf(compareSeries({ ...card, series }, 1)[3])).toBe(2);
-    expect(compareSeries({ ...card, chart_type: 'donut', series }, 1)).toHaveLength(3);
+    const series = [
+      { entity: 'sensor.a', offset: '-1d', compare: true },
+      { entity: 'sensor.b', show: { in_chart: false }, compare: true },
+      { entity: 'sensor.c', compare: true },
+    ];
+    expect(compareSeries({ ...card, series }).map((s) => s.entity)).toEqual(['sensor.a', 'sensor.b', 'sensor.c', 'sensor.c']);
+    expect(compareOf(compareSeries({ ...card, series })[3])).toBe(2);
+    expect(compareSeries({ ...card, chart_type: 'donut', series })).toHaveLength(3);
   });
 
   it('goes back by another span than the graph_span when given one', () => {
-    expect(compareSeries(card, 2, '1y').map((s) => s.offset)).toEqual([undefined, '-1y', '-2y', undefined, '-1y', '-2y']);
+    expect(compareSeries(card, '1y').map((s) => s.offset)).toEqual([undefined, '-1y', '-2y', undefined, '-1y', undefined]);
   });
 
-  it('is the series as they are without a period to compare', () => {
-    expect(compareSeries(card, 0)).toBe(card.series);
+  it('gives back the series without `compare`: a second pass adds nothing', () => {
+    const once = compareSeries(card);
+    expect(once.some((s) => s.compare !== undefined)).toBe(false);
+    expect(compareSeries({ ...card, series: once })).toBe(once);
+  });
+
+  it('is the series as they are when none compares', () => {
+    const series = [{ entity: 'sensor.a' }, { entity: 'sensor.b', compare: false }];
+    expect(compareSeries({ ...card, series })).toBe(series);
   });
 });
 

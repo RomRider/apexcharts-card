@@ -67,7 +67,7 @@ export function energySampling(start: number, end: number, timezone?: string): S
 
 /**
  * The config that shows the picker's period: its length from its start, the series that group their data without a
- * bucket of their own sampled like Home Assistant's energy cards, and each series drawn again over the previous period when the picker compares (see compareSeries). A copy of the card's before the picker gives a period.
+ * bucket of their own sampled like Home Assistant's energy cards, and the series compared when the picker compares. A copy of the card's before the picker gives a period.
  */
 export function energyConfig(
   card: ChartCardExternalConfig,
@@ -84,8 +84,13 @@ export function energyConfig(
       serie.group_by.duration = SAMPLINGS[sampling];
     }
   });
-  // The picker compares with the period before, or the same period a year before (yoy): as far back as its compared
-  // period starts
-  if (window.compare !== undefined) config.series = compareSeries(config, 1, periodSpan(window.compare, start, timezone));
+  if (window.compare !== undefined) {
+    // The picker compares the series with the period before, or the same period a year before (yoy): as far back as
+    // its compared period starts. A series that compares more periods keeps its number of them
+    config.series.forEach((serie) => {
+      if (!serie.compare) serie.compare = 1;
+    });
+    config.series = compareSeries(config, periodSpan(window.compare, start, timezone));
+  }
   return config;
 }

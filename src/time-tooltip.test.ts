@@ -154,7 +154,7 @@ describe('timeTooltip', () => {
     expect(html).toContain('Power');
   });
 
-  describe('series drawn over a previous period (compareSeries)', () => {
+  describe('compared series (series compare)', () => {
     // Power is Humidity one day back
     const compared = [undefined, { of: 0, label: '-1d', color: '#ff980099', dash: [2, 3], width: 1 }];
 
