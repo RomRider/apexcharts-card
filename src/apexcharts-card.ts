@@ -52,6 +52,7 @@ import { deepEqual } from './utils/deep-equal';
 import { nextUpdate } from './data/next-update';
 import { CardKey, formatOffset, localize } from './i18n/localize';
 import { evalString, evalText, isCode, liveHass, TrackedHass, trackedEntityChanged, usesEval } from './data/eval-hass';
+import { hasCode, resolveCode } from './data/code-config';
 import GraphEntry from './data/graphEntry';
 import {
   headerActions,
@@ -443,6 +444,12 @@ class ChartsCard extends LitElement {
   @property({ attribute: false }) _lastUpdated: Date = new Date();
 
   @property({ type: Boolean }) private _warning = false;
+  // `[[[ ]]]` code in the config (see code-config.ts): a config waiting for hass to run it, the entities it read,
+  // the config it gave, and its mistake, shown in the card
+  private _waitingConfig?: ChartCardExternalConfig;
+  private _codeRead = new Set<string>();
+  private _codeResolved?: string;
+  @property() private _codeError?: string;
 
   // The config as setConfig got it, templates merged: a `range_selector` preset is applied to it
   private _rawConfig?: ChartCardExternalConfig;
@@ -553,6 +560,26 @@ class ChartsCard extends LitElement {
     const namesChanged = entityNameFormatterChanged(this._sourceHass, hass);
     this._sourceHass = hass;
     this._hass = hass;
+    // A config whose `[[[ ]]]` code waited for the states, or read an entity that changed and now gives another
+    // config: read it again. Its _rebuild sets this hass again.
+    if (this._waitingConfig) {
+      this._setConfigWithCode(this._waitingConfig);
+      return;
+    }
+    if (this._givenConfig && trackedEntityChanged(this._codeRead, previousStates, hass.states)) {
+      let changed = true;
+      try {
+        const resolved = resolveCode(this._prepareConfig(this._givenConfig), () => this._hass);
+        this._codeRead = resolved.read;
+        changed = JSON.stringify(resolved.config) !== this._codeResolved;
+      } catch {
+        // setConfig shows the mistake
+      }
+      if (changed) {
+        this._setConfigWithCode(this._givenConfig);
+        return;
+      }
+    }
     // The presets' labels follow the language, known once hass is (it isn't yet at setConfig)
     const rangeLang = getLang(this._config ?? (this._rawConfig as ChartCardConfig | undefined), hass);
     if (this._rawConfig?.range_selector && this._rangeSelector && rangeLang !== this._rangeSelectorLang) {
@@ -694,7 +721,21 @@ class ChartsCard extends LitElement {
     }
   }
 
-  public setConfig(config: ChartCardExternalConfig) {
+  // setConfig, outside of Home Assistant's call: a mistake shows in the card. Tried again on the next states.
+  private _setConfigWithCode(config: ChartCardExternalConfig) {
+    try {
+      this.setConfig(config);
+      this._codeError = undefined;
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      if (message !== this._codeError) log(e);
+      this._codeError = message;
+      this._waitingConfig = config;
+    }
+  }
+
+  // A copy of the config with its templates merged
+  private _prepareConfig(config: ChartCardExternalConfig): ChartCardExternalConfig {
     // `entities` is the old name of `series`
     let configDup: ChartCardExternalConfig & { entities?: ChartCardSeriesExternalConfig[] } = JSON.parse(
       JSON.stringify(config),
@@ -707,11 +748,32 @@ class ChartsCard extends LitElement {
       if (!Array.isArray(configDup.config_templates)) configDup.config_templates = [configDup.config_templates];
       configDup = mergeConfigTemplates(getLovelace(), configDup);
     }
+    return configDup;
+  }
+
+  public setConfig(config: ChartCardExternalConfig) {
+    let configDup = this._prepareConfig(config);
     if (!evalWarned && usesEval(configDup)) {
       evalWarned = true;
       console.warn('apexcharts-card: `EVAL:` is deprecated, use `[[[ ]]]` like button-card instead');
     }
+    this._waitingConfig = undefined;
+    this._codeError = undefined;
+    this._codeRead = new Set();
+    this._codeResolved = undefined;
+    const code = hasCode(configDup);
+    // Its `[[[ ]]]` code may read the states: the config waits for them
+    if (code && !this._hass) {
+      this._waitingConfig = config;
+      return;
+    }
     try {
+      if (code) {
+        const resolved = resolveCode(configDup, () => this._hass);
+        configDup = resolved.config;
+        this._codeRead = resolved.read;
+        this._codeResolved = JSON.stringify(configDup);
+      }
       // A range bar may leave `series` out: it has none
       if (configDup.series === undefined && configDup.range_selector) configDup.series = [];
       const { ChartCardExternalConfig } = createCheckers(exportedTypeSuite);
@@ -1235,6 +1297,9 @@ class ChartsCard extends LitElement {
   }
 
   protected render(): TemplateResult {
+    if (this._codeError) {
+      return html`<ha-card class="warning"><hui-warning>${this._codeError}</hui-warning></ha-card>`;
+    }
     if (!this._config || !this._hass) return html``;
     // Until the recorder says whether the statistics without an entity exist
     if (this._statisticLookups.size > 0) return html``;

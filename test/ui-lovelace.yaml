@@ -5088,3 +5088,16 @@ views:
                 color: blue
               - value: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? 50 : min; ]]]"
                 color: orange
+      # Code in any option: the card reads its config again when the toggle changes
+      - type: custom:apexcharts-card
+        header:
+          show: true
+          title: "[[[ return 'Any option: ' + (states['input_boolean.test_boolean'].state === 'on' ? '1h, red, thin' : '6h, blue, thick'); ]]]"
+        graph_span: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? '1h' : '6h'; ]]]"
+        series:
+          - entity: sensor.random0_100
+            color: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? 'red' : 'blue'; ]]]"
+            stroke_width: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? 1 : 5; ]]]"
+            group_by:
+              func: avg
+              duration: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? '1min' : '10min'; ]]]"

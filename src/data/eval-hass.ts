@@ -64,6 +64,11 @@ export function trackedEntityChanged(
 // `[[[ body ]]]`, like button-card: JavaScript code whose `return` gives the result
 const TEMPLATE = /^\[\[\[([\s\S]*)\]\]\]$/;
 
+// Whether a value is `[[[ ]]]` code
+export function isTemplate(value: unknown): boolean {
+  return typeof value === 'string' && TEMPLATE.test(value.trim());
+}
+
 // Whether a value is code: `[[[ ]]]`, or the deprecated `EVAL:`
 export function isCode(value: unknown): boolean {
   if (typeof value !== 'string') return false;
