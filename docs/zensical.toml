@@ -24,6 +24,7 @@ nav = [
     { "Color threshold" = "config/color-threshold.md" },
     { "Brush" = "config/brush.md" },
     { "Synchronized cards" = "config/sync.md" },
+    { "Downsampling" = "config/downsample.md" },
     { "Tooltip" = "config/tooltip.md" },
     { "Now marker" = "config/now.md" },
     { "Layouts" = "config/layouts.md" },

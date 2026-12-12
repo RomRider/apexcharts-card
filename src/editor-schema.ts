@@ -273,6 +273,16 @@ export const configForm = {
       { name: 'apex_config', selector: yaml },
     ]),
     { name: 'zoom', selector: boolean },
+    {
+      name: 'downsample',
+      selector: single([
+        { name: 'threshold', selector: text, numeric: true },
+        { name: 'points', selector: text, numeric: true },
+      ]),
+      // `true` is the default threshold and points
+      toForm: (value) => (value === true ? {} : value),
+      fromForm: (value) => (isObject(value) && !Object.keys(value).length ? true : value),
+    },
     section('sync', [
       { name: 'group', selector: text },
       { name: 'tooltip', selector: boolean, default: true },
@@ -308,7 +318,7 @@ export const configForm = {
 
 // The headings of the editor, and the fields under each, in the order shown
 export const GROUPS: { id: string; fields: string[] }[] = [
-  { id: 'chart', fields: ['chart_type', 'graph_span', 'span'] },
+  { id: 'chart', fields: ['chart_type', 'graph_span', 'span', 'downsample'] },
   { id: 'series', fields: ['stacked', 'series', 'all_series_config', 'yaxis'] },
   { id: 'header', fields: ['header', 'range_selector', 'now', 'brush', 'zoom', 'sync'] },
   { id: 'appearance', fields: ['layout', 'color_list', 'show', 'locale', 'hours_12', 'modern_tooltip', 'section_mode'] },

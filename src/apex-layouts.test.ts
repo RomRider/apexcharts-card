@@ -66,6 +66,33 @@ describe('zoom', () => {
   });
 });
 
+describe('downsample', () => {
+  const reducer = (extra: Partial<ChartCardConfig>) =>
+    getLayoutConfig({ ...makeConfig(), ...extra } as ChartCardConfig, () => hass, undefined).chart?.dataReducer;
+
+  it('is off by default', () => {
+    expect(reducer({})).toBeUndefined();
+    expect(reducer({ downsample: false })).toBeUndefined();
+  });
+  it('uses 500 points above 1000 with true', () => {
+    expect(reducer({ downsample: true })).toEqual({ enabled: true, threshold: 1000, targetPoints: 500 });
+  });
+  it('takes the threshold and points given', () => {
+    expect(reducer({ downsample: { points: 300 } })).toEqual({ enabled: true, threshold: 1000, targetPoints: 300 });
+    expect(reducer({ downsample: { threshold: 2000, points: 800 } })).toEqual({
+      enabled: true,
+      threshold: 2000,
+      targetPoints: 800,
+    });
+  });
+  it('lets apex_config override it', () => {
+    expect(reducer({ downsample: true, apex_config: { chart: { dataReducer: { enabled: false } } } })?.enabled).toBe(false);
+  });
+  it('is never on for a timeline, which it would break', () => {
+    expect(reducer({ chart_type: 'timeline', downsample: true })).toBeUndefined();
+  });
+});
+
 describe('candlestick tooltip', () => {
   // What ApexCharts gives the formatter: the drawn open, high, low and close of each candle
   function candleTooltip(invert = false): string {

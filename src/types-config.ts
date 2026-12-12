@@ -27,7 +27,13 @@ export interface ChartCardOptionsExternalConfig {
   header?: ChartCardHeaderExternalConfig;
   brush?: ChartCardBrushExtConfig;
   zoom?: boolean;
+  downsample?: boolean | ChartCardDownsampleExtConfig;
   yaxis?: ChartCardYAxisExternal[];
+}
+
+export interface ChartCardDownsampleExtConfig {
+  threshold?: number;
+  points?: number;
 }
 
 export interface ChartCardExternalConfig extends ChartCardOptionsExternalConfig {
