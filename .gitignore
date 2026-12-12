@@ -1,7 +1,7 @@
 /node_modules/
 /dist/
-# Generated from src/types-config.ts by `npm run build:types-check`
-/src/types-config-ti.ts
+# Generated from src/types/types-config.ts by `npm run build:types-check`
+/src/types/types-config-ti.ts
 .DS_Store
 /test/dev-target.json
 /test/dev-dashboard.yaml

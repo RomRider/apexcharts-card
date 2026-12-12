@@ -1,0 +1,732 @@
+import { ApexLocale, ApexOptions } from 'apexcharts';
+import { HomeAssistant } from 'custom-card-helpers';
+import {
+  DEFAULT_FLOAT_PRECISION,
+  DEFAULT_LEGEND_MARKER_WIDTH,
+  DEFAULT_SERIE_TYPE,
+  HOUR_24,
+  NO_VALUE,
+  PLAIN_COLOR_TYPES,
+  TIMESERIES_TYPES,
+  moment,
+} from '../card/const';
+import { ChartCardConfig, ChartCardSeriesConfig } from '../types/types';
+import { defaultOpacity } from '../series/color-threshold';
+import {
+  computeName,
+  computeUom,
+  getLang,
+  is12Hour,
+  mergeDeep,
+  myFormatNumber,
+  prettyPrintTime,
+  seriesNames,
+  validateInterval,
+} from '../utils/utils';
+import { layoutMinimal } from './minimal';
+import { pointerTime, spansDays, timeTooltip, TooltipContext } from '../interaction/time-tooltip';
+import { defaultLineWidth, headerIsLegend, layoutModern, MODERN_AREA_OPACITY, modernBar } from './modern';
+import { getLocales, getDefaultLocale, resolveLocaleName } from '../i18n/locales';
+import GraphEntry from '../data/graphEntry';
+import { legendClusterGroupedSeries } from '../series/yaxis';
+import { evalString, liveHass } from '../data/eval-hass';
+import { formatOffset, localize } from '../i18n/localize';
+import { TIMELINE_AXIS_HEIGHT, TIMELINE_ROW_HEIGHT, TimelinePoint, timelineTooltip } from '../series/timeline';
+import { changePct } from '../header/header-stats';
+import { zoomOn } from '../interaction/zoom';
+import { dataReducer } from '../data/downsample';
+
+// `getHass` returns the card's current `hass`: formatters run long after the chart is built,
+// and must use today's names, units and number format, not those of when the chart was created.
+// `getLegendState` returns the value the card computed for a series' `legend_value: raw|before_now|after_now`
+// at its last update (see `legendStates`), `undefined` if it computed none.
+/**
+ * Room (px) added above the plot when a series shows the time of its extremas: the time label of a
+ * point at the top of the chart then fits above it, past the end of a column's bar.
+ */
+export const EXTREMA_TIME_PADDING = 10;
+
+function showsExtremaTime(config: ChartCardConfig): boolean {
+  return config.series_in_graph.some((serie) => {
+    const extremas = serie.show?.extremas;
+    return typeof extremas === 'string' && extremas.includes('time');
+  });
+}
+
+export function getLayoutConfig(
+  config: ChartCardConfig,
+  getHass: () => HomeAssistant | undefined,
+  graphs: (GraphEntry | undefined)[] | undefined,
+  getLegendState?: (index: number) => number | null | undefined,
+  getPointerX?: () => number | undefined,
+): ApexOptions {
+  const hass = getHass();
+  if (config.chart_type === 'timeline') {
+    return withLayoutAndApexConfig(config, getTimelineLayout(config, getHass));
+  }
+  const def = {
+    chart: {
+      ...baseChart(config, hass),
+      zoom: { enabled: zoomOn(config) },
+      ...(config.downsample ? { dataReducer: dataReducer(config) } : {}),
+      height: config.section_mode ? '100%' : undefined,
+      type: config.chart_type || DEFAULT_SERIE_TYPE,
+      stacked: config?.stacked,
+      // Stack line and area series too, not only columns (the ApexCharts default)
+      stackOnlyBar: false,
+    },
+    grid: {
+      strokeDashArray: 3,
+      ...(showsExtremaTime(config) ? { padding: { top: EXTREMA_TIME_PADDING } } : {}),
+    },
+    fill: {
+      opacity: getFillOpacity(config, false),
+      type: getFillType(config, false),
+      ...getModernAreaGradient(config, false),
+    },
+    series: getSeries(config, hass, false),
+    labels: getLabels(config, hass),
+    xaxis: getXAxis(config, hass),
+    yaxis: getYAxis(config),
+    tooltip: {
+      x: {
+        formatter: getXTooltipFormatter(config, getHass),
+      },
+      y: {
+        formatter: getYTooltipFormatter(config, getHass),
+      },
+      custom: getTimeTooltip(config, getPointerX, getHass),
+      enabledOnSeries: getTooltipEnabledOnSeries(config),
+      // Next to the nearest point, as ApexCharts places it, it can cover the points its highlight shows
+      ...(getPointerX && timeTooltipOn(config) ? { followCursor: true } : {}),
+    },
+    dataLabels: {
+      enabled: getDataLabelsEnabled(config),
+      enabledOnSeries: getDataLabels_enabledOnSeries(config),
+      formatter: getDataLabelsFormatter(config, graphs, getHass),
+    },
+    plotOptions: {
+      radialBar: getPlotOptions_radialBar(config, getHass),
+      ...(config.layout === 'modern' ? { bar: modernBar } : {}),
+    },
+    legend: {
+      position: 'bottom',
+      show: !headerIsLegend(config),
+      formatter: getLegendFormatter(config, getHass, getLegendState),
+      markers: getLegendMarkers(config),
+      clusterGroupedSeries: legendClusterGroupedSeries(config),
+    },
+    stroke: {
+      curve: getStrokeCurve(config, false),
+      lineCap: config.chart_type === 'radialBar' ? 'round' : 'butt',
+      colors:
+        config.chart_type === 'pie' || config.chart_type === 'donut' ? ['var(--card-background-color)'] : undefined,
+      width: getStrokeWidth(config, false),
+      dashArray: getStrokeDash(config, false),
+    },
+    markers: {
+      showNullDataPoints: false,
+      // ApexCharts' hover marker sits on the point nearest the mouse, which the time tooltip's highlight replaces
+      ...(getPointerX && timeTooltipOn(config) ? { hover: { size: 0 } } : {}),
+    },
+    noData: {
+      text: localize(getLang(config, hass), 'loading'),
+    },
+    // ApexCharts lightens the column it finds nearest, which can be another one than the highlight's, or one in a gap
+    ...(getPointerX && timeTooltipOn(config) ? { states: { hover: { filter: { type: 'none' } } } } : {}),
+  };
+
+  return withLayoutAndApexConfig(config, def as unknown as ApexOptions);
+}
+
+// The chart options every chart of the card starts from: the locale it is shown in, its colors, no toolbar
+function baseChart(config: ChartCardConfig, hass: HomeAssistant | undefined) {
+  const localeName = resolveLocaleName(config.locale) || resolveLocaleName(hass?.language) || 'en';
+  return {
+    locales: [getLocales()[localeName] || getDefaultLocale()],
+    defaultLocale: localeName,
+    foreColor: 'var(--primary-text-color)',
+    width: '100%',
+    zoom: { enabled: false },
+    toolbar: { show: false },
+  };
+}
+
+// The card's options, then the `layout`'s, then the user's `apex_config`.
+function withLayoutAndApexConfig(config: ChartCardConfig, def: ApexOptions): ApexOptions {
+  const defaultLocales = def.chart?.locales || [];
+  const layout = { minimal: layoutMinimal, modern: layoutModern }[config.layout ?? ''] ?? {};
+  const merged = mergeDeep(def, layout) as ApexOptions;
+  return config.apex_config
+    ? keepDefaultLocale(mergeDeep(merged, config.apex_config) as ApexOptions, defaultLocales)
+    : merged;
+}
+
+interface TimelineTooltipOptions {
+  seriesIndex: number;
+  dataPointIndex: number;
+  w: { config: { series: { data?: TimelinePoint[] }[] } };
+}
+
+// chart_type: timeline: one row of horizontal bars per series, one bar per state.
+function getTimelineLayout(config: ChartCardConfig, getHass: () => HomeAssistant | undefined): ApexOptions {
+  const hass = getHass();
+  const series = config.series_in_graph;
+  const names = seriesNames(series, hass);
+  const formatTime = getXTooltipFormatter({ ...config, apex_config: undefined }, getHass) as (val: number) => string;
+  return {
+    chart: {
+      ...baseChart(config, hass),
+      height: config.section_mode ? '100%' : Math.max(names.length, 1) * TIMELINE_ROW_HEIGHT + TIMELINE_AXIS_HEIGHT,
+      type: 'rangeBar',
+    },
+    grid: { strokeDashArray: 3 },
+    plotOptions: {
+      bar: { horizontal: true, rangeBarGroupRows: true, barHeight: '70%', dataLabels: { hideOverflowingLabels: true } },
+    },
+    fill: { type: 'solid', opacity: 1 },
+    series: names.map((name) => ({ name, data: [] })),
+    xaxis: {
+      type: 'datetime',
+      labels: { datetimeUTC: false, datetimeFormatter: getDateTimeFormatter(is12Hour(config, hass)) },
+    },
+    // show.datalabels: the state written on its bars, hidden when it doesn't fit
+    dataLabels: {
+      enabled: series.some((serie) => serie.show.datalabels),
+      enabledOnSeries: series.flatMap((serie, index) => (serie.show.datalabels ? [index] : [])),
+      formatter: (_value: unknown, { seriesIndex, dataPointIndex, w }: TimelineTooltipOptions) =>
+        w.config.series[seriesIndex]?.data?.[dataPointIndex]?.label ?? '',
+      style: {
+        colors: [
+          ({ seriesIndex, dataPointIndex, w }: TimelineTooltipOptions) =>
+            w.config.series[seriesIndex]?.data?.[dataPointIndex]?.textColor ?? '#000',
+        ],
+      },
+      dropShadow: { enabled: false },
+    },
+    legend: { show: false },
+    tooltip: {
+      custom: ({ seriesIndex, dataPointIndex, w }: TimelineTooltipOptions) => {
+        const point = w.config.series[seriesIndex]?.data?.[dataPointIndex];
+        return point ? timelineTooltip(point, formatTime) : '';
+      },
+    },
+    noData: { text: localize(getLang(config, hass), 'loading') },
+  } as ApexOptions;
+}
+
+// `apex_config` arrays replace the card's defaults. For `chart.locales`, keep the locale the card selected
+// (`chart.defaultLocale`) available, so adding a custom locale doesn't break the chart.
+function keepDefaultLocale(merged: ApexOptions, defaultLocales: ApexLocale[]): ApexOptions {
+  const locales = merged?.chart?.locales;
+  if (!Array.isArray(locales) || locales === defaultLocales) return merged;
+  const missing = defaultLocales.filter((def) => !locales.some((locale) => locale?.name === def?.name));
+  if (merged.chart) merged.chart.locales = [...locales, ...missing];
+  return merged;
+}
+
+export function getBrushLayoutConfig(
+  config: ChartCardConfig,
+  hass: HomeAssistant | undefined = undefined,
+  id: string,
+): ApexOptions {
+  const def = {
+    chart: {
+      ...baseChart(config, hass),
+      type: config.chart_type || DEFAULT_SERIE_TYPE,
+      stacked: config?.stacked,
+      // Stack line and area series too, not only columns (the ApexCharts default)
+      stackOnlyBar: false,
+      height: '120px',
+      id: Math.random().toString(36).substring(7),
+      brush: {
+        target: id,
+        enabled: true,
+      },
+    },
+    grid: {
+      strokeDashArray: 3,
+    },
+    fill: {
+      opacity: getFillOpacity(config, true),
+      type: getFillType(config, true),
+      ...getModernAreaGradient(config, true),
+    },
+    series: getSeries(config, hass, true),
+    xaxis: getXAxis(config, hass),
+    yaxis: {
+      tickAmount: 2,
+      decimalsInFloat: DEFAULT_FLOAT_PRECISION,
+    },
+    tooltip: {
+      enabled: false,
+    },
+    dataLabels: {
+      enabled: false,
+    },
+    legend: {
+      show: false,
+    },
+    stroke: {
+      curve: getStrokeCurve(config, true),
+      lineCap: config.chart_type === 'radialBar' ? 'round' : 'butt',
+      colors:
+        config.chart_type === 'pie' || config.chart_type === 'donut' ? ['var(--card-background-color)'] : undefined,
+      width: getStrokeWidth(config, true),
+      dashArray: getStrokeDash(config, true),
+    },
+    markers: {
+      showNullDataPoints: false,
+    },
+    noData: {
+      text: localize(getLang(config, hass), 'loading'),
+    },
+  };
+  const defaultLocales = def.chart.locales;
+  return config.brush?.apex_config
+    ? keepDefaultLocale(mergeDeep(def, config.brush.apex_config) as ApexOptions, defaultLocales)
+    : (def as ApexOptions);
+}
+
+function getFillOpacity(config: ChartCardConfig, brush: boolean): number[] {
+  const series = brush ? config.series_in_brush : config.series_in_graph;
+  return series.map((serie) =>
+    serie.opacity !== undefined ? serie.opacity : defaultOpacity(serie.type),
+  );
+}
+
+function getSeries(config: ChartCardConfig, hass: HomeAssistant | undefined, brush: boolean) {
+  const series = brush ? config.series_in_brush : config.series_in_graph;
+  if (TIMESERIES_TYPES.includes(config.chart_type)) {
+    const names = seriesNames(series, hass);
+    return series.map((serie, index) => {
+      return {
+        name: names[index],
+        group: config.stacked && serie.type === 'column' ? serie.stack_group : undefined,
+        type: serie.type,
+        // Hidden from the first render, not once the data is drawn
+        hidden: !brush && !!serie.show.hidden_by_default,
+        data: [],
+      };
+    });
+  } else {
+    return [];
+  }
+}
+
+function getLabels(config: ChartCardConfig, hass: HomeAssistant | undefined) {
+  if (TIMESERIES_TYPES.includes(config.chart_type)) return [];
+  return config.series_in_graph.map((serie, index) =>
+    computeName(index, config.series_in_graph, hass, hass?.states[serie.entity]),
+  );
+}
+
+function getXAxis(config: ChartCardConfig, hass: HomeAssistant | undefined) {
+  if (!TIMESERIES_TYPES.includes(config.chart_type)) return {};
+  return {
+    type: 'datetime',
+    labels: {
+      datetimeUTC: false,
+      datetimeFormatter: getDateTimeFormatter(is12Hour(config, hass)),
+    },
+  };
+}
+
+function getYAxis(config: ChartCardConfig) {
+  return Array.isArray(config.apex_config?.yaxis) || config.yaxis
+    ? undefined
+    : {
+        decimalsInFloat: DEFAULT_FLOAT_PRECISION,
+      };
+}
+
+function getDateTimeFormatter(hours12: boolean | undefined): unknown {
+  return {
+    year: 'yyyy',
+    month: "MMM 'yy",
+    day: 'dd MMM',
+    hour: hours12 ? 'hh:mm tt' : 'HH:mm',
+    minute: hours12 ? 'hh:mm:ss tt' : 'HH:mm:ss',
+  };
+}
+
+function getXTooltipFormatter(
+  config: ChartCardConfig,
+  getHass: () => HomeAssistant | undefined,
+  withDate = validateInterval(config.graph_span, 'graph_span') >= HOUR_24 || !!config.span?.offset,
+): ((val: number) => string) | undefined {
+  if (config.apex_config?.tooltip?.x?.format) return undefined;
+  const dateOptions = withDate ? DATE_OPTIONS : {};
+  return function (val) {
+    const hass = getHass();
+    const hours12: Intl.DateTimeFormatOptions = is12Hour(config, hass) ? { hour12: true } : { hourCycle: 'h23' };
+    return new Intl.DateTimeFormat(getLang(config, hass), {
+      ...dateOptions,
+      hour: 'numeric',
+      minute: 'numeric',
+      second: 'numeric',
+      ...hours12,
+    }).format(val);
+  };
+}
+
+// Time charts: a tooltip with every series at the hovered time (see time-tooltip.ts), formatted by the tooltip's
+// formatters, apex_config's included. Not when apex_config sets its own tooltip, or the format of its time.
+// `getPointerX`: the x of the pointer on the page, undefined when it's not known (then the hovered point's time)
+// `modern_tooltip.enabled: true` shows it even when apex_config sets the format of its time, which it then doesn't follow
+export function timeTooltipOn(config: ChartCardConfig): boolean {
+  return (
+    TIMESERIES_TYPES.includes(config.chart_type) &&
+    !config.apex_config?.tooltip?.custom &&
+    (config.modern_tooltip?.enabled ?? !config.apex_config?.tooltip?.x?.format)
+  );
+}
+
+// `show.in_tooltip: false` leaves a series out of the tooltip, ApexCharts' and the time tooltip. Time charts only: the
+// other charts' tooltips list their series differently. undefined when every series is shown
+function getTooltipEnabledOnSeries(config: ChartCardConfig): number[] | undefined {
+  if (!TIMESERIES_TYPES.includes(config.chart_type)) return undefined;
+  const shown = config.series_in_graph.flatMap((serie, index) => (serie.show.in_tooltip === false ? [] : [index]));
+  return shown.length === config.series_in_graph.length ? undefined : shown;
+}
+
+// `modern_tooltip.time_format`: the time in the tooltip's title, a moment format, or `EVAL:` code giving a function of
+// the time (a Date) and hass. undefined without it. The chart's times are already in the time zone it shows
+export function tooltipTimeFormatter(
+  config: ChartCardConfig,
+  getHass: () => HomeAssistant | undefined,
+): ((time: number) => string) | undefined {
+  const format = config.modern_tooltip?.time_format;
+  if (!format) return undefined;
+  if (!format.trim().startsWith('EVAL:')) return (time) => moment(time).format(format);
+  const hass = liveHass(getHass) as unknown as HomeAssistant;
+  const fn = evalString(format, hass) as (time: Date, hass: HomeAssistant) => unknown;
+  return (time) => String(fn(new Date(time), hass));
+}
+
+function getTimeTooltip(
+  config: ChartCardConfig,
+  getPointerX: (() => number | undefined) | undefined,
+  getHass: () => HomeAssistant | undefined,
+) {
+  if (!getPointerX || !timeTooltipOn(config)) return undefined;
+  const timeFormatter = tooltipTimeFormatter(config, getHass);
+  const custom = tooltipCustom(config, getHass);
+  // Series `compare`: the copies under their series, by their index in the chart
+  const compared = config.series_in_graph.map((serie) => {
+    if (serie.compare_of === undefined) return undefined;
+    const of = config.series_in_graph.findIndex((s) => s.index === serie.compare_of);
+    if (of < 0 || !serie.offset) return undefined;
+    const line = serie.stroke_dash !== undefined;
+    return {
+      of,
+      label: formatOffset(serie.offset, getLang(config, getHass())),
+      color: serie.color ?? '',
+      dash: serie.stroke_dash,
+      width: serie.stroke_width,
+      opacity: line ? undefined : serie.opacity,
+    };
+  });
+  // ApexCharts' `w`, not typed by it
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return ({ w, seriesIndex, dataPointIndex }: { w: any; seriesIndex: number; dataPointIndex: number }) => {
+    const pointerX = getPointerX();
+    const time =
+      (pointerX !== undefined ? pointerTime(w, pointerX) : undefined) ??
+      w.seriesData.seriesX[seriesIndex]?.[dataPointIndex];
+    const tooltip = w.config.tooltip;
+    // The card's own time format shows the day when the chart covers more than one day
+    const ownFormatter =
+      !config.apex_config?.tooltip?.x?.formatter &&
+      getXTooltipFormatter(config, getHass, spansDays(w.globals.minX, w.globals.maxX));
+    const formatX =
+      timeFormatter ||
+      ownFormatter ||
+      tooltip.x?.formatter ||
+      ((value: number) => new Date(value).toLocaleString());
+    return timeTooltip(w, time, formatX, (value, i, j) => {
+      const formatter = Array.isArray(tooltip.y) ? tooltip.y[i]?.formatter : tooltip.y?.formatter;
+      const text = formatter ? formatter(value, { seriesIndex: i, dataPointIndex: j, w }) : value;
+      return Array.isArray(text) ? text : [String(text)];
+    }, custom, compared);
+  };
+}
+
+// `modern_tooltip.custom`: `EVAL:` code giving a function of the series at the hovered time and hass, which returns
+// the tooltip's HTML. undefined without it
+function tooltipCustom(
+  config: ChartCardConfig,
+  getHass: () => HomeAssistant | undefined,
+): ((context: TooltipContext) => unknown) | undefined {
+  const code = config.modern_tooltip?.custom;
+  if (!code) return undefined;
+  const hass = liveHass(getHass) as unknown as HomeAssistant;
+  const fn = evalString(code, hass) as (context: TooltipContext & { hass: HomeAssistant }) => unknown;
+  return (context) => fn({ ...context, hass });
+}
+
+const DATE_OPTIONS: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'short', day: 'numeric' };
+
+// A value in the tooltip or the legend, with the unit where the series shows it
+function valueHtml(value: unknown, uom: string, unit: ChartCardSeriesConfig['show']['unit']): string {
+  if (unit === 'before_value') return `<strong>${uom} ${value}</strong>`;
+  if (unit === true) return `<strong>${value} ${uom}</strong>`;
+  return `<strong>${value}</strong>`;
+}
+
+// A series' value as the tooltip and the legend show it, in bold
+function formatValue(
+  value: number,
+  serie: ChartCardSeriesConfig,
+  hass: HomeAssistant | undefined,
+  uom = computeUom(0, [serie], undefined, hass?.states[serie.entity]),
+): string {
+  return formatState(serie.invert && value ? -value : value, serie, hass, uom);
+}
+
+// Same as `formatValue`, for a value that doesn't come from the chart, so was never inverted
+function formatState(
+  value: number,
+  serie: ChartCardSeriesConfig,
+  hass: HomeAssistant | undefined,
+  uom = computeUom(0, [serie], undefined, hass?.states[serie.entity]),
+): string {
+  if (serie.show.as_duration) return `<strong>${prettyPrintTime(value, serie.show.as_duration)}</strong>`;
+  return valueHtml(myFormatNumber(value, hass?.locale, serie.float_precision), uom, serie.show.unit);
+}
+
+function getYTooltipFormatter(config: ChartCardConfig, getHass: () => HomeAssistant | undefined) {
+  return function (value: number | null | undefined, opts: CandleTooltipOptions) {
+    // An empty bucket, such as the ones that fill the rest of a column chart (#1130): no value to show
+    if (value === null || value === undefined) return [''];
+    const serie = config.series_in_graph[opts.seriesIndex];
+    if (serie.type === 'candlestick') return [candleTooltip(serie, getHass(), getLang(config, getHass()), opts)];
+    return [formatValue(value, serie, getHass())];
+  };
+}
+
+// What ApexCharts gives the tooltip formatter of a candlestick series: the drawn values of every candle
+interface CandleTooltipOptions {
+  seriesIndex: number;
+  dataPointIndex: number;
+  w?: { candleData: Record<'seriesCandleO' | 'seriesCandleH' | 'seriesCandleL' | 'seriesCandleC', number[][]> };
+}
+
+// The open, high, low and close of a candle. The card draws candles in a line chart, where ApexCharts' own
+// candlestick tooltip doesn't run: its formatter only gets the close.
+function candleTooltip(
+  serie: ChartCardSeriesConfig,
+  hass: HomeAssistant | undefined,
+  lang: string,
+  opts: CandleTooltipOptions,
+): string {
+  const data = opts.w?.candleData;
+  const at = (values?: number[][]) => values?.[opts.seriesIndex]?.[opts.dataPointIndex];
+  // An inverted candle is drawn [-o, -l, -h, -c]: its drawn low is its high
+  const [high, low] = serie.invert ? [data?.seriesCandleL, data?.seriesCandleH] : [data?.seriesCandleH, data?.seriesCandleL];
+  const values: [string, number | undefined][] = [
+    [localize(lang, 'candle.open'), at(data?.seriesCandleO)],
+    [localize(lang, 'candle.high'), at(high)],
+    [localize(lang, 'candle.low'), at(low)],
+    [localize(lang, 'candle.close'), at(data?.seriesCandleC)],
+  ];
+  // One row per value (see .candle-tooltip in styles.ts): on one line, the tooltip overflows the chart
+  const rows = values
+    .filter(([, value]) => value !== undefined && value !== null)
+    .map(([label, value]) => `<span>${label}</span>${formatValue(value as number, serie, hass)}`);
+  // The change from the open to the close, like header_stats' diff_pct, of the real values (not the drawn ones)
+  const [open, close] = [values[0][1], values[3][1]];
+  const sign = serie.invert ? -1 : 1;
+  const change = typeof open === 'number' && typeof close === 'number' ? changePct(sign * open, sign * close) : null;
+  if (change !== null) {
+    rows.push(`<span>${localize(lang, 'candle.change')}</span><strong>${change > 0 ? '+' : ''}${myFormatNumber(change, hass?.locale, serie.float_precision)}%</strong>`);
+  }
+  return `<span class="candle-tooltip">${rows.join('')}</span>`;
+}
+
+function getDataLabelsEnabled(config: ChartCardConfig): boolean {
+  return !TIMESERIES_TYPES.includes(config.chart_type) || config.series_in_graph.some((serie) => serie.show.datalabels);
+}
+
+// The options ApexCharts gives the formatters, the parts the card reads
+interface FormatterOptions {
+  seriesIndex: number;
+  dataPointIndex: number;
+  w: { globals: { series: (number | number[])[]; stackedSeriesTotals: number[] } };
+}
+
+function getDataLabelsFormatter(
+  config: ChartCardConfig,
+  graphs: (GraphEntry | undefined)[] | undefined,
+  getHass: () => HomeAssistant | undefined,
+) {
+  if (config.chart_type === 'pie' || config.chart_type === 'donut') {
+    return function (value: number, opts: FormatterOptions) {
+      const serie = config.series_in_graph[opts.seriesIndex];
+      if (serie.show.datalabels === false) return '';
+      // The percentage ApexCharts computed, or the series' value
+      const shown = serie.show.datalabels === 'percent' ? value : graphs?.[serie.index]?.lastState;
+      return myFormatNumber(shown, getHass()?.locale, serie.float_precision);
+    };
+  }
+  return function (value: number | null, opts: FormatterOptions) {
+    const serie = config.series_in_graph[opts.seriesIndex];
+    const locale = getHass()?.locale;
+    if (serie.show.datalabels === 'total') {
+      return myFormatNumber(opts.w.globals.stackedSeriesTotals[opts.dataPointIndex], locale, serie.float_precision);
+    }
+    if (value === null) return;
+    return myFormatNumber(serie.invert && value ? -value : value, locale, serie.float_precision);
+  };
+}
+
+function getPlotOptions_radialBar(config: ChartCardConfig, getHass: () => HomeAssistant | undefined) {
+  if (config.chart_type === 'radialBar') {
+    return {
+      track: {
+        background: 'rgba(128, 128, 128, 0.2)',
+      },
+      dataLabels: {
+        value: {
+          formatter: function (value: string, opts?: { config?: { series?: number[] } }) {
+            const index = opts?.config?.series?.findIndex((x) => parseFloat(value) === x);
+            if (index !== undefined && index !== -1) {
+              return myFormatNumber(value, getHass()?.locale, config.series_in_graph[index].float_precision) + '%';
+            }
+            return value;
+          },
+        },
+      },
+    };
+  } else {
+    return {};
+  }
+}
+
+function getLegendFormatter(
+  config: ChartCardConfig,
+  getHass: () => HomeAssistant | undefined,
+  getLegendState?: (index: number) => number | null | undefined,
+) {
+  return function (_: string, opts: FormatterOptions) {
+    const hass = getHass();
+    const serie = config.series_in_graph[opts.seriesIndex];
+    if (!serie.show.in_legend) return [];
+    const entity = hass?.states[serie.entity];
+    const name = computeName(opts.seriesIndex, config.series_in_graph, hass, entity);
+    const source = serie.show.legend_value;
+    if (!source) return [name];
+    // `raw`, `before_now` and `after_now` show the series' own value, the way `in_header` does. So does `true`
+    // for a rangeArea series, whose chart data is only its band, or a column series (see `legendStates`).
+    const state = getLegendState?.(serie.index);
+    if (state !== undefined) {
+      const uom = computeUom(0, [serie], undefined, entity);
+      return [name + ':', state === null ? valueHtml(NO_VALUE, uom, serie.show.unit) : formatState(state, serie, hass, uom)];
+    }
+    const series = opts.w.globals.series[opts.seriesIndex];
+    const value = Array.isArray(series) ? series[series.length - 1] : series;
+    const uom = config.chart_type === 'radialBar' ? '%' : computeUom(0, [serie], undefined, entity);
+    return [
+      name + ':',
+      value === undefined || value === null
+        ? valueHtml(NO_VALUE, uom, serie.show.unit)
+        : formatValue(value, serie, hass, uom),
+    ];
+  };
+}
+
+function getLegendMarkers(config: ChartCardConfig) {
+  return { size: config.series_in_graph.map((serie) => (serie.show.in_legend ? DEFAULT_LEGEND_MARKER_WIDTH : 0)) };
+}
+
+function getStrokeCurve(config: ChartCardConfig, brush: boolean) {
+  const series = brush ? config.series_in_brush : config.series_in_graph;
+  return series.map((serie) => serie.curve || 'smooth');
+}
+
+function getDataLabels_enabledOnSeries(config: ChartCardConfig) {
+  return config.series_in_graph.flatMap((serie, index) => (serie.show.datalabels ? [index] : []));
+}
+
+function getStrokeWidth(config: ChartCardConfig, brush: boolean) {
+  if (config.chart_type !== undefined && config.chart_type !== 'line')
+    return config.apex_config?.stroke?.width === undefined ? 3 : config.apex_config?.stroke?.width;
+  const series = brush ? config.series_in_brush : config.series_in_graph;
+  return series.map((serie) =>
+    serie.stroke_width !== undefined
+      ? serie.stroke_width
+      : [undefined, 'line', 'area'].includes(serie.type)
+        ? defaultLineWidth(config.layout)
+        : serie.type === 'candlestick'
+          ? 1 // the wick of the candles
+          : 0,
+  );
+}
+
+function getStrokeDash(config: ChartCardConfig, brush: boolean) {
+  const series = brush ? config.series_in_brush : config.series_in_graph;
+  return series.map((serie) => serie.stroke_dash);
+}
+
+function getFillType(config: ChartCardConfig, brush: boolean) {
+  const modern = config.layout === 'modern';
+  // An array of fill types replaces apex_config's: only when a series needs its own
+  if (!modern && !config.series.some((serie) => serie.color_threshold?.length)) {
+    return brush ? config.brush?.apex_config?.fill?.type || 'solid' : config.apex_config?.fill?.type || 'solid';
+  } else {
+    const series = brush ? config.series_in_brush : config.series_in_graph;
+    return series.map((serie) => {
+      // The modern layout fades areas out, see `getModernAreaGradient`
+      if (modern && serie.type === 'area') return 'gradient';
+      if (
+        !(config.chart_type && PLAIN_COLOR_TYPES.includes(config.chart_type)) &&
+        serie.type !== 'column' &&
+        serie.color_threshold &&
+        serie.color_threshold.length > 0
+      ) {
+        return 'gradient';
+      }
+      return 'solid';
+    });
+  }
+}
+
+// With `layout: modern`, areas fade out from their opacity at the top to nothing at the bottom, in their own color
+function getModernAreaGradient(config: ChartCardConfig, brush: boolean): { gradient?: ApexCharts.ApexFill['gradient'] } {
+  if (config.layout !== 'modern') return {};
+  const series = brush ? config.series_in_brush : config.series_in_graph;
+  return {
+    gradient: {
+      type: 'vertical',
+      shadeIntensity: 0,
+      opacityFrom: series.map((serie) =>
+        serie.opacity !== undefined ? serie.opacity : serie.type === 'area' ? MODERN_AREA_OPACITY : 1,
+      ),
+      opacityTo: 0,
+      stops: [0, 100],
+    },
+  };
+}
+
+// Returns a copy of an `apex_config` with its `EVAL:` strings replaced by their result. The card calls it
+// once per config, in `setConfig`: the results of `EVAL:` (functions, or any object the code returns) are
+// taken as they are and never walked into.
+// The code of `EVAL:` can use `hass`: the one given, see `liveHass`.
+// A `null` value (in YAML, a key with nothing under it) counts as not set: it would otherwise replace the
+// card's or ApexCharts' defaults and break the chart. `EVAL:null` still sets `null`. In arrays, `null` is
+// kept, so that the other values keep their position.
+// The copy is typed like the original: `EVAL:` is how functions get into the options that ApexCharts types as such.
+export function evalApexConfig<T>(apexConfig: T, hass: HomeAssistant = liveHass(() => undefined).hass): T {
+  return evalApexValue(apexConfig, hass) as T;
+}
+
+function evalApexValue(apexConfig: unknown, hass: HomeAssistant): unknown {
+  if (typeof apexConfig === 'string') return evalString(apexConfig, hass);
+  if (Array.isArray(apexConfig)) return apexConfig.map((value) => evalApexValue(value, hass));
+  if (apexConfig === null || typeof apexConfig !== 'object') return apexConfig;
+  const result: Record<string, unknown> = {};
+  Object.entries(apexConfig).forEach(([key, value]) => {
+    if (value !== null) result[key] = evalApexValue(value, hass);
+  });
+  return result;
+}
