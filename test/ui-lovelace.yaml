@@ -5107,3 +5107,18 @@ views:
         graph_span: 1h
         series:
           - entity: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? 'sensor.random_0_1000' : 'sensor.random0_100'; ]]]"
+      # Code in a y-axis' apex_config, with two y-axes: the card reads its tickAmount itself
+      - type: custom:apexcharts-card
+        header: { show: true, title: y-axis tickAmount from code }
+        graph_span: 1h
+        yaxis:
+          - id: small
+            apex_config:
+              tickAmount: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? 2 : 8; ]]]"
+          - id: big
+            opposite: true
+        series:
+          - entity: sensor.random0_100
+            yaxis_id: small
+          - entity: sensor.random_0_1000
+            yaxis_id: big

@@ -273,8 +273,12 @@ class ChartsCard extends LitElement {
   // The `hass` of the `EVAL:` code, and the entities it read
   private _evalHass?: TrackedHass;
   // The `apex_config`s as written: their code runs each time the chart is built (see _runApexConfig)
-  private _apexSource: { main?: ChartCardConfig['apex_config']; brush?: NonNullable<ChartCardConfig['brush']>['apex_config'] } =
-    {};
+  private _apexSource: {
+    main?: ChartCardConfig['apex_config'];
+    brush?: NonNullable<ChartCardConfig['brush']>['apex_config'];
+    // Each y-axis' own, which the card also reads (its tickAmount)
+    axes?: unknown[];
+  } = {};
   // The entities the `apex_config` code read when it ran, and the hass of the functions it gave
   private _apexRead = new Set<string>();
   private _apexTracked: TrackedHass[] = [];
@@ -1000,7 +1004,11 @@ class ChartsCard extends LitElement {
     this._thresholds = config.series.map((serie, index) =>
       serie.color_threshold?.length ? parseThresholds(serie.color_threshold, evalHass.hass, `series[${index}]`) : undefined,
     );
-    this._apexSource = { main: config.apex_config, brush: config.brush?.apex_config };
+    this._apexSource = {
+      main: config.apex_config,
+      brush: config.brush?.apex_config,
+      axes: this._yAxisConfig?.map((yaxis) => yaxis.apex_config),
+    };
     this._apexRead = new Set();
     this._apexTracked = [];
     // Its mistakes show as the card's error. Without hass, the code waits for the chart: it may read the states.
@@ -1014,8 +1022,14 @@ class ChartsCard extends LitElement {
       const brush = runApexConfig(this._apexSource.brush, () => this._hass);
       if (main.value) config.apex_config = main.value;
       if (brush.value && config.brush) config.brush.apex_config = brush.value;
-      this._apexRead = new Set([...main.read, ...brush.read]);
-      this._apexTracked = [main.tracked, brush.tracked];
+      const axes = (this._apexSource.axes ?? []).map((axis) => runApexConfig(axis, () => this._hass));
+      axes.forEach((axis, index) => {
+        const yaxis = this._yAxisConfig?.[index];
+        if (yaxis && axis.value) yaxis.apex_config = axis.value as typeof yaxis.apex_config;
+      });
+      const runs = [main, brush, ...axes];
+      this._apexRead = new Set(runs.flatMap((run) => [...run.read]));
+      this._apexTracked = runs.map((run) => run.tracked);
     } catch (e) {
       if (strict) throw e;
       log(e);
