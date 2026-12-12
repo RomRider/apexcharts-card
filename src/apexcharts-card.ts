@@ -99,6 +99,7 @@ import { spanDates } from './data/span';
 import { sectionGridOptions, sectionMode } from './card/section-mode';
 import { checkRangeBar, isRangeBar } from './series/range-bar';
 import { compareChange, compareConfigError, compareSeries } from './data/compare';
+import { apexForCompared, comparedYAxes, drawColumnsInOrder, ownPositions } from './data/compare-apex';
 import { checkEnergyDate, energyCollectionKey, energyConfig, EnergyState, EnergyWindow, energyWindow } from './data/energy-date';
 import './editor/editor';
 import { stubConfig } from './card/stub-config';
@@ -1020,8 +1021,10 @@ class ChartsCard extends LitElement {
     try {
       const main = runApexConfig(this._apexSource.main, () => this._hass);
       const brush = runApexConfig(this._apexSource.brush, () => this._hass);
-      if (main.value) config.apex_config = main.value;
-      if (brush.value && config.brush) config.brush.apex_config = brush.value;
+      if (main.value) config.apex_config = apexForCompared(main.value, config.series_in_graph);
+      if (brush.value && config.brush) {
+        config.brush.apex_config = apexForCompared(brush.value, config.series_in_brush);
+      }
       const axes = (this._apexSource.axes ?? []).map((axis) => runApexConfig(axis, () => this._hass));
       axes.forEach((axis, index) => {
         const yaxis = this._yAxisConfig?.[index];
@@ -2000,6 +2003,8 @@ class ChartsCard extends LitElement {
       });
       if (this._yAxisConfig && Array.isArray(layout.yaxis)) {
         layout.yaxis = withSeriesNames(layout.yaxis, this._yAxisConfig, this._seriesNames());
+      } else if (Array.isArray(layout.yaxis)) {
+        layout.yaxis = comparedYAxes(layout.yaxis, this._config.series_in_graph, this._seriesNames());
       }
       // The brush finds the chart it controls by this id
       const chartId = Math.random().toString(36).substring(7);
@@ -2033,6 +2038,7 @@ class ChartsCard extends LitElement {
         };
       }
       const apexChart = new ApexCharts(graph as HTMLElement, layout);
+      drawColumnsInOrder(apexChart, ownPositions(this._config.series_in_graph));
       this._apexChart = apexChart;
       // Hiding or showing a series from the legend changes the automatic range of its y-axis
       apexChart.addEventListener('updated', () => {
@@ -2043,6 +2049,7 @@ class ChartsCard extends LitElement {
       promises.push(this._apexChart.render());
       if (this._config.series_in_brush.length && brush) {
         this._apexBrush = new ApexCharts(brush as HTMLElement, getBrushLayoutConfig(this._config, this._hass, chartId));
+        drawColumnsInOrder(this._apexBrush, ownPositions(this._config.series_in_brush));
         this._apexBrush.addEventListener('updated', () => this._applyZIndex(brush, this._config?.series_in_brush));
         promises.push(this._apexBrush.render());
       }
@@ -2359,6 +2366,12 @@ class ChartsCard extends LitElement {
     };
   }
 
+  // The y axis of the series at `index` in the chart
+  private _yAxisIndex(index: number): number {
+    const own = ownPositions(this._config?.series_in_graph || [])[index];
+    return seriesYAxisIndex(this._yAxisConfig, this._config?.apex_config?.yaxis, this._yAxisConfig ? index : own);
+  }
+
   // `show.chart_stats`: a line at each stat of a series, except the series hidden in the chart
   private _computeStatLines(start: Date, end: Date, hidden = this._chartHiddenSeries(this._seriesNames())) {
     const series = this._config?.series_in_graph || [];
@@ -2371,7 +2384,7 @@ class ChartsCard extends LitElement {
       return statLines(serie.show.chart_stats, this._chartStats[index], {
         color,
         textColor: computeTextColor(color),
-        yAxisIndex: seriesYAxisIndex(this._yAxisConfig, this._config?.apex_config?.yaxis, index),
+        yAxisIndex: this._yAxisIndex(index),
         format: (value) => this._formatStat(serie, value, serie.index),
         invert: serie.invert,
       });
@@ -2444,7 +2457,7 @@ class ChartsCard extends LitElement {
       x,
       y: serie.invert && value[1] ? -value[1] : value[1],
       seriesIndex: index,
-      yAxisIndex: seriesYAxisIndex(this._yAxisConfig, this._config?.apex_config?.yaxis, index),
+      yAxisIndex: this._yAxisIndex(index),
     };
     const onLowSide = extremaOnLowSide(which, serie, position.y);
     const labelOffsets = extremaLabelOffsets(position.y, onLowSide, withTime, plot);

@@ -55,9 +55,37 @@ series:
 
 * Each previous period is in the series' colour, fainter the further back it is: a lighter column, or a thinner line, dashed, then dotted, then dash-dot. A line fades only with a hex colour (`#ff9800`, the default colours are), a named or CSS colour keeps its strength. Its name says how far back it is: `Consumption (-1w)`. It isn't in the header.
 * Beside the series' value, the header shows the change against the same moment of the previous period: `-64.7%` (hovering it says what it is against: _vs -1w_). In a `table` header (`header.mode: table`), it's a `vs -1w` column. [`show.header_stats_color`](#series-show-options) colours it.
-* In the tooltip, the previous periods are listed under their series, with how far back they are and a sample of their line or column: `-1w  29.2 kWh`. When the series itself has no value at that time, they keep their full name. In the series' list, they come right after their series: code that counts series by their index (`seriesIndex` in `apex_config`, `[[[ ]]]` code, `modern_tooltip.custom`'s rows) counts them too.
+* In the tooltip, the previous periods are listed under their series, with how far back they are and a sample of their line or column: `-1w  29.2 kWh`. When the series itself has no value at that time, they keep their full name.
 * With a [`range_selector`](range-selector.md), the periods follow the preset shown: the days before on `today`, the weeks before on `this_week`.
 * A series with an `offset` of its own isn't compared, and charts without a time axis (`chart_type`) aren't either.
+
+### With `apex_config`
+
+Write your `apex_config` as if there was no `compare`. When an option has one value per series, each previous period uses the value of its associated series:
+
+```yaml
+graph_span: 1d
+series:
+  - entity: sensor.consumption
+    compare: true
+  - entity: sensor.production
+    compare: true
+apex_config:
+  stroke:
+    # smooth for consumption and its previous day, stepline for production and its previous day
+    curve: [smooth, stepline]
+```
+
+If you use `seriesIndex` in a function, the previous periods are numbered after all your series. Here:
+
+| `seriesIndex` | Series |
+|---|---|
+| `0` | Consumption |
+| `1` | Production |
+| `2` | Consumption (-1d) |
+| `3` | Production (-1d) |
+
+So `0` and `1` are always your own series, even when comparing is turned on or off from the [`range_selector`](range-selector.md#comparing).
 
 ## Series names
 

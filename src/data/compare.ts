@@ -69,11 +69,10 @@ export function compareConfigError(config: ChartCardExternalConfig): string | un
 }
 
 /**
- * The series with those that `compare` drawn again over each of their previous periods, right after them, nearest
- * period first: the tooltip lists them together. A period goes back by `span`, the graph_span unless given another.
+ * The series, then those that `compare` drawn again over each of their previous periods, nearest period first. After
+ * all the series: these keep their index, whether they are compared or not. A period goes back by `span`, the graph_span unless given another.
  * A copy has its series' colour, faded (a lighter fill, or a dashed
- * line) more for each period back, and stays out of the header; `compare_of` is its series' index. Each series keeps
- * the colour of its place in the card's config, which the copies move. The series given back have no `compare` any
+ * line) more for each period back, and stays out of the header; `compare_of` is its series' index. The series given back have no `compare` any
  * more: a second pass adds nothing. Not for series with an `offset` of their own,
  * those out of the chart, or charts without a time axis.
  */
@@ -87,18 +86,14 @@ export function compareSeries(
   if (!most || config.chart_type) return config.series;
   const colors = config.color_list || DEFAULT_COLORS;
   const offsets = compareOffsets(span, most);
-  const series: ChartCardSeriesExternalConfig[] = [];
-  config.series.forEach((serie, index) => {
+  const copies: ChartCardSeriesExternalConfig[] = [];
+  const series = config.series.map((serie, index) => {
     const color = serie.color || colors[index % colors.length];
-    const at = series.length;
-    const original = { ...serie, color };
-    delete original.compare;
-    series.push(original);
     offsets.slice(0, compared(serie)).forEach((offset, period) => {
       const copy: ChartCardSeriesExternalConfig & { compare_of: number } = {
         ...JSON.parse(JSON.stringify(serie)),
         offset,
-        compare_of: at,
+        compare_of: index,
         color,
         show: { ...serie.show, in_header: false, offset_in_name: true },
       };
@@ -114,10 +109,13 @@ export function compareSeries(
       if (type === 'line') copy.color = withAlpha(color, LINE_ALPHA * LINE_FADE ** period) ?? color;
       const fade = COMPARE_OPACITY * COMPARE_FADE ** period;
       if (type !== 'line' && (type !== 'area' || serie.opacity !== undefined)) copy.opacity = (serie.opacity ?? 1) * fade;
-      series.push(copy);
+      copies.push(copy);
     });
+    const original = { ...serie };
+    delete original.compare;
+    return original;
   });
-  return series;
+  return [...series, ...copies];
 }
 
 /** The change of the header's value against the previous period's at the same moment, in percent */

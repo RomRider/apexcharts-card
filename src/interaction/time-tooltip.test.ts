@@ -183,6 +183,18 @@ describe('timeTooltip', () => {
       expect(html).toContain('>Power<');
     });
 
+    it('lists the previous periods, last in the chart, right after their series', () => {
+      const three: TimeTooltipW = {
+        globals: { seriesNames: ['A', 'B', 'A (-1d)'], colors: ['red', 'blue', 'red'], collapsedSeriesIndices: [] },
+        seriesData: { seriesX: [[27], [27], [27]], series: [[1], [2], [3]] },
+      };
+      let indexes: number[] = [];
+      const custom = ({ rows }: TooltipContext) => void (indexes = rows.map((row) => row.seriesIndex));
+      const html = timeTooltip(three, 27, formatX, formatY, custom, [undefined, undefined, { of: 0, label: '-1d', color: 'red' }]);
+      expect(indexes).toEqual([0, 2, 1]);
+      expect(html.indexOf('-1d')).toBeLessThan(html.indexOf('>B<'));
+    });
+
     it('gives custom the rows as they are', () => {
       let names: string[] = [];
       timeTooltip(w(), 27, formatX, formatY, ({ rows }) => void (names = rows.map((row) => row.name)), compared);

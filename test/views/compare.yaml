@@ -37,3 +37,29 @@ cards:
         show: { header_stats: [min, max] }
       - entity: sensor.total_energy_kwh
         name: Total
+  # Compare on or off: Second keeps its blue-to-red gradient, its axis and its function's unit, and each column stays
+  # beside its previous weeks'
+  - type: custom:apexcharts-card
+    header: { show: true, title: 'compare + apex_config lists and functions' }
+    graph_span: 1w
+    span: { start: isoWeek }
+    range_selector:
+      compare: { max: 2, default: 2 }
+      presets: [this_week]
+    all_series_config:
+      type: column
+      # A value for every day, whatever the entity's history
+      data_generator: |
+        return Array.from({ length: 7 }, (_, i) => [moment(start).add(i, 'day').valueOf(), 20 + ((moment(start).add(i, 'day').dayOfYear() * 7) % 30)]);
+    apex_config:
+      fill:
+        type: [solid, gradient]
+        gradient: { shade: light, type: vertical, gradientToColors: [green, red], opacityFrom: [1, 0.9], opacityTo: [1, 0.9] }
+      dataLabels: { enabled: true, enabledOnSeries: [1], formatter: '[[[ return (v, { seriesIndex }) => seriesIndex === 1 ? `B${Math.round(v)}` : `#${seriesIndex}` ]]]' }
+      yaxis: [{ seriesName: First }, { seriesName: Second, opposite: true }]
+    series:
+      - entity: sensor.random0_100
+        name: First
+      - entity: sensor.random0_100
+        name: Second
+        color: '#0000ff'

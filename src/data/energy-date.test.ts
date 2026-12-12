@@ -135,8 +135,8 @@ describe('energyConfig, the config that shows the picked period', () => {
     const compare = { period, compare: at('2026-11-01') };
     expect(energyConfig({ ...card, series }, compare, TZ).series.map((s) => [s.entity, s.offset])).toEqual([
       ['sensor.a', undefined],
-      ['sensor.a', '-1month'],
       ['sensor.b', undefined],
+      ['sensor.a', '-1month'],
       ['sensor.b', '-1month'],
       ['sensor.b', '-2month'],
       ['sensor.b', '-3month'],
