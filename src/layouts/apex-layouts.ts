@@ -25,7 +25,7 @@ import {
 } from '../utils/utils';
 import { layoutMinimal } from './minimal';
 import { pointerTime, spansDays, timeTooltip, TooltipContext } from '../interaction/time-tooltip';
-import { defaultLineWidth, headerIsLegend, layoutModern, MODERN_AREA_OPACITY, modernBar } from './modern';
+import { defaultLineWidth, layoutModern, MODERN_AREA_OPACITY, modernBar } from './modern';
 import { getLocales, getDefaultLocale, resolveLocaleName } from '../i18n/locales';
 import GraphEntry from '../data/graphEntry';
 import { legendClusterGroupedSeries } from '../series/yaxis';
@@ -111,7 +111,8 @@ export function getLayoutConfig(
     },
     legend: {
       position: 'bottom',
-      show: !headerIsLegend(config),
+      // The modern header already names every series with its value: apex_config.legend.show brings the legend back
+      show: config.layout !== 'modern',
       formatter: getLegendFormatter(config, getHass, getLegendState),
       markers: getLegendMarkers(config),
       clusterGroupedSeries: legendClusterGroupedSeries(config),
