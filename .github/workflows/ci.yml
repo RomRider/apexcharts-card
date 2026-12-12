@@ -1,13 +1,18 @@
 name: CI
 
+# Pull requests: merging re-runs nothing, the squashed commit is what the PR tested.
+# Release pushes are made with GITHUB_TOKEN, which never triggers workflows.
+# dev runs only when dependencies change, to save the npm cache that PRs restore
+# (a PR's own cache is scoped to that PR).
 on:
-  pull_request:
-    branches:
-      - '*'
   push:
-    branches:
-      - master
-      - dev
+    branches: [dev]
+    paths: ['package-lock.json']
+  pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - '*.md'
+      - '.github/workflows/docs.yml'
 
 jobs:
   build-and-test:
@@ -36,19 +41,3 @@ jobs:
         run: npm run build
       - name: Run the tests
         run: npm test
-
-  docs:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-      - name: Setup python
-        uses: actions/setup-python@v6
-        with:
-          python-version: '3.13'
-          cache: pip
-          cache-dependency-path: docs/requirements.txt
-      - name: Install dependencies
-        run: pip install -r docs/requirements.txt
-      - name: Build the documentation (fails on broken links)
-        working-directory: docs
-        run: zensical build --strict
