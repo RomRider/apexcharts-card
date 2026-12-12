@@ -51,7 +51,7 @@ import { historyState, legendStates, rawState } from './series/series-state';
 import { deepEqual } from './utils/deep-equal';
 import { nextUpdate } from './data/next-update';
 import { CardKey, formatOffset, localize } from './i18n/localize';
-import { evalString, evalText, liveHass, TrackedHass, trackedEntityChanged } from './data/eval-hass';
+import { evalString, evalText, isCode, liveHass, TrackedHass, trackedEntityChanged, usesEval } from './data/eval-hass';
 import GraphEntry from './data/graphEntry';
 import {
   headerActions,
@@ -252,6 +252,9 @@ function redrawChart(chart: ApexCharts): Promise<unknown> {
 
 // Purges the history cache as the card loads; the series wait for it before reading the cache
 historyCache();
+
+// `EVAL:` is deprecated: said once per page, not on each edit of the config
+let evalWarned = false;
 
 @customElement('apexcharts-card')
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -611,7 +614,7 @@ class ChartsCard extends LitElement {
       // So does a color_threshold value that reads an entity or is a function
       const thresholds = this._thresholds.some((parsed) => parsed?.some((thres) => thres.dynamic));
       // And the now marker, an annotation set by the update
-      const now = [this._config.now?.label, this._config.now?.color].some((v) => v?.trim().startsWith('EVAL:'));
+      const now = [this._config.now?.label, this._config.now?.color].some(isCode);
       this._refreshForEval(bounds || thresholds || now || this._evalPending === 'update' ? 'update' : 'redraw');
     }
   }
@@ -694,6 +697,10 @@ class ChartsCard extends LitElement {
       if (!Array.isArray(configDup.config_templates)) configDup.config_templates = [configDup.config_templates];
       configDup = mergeConfigTemplates(getLovelace(), configDup);
     }
+    if (!evalWarned && usesEval(configDup)) {
+      evalWarned = true;
+      console.warn('apexcharts-card: `EVAL:` is deprecated, use `[[[ ]]]` like button-card instead');
+    }
     try {
       // A range bar may leave `series` out: it has none
       if (configDup.series === undefined && configDup.range_selector) configDup.series = [];
@@ -774,7 +781,7 @@ class ChartsCard extends LitElement {
     this._rangeSkip = undefined;
     if (!code || !this._evalHass) return;
     try {
-      this._rangeSkip = evalString(code, this._evalHass.hass) as typeof this._rangeSkip;
+      this._rangeSkip = evalString(code, this._evalHass.hass, 'start, end') as typeof this._rangeSkip;
     } catch (e) {
       log(e);
     }
@@ -2387,7 +2394,7 @@ class ChartsCard extends LitElement {
       const { label, color: nowColor } = this._config.now;
       // The functions get the real time: `now` is in the chart's time zone
       const real = new Date();
-      const color = computeColor(evalText(nowColor, this._evalHass.hass, real) || 'var(--primary-color)', this);
+      const color = computeColor(evalText(nowColor, this._evalHass.hass, 'now', real) || 'var(--primary-color)', this);
       const textColor = computeTextColor(color);
       return {
         xaxis: [
@@ -2395,7 +2402,7 @@ class ChartsCard extends LitElement {
             x: now.getTime(),
             strokeDashArray: 3,
             label: {
-              text: evalText(label, this._evalHass.hass, real),
+              text: evalText(label, this._evalHass.hass, 'now', real),
               borderColor: 'var(--card-background-color)',
               borderWidth: 2,
               style: {

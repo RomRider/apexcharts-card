@@ -4,7 +4,7 @@ import { ChartCardColorThreshold } from '../types/types-config';
 import { computeColor } from './color';
 import { interpolateColor } from '../utils/utils';
 import { HomeAssistant } from 'custom-card-helpers';
-import { evalString } from '../data/eval-hass';
+import { evalString, isCode } from '../data/eval-hass';
 
 /** A threshold with its value as a number, as the chart uses it */
 export interface ColorThreshold {
@@ -23,7 +23,7 @@ export interface SeriesRange {
 export interface ParsedThreshold {
   color?: string;
   opacity?: number;
-  /** The value can change with the states of Home Assistant (an entity, or an `EVAL:` function) */
+  /** The value can change with the states of Home Assistant (an entity, or code) */
   dynamic: boolean;
   /** The value for the series' current range, or undefined when there is none (no data, no number in the state...) */
   resolve: (range?: SeriesRange) => number | undefined;
@@ -45,7 +45,8 @@ function toNumber(value: unknown): number | undefined {
  * - a number, or a string of one: that number,
  * - `80%`: that far between the series' min (0%) and max (100%) over the graph span,
  * - an entity id: the entity's state, read from `hass` each time,
- * - `EVAL:` code: a number is a fixed value; a function is called on each draw with the series' min and max
+ * - `[[[ ]]]` code runs on each draw with the series' `min` and `max`; `EVAL:` code: a number is a fixed value, a
+ *   function is called on each draw with them
  *   (undefined without data). Its code can use `hass` (see `liveHass`).
  * Throws for any other value.
  */
@@ -82,8 +83,8 @@ function parseThresholdValue(
   if (ENTITY.test(text)) {
     return { dynamic: true, resolve: () => toNumber(hass.states?.[text]?.state) };
   }
-  if (text.startsWith('EVAL:')) {
-    const result = evalString(text, hass);
+  if (isCode(text)) {
+    const result = evalString(text, hass, 'min, max');
     if (typeof result === 'number' && Number.isFinite(result)) return { dynamic: false, resolve: () => result };
     if (typeof result === 'function') {
       return {

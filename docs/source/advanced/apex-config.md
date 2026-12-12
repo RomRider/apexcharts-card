@@ -18,9 +18,11 @@ apex_config:
       enabled: true
 ```
 
-Some options in ApexCharts can take a javascript function as an argument. To make this possible, you'll have to prefix your function with `EVAL:`.
+## JavaScript code: `[[[ ]]]`
 
-:warning: While using this `EVAL:` feature, there is no safeguard so use at your own risk.
+Some options in ApexCharts can take a javascript function as an argument. Write JavaScript code between `[[[` and `]]]`, like in [button-card](https://github.com/custom-cards/button-card#javascript-templates): what the code returns with `return` becomes the value of the option, so a function option gets a function.
+
+:warning: There is no safeguard around this code, so use it at your own risk.
 
 Here is an example:
 
@@ -29,12 +31,12 @@ apex_config:
   yaxis:
     labels:
       formatter: |
-        EVAL:function(value) {
-          return "42";
-        }
+        [[[
+          return (value) => "42";
+        ]]]
 ```
 
-The code after `EVAL:` can use `hass` to read the state of any entity, like in `transform`. In a function, `hass` always holds the current states, each time ApexCharts calls the function.
+The code can use `hass` to read the state of any entity, like in `transform`. In a function, `hass` always holds the current states, each time ApexCharts calls the function.
 
 For example, to show a percentage of the day length as a duration in a `radialBar`:
 
@@ -45,12 +47,19 @@ apex_config:
       dataLabels:
         value:
           formatter: |
-            EVAL:function(percentage) {
-              const daylight = parseFloat(hass.states['sensor.daylight'].state);
-              const hours = percentage / 100 * daylight;
-              return `${Math.floor(hours)}h${Math.round((hours % 1) * 60)}m`;
-            }
+            [[[
+              return (percentage) => {
+                const daylight = parseFloat(hass.states['sensor.daylight'].state);
+                const hours = percentage / 100 * daylight;
+                return `${Math.floor(hours)}h${Math.round((hours % 1) * 60)}m`;
+              };
+            ]]]
 ```
 
 - The card follows the entities your functions read with `hass.states['...']`: when one of them changes, it draws the chart again, so that the text shows its new state.
-- `EVAL:` code that isn't a function runs once, when the card loads, and Home Assistant may not have passed the states to the card yet: there, `hass.states` is `undefined`. Use `hass` inside a function.
+- In `apex_config`, the code runs once, when the card loads, and Home Assistant may not have passed the states to the card yet: there, `hass.states` is `undefined`. Use `hass` inside the function it returns.
+- The card's own options that take code (`yaxis` `min`/`max`, `color_threshold`, `now`, `modern_tooltip`, `range_selector`) call it each time with their arguments, named in their page: there, the code is the body of that function, eg. `max: "[[[ return Math.min(value, 200); ]]]"`.
+
+### `EVAL:` (deprecated)
+
+`EVAL:` followed by a JavaScript expression still works everywhere `[[[ ]]]` does, but is deprecated: the card says so in the browser's console. `EVAL:function (value) { ... }` becomes `[[[ ... ]]]` in the card's own options, and `[[[ return function (value) { ... }; ]]]` in `apex_config`.

@@ -650,6 +650,11 @@ describe('parseThresholds / resolveThresholds', () => {
     expect(resolve(['EVAL:function (min, max) { return min + (max - min) / 4; }'])).toEqual([15]);
   });
 
+  it("runs a [[[ ]]] body with the series' min and max", () => {
+    expect(resolve(['[[[ return min + (max - min) / 4; ]]]'])).toEqual([15]);
+    expect(resolve(['[[[ return 20 ]]]'])).toEqual([20]);
+  });
+
   it('calls an EVAL function without a range while the series has no data', () => {
     expect(resolve(['EVAL:function (min, max) { return min === undefined && max === undefined ? 7 : 0; }'], null)).toEqual([7]);
   });

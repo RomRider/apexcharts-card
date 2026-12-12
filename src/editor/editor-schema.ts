@@ -8,7 +8,7 @@
 //   button sets the option to "": configFromForm removes it.
 // - YAML boxes (`object` without `fields`) edit the options that are free-form or take more than one kind of value
 //   (`number | number[]`…). Emptied, a box gives `{}`, which configFromForm removes.
-// - Text fields: also for the options that take a number or `EVAL:`, a duration, an entity id or a CSS colour,
+// - Text fields: also for the options that take a number or code, a duration, an entity id or a CSS colour,
 //   which no picker shows. A field marked `numeric` gives a number back as a number (see configFromForm).
 // - Selects: `true` and `false` among their options are the booleans of `boolean | 'raw' | …` options.
 // - Display fields (`display`) are not options: the form shows what they compute, and the card never gets them.
@@ -335,7 +335,7 @@ export const configForm = {
     ]),
     { name: 'config_templates', selector: yaml },
     section('experimental', [{ name: 'disable_config_validation', selector: boolean }]),
-    // Where `EVAL:` works as in the card's YAML
+    // Where code works as in the card's YAML
     { name: 'apex_config', selector: yaml },
   ] as FormField[],
   computeLabel: (field: FormField) => field.label ?? field.name,

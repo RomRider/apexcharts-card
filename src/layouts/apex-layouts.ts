@@ -29,7 +29,7 @@ import { defaultLineWidth, layoutModern, MODERN_AREA_OPACITY, modernBar } from '
 import { getLocales, getDefaultLocale, resolveLocaleName } from '../i18n/locales';
 import GraphEntry from '../data/graphEntry';
 import { legendClusterGroupedSeries } from '../series/yaxis';
-import { evalString, liveHass } from '../data/eval-hass';
+import { evalString, isCode, liveHass } from '../data/eval-hass';
 import { formatOffset, localize } from '../i18n/localize';
 import { TIMELINE_AXIS_HEIGHT, TIMELINE_ROW_HEIGHT, TimelinePoint, timelineTooltip } from '../series/timeline';
 import { changePct } from '../header/header-stats';
@@ -391,7 +391,7 @@ function getTooltipEnabledOnSeries(config: ChartCardConfig): number[] | undefine
   return shown.length === config.series_in_graph.length ? undefined : shown;
 }
 
-// `modern_tooltip.time_format`: the time in the tooltip's title, a moment format, or `EVAL:` code giving a function of
+// `modern_tooltip.time_format`: the time in the tooltip's title, a moment format, or code (`[[[ ]]]` or `EVAL:`) giving a function of
 // the time (a Date) and hass. undefined without it. The chart's times are already in the time zone it shows
 export function tooltipTimeFormatter(
   config: ChartCardConfig,
@@ -399,9 +399,9 @@ export function tooltipTimeFormatter(
 ): ((time: number) => string) | undefined {
   const format = config.modern_tooltip?.time_format;
   if (!format) return undefined;
-  if (!format.trim().startsWith('EVAL:')) return (time) => moment(time).format(format);
+  if (!isCode(format)) return (time) => moment(time).format(format);
   const hass = liveHass(getHass) as unknown as HomeAssistant;
-  const fn = evalString(format, hass) as (time: Date, hass: HomeAssistant) => unknown;
+  const fn = evalString(format, hass, 'time') as (time: Date, hass: HomeAssistant) => unknown;
   return (time) => String(fn(new Date(time), hass));
 }
 
@@ -453,7 +453,7 @@ function getTimeTooltip(
   };
 }
 
-// `modern_tooltip.custom`: `EVAL:` code giving a function of the series at the hovered time and hass, which returns
+// `modern_tooltip.custom`: code (`[[[ ]]]` or `EVAL:`) giving a function of the series at the hovered time and hass, which returns
 // the tooltip's HTML. undefined without it
 function tooltipCustom(
   config: ChartCardConfig,
@@ -462,7 +462,9 @@ function tooltipCustom(
   const code = config.modern_tooltip?.custom;
   if (!code) return undefined;
   const hass = liveHass(getHass) as unknown as HomeAssistant;
-  const fn = evalString(code, hass) as (context: TooltipContext & { hass: HomeAssistant }) => unknown;
+  const fn = evalString(code, hass, '{ time, title, rows, points, w }') as (
+    context: TooltipContext & { hass: HomeAssistant },
+  ) => unknown;
   return (context) => fn({ ...context, hass });
 }
 
@@ -709,14 +711,14 @@ function getModernAreaGradient(config: ChartCardConfig, brush: boolean): { gradi
   };
 }
 
-// Returns a copy of an `apex_config` with its `EVAL:` strings replaced by their result. The card calls it
-// once per config, in `setConfig`: the results of `EVAL:` (functions, or any object the code returns) are
+// Returns a copy of an `apex_config` with its code (`[[[ ]]]` or `EVAL:`) replaced by its result. The card calls it
+// once per config, in `setConfig`: the results of the code (functions, or any object the code returns) are
 // taken as they are and never walked into.
-// The code of `EVAL:` can use `hass`: the one given, see `liveHass`.
+// The code can use `hass`: the one given, see `liveHass`.
 // A `null` value (in YAML, a key with nothing under it) counts as not set: it would otherwise replace the
 // card's or ApexCharts' defaults and break the chart. `EVAL:null` still sets `null`. In arrays, `null` is
 // kept, so that the other values keep their position.
-// The copy is typed like the original: `EVAL:` is how functions get into the options that ApexCharts types as such.
+// The copy is typed like the original: code is how functions get into the options that ApexCharts types as such.
 export function evalApexConfig<T>(apexConfig: T, hass: HomeAssistant = liveHass(() => undefined).hass): T {
   return evalApexValue(apexConfig, hass) as T;
 }

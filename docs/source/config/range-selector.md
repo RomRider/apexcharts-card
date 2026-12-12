@@ -82,10 +82,10 @@ A preset is the name of a built-in preset, or an object:
 | :white_check_mark: `name` | string | The name of the preset. With the name of a built-in preset, the preset starts from it, and the rest of the options below change it |
 | `label` | string | The text of its button or of its line in the dropdown. Default: the built-in preset's (eg. _Week_ for `this_week`), else the `name` |
 | `icon` | string | An icon for the button, shown instead of the text, eg. `mdi:calendar-month`. The dropdown shows the `label` |
-| `range_label` | string | The text between the arrows (see [Navigation](#navigation)) for this preset: a [moment.js format](https://momentjs.com/docs/#/displaying/format/) of the start of the period (eg. `YYYY`, or `[Week] W`), or `EVAL:` code giving a function of the start and the end of the period (two `Date`) and `hass`, eg. `EVAL:(start, end) => start.toLocaleDateString()` |
+| `range_label` | string | The text between the arrows (see [Navigation](#navigation)) for this preset: a [moment.js format](https://momentjs.com/docs/#/displaying/format/) of the start of the period (eg. `YYYY`, or `[Week] W`), or [`[[[ ]]]` code](../advanced/apex-config.md#javascript-code) with the `start` and the `end` of the period (two `Date`) and `hass`, eg. `[[[ return start.toLocaleDateString(); ]]]` |
 | `step` | string | How far the arrows move this preset, eg. `1d`. Default: see [Navigation](#navigation) |
 | `max` | number | How many steps the arrows can go past now, into the future (eg. for forecasts). Default: `0` |
-| `skip` | string | `EVAL:` code giving a function of the start and the end of a period (two `Date`) and `hass`, which returns `true` for a period the arrows pass over. See [Skipping periods](#skipping-periods) |
+| `skip` | string | [`[[[ ]]]` code](../advanced/apex-config.md#javascript-code) with the `start` and the `end` of a period (two `Date`) and `hass`, which returns `true` for a period the arrows pass over. See [Skipping periods](#skipping-periods) |
 | `config` | object | The card options this preset changes |
 | `sampling` | boolean | `calendar` only: `false` hides the sampling choice of its pop-up. Default: `true` |
 | `ranges` | array or `false` | `calendar` only: the presets listed in its pop-up, or `false` for none. See [Calendar](#calendar) |
@@ -237,7 +237,7 @@ range_selector:
     - name: session
       label: Day
       skip: |
-        EVAL:(start, end) => start.getDay() === 0 || start.getDay() === 6 || start > new Date()
+        [[[ return start.getDay() === 0 || start.getDay() === 6 || start > new Date(); ]]]
       config:
         graph_span: 8h
         span:
@@ -245,4 +245,4 @@ range_selector:
           offset: +15h
 ```
 
-Other examples: `EVAL:(start) => start.getHours() === 20` on an hourly chart passes over 8pm, and a list of dates passes over holidays: `EVAL:(start) => ['2026-12-25', '2027-01-01'].includes(start.toISOString().slice(0, 10))`.
+Other examples: `[[[ return start.getHours() === 20; ]]]` on an hourly chart passes over 8pm, and a list of dates passes over holidays: `[[[ return ['2026-12-25', '2027-01-01'].includes(start.toISOString().slice(0, 10)); ]]]`.

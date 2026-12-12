@@ -2,7 +2,7 @@ import { CardKey, formatOffset, localize } from '../i18n/localize';
 import { HomeAssistant } from 'custom-card-helpers';
 import { moment } from '../card/const';
 import { Duration, parseDuration, subtractDuration } from '../data/duration';
-import { evalString } from '../data/eval-hass';
+import { evalString, isCode } from '../data/eval-hass';
 import { compareOffsets } from '../data/compare';
 import {
   ChartCardExternalConfig,
@@ -157,8 +157,8 @@ function parsePreset(
   if (entry.max !== undefined && (!Number.isInteger(entry.max) || entry.max < 0)) {
     throw new Error(`${prefix}.max: '${entry.max}' must be a whole number, 0 or more`);
   }
-  if (entry.skip !== undefined && !String(entry.skip).trim().startsWith('EVAL:')) {
-    throw new Error(`${prefix}.skip: must be EVAL: code returning true for a window to skip`);
+  if (entry.skip !== undefined && !isCode(entry.skip)) {
+    throw new Error(`${prefix}.skip: must be [[[ ]]] code returning true for a window to skip`);
   }
   if (builtIn) preset.builtIn = builtIn;
   return preset;
@@ -184,8 +184,8 @@ function parseCalendar(
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { ranges, sampling, step, max, ...rest } = clone(entry);
   const list = ranges === false ? [] : ranges ?? DEFAULT_RANGES.filter((name) => !barNames.includes(name));
-  if (rest.skip !== undefined && !String(rest.skip).trim().startsWith('EVAL:')) {
-    throw new Error(`${prefix}.skip: must be EVAL: code returning true for a window to skip`);
+  if (rest.skip !== undefined && !isCode(rest.skip)) {
+    throw new Error(`${prefix}.skip: must be [[[ ]]] code returning true for a window to skip`);
   }
   const preset: RangePreset = {
     ...rest,
@@ -471,14 +471,14 @@ function lastDurationLabel(graphSpan: Duration, lang: string | undefined): strin
 /**
  * The text between the arrows: what the window shows. A whole day is "Today", "Yesterday" or "Tomorrow", else
  * its date; a whole week its days; a whole month or year its name; a window ending now its length; anything
- * else its dates and times. A preset's `range_label` replaces it: a moment format of the start, or `EVAL:`
+ * else its dates and times. A preset's `range_label` replaces it: a moment format of the start, or
  * code giving a function of the start, the last moment of the window and `hass`.
  */
 export function rangeLabel(o: RangeLabelOptions): string {
   const last = o.end - 1;
   if (o.rangeLabel !== undefined) {
-    if (o.rangeLabel.trim().startsWith('EVAL:')) {
-      const fn = evalString(o.rangeLabel, o.hass) as (start: Date, end: Date, hass: HomeAssistant) => unknown;
+    if (isCode(o.rangeLabel)) {
+      const fn = evalString(o.rangeLabel, o.hass, 'start, end') as (start: Date, end: Date, hass: HomeAssistant) => unknown;
       return String(fn(new Date(o.start), new Date(last), o.hass));
     }
     return (o.timezone ? moment.tz(o.start, o.timezone) : moment(o.start)).format(o.rangeLabel);

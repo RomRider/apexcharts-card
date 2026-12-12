@@ -510,6 +510,14 @@ describe('parseYAxisBound and applyYAxisBound', () => {
     expect(bound('EVAL:function () { return hass.states.x.y; }', 12)).toBe(12);
   });
 
+  it('runs a [[[ ]]] body with the automatic bound as `value`', () => {
+    const cap = '[[[ return Math.min(value, 200); ]]]';
+    expect(parseYAxisBound(cap, noHass).type).toBe(minmax_type.FUNCTION);
+    expect(bound(cap, 150)).toBe(150);
+    expect(bound(cap, 2000)).toBe(200);
+    expect(bound('[[[ return 5 ]]]', 12)).toBe(5);
+  });
+
   it('takes an EVAL: that gives a number as a fixed bound, and refuses anything else', () => {
     expect(parseYAxisBound('EVAL:2 * 21', noHass)).toEqual({ value: 42, type: minmax_type.FIXED });
     expect(() => parseYAxisBound("EVAL:'x'", noHass)).toThrow("Bad yaxis min/max format: EVAL:'x'");

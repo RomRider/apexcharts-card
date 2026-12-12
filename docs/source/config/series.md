@@ -27,7 +27,7 @@
 | `time_delta` | string | | This applies a time delta to all the data points of your chart **after** fetching them. You can cumulate it with `offset`. Valid values are any time strings starting with `+` or `-`, eg: `-30min`, `+2h`, `-2d`, ... |
 | `min` | number | `0` | Only used when `chart_type = radialBar`, see [chart_type](../charts/chart-type.md). Used to convert the value into a percentage. Minimum value of the sensor |
 | `max` | number | `100` | Only used when `chart_type = radialBar`, see [chart_type](../charts/chart-type.md). Used to convert the value into a percentage. Maximum value of the sensor |
-| `color_threshold` | object | | See [color_threshold](color-threshold.md). Since v2.4.0, a `value` can be a percentage of the series range, an entity or `EVAL:` code, see [color_threshold](color-threshold.md) |
+| `color_threshold` | object | | See [color_threshold](color-threshold.md). Since v2.4.0, a `value` can be a percentage of the series range, an entity or `[[[ ]]]` code, see [color_threshold](color-threshold.md) |
 | `state_map` | object | | With `chart_type: timeline`, the color and text of each state. See [timeline](../charts/timeline.md) |
 | `yaxis_id` | string | | The identification name of the y-axis to which this series should be associated. See [yaxis](yaxis.md) |
 | `show` | object | | See [serie's show options](#series-show-options) |
@@ -55,7 +55,7 @@ series:
 
 * Each previous period is in the series' colour, fainter the further back it is: a lighter column, or a thinner line, dashed, then dotted, then dash-dot. A line fades only with a hex colour (`#ff9800`, the default colours are), a named or CSS colour keeps its strength. Its name says how far back it is: `Consumption (-1w)`. It isn't in the header.
 * Beside the series' value, the header shows the change against the same moment of the previous period: `-64.7%` (hovering it says what it is against: _vs -1w_). In a `table` header (`header.mode: table`), it's a `vs -1w` column. [`show.header_stats_color`](#series-show-options) colours it.
-* In the tooltip, the previous periods are listed under their series, with how far back they are and a sample of their line or column: `-1w  29.2 kWh`. When the series itself has no value at that time, they keep their full name. In the series' list, they come right after their series: code that counts series by their index (`seriesIndex` in `apex_config`, `EVAL:` functions, `modern_tooltip.custom`'s rows) counts them too.
+* In the tooltip, the previous periods are listed under their series, with how far back they are and a sample of their line or column: `-1w  29.2 kWh`. When the series itself has no value at that time, they keep their full name. In the series' list, they come right after their series: code that counts series by their index (`seriesIndex` in `apex_config`, `[[[ ]]]` code, `modern_tooltip.custom`'s rows) counts them too.
 * With a [`range_selector`](range-selector.md), the periods follow the preset shown: the days before on `today`, the weeks before on `this_week`.
 * A series with an `offset` of its own isn't compared, and charts without a time axis (`chart_type`) aren't either.
 

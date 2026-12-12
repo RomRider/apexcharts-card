@@ -31,29 +31,27 @@ Some notes:
 
 * a number: `value: 25`
 * a percentage, `value: 80%`: 0% is the lowest value of the series over the graph span, 100% its highest (after `transform` and `group_by`). Useful for prices that change every day: green for the cheapest hours, red for the most expensive ones, whatever the prices are today. Below 0% and above 100% are allowed.
-* an entity id, `value: sensor.average_price`: the state of the entity, followed live. Use an `EVAL:` function to read an attribute.
-* `EVAL:` followed by JavaScript code, as in [`apex_config`](../advanced/apex-config.md):
-    * code that gives a number: that number, e.g. `value: 'EVAL:20 * 1.8 + 32'`
-    * code that gives a function: the function is called every time the chart is drawn, and the number it returns is the threshold. It gets two arguments:
-        * `min`: the lowest value of this series over the graph span, the same value as `0%`
-        * `max`: the highest value of this series over the graph span, the same value as `100%`
+* an entity id, `value: sensor.average_price`: the state of the entity, followed live. Use `[[[ ]]]` code to read an attribute.
+* [`[[[ ]]]` code](../advanced/apex-config.md#javascript-code): it runs every time the chart is drawn, and the number it returns is the threshold, e.g. `value: '[[[ return 20 * 1.8 + 32; ]]]'`. It gets two values:
+    * `min`: the lowest value of this series over the graph span, the same value as `0%`
+    * `max`: the highest value of this series over the graph span, the same value as `100%`
 
-        Both are `undefined` while the series has no data. The function can also read the state of any entity with `hass`, and the chart is drawn again when one of the entities it reads changes.
+    Both are `undefined` while the series has no data. The code can also read the state of any entity with `hass`, and the chart is drawn again when one of the entities it reads changes.
 
     ```yaml
     color_threshold:
       # halfway between the lowest and the highest value of the series (the same as 50%)
-      - value: 'EVAL:function (min, max) { return (min + max) / 2; }'
+      - value: '[[[ return (min + max) / 2; ]]]'
         color: orange
       # 10% above the value of another entity (min and max are not needed)
-      - value: 'EVAL:function () { return Number(hass.states["sensor.price_30d_average"].state) * 1.1; }'
+      - value: '[[[ return Number(hass.states["sensor.price_30d_average"].state) * 1.1; ]]]'
         color: red
       # an attribute of an entity
-      - value: 'EVAL:function () { return hass.states["sensor.nordpool"].attributes.average; }'
+      - value: '[[[ return hass.states["sensor.nordpool"].attributes.average; ]]]'
         color: yellow
     ```
 
-A threshold whose value can't be found (no data yet, an entity that isn't a number, a function that throws or gives no number) is left out until it has a value again.
+A threshold whose value can't be found (no data yet, an entity that isn't a number, code that throws or gives no number) is left out until it has a value again.
 
 ![color_threshold](../images/color_threshold.png)
 
