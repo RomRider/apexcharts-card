@@ -987,6 +987,7 @@ class ChartsCard extends LitElement {
       section: !!this._config.section_mode,
       modern: this._config.layout === 'modern',
       'time-tooltip': timeTooltipOn(this._config),
+      'no-background': this._config.show?.background === false,
     };
 
     const standardHeaderTitle = this._config.header?.standard_format ? this._config.header?.title : undefined;

@@ -10,6 +10,13 @@ export const stylesApex: CSSResultGroup = css`
     height: 100%;
   }
 
+  /* show.background: false */
+  ha-card.no-background {
+    background: none;
+    border: none;
+    box-shadow: none;
+  }
+
   .wrapper {
     display: grid;
     grid-template-areas: 'header' 'range' 'graph';

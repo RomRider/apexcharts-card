@@ -158,6 +158,7 @@
   "show": { "label": "Display" },
   "show.loading": { "label": "Loading indicator" },
   "show.last_updated": { "label": "Last update time" },
+  "show.background": { "label": "Card background", "helper": "Off: no background, border or shadow" },
   "show.version": { "label": "Card version" },
   "config_templates": { "label": "Configuration templates", "helper": "The name of a template, or a list of names" },
   "experimental": { "label": "Experimental" },

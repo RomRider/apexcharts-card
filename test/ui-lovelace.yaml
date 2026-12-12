@@ -4669,3 +4669,28 @@ views:
         downsample: { threshold: 2, points: 2 }
         series:
           - entity: sun.sun
+  - title: Show background
+    path: show-background
+    # A coloured view, so a card without background shows the view through it
+    background: 'linear-gradient(135deg, #e0eafc 0%, #cfdef3 50%, #a1c4fd 100%)'
+    cards:
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'show.background: true (default)' }
+        graph_span: 1d
+        series:
+          - entity: sensor.random0_100
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'show.background: false' }
+        show: { background: false }
+        graph_span: 1d
+        series:
+          - entity: sensor.random0_100
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'show.background: false, classic layout' }
+        layout: classic
+        show: { background: false }
+        graph_span: 1d
+        series:
+          - entity: sensor.random0_100
+            type: column
+            group_by: { duration: 1h, func: avg }
