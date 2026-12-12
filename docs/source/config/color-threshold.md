@@ -32,7 +32,7 @@ Some notes:
 * a number: `value: 25`
 * a percentage, `value: 80%`: 0% is the lowest value of the series over the graph span, 100% its highest (after `transform` and `group_by`). Useful for prices that change every day: green for the cheapest hours, red for the most expensive ones, whatever the prices are today. Below 0% and above 100% are allowed.
 * an entity id, `value: sensor.average_price`: the state of the entity, followed live. Use `[[[ ]]]` code to read an attribute.
-* [`[[[ ]]]` code](../advanced/apex-config.md#javascript-code): it runs every time the chart is drawn, and the number it returns is the threshold, e.g. `value: '[[[ return 20 * 1.8 + 32; ]]]'`. It gets two values:
+* [`[[[ ]]]` code](../advanced/javascript.md): it runs every time the chart is drawn, and the number it returns is the threshold, e.g. `value: '[[[ return 20 * 1.8 + 32; ]]]'`. It gets two values:
     * `min`: the lowest value of this series over the graph span, the same value as `0%`
     * `max`: the highest value of this series over the graph span, the same value as `100%`
 

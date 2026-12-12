@@ -7,7 +7,8 @@ JavaScript code in the card's options is now written between `[[[` and `]]]`, li
 ## The rules
 
 - **Use `return`.** `EVAL:` took an expression; `[[[ ]]]` is a block of code, and what it gives back is what follows `return`.
-- **In the card's own options, write only the body of the function.** The card calls it with its arguments, under fixed names (see the table below). `hass` is always there.
+- **In the card's own options, write only the body of the function.** The card calls it with its arguments, under fixed names (see the table below).
+- **`hass`, `states` and `user` are always there**, in every `[[[ ]]]`: `states['sensor.x']` is shorter than `hass.states['sensor.x']`. See [JavaScript code](javascript.md) for everything each option gives.
 - **In `apex_config`, return the value of the option.** For an option that takes a function, return the function.
 
 ## The card's own options

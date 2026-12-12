@@ -73,7 +73,7 @@ export function isCode(value: unknown): boolean {
 
 // Runs code and returns its result. Any other string comes back as it is.
 // - `EVAL:` code is an expression: its value.
-// - `[[[ body ]]]` with `params` (how the option names its arguments, eg. 'min, max'): the function of them whose
+// - `[[[ body ]]]` gets `hass`, `states` and `user`. With `params` (how the option names its arguments, eg. 'min, max'): the function of them whose
 //   body it is, as `EVAL:function (min, max) { body }` would give. Without `params`: what the body returns.
 // Not strict, like the indirect `eval` this used to be: the code sees the globals, and `hass`.
 export function evalString(value: string, hass: HomeAssistant, params?: string): unknown {
@@ -81,9 +81,22 @@ export function evalString(value: string, hass: HomeAssistant, params?: string):
   if (code.startsWith('EVAL:')) return new Function('hass', `return (${code.slice(5)});`)(hass);
   const body = code.match(TEMPLATE)?.[1];
   if (body === undefined) return value;
-  if (params === undefined) return new Function('hass', body)(hass);
+  // Like button-card, the code also gets `states` and `user`, read from `hass` when it runs
+  const states = statesOf(hass);
+  if (params === undefined) return new Function('hass', 'states', 'user', body)(hass, states, hass.user);
   // The body ends on its own line: a comment on its last line would hide the closing brace
-  return new Function('hass', `return function (${params}) {${body}\n};`)(hass);
+  return new Function('hass', 'states', `return function (${params}) { var user = hass.user;${body}\n};`)(hass, states);
+}
+
+// `hass.states` of the moment the code reads it: the code may be made before the card has hass
+function statesOf(hass: HomeAssistant): HassEntityStates {
+  const current = (): HassEntityStates => hass.states || {};
+  return new Proxy({} as HassEntityStates, {
+    get: (_, key) => Reflect.get(current(), key),
+    has: (_, key) => Reflect.has(current(), key),
+    ownKeys: () => Reflect.ownKeys(current()),
+    getOwnPropertyDescriptor: (_, key) => describe(current(), key),
+  });
 }
 
 // A text option that may be code giving a function of `args` (named `params` in `[[[ ]]]`) and `hass`: the

@@ -12,7 +12,7 @@ The position of the marker will only update when the card updates (state change 
 
 ## Dynamic label and color
 
-`label` and `color` can be [`[[[ ]]]` code](../advanced/apex-config.md#javascript-code). It runs with the current time, `now` (a `Date`), and `hass`, and returns the text or the color. Return nothing to show no label. The marker changes when an entity the code reads changes.
+`label` and `color` can be [`[[[ ]]]` code](../advanced/javascript.md). It runs with the current time, `now` (a `Date`), and `hass`, and returns the text or the color. Return nothing to show no label. The marker changes when an entity the code reads changes.
 
 ```yaml
 now:

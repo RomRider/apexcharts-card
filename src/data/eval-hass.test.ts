@@ -169,6 +169,29 @@ describe('evalString', () => {
   });
 });
 
+describe('the names every [[[ ]]] gets', () => {
+  it('gives states and user, read from hass each time', () => {
+    const card: { hass?: HomeAssistant } = {};
+    const tracked = liveHass(() => card.hass);
+    const fn = evalString("[[[ return (states['sensor.a']?.state ?? 'none') + ' ' + (user?.name ?? 'nobody'); ]]]", tracked.hass, '') as any;
+    expect(fn()).toBe('none nobody');
+    card.hass = { ...hassWith({ 'sensor.a': '4' }), user: { name: 'Ann' } } as unknown as HomeAssistant;
+    expect(fn()).toBe('4 Ann');
+    expect([...tracked.entities]).toEqual(['sensor.a']);
+  });
+
+  it('gives them to apex_config code too', () => {
+    const hass = { ...hassWith({ 'sensor.a': '4' }), user: { name: 'Ann' } } as unknown as HomeAssistant;
+    expect(evalString("[[[ return states['sensor.a'].state + user.name; ]]]", hass)).toBe('4Ann');
+    expect(Object.keys(evalString('[[[ return states; ]]]', hass) as object)).toEqual(['sensor.a']);
+  });
+
+  it('lets the option name its own values', () => {
+    const fn = evalString('[[[ return value + min; ]]]', hassWith({}), 'value, min') as any;
+    expect(fn(1, 2)).toBe(3);
+  });
+});
+
 describe('usesEval', () => {
   it('finds an `EVAL:` string anywhere in a config', () => {
     expect(usesEval({ apex_config: { yaxis: [{ labels: { formatter: ' EVAL:(v) => v' } }] } })).toBe(true);
