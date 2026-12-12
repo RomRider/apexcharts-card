@@ -1,3 +1,4 @@
+import { CardKey, localize } from './localize';
 import { ChartCardExternalConfig, HeaderStat } from './types-config';
 import { CandlePoint, HistoryPoint } from './types';
 import { windowPoints } from './window-points';
@@ -16,19 +17,6 @@ const STAT_SYMBOLS: Record<string, string> = {
   diff: 'Δ',
   diff_pct: 'Δ%',
   range: '↕',
-};
-const STAT_NAMES: Record<string, string> = {
-  min: 'Min',
-  max: 'Max',
-  avg: 'Average',
-  time_avg: 'Time-weighted average',
-  median: 'Median',
-  first: 'First',
-  last: 'Last',
-  sum: 'Sum',
-  diff: 'Change',
-  diff_pct: 'Change (%)',
-  range: 'Range',
 };
 // Not a value of the series: can't be drawn as a line at its level (`show.chart_stats`)
 const NOT_A_LEVEL = ['sum', 'diff', 'diff_pct', 'range'];
@@ -54,8 +42,8 @@ export function statColor(stat: HeaderStat, value: number | null, inverted = fal
   return value > 0 !== inverted ? 'var(--success-color)' : 'var(--error-color)';
 }
 
-export function statName(stat: HeaderStat): string {
-  return STAT_NAMES[stat] ?? `${percentile(stat)}th percentile`;
+export function statName(stat: HeaderStat, lang?: string): string {
+  return stat in STAT_SYMBOLS ? localize(lang, `stat.${stat}` as CardKey) : localize(lang, 'stat.percentile', { n: percentile(stat) ?? stat });
 }
 
 // `show.header_stats` and `show.chart_stats` only take the stats this module knows
@@ -65,7 +53,7 @@ export function statsConfigError(config: ChartCardExternalConfig): string | unde
       const stats = serie.show?.[option];
       if (!stats) continue;
       const name = `series[${index}].show.${option}`;
-      const unknown = stats.find((stat) => !(stat in STAT_NAMES) && percentile(stat) === undefined);
+      const unknown = stats.find((stat) => !(stat in STAT_SYMBOLS) && percentile(stat) === undefined);
       if (unknown !== undefined) return `${name}: unknown stat '${unknown}'`;
       if (option !== 'chart_stats') continue;
       const notALevel = stats.find((stat) => NOT_A_LEVEL.includes(stat));

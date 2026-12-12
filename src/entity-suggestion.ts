@@ -1,4 +1,5 @@
 import { HomeAssistant } from 'custom-card-helpers';
+import { CardKey, localize } from './localize';
 
 /**
  * Home Assistant 2026.6+ asks custom cards, through `getEntitySuggestion` on their `window.customCards`
@@ -78,6 +79,7 @@ export const getEntitySuggestion = (
   entityId: string,
 ): EntitySuggestion | EntitySuggestion[] | null => {
   const domain = entityId.split('.')[0];
+  const t = (key: CardKey, vars?: Record<string, number>) => localize(hass.language, key, vars);
 
   // Thermostats: their temperatures, and what they do (heating, cooling, idle) or else their mode
   if (domain === 'climate') {
@@ -86,22 +88,22 @@ export const getEntitySuggestion = (
     // In heat_cool mode, a thermostat keeps the temperature between two targets instead of at one
     const targets =
       attributes.temperature == null && attributes.target_temp_low != null
-        ? [target('target_temp_low', 'Target low'), target('target_temp_high', 'Target high')]
-        : [target('temperature', 'Target')];
+        ? [target('target_temp_low', t('suggestion.target_low')), target('target_temp_high', t('suggestion.target_high'))]
+        : [target('temperature', t('suggestion.target'))];
     return [
       {
-        label: 'Temperature',
+        label: t('suggestion.temperature'),
         config: {
           type: TYPE,
           graph_span: '24h',
           series: [
-            { entity: entityId, attribute: 'current_temperature', name: 'Current' },
+            { entity: entityId, attribute: 'current_temperature', name: t('suggestion.current') },
             ...targets,
           ],
         },
       },
       {
-        label: 'Activity',
+        label: t('suggestion.activity'),
         config: timeline('hvac_action' in attributes ? { entity: entityId, attribute: 'hvac_action' } : { entity: entityId }),
       },
     ];
@@ -119,8 +121,8 @@ export const getEntitySuggestion = (
   if (stateClass === 'total' || stateClass === 'total_increasing') {
     const series = [{ entity: entityId, type: 'column', statistics: { type: 'change', period: 'day' } }];
     return [
-      { label: 'Last 7 days', config: { type: TYPE, graph_span: '7d', span: { end: 'day' }, series } },
-      { label: 'Last 30 days', config: { type: TYPE, graph_span: '30d', span: { end: 'day' }, series } },
+      { label: t('range.last.day', { count: 7 }), config: { type: TYPE, graph_span: '7d', span: { end: 'day' }, series } },
+      { label: t('range.last.day', { count: 30 }), config: { type: TYPE, graph_span: '30d', span: { end: 'day' }, series } },
     ];
   }
 
@@ -128,7 +130,7 @@ export const getEntitySuggestion = (
   if (stateClass === 'measurement') {
     return [
       {
-        label: 'Last 24 hours',
+        label: t('range.last.hour', { count: 24 }),
         config: {
           type: TYPE,
           graph_span: '24h',
@@ -136,7 +138,7 @@ export const getEntitySuggestion = (
         },
       },
       {
-        label: 'Last 7 days',
+        label: t('range.last.day', { count: 7 }),
         config: {
           type: TYPE,
           graph_span: '7d',
