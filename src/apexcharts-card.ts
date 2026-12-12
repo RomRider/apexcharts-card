@@ -1298,7 +1298,11 @@ class ChartsCard extends LitElement {
 
   protected render(): TemplateResult {
     if (this._codeError) {
-      return html`<ha-card class="warning"><hui-warning>${this._codeError}</hui-warning></ha-card>`;
+      // setConfig's message names the card and its version: the title does
+      const message = this._codeError.replace(/^\/\/\/ apexcharts-card version \S+ \/\/\/ /, '');
+      return html`<ha-card>
+        <ha-alert alert-type="warning" .title=${`apexcharts-card v${pjson.version}`}>${message}</ha-alert>
+      </ha-card>`;
     }
     if (!this._config || !this._hass) return html``;
     // Until the recorder says whether the statistics without an entity exist
