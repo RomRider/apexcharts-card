@@ -827,7 +827,7 @@ class ChartsCard extends LitElement {
       }
       this._givenConfig = config;
     } catch (e) {
-      throw new Error(`/// apexcharts-card version ${pjson.version} /// ${e instanceof Error ? e.message : e}`);
+      throw new Error(`apexcharts-card v${pjson.version}: ${e instanceof Error ? e.message : e}`);
     }
     // Statistics without an entity are looked up again: one may have been imported since
     this._statisticEntities = {};
@@ -1299,7 +1299,7 @@ class ChartsCard extends LitElement {
   protected render(): TemplateResult {
     if (this._codeError) {
       // setConfig's message names the card and its version: the title does
-      const message = this._codeError.replace(/^\/\/\/ apexcharts-card version \S+ \/\/\/ /, '');
+      const message = this._codeError.replace(/^apexcharts-card v\S+: /, '');
       return html`<ha-card>
         <ha-alert alert-type="warning" .title=${`apexcharts-card v${pjson.version}`}>${message}</ha-alert>
       </ha-card>`;
