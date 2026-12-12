@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { localize } from './localize';
+import { formatOffset, localize } from './localize';
 
 const translations = {
   en: { 'calendar.apply': 'Apply', 'range.last.hour.one': 'Last hour', 'range.last.hour.other': 'Last {count} hours' },
@@ -36,5 +36,28 @@ describe('localize', () => {
     expect(localize('fr', 'range.last.hour', { count: 3 }, translations)).toBe('3 dernières heures');
     // A form the translation doesn't have: its "other"
     expect(localize('fr', 'range.last.day', { count: 2 })).toBe('Last 2 days');
+  });
+});
+
+describe('formatOffset', () => {
+  it('writes an offset in the language', () => {
+    expect(formatOffset('-1d', 'fr')).toBe('-1j');
+    expect(formatOffset('-1d', 'en')).toBe('-1d');
+    expect(formatOffset('-2w', 'fr')).toBe('-2sem.');
+    expect(formatOffset('+12h', 'en')).toBe('+12h');
+  });
+
+  it("doesn't write minutes and months alike", () => {
+    expect(formatOffset('-30min', 'en')).toBe('-30 min');
+    expect(formatOffset('-1month', 'en')).toBe('-1 mth');
+  });
+
+  it('writes each part of a mixed offset', () => {
+    expect(formatOffset('-1d12h', 'fr')).toBe('-1j 12h');
+  });
+
+  it('keeps an offset it cannot read as written', () => {
+    expect(formatOffset('-1fortnight', 'fr')).toBe('-1fortnight');
+    expect(formatOffset('-1d', 'xx-invalid-')).toBe('-1d');
   });
 });

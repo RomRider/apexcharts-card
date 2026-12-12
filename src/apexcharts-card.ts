@@ -50,7 +50,7 @@ import { evalApexConfig, getBrushLayoutConfig, getLayoutConfig, timeTooltipOn } 
 import { historyState, legendStates, rawState } from './series-state';
 import { deepEqual } from './deep-equal';
 import { nextUpdate } from './next-update';
-import { CardKey, localize } from './localize';
+import { CardKey, formatOffset, localize } from './localize';
 import { evalString, evalText, liveHass, TrackedHass, trackedEntityChanged } from './eval-hass';
 import GraphEntry from './graphEntry';
 import {
@@ -1619,7 +1619,7 @@ class ChartsCard extends LitElement {
                 <th></th>
                 <th></th>
                 ${columns.map((stat) => html`<th title="${statName(stat, this._lang())}">${statSymbol(stat)}</th>`)}
-                ${compared ? html`<th title="${statName('diff_pct', this._lang())}">${this._t('compare.vs', { offset: compared })}</th>` : ''}
+                ${compared ? html`<th title="${statName('diff_pct', this._lang())}">${this._t('compare.vs', { offset: formatOffset(compared, this._lang()) })}</th>` : ''}
               </tr>
             </thead>`
           : ''}
@@ -2615,7 +2615,7 @@ class ChartsCard extends LitElement {
     if (!copy) return '';
     return html`<span title="${statName('diff_pct', this._lang())}"
       >${this._renderStatValue(serie, 'diff_pct', this._compareChanges[serie.index])}<span class="stat__symbol">
-        ${this._t('compare.vs', { offset: copy.offset ?? '' })}</span
+        ${this._t('compare.vs', { offset: formatOffset(copy.offset ?? '', this._lang()) })}</span
       ></span
     >`;
   }
