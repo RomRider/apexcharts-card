@@ -85,6 +85,25 @@ describe('toggleSeriesAt', () => {
     ]);
   });
 
+  it('hides or shows the series with its compared periods: they follow the series', () => {
+    const { chart, toggled } = fakeChart(true, [2]);
+    // 0 shown, its periods 1 shown and 2 hidden: all three hidden
+    toggleSeriesAt(chart, 0, [1, 2]);
+    expect(toggled).toEqual([
+      [0, false],
+      [1, false],
+    ]);
+  });
+
+  it('shows them again with the series', () => {
+    const { chart, toggled } = fakeChart(true, [0, 1]);
+    toggleSeriesAt(chart, 0, [1, 2]);
+    expect(toggled).toEqual([
+      [0, true],
+      [1, true],
+    ]);
+  });
+
   it('does nothing without a legend module', () => {
     const { chart } = fakeChart();
     expect(() => toggleSeriesAt({ ...chart, legend: null }, 0)).not.toThrow();
@@ -121,6 +140,26 @@ describe('isolateSeriesAt', () => {
     ]);
   });
 
+  it('keeps the compared periods of the series with it', () => {
+    const { chart, toggled } = fakeChart(true, [2]);
+    // 1 and its period 2 kept, 0 and 3 hidden
+    isolateSeriesAt(chart, 1, 4, [2]);
+    expect(toggled).toEqual([
+      [2, true],
+      [0, false],
+      [3, false],
+    ]);
+  });
+
+  it('shows every series again when the series and its periods are the only ones shown', () => {
+    const { chart, toggled } = fakeChart(true, [0, 3]);
+    isolateSeriesAt(chart, 1, 4, [2]);
+    expect(toggled).toEqual([
+      [0, true],
+      [3, true],
+    ]);
+  });
+
   it('does nothing for a single series', () => {
     const { chart, toggled } = fakeChart();
     isolateSeriesAt(chart, 0, 1);
@@ -133,6 +172,14 @@ describe('highlightSeriesAt', () => {
     const { chart, faded } = fakeChart();
     highlightSeriesAt(chart, 1);
     expect(faded()).toEqual([0, 3]);
+  });
+
+  it('keeps several series, with their y axes: a series and its compared periods', () => {
+    const { chart, faded } = fakeChart();
+    highlightSeriesAt(chart, [1]);
+    expect(faded()).toEqual([0, 3]);
+    highlightSeriesAt(chart, [0, 1]);
+    expect(faded()).toEqual([]);
   });
 
   it('shows them all again for undefined', () => {

@@ -623,6 +623,22 @@ export const stylesApex: CSSResultGroup = css`
   ha-card.time-tooltip .apexcharts-tooltip-y-group {
     padding: 0;
   }
+  /* A previous period of a series (see compareSeries), under it: smaller and dimmer */
+  ha-card.time-tooltip .compare-row {
+    padding-top: 0;
+  }
+  /* Its sample of how it's drawn, in place of the dot */
+  ha-card.time-tooltip .apexcharts-tooltip-marker.compare-swatch {
+    background: none;
+    border-radius: 0;
+  }
+  ha-card.time-tooltip .compare-swatch svg {
+    display: block;
+  }
+  ha-card.time-tooltip .compare-row .apexcharts-tooltip-y-group {
+    font-size: 0.9em;
+    opacity: 0.7;
+  }
   /* The name on the left of its row, the value on the right: the values of all the rows aligned */
   ha-card.time-tooltip .apexcharts-tooltip-text {
     flex: 1;

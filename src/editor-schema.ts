@@ -285,6 +285,13 @@ export const configForm = {
       toForm: (value) => (value === true ? {} : value),
       fromForm: (value) => (isObject(value) && !Object.keys(value).length ? true : value),
     },
+    {
+      name: 'energy_date_selection',
+      selector: single([{ name: 'collection_key', selector: text }]),
+      // `true` is the dashboard's own picker
+      toForm: (value) => (value === true ? {} : value),
+      fromForm: (value) => (isObject(value) && !Object.keys(value).length ? true : value),
+    },
     section('sync', [
       { name: 'group', selector: text },
       { name: 'tooltip', selector: boolean, default: true },
@@ -323,7 +330,7 @@ export const configForm = {
 export const GROUPS: { id: string; fields: string[] }[] = [
   { id: 'chart', fields: ['chart_type', 'graph_span', 'span', 'downsample'] },
   { id: 'series', fields: ['stacked', 'series', 'all_series_config', 'yaxis'] },
-  { id: 'header', fields: ['header', 'range_selector', 'now', 'brush', 'zoom', 'sync'] },
+  { id: 'header', fields: ['header', 'range_selector', 'now', 'brush', 'zoom', 'sync', 'energy_date_selection'] },
   { id: 'appearance', fields: ['layout', 'color_list', 'show', 'locale', 'hours_12', 'modern_tooltip', 'section_mode'] },
   { id: 'updates', fields: ['update_interval', 'update_delay', 'cache'] },
   { id: 'advanced', fields: ['config_templates', 'experimental', 'apex_config'] },

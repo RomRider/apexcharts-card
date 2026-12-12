@@ -154,6 +154,42 @@ describe('timeTooltip', () => {
     expect(html).toContain('Power');
   });
 
+  describe('series drawn over a previous period (compareSeries)', () => {
+    // Power is Humidity one day back
+    const compared = [undefined, { of: 0, label: '-1d', color: '#ff980099', dash: [2, 3], width: 1 }];
+
+    it('shows a previous period as a sub-entry under its series: its offset and its value, without a dot', () => {
+      const html = timeTooltip(w(), 27, formatX, formatY, undefined, compared);
+      expect(html).toContain('apexcharts-tooltip-series-group apexcharts-active compare-row');
+      expect(html).toContain('<span class="apexcharts-tooltip-text-y-label">-1d</span><span class="apexcharts-tooltip-text-y-value"><strong>200</strong>');
+      expect(html).not.toContain('>Power<');
+      expect(html.indexOf('Humidity')).toBeLessThan(html.indexOf('-1d'));
+    });
+
+    it("shows, in place of the dot, a sample of the period's line: its colour, its dash", () => {
+      const html = timeTooltip(w(), 27, formatX, formatY, undefined, compared);
+      expect(html).toContain('<line x1="0" y1="6" x2="12" y2="6" stroke="#ff980099" stroke-width="1.5" stroke-dasharray="2 3"/>');
+    });
+
+    it("shows a column's as a square of its colour, faded", () => {
+      const column = [undefined, { of: 0, label: '-1d', color: 'orange', opacity: 0.35 }];
+      const html = timeTooltip(w(), 27, formatX, formatY, undefined, column);
+      expect(html).toContain('<rect x="1" y="1" width="10" height="10" rx="2" fill="orange" fill-opacity="0.35"/>');
+    });
+
+    it('shows it as a series of its own when its series has no row', () => {
+      const html = timeTooltip(w([0]), 27, formatX, formatY, undefined, compared);
+      expect(html).not.toContain('compare-row');
+      expect(html).toContain('>Power<');
+    });
+
+    it('gives custom the rows as they are', () => {
+      let names: string[] = [];
+      timeTooltip(w(), 27, formatX, formatY, ({ rows }) => void (names = rows.map((row) => row.name)), compared);
+      expect(names).toEqual(['Humidity', 'Power']);
+    });
+  });
+
   describe('modern_tooltip.custom', () => {
     const humidityOnly: TimeTooltipW = { ...w(), config: { series: [], tooltip: { enabledOnSeries: [1] } } };
 

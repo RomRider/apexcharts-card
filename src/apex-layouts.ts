@@ -25,7 +25,7 @@ import {
 } from './utils';
 import { layoutMinimal } from './layouts/minimal';
 import { pointerTime, spansDays, timeTooltip, TooltipContext } from './time-tooltip';
-import { headerIsLegend, layoutModern, MODERN_AREA_OPACITY, MODERN_STROKE_WIDTH, modernBar } from './layouts/modern';
+import { defaultLineWidth, headerIsLegend, layoutModern, MODERN_AREA_OPACITY, modernBar } from './layouts/modern';
 import { getLocales, getDefaultLocale, resolveLocaleName } from './locales';
 import GraphEntry from './graphEntry';
 import { legendClusterGroupedSeries } from './yaxis';
@@ -411,6 +411,21 @@ function getTimeTooltip(
   if (!getPointerX || !timeTooltipOn(config)) return undefined;
   const timeFormatter = tooltipTimeFormatter(config, getHass);
   const custom = tooltipCustom(config, getHass);
+  // The copies drawn over previous periods (see compareSeries) under their series, by their index in the chart
+  const compared = config.series_in_graph.map((serie) => {
+    if (serie.compare_of === undefined) return undefined;
+    const of = config.series_in_graph.findIndex((s) => s.index === serie.compare_of);
+    if (of < 0 || !serie.offset) return undefined;
+    const line = serie.stroke_dash !== undefined;
+    return {
+      of,
+      label: serie.offset,
+      color: serie.color ?? '',
+      dash: serie.stroke_dash,
+      width: serie.stroke_width,
+      opacity: line ? undefined : serie.opacity,
+    };
+  });
   // ApexCharts' `w`, not typed by it
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return ({ w, seriesIndex, dataPointIndex }: { w: any; seriesIndex: number; dataPointIndex: number }) => {
@@ -432,7 +447,7 @@ function getTimeTooltip(
       const formatter = Array.isArray(tooltip.y) ? tooltip.y[i]?.formatter : tooltip.y?.formatter;
       const text = formatter ? formatter(value, { seriesIndex: i, dataPointIndex: j, w }) : value;
       return Array.isArray(text) ? text : [String(text)];
-    }, custom);
+    }, custom, compared);
   };
 }
 
@@ -635,9 +650,7 @@ function getStrokeWidth(config: ChartCardConfig, brush: boolean) {
     serie.stroke_width !== undefined
       ? serie.stroke_width
       : [undefined, 'line', 'area'].includes(serie.type)
-        ? config.layout === 'modern'
-          ? MODERN_STROKE_WIDTH
-          : 5
+        ? defaultLineWidth(config.layout)
         : serie.type === 'candlestick'
           ? 1 // the wick of the candles
           : 0,

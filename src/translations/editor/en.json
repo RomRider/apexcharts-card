@@ -137,6 +137,8 @@
   "brush.apex_config": { "label": "ApexCharts options", "helper": "Options of the brush chart" },
   "zoom": { "label": "Zoom", "helper": "Drag on the chart to zoom in, hold first on a phone. Default: on with the modern layout, without a brush" },
   "sync": { "label": "Synchronized cards" },
+  "energy_date_selection": { "label": "Energy date picker", "helper": "Shows the period of Home Assistant's energy date picker on this dashboard" },
+  "energy_date_selection.collection_key": { "label": "Collection key", "helper": "The picker's own collection_key, if it has one (energy_…)" },
   "sync.group": { "label": "Group", "helper": "Cards with the same group share the hovered time, range selector and zoom" },
   "sync.tooltip": { "label": "Tooltip on the other cards", "helper": "Off: they show only the crosshair" },
   "sync.follow": { "label": "Follow", "helper": "Takes the range selector and zoom of the other cards, without giving its own" },
