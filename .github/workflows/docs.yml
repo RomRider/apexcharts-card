@@ -1,0 +1,29 @@
+name: Docs
+
+# dev runs only when dependencies change, to save the pip cache that PRs restore.
+on:
+  push:
+    branches: [dev]
+    paths: ['docs/requirements.txt']
+  pull_request:
+    paths:
+      - 'docs/**'
+      - 'CHANGELOG.md' # included by the changelog page
+      - '.github/workflows/docs.yml'
+
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Setup python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: docs/requirements.txt
+      - name: Install dependencies
+        run: pip install -r docs/requirements.txt
+      - name: Build the documentation (fails on broken links)
+        working-directory: docs
+        run: zensical build --strict
