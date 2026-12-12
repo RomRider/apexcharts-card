@@ -8,7 +8,7 @@
 //   button sets the option to "": configFromForm removes it.
 // - YAML boxes (`object` without `fields`) edit the options that are free-form or take more than one kind of value
 //   (`number | number[]`…). Emptied, a box gives `{}`, which configFromForm removes.
-// - Text fields: also for the options that take a number or `EVAL:`, a duration, an entity id or a CSS colour,
+// - Text fields: also for the options that take a number or code, a duration, an entity id or a CSS colour,
 //   which no picker shows. A field marked `numeric` gives a number back as a number (see configFromForm).
 // - Selects: `true` and `false` among their options are the booleans of `boolean | 'raw' | …` options.
 // - Display fields (`display`) are not options: the form shows what they compute, and the card never gets them.
@@ -36,6 +36,7 @@ export interface FormField {
 }
 
 import en from '../i18n/translations/editor/en.json';
+import { isCode } from '../data/eval-hass';
 
 const text = { text: {} };
 const multiline = { text: { multiline: true } };
@@ -335,7 +336,7 @@ export const configForm = {
     ]),
     { name: 'config_templates', selector: yaml },
     section('experimental', [{ name: 'disable_config_validation', selector: boolean }]),
-    // Where `EVAL:` works as in the card's YAML
+    // Where code works as in the card's YAML
     { name: 'apex_config', selector: yaml },
   ] as FormField[],
   computeLabel: (field: FormField) => field.label ?? field.name,
@@ -404,10 +405,62 @@ function fromFormValue(field: FormField, value: unknown): unknown {
   const yamlBox = field.selector?.object && !field.selector.object.fields;
   if (yamlBox && isObject(value) && !Object.keys(value).length) return undefined;
   if (field.fromForm) return field.fromForm(value);
-  if (field.selector?.select && (value === 'true' || value === 'false')) return value === 'true';
-  // A text field gives text, also for the number it showed
-  if (field.numeric && typeof value === 'string' && NUMBER.test(value.trim())) return Number(value);
+  if ((field.selector?.select || field.selector?.boolean) && (value === 'true' || value === 'false')) return value === 'true';
+  // A text field gives text, also for the number it showed or that replaced code (see withCode)
+  if ((field.numeric || field.selector?.number) && typeof value === 'string' && NUMBER.test(value.trim())) {
+    return Number(value);
+  }
   return value;
+}
+
+// Whether a field's value is text the user writes, where code fits as it is: a text field, a YAML box
+const holdsText = (field: FormField) => !!field.selector?.text || (!!field.selector?.object && !field.selector.object.fields);
+
+// The field with its label and help, as a box for code: YAML where the option is an object, text elsewhere. A plain
+// value written in it is given back as the field would have (a number, a boolean).
+function codeField(field: FormField): FormField {
+  const object = !!field.selector?.object || !!field.selector?.ui_action;
+  return {
+    name: field.name,
+    label: field.label,
+    helper: field.helper,
+    description: field.description,
+    selector: object ? yaml : multiline,
+    fromForm: (value) => (object || isCode(value) ? value : fromFormValue({ ...field, fromForm: undefined }, value)),
+  };
+}
+
+// A field of the form for its value, with its `[[[ ]]]` code where it can be seen and kept: a field that isn't
+// text shows its code as text. In a dialog (a list, a single object), that field changes for all its entries:
+// Home Assistant's dialog has one form for all of them. Without code, the field is the same.
+function fieldWithCode(field: FormField, value: unknown): FormField {
+  if (field.display) return field;
+  if (field.schema) {
+    const schema = withCode(field.schema, value);
+    return schema.every((f, i) => f === field.schema?.[i]) ? field : { ...field, schema };
+  }
+  if (isCode(value)) return holdsText(field) ? field : codeField(field);
+  const object = field.selector?.object;
+  if (!object?.fields) return field;
+  const entries = (Array.isArray(value) ? value : [value]).filter(isObject);
+  let changed = false;
+  const fields = Object.fromEntries(
+    Object.entries(object.fields).map(([name, f]) => {
+      const sub = { name, ...f };
+      const shown = entries.map((entry) => fieldWithCode(sub, entry[name])).find((s) => s !== sub);
+      if (!shown) return [name, f];
+      changed = true;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { name: _, ...rest } = shown;
+      return [name, rest];
+    }),
+  );
+  return changed ? { ...field, selector: { ...field.selector, object: { ...object, fields } } } : field;
+}
+
+// The fields of the form for this config (see fieldWithCode)
+export function withCode(fields: FormField[], config: unknown): FormField[] {
+  return fields.map((field) => fieldWithCode(field, isObject(config) ? config[field.name] : undefined));
 }
 
 function convert<T>(config: T, fields: FormField[], toForm: boolean): T {
@@ -432,10 +485,10 @@ function convert<T>(config: T, fields: FormField[], toForm: boolean): T {
 }
 
 // The card's config as the form shows it
-export const configToForm = <T>(config: T): T => convert(config, configForm.schema, true);
+export const configToForm = <T>(config: T): T => convert(config, withCode(configForm.schema, config), true);
 
 // What the form gives, as the card's config. An option the user wrote stays as written.
-export const configFromForm = <T>(config: T): T => convert(config, configForm.schema, false);
+export const configFromForm = <T>(config: T): T => convert(config, withCode(configForm.schema, config), false);
 
 // The label and help text of each field, by its path in the config: `series.group_by.func`. Every field has an
 // English label; a translation can have any part of them, English fills in the rest.

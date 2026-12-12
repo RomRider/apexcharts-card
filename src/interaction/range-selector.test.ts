@@ -139,8 +139,9 @@ describe('parseRangeSelector', () => {
   it('rejects mistakes', () => {
     expect(() => selector({ presets: [{ name: 'a', step: '0d' }] })).toThrow(/range_selector.presets\[0\].step/);
     expect(() => selector({ presets: [{ name: 'a', skip: '() => true' }] })).toThrow(
-      /range_selector.presets\[0\].skip: .*EVAL:/,
+      /range_selector.presets\[0\].skip: .*\[\[\[ \]\]\]/,
     );
+    expect(selector({ presets: [{ name: 'a', skip: '[[[ return false ]]]' }] }).presets[0].skip).toBe('[[[ return false ]]]');
     expect(() => selector({ presets: [] })).toThrow(/range_selector.presets: at least one preset/);
     expect(() => selector({ presets: ['tomorrow'] })).toThrow(/range_selector.presets\[0\]: 'tomorrow' is not a built-in/);
     expect(() => selector({ presets: ['today', { name: 'today' }] })).toThrow(/'today' is there twice/);
@@ -546,6 +547,11 @@ describe('rangeLabel', () => {
     expect(
       label('2026-12-07', '2026-12-14', '1w', { start: 'isoWeek' }, {
         rangeLabel: 'EVAL:(start, end) => start.toISOString() + " to " + end.toISOString()',
+      }),
+    ).toBe('2026-12-06T23:00:00.000Z to 2026-12-13T22:59:59.999Z');
+    expect(
+      label('2026-12-07', '2026-12-14', '1w', { start: 'isoWeek' }, {
+        rangeLabel: '[[[ return start.toISOString() + " to " + end.toISOString() ]]]',
       }),
     ).toBe('2026-12-06T23:00:00.000Z to 2026-12-13T22:59:59.999Z');
   });

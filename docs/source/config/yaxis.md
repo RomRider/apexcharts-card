@@ -31,10 +31,10 @@ You can have as many y-axis as there are series defined in your configuration or
 * `~` and `| |` also take an entity id, with or without a sign, in place of the number: the state of the entity is used the same way.
     * `max: ~input_number.chart_max`: at least up to the state of `input_number.chart_max`, further if the data goes further
     * `min: '|-input_number.margin|'`: the min of the data, minus the state of `input_number.margin`
-* `EVAL:function(value) { ... }`: a javascript function (see [`EVAL:`](../advanced/apex-config.md)) which gets the automatic min or max as `value` and returns the min or max to use. It can read the state of any entity with `hass`, and the card updates the y-axis when an entity it reads changes. If the function returns something that isn't a number, the automatic value is used.
-    * `max: 'EVAL:function(max) { return Math.min(max, 200); }'`: automatic, but never above `200`
-    * `min: 'EVAL:function(min) { return Math.min(min, 0); }'`: always shows `0`, even when all the values are above it
-    * `max: "EVAL:function(max) { return hass.states['input_boolean.zoom'].state === 'on' ? max : 100; }"`: automatic, or `100` depending on another entity
+* `[[[ ... ]]]`: [`[[[ ]]]` code](../advanced/javascript.md) which gets the automatic min or max as `value` and returns the min or max to use. It can read the state of any entity with `hass`, and the card updates the y-axis when an entity it reads changes. If the code returns something that isn't a number, the automatic value is used.
+    * `max: '[[[ return Math.min(value, 200); ]]]'`: automatic, but never above `200`
+    * `min: '[[[ return Math.min(value, 0); ]]]'`: always shows `0`, even when all the values are above it
+    * `max: "[[[ return hass.states['input_boolean.zoom'].state === 'on' ? value : 100; ]]]"`: automatic, or `100` depending on another entity
 
 ## Examples
 

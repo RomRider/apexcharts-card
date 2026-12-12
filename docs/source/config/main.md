@@ -4,6 +4,8 @@
 
 The card strictly validates all the options available (but not for the `apex_config` object). If there is an error in your configuration, it will tell you where and display a red error card.
 
+Any option, on this page and the others, can also be JavaScript code between `[[[` and `]]]`, which returns its value from the states of Home Assistant: `graph_span: "[[[ return states['input_select.span'].state; ]]]"`. See [JavaScript code](../advanced/javascript.md).
+
 :white_check_mark: **means required**.
 
 | Name | Type | Default | Description |

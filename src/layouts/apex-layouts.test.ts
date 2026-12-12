@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { HomeAssistant } from 'custom-card-helpers';
 import {
   evalApexConfig,
+  runApexConfig,
   EXTREMA_TIME_PADDING,
   getBrushLayoutConfig,
   getLayoutConfig,
@@ -133,6 +134,36 @@ describe('candlestick tooltip', () => {
   });
 });
 
+describe('runApexConfig', () => {
+  const states = (state: string) =>
+    ({ states: { 'sensor.a': { state }, 'sensor.b': { state } } }) as unknown as HomeAssistant;
+
+  it('tells the entities the code read when it ran from those its functions read later', () => {
+    const run = runApexConfig(
+      { max: "[[[ return Number(states['sensor.a'].state) * 2; ]]]", f: "[[[ return () => states['sensor.b'].state; ]]]" },
+      () => states('3'),
+    );
+    expect((run.value as any).max).toBe(6);
+    expect([...run.read]).toEqual(['sensor.a']);
+    expect((run.value as any).f()).toBe('3');
+    expect([...run.read]).toEqual(['sensor.a']);
+    expect([...run.tracked.entities].sort()).toEqual(['sensor.a', 'sensor.b']);
+  });
+
+  it('gives the functions the states of the moment they are called', () => {
+    let hass = states('3');
+    const run = runApexConfig({ f: "[[[ return () => states['sensor.b'].state; ]]]" }, () => hass);
+    hass = states('4');
+    expect((run.value as any).f()).toBe('4');
+  });
+
+  it('leaves a config without code as it is', () => {
+    const run = runApexConfig({ chart: { height: 300 } }, () => undefined);
+    expect(run.value).toEqual({ chart: { height: 300 } });
+    expect(run.read.size).toBe(0);
+  });
+});
+
 describe('evalApexConfig and hass', () => {
   const hassWith = (state: string) =>
     ({ states: { 'sensor.daylight': { state } }, language: 'en' }) as unknown as HomeAssistant;
@@ -165,6 +196,18 @@ describe('evalApexConfig and hass', () => {
       liveHass(() => hassWith('7')).hass,
     );
     expect(result.max).toBe(14);
+  });
+
+  it('takes what a [[[ ]]] body returns, like button-card', () => {
+    const result: any = evalApexConfig(
+      {
+        max: "[[[ return parseFloat(hass.states['sensor.daylight'].state) * 2; ]]]",
+        formatter: '[[[ return (v) => v + " h"; ]]]',
+      },
+      liveHass(() => hassWith('7')).hass,
+    );
+    expect(result.max).toBe(14);
+    expect(result.formatter(3)).toBe('3 h');
   });
 
   it('still runs the snippets in sloppy mode and without hass', () => {
@@ -580,6 +623,7 @@ describe('time tooltip', () => {
     expect(format('EVAL:(time, hass) => `${time.getHours()}h ${hass ? "with" : "without"} hass`')?.(time)).toBe(
       '14h with hass',
     );
+    expect(format('[[[ return `${time.getHours()}h ${hass ? "with" : "without"} hass` ]]]')?.(time)).toBe('14h with hass');
   });
 
   it('modern_tooltip.custom: EVAL: a function of the rows, the points, the title, the time and hass gives the html', () => {
@@ -597,6 +641,13 @@ describe('time tooltip', () => {
     const html = (custom(config, () => undefined) as (o: unknown) => string)({ w, seriesIndex: 0, dataPointIndex: 0 });
     expect(html).toContain('5 W');
     expect(html).toContain('<div>10 hass</div>');
+    const template = {
+      ...config,
+      modern_tooltip: { custom: '[[[ return rows[0].html + `<div>${points[0].value * 2} ${hass ? "hass" : ""} ${title}</div>` ]]]' },
+    };
+    const html2 = (custom(template, () => undefined) as (o: unknown) => string)({ w, seriesIndex: 0, dataPointIndex: 0 });
+    expect(html2).toContain('5 W');
+    expect(html2).toContain('<div>10 hass ');
   });
 
   it('is only for time charts', () => {

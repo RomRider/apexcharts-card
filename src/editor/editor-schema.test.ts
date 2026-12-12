@@ -12,6 +12,7 @@ import {
   NOT_IN_FORM,
   seriesSummary,
   subFields,
+  withCode,
 } from './editor-schema';
 import en from '../i18n/translations/editor/en.json';
 
@@ -307,5 +308,79 @@ describe('the labels and help texts of the form', () => {
 
   it('keeps the name of the option as the label of a field without one', () => {
     expect(configForm.computeLabel({ name: 'graph_span' })).toBe('graph_span');
+  });
+});
+
+describe('[[[ ]]] code in the form', () => {
+  const field = (fields: FormField[], name: string) => fields.find((f) => f.name === name) as FormField;
+  const schema = localizedSchema('en');
+
+  it('shows a field that holds code as a text field, with its label', () => {
+    const fields = withCode(schema, { chart_type: '[[[ return "line"; ]]]', header: { show: '[[[ return true; ]]]' } });
+    const chartType = field(fields, 'chart_type');
+    expect(chartType.selector).toEqual({ text: { multiline: true } });
+    expect(chartType.label).toBe(field(schema, 'chart_type').label);
+    const header = field(fields, 'header');
+    expect(field(header.schema as FormField[], 'show').selector).toEqual({ text: { multiline: true } });
+    expect(field(header.schema as FormField[], 'title')).toBe(field(field(schema, 'header').schema as FormField[], 'title'));
+  });
+
+  it('leaves the fields that are text, and those without code', () => {
+    const fields = withCode(schema, { graph_span: '[[[ return "1h"; ]]]', chart_type: 'line' });
+    expect(field(fields, 'graph_span')).toBe(field(schema, 'graph_span'));
+    expect(field(fields, 'chart_type')).toBe(field(schema, 'chart_type'));
+  });
+
+  // The fields of a list's dialog, by name
+  const dialog = (f: FormField) => f.selector?.object?.fields as Record<string, Omit<FormField, 'name'>>;
+
+  it("shows code in a list's dialog in that field only, for every entry: the dialog has one form for all", () => {
+    const series = field(withCode(schema, { series: [{ entity: 'sensor.a' }, { entity: 'sensor.b', stroke_width: '[[[ return 2; ]]]' }] }), 'series');
+    const original = dialog(field(schema, 'series'));
+    expect(dialog(series).stroke_width.selector).toEqual({ text: { multiline: true } });
+    expect(dialog(series).stroke_width.label).toBe(original.stroke_width.label);
+    expect(dialog(series).entity).toBe(original.entity);
+    // The name is a picker of Home Assistant
+    const name = field(withCode(schema, { series: [{ entity: 'sensor.a', name: '[[[ return "A"; ]]]' }] }), 'series');
+    expect(dialog(name).name.selector).toEqual({ text: { multiline: true } });
+  });
+
+  it('goes into the dialogs of a dialog', () => {
+    const series = field(withCode(schema, { series: [{ entity: 'sensor.a', show: { in_chart: '[[[ return false; ]]]' } }] }), 'series');
+    const show = { name: 'show', ...dialog(series).show };
+    expect(dialog(show).in_chart.selector).toEqual({ text: { multiline: true } });
+    expect(dialog(show).in_legend).toBe(dialog({ name: 'show', ...dialog(field(schema, 'series')).show }).in_legend);
+  });
+
+  it('shows code in place of an object as YAML', () => {
+    const series = field(withCode(schema, { series: [{ entity: 'sensor.a', show: '[[[ return {}; ]]]' }] }), 'series');
+    expect(dialog(series).show.selector).toEqual({ object: {} });
+  });
+
+  it('leaves a list without code in a field that is not text', () => {
+    const kept = field(withCode(schema, { series: [{ entity: 'sensor.a', color: '[[[ return "red"; ]]]' }] }), 'series');
+    expect(kept).toBe(field(schema, 'series'));
+  });
+
+  it("gives a number back for the plain value of another entry in a field shown as text", () => {
+    const fromForm = configFromForm({ series: [{ entity: 'sensor.a', stroke_width: '[[[ return 2; ]]]' }, { entity: 'sensor.b', stroke_width: '4' }] });
+    expect(fromForm).toEqual({ series: [{ entity: 'sensor.a', stroke_width: '[[[ return 2; ]]]' }, { entity: 'sensor.b', stroke_width: 4 }] });
+  });
+
+  it('keeps code as written on its way to the form and back', () => {
+    const config = {
+      type: 'custom:apexcharts-card',
+      series: [{ entity: 'sensor.a', stroke_width: '[[[ return 2; ]]]' }],
+      range_selector: { presets: ['1h', { name: '24h', sampling: '[[[ return true; ]]]' }], navigation: '[[[ return true; ]]]' },
+    };
+    const form: any = configToForm(config);
+    expect(form.series[0].stroke_width).toBe('[[[ return 2; ]]]');
+    expect(form.range_selector.navigation).toBe('[[[ return true; ]]]');
+    expect(configFromForm(form)).toEqual(config);
+  });
+
+  it('gives a number or a boolean back for the plain value written in place of code', () => {
+    const fromForm = configFromForm({ header: { show: 'false' }, chart_type: 'line', yaxis: [{ decimals: '2' }] });
+    expect(fromForm).toEqual({ header: { show: false }, chart_type: 'line', yaxis: [{ decimals: 2 }] });
   });
 });

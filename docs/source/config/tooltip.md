@@ -5,8 +5,8 @@ The tooltip of a chart over time shows every series at the time under the mouse 
 | Name | Type | Default | Description |
 | ---- | :--: | :-----: | ----------- |
 | `enabled` | boolean | | If undefined, charts over time show it unless `apex_config` sets `tooltip.custom` or `tooltip.x.format`. `false` keeps ApexCharts' own tooltip. `true` shows it even with `tooltip.x.format` in `apex_config`, which it then doesn't follow: use `time_format` instead |
-| `time_format` | string | | The time at the top of the tooltip. Either a [moment.js format](https://momentjs.com/docs/#/displaying/format/), eg. `ddd D MMM, HH:mm`, or `EVAL:` code giving a function of the time (a `Date`) and `hass` that returns the text, eg. `EVAL:(time) => time.toLocaleTimeString()`. Without it, the time is shown like on the rest of the card, following `locale` and `hours_12` |
-| `custom` | string | | `EVAL:` code giving a function that returns the tooltip's HTML, see [below](#custom-tooltip). If it returns nothing, or fails, the tooltip is the usual one |
+| `time_format` | string | | The time at the top of the tooltip. Either a [moment.js format](https://momentjs.com/docs/#/displaying/format/), eg. `ddd D MMM, HH:mm`, or [`[[[ ]]]` code](../advanced/javascript.md) that returns the text, with `time` (a `Date`) and `hass`, eg. `[[[ return time.toLocaleTimeString(); ]]]`. Without it, the time is shown like on the rest of the card, following `locale` and `hours_12` |
+| `custom` | string | | [`[[[ ]]]` code](../advanced/javascript.md) that returns the tooltip's HTML, see [below](#custom-tooltip). If it returns nothing, or fails, the tooltip is the usual one |
 
 ## Which series show
 
@@ -69,12 +69,12 @@ series:
       in_tooltip: false
 modern_tooltip:
   custom: |
-    EVAL:({ title, rows, points }) => {
+    [[[
       const bedroom = points.find((p) => p.seriesIndex === 1);
       return `<div class="apexcharts-tooltip-title">${title}</div>` +
         rows.map((r) => r.html + (r.seriesIndex === 0 && bedroom
           ? `<div class="tooltip-sub">Bedroom ${bedroom.text}</div>` : '')).join('');
-    }
+    ]]]
 ```
 
 ![A line under a series](../images/tooltip_sub_line.png)
@@ -100,13 +100,13 @@ series:
     offset: -1d
 modern_tooltip:
   custom: |
-    EVAL:({ title, rows, points }) => {
+    [[[
       const [now, before] = [0, 1].map((i) => points.find((p) => p.seriesIndex === i)?.value);
       const change = now != null && before ? ((now - before) / Math.abs(before)) * 100 : undefined;
       return `<div class="apexcharts-tooltip-title">${title}</div>` + rows.map((r) => r.html).join('') +
         (change === undefined ? '' :
           `<div class="tooltip-sub">${change >= 0 ? '▲' : '▼'} ${change.toFixed(1)} % from yesterday</div>`);
-    }
+    ]]]
 ```
 
 ![The change from yesterday](../images/tooltip_change.png)

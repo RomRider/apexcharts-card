@@ -8,7 +8,7 @@ import {
   minmax_type,
   YAxisBound,
 } from '../types/types';
-import { evalString } from '../data/eval-hass';
+import { evalString, isCode } from '../data/eval-hass';
 import { mergeDeep } from '../utils/utils';
 import { modernYAxis } from '../layouts/modern';
 
@@ -199,8 +199,8 @@ export function niceMinMax(
 // - `|+10|`: the bound of the data, plus 10,
 // - an entity id: the state of the entity, read from `hass` each time. `~` and `| |` take one too, with or
 //   without a sign: `~input_number.min`, `|-input_number.margin|`.
-// - `EVAL:function (value) {...}`: what the function returns for the bound of the data (`value`). Its code can
-//   use `hass` (see `liveHass`). An `EVAL:` that gives a number is a fixed bound.
+// - `[[[ ... ]]]` or `EVAL:function (value) {...}`: what the code returns for the bound of the data (`value`).
+//   It can use `hass` (see `liveHass`). An `EVAL:` that gives a number is a fixed bound.
 const ENTITY = '[a-z_][a-z0-9_]*\\.[a-z0-9_]+';
 
 export function parseYAxisBound(value: 'auto' | number | string | undefined, hass: HomeAssistant): YAxisBound {
@@ -208,8 +208,8 @@ export function parseYAxisBound(value: 'auto' | number | string | undefined, has
   if (value === undefined || value === 'auto') return { type: minmax_type.AUTO };
   if (typeof value === 'string') {
     const text = value.trim();
-    if (text.startsWith('EVAL:')) {
-      const result = evalString(value, hass);
+    if (isCode(text)) {
+      const result = evalString(value, hass, 'value');
       if (typeof result === 'function') return { type: minmax_type.FUNCTION, function: result as YAxisBound['function'] };
       if (typeof result === 'number' && Number.isFinite(result)) return { value: result, type: minmax_type.FIXED };
       throw new Error(`Bad yaxis min/max format: ${value}`);

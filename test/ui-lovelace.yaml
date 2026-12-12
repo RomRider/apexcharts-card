@@ -5032,3 +5032,93 @@ views:
             show: { header_stats: [min, max] }
           - entity: sensor.total_energy_kwh
             name: Total
+  - title: Templates
+    path: templates
+    cards:
+      - type: entities
+        entities:
+          - input_boolean.test_boolean
+      # apex_config values read from the toggle: the code runs again and the chart is drawn anew when it changes
+      - type: custom:apexcharts-card
+        header: { show: true, title: apex_config values (rebuilt) }
+        graph_span: 6h
+        series:
+          - entity: sensor.random0_100
+            group_by: { func: avg, duration: 10min }
+        apex_config:
+          title:
+            text: "[[[ return 'Toggle: ' + states['input_boolean.test_boolean'].state; ]]]"
+          stroke:
+            curve: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? 'stepline' : 'smooth'; ]]]"
+            width: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? 1 : 4; ]]]"
+          markers:
+            size: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? 5 : 0; ]]]"
+      # A function that reads the toggle each time ApexCharts calls it: the chart is only drawn again
+      - type: custom:apexcharts-card
+        header: { show: true, title: apex_config function (redrawn) }
+        graph_span: 6h
+        series:
+          - entity: sensor.random0_100
+            group_by: { func: avg, duration: 10min }
+        apex_config:
+          yaxis:
+            labels:
+              formatter: |
+                [[[
+                  return (v) => states['input_boolean.test_boolean'].state === 'on' ? `${v.toFixed(0)} %` : v.toFixed(1);
+                ]]]
+      # The card's own options: y-axis max, a color threshold and the now marker follow the toggle
+      - type: custom:apexcharts-card
+        header: { show: true, title: card options }
+        # 3 hours into the future: the now marker is in the chart
+        graph_span: 6h
+        span: { offset: +3h }
+        now:
+          show: true
+          label: "[[[ return `${user.name}: ${states['input_boolean.test_boolean'].state} at ${now.getHours()}h`; ]]]"
+          color: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? 'red' : 'green'; ]]]"
+        yaxis:
+          - max: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? 200 : value; ]]]"
+        series:
+          - entity: sensor.random0_100
+            group_by: { func: avg, duration: 10min }
+            extend_to: now
+            color_threshold:
+              - value: 0
+                color: blue
+              - value: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? 50 : min; ]]]"
+                color: orange
+      # Code in any option: the card reads its config again when the toggle changes
+      - type: custom:apexcharts-card
+        header:
+          show: true
+          title: "[[[ return 'Any option: ' + (states['input_boolean.test_boolean'].state === 'on' ? '1h, red, thin' : '6h, blue, thick'); ]]]"
+        graph_span: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? '1h' : '6h'; ]]]"
+        series:
+          - entity: sensor.random0_100
+            color: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? 'red' : 'blue'; ]]]"
+            stroke_width: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? 1 : 5; ]]]"
+            group_by:
+              func: avg
+              duration: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? '1min' : '10min'; ]]]"
+      # The entity itself from code: the toggle switches the series between two sensors
+      - type: custom:apexcharts-card
+        header: { show: true, title: Entity from code, show_states: true }
+        graph_span: 1h
+        series:
+          - entity: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? 'sensor.random_0_1000' : 'sensor.random0_100'; ]]]"
+      # Code in a y-axis' apex_config, with two y-axes: the card reads its tickAmount itself
+      - type: custom:apexcharts-card
+        header: { show: true, title: y-axis tickAmount from code }
+        graph_span: 1h
+        yaxis:
+          - id: small
+            apex_config:
+              tickAmount: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? 2 : 8; ]]]"
+          - id: big
+            opposite: true
+        series:
+          - entity: sensor.random0_100
+            yaxis_id: small
+          - entity: sensor.random_0_1000
+            yaxis_id: big

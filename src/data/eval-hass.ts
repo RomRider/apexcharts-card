@@ -1,13 +1,13 @@
 import { HassEntityStates } from 'home-assistant-js-websocket';
 import { HomeAssistant } from 'custom-card-helpers';
 
-// The `hass` that the code of `EVAL:` sees, and the entities it read through `hass.states`.
+// The `hass` that code (`[[[ ]]]` or `EVAL:`) sees, and the entities it read through `hass.states`.
 export interface TrackedHass {
   hass: HomeAssistant;
   entities: Set<string>;
 }
 
-// `EVAL:` code runs once, maybe before the card has received hass. The `hass` it gets reads the card's hass
+// Code runs once, maybe before the card has received hass. The `hass` it gets reads the card's hass
 // of the moment instead, so that a function such as a formatter sees the current states each time
 // ApexCharts calls it. Before the card has one, it has no keys.
 // Each entity read through `hass.states` (a key with a dot, like button-card) is added to `entities`, so that
@@ -61,18 +61,65 @@ export function trackedEntityChanged(
   return false;
 }
 
-// Runs the code of an `EVAL:` string and returns its result. Any other string comes back as it is.
-// Not strict, like the indirect `eval` this used to be: the code sees the globals, and `hass`.
-export function evalString(value: string, hass: HomeAssistant): unknown {
-  const code = value.trim();
-  if (!code.startsWith('EVAL:')) return value;
-  return new Function('hass', `return (${code.slice(5)});`)(hass);
+// `[[[ body ]]]`, like button-card: JavaScript code whose `return` gives the result
+const TEMPLATE = /^\[\[\[([\s\S]*)\]\]\]$/;
+
+// Whether a value is `[[[ ]]]` code
+export function isTemplate(value: unknown): boolean {
+  return typeof value === 'string' && TEMPLATE.test(value.trim());
 }
 
-// A text option that may be `EVAL:` code giving a function of `args` and `hass`: the function's result as text,
-// undefined when it gives none. Any other value comes back as it is.
-export function evalText(value: string | undefined, hass: HomeAssistant, ...args: unknown[]): string | undefined {
-  if (!value?.trim().startsWith('EVAL:')) return value;
-  const result = (evalString(value, hass) as (...a: unknown[]) => unknown)(...args, hass);
+// Whether a value is code: `[[[ ]]]`, or the deprecated `EVAL:`
+export function isCode(value: unknown): boolean {
+  if (typeof value !== 'string') return false;
+  const text = value.trim();
+  return text.startsWith('EVAL:') || TEMPLATE.test(text);
+}
+
+// Runs code and returns its result. Any other string comes back as it is.
+// - `EVAL:` code is an expression: its value.
+// - `[[[ body ]]]` gets `hass`, `states` and `user`. With `params` (how the option names its arguments, eg. 'min, max'): the function of them whose
+//   body it is, as `EVAL:function (min, max) { body }` would give. Without `params`: what the body returns.
+// Not strict, like the indirect `eval` this used to be: the code sees the globals, and `hass`.
+export function evalString(value: string, hass: HomeAssistant, params?: string): unknown {
+  const code = value.trim();
+  if (code.startsWith('EVAL:')) return new Function('hass', `return (${code.slice(5)});`)(hass);
+  const body = code.match(TEMPLATE)?.[1];
+  if (body === undefined) return value;
+  // Like button-card, the code also gets `states` and `user`, read from `hass` when it runs
+  const states = statesOf(hass);
+  if (params === undefined) return new Function('hass', 'states', 'user', body)(hass, states, hass.user);
+  // The body ends on its own line: a comment on its last line would hide the closing brace
+  return new Function('hass', 'states', `return function (${params}) { var user = hass.user;${body}\n};`)(hass, states);
+}
+
+// `hass.states` of the moment the code reads it: the code may be made before the card has hass
+function statesOf(hass: HomeAssistant): HassEntityStates {
+  const current = (): HassEntityStates => hass.states || {};
+  return new Proxy({} as HassEntityStates, {
+    get: (_, key) => Reflect.get(current(), key),
+    has: (_, key) => Reflect.has(current(), key),
+    ownKeys: () => Reflect.ownKeys(current()),
+    getOwnPropertyDescriptor: (_, key) => describe(current(), key),
+  });
+}
+
+// A text option that may be code giving a function of `args` (named `params` in `[[[ ]]]`) and `hass`: the
+// function's result as text, undefined when it gives none. Any other value comes back as it is.
+export function evalText(
+  value: string | undefined,
+  hass: HomeAssistant,
+  params: string,
+  ...args: unknown[]
+): string | undefined {
+  if (!value || !isCode(value)) return value;
+  const result = (evalString(value, hass, params) as (...a: unknown[]) => unknown)(...args, hass);
   return result == null ? undefined : String(result);
+}
+
+// Whether a config still has deprecated `EVAL:` code somewhere
+export function usesEval(value: unknown): boolean {
+  if (typeof value === 'string') return value.trim().startsWith('EVAL:');
+  if (value === null || typeof value !== 'object') return false;
+  return Object.values(value).some(usesEval);
 }
