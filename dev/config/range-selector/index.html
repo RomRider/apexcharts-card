@@ -811,6 +811,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#calendar" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Calendar
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#navigation" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -943,6 +954,60 @@
     
   
   Synchronized cards
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../energy-date/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Energy date picker
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../downsample/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Downsampling
 
     
   </span>
@@ -1693,6 +1758,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#calendar" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Calendar
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#navigation" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1760,7 +1836,7 @@
 
 
 <h1 id="range_selector-options"><code>range_selector</code> Options<a class="headerlink" href="#range_selector-options" title="Permanent link">&para;</a></h1>
-<p>Adds buttons (or a dropdown) to the card to switch the chart between presets, like <em>Today</em>, <em>Week</em>, <em>Month</em> and <em>Year</em>, and arrows to show the period before or after.</p>
+<p>Adds buttons (or a dropdown) to the card to switch the chart between presets, like <em>Today</em>, <em>Week</em>, <em>Month</em> and <em>Year</em>, and arrows to show the period before or after. Without <code>series</code>, the card is a <a href="../sync/#a-range-bar">range bar</a> driving other cards.</p>
 <p><img alt="range_selector" src="../../images/range_selector.png" /></p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:apexcharts-card</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nt">header</span><span class="p">:</span>
@@ -1897,6 +1973,11 @@
 <td style="text-align: center;">the duration</td>
 <td>the period of that length that ends now: <code>last_24h</code>, <code>last_7d</code>, <code>last_30d</code>, <code>last_1y</code>... (any value <code>graph_span</code> accepts)</td>
 </tr>
+<tr>
+<td><code>calendar</code></td>
+<td style="text-align: center;">a calendar icon</td>
+<td>a pop-up to pick any period, its sampling, or one of a list of ranges. See <a href="#calendar">Calendar</a></td>
+</tr>
 </tbody>
 </table>
 <p>The days, weeks, months and years always show in full: the days still to come show empty. A built-in preset replaces the card's <code>graph_span</code> and <code>span</code> (<code>offset</code> included).</p>
@@ -1984,6 +2065,16 @@
 <td style="text-align: center;">object</td>
 <td>The card options this preset changes</td>
 </tr>
+<tr>
+<td><code>sampling</code></td>
+<td style="text-align: center;">boolean</td>
+<td><code>calendar</code> only: <code>false</code> hides the sampling choice of its pop-up. Default: <code>true</code></td>
+</tr>
+<tr>
+<td><code>ranges</code></td>
+<td style="text-align: center;">array or <code>false</code></td>
+<td><code>calendar</code> only: the presets listed in its pop-up, or <code>false</code> for none. See <a href="#calendar">Calendar</a></td>
+</tr>
 </tbody>
 </table>
 <p><code>config</code> takes any option of the card except <code>type</code>, <code>series</code>, <code>config_templates</code>, <code>section_mode</code>, <code>experimental</code> and <code>range_selector</code>. Objects are merged into the card's options (eg. <code>header: { title: Year }</code> keeps the rest of the <code>header</code>), arrays and <code>span</code> replace them.</p>
@@ -2013,6 +2104,50 @@
 </span><span id="__span-1-18"><a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a><span class="w">            </span><span class="nt">show</span><span class="p">:</span>
 </span><span id="__span-1-19"><a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a><span class="w">              </span><span class="nt">in_chart</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
 </span></code></pre></div>
+<h2 id="calendar">Calendar<a class="headerlink" href="#calendar" title="Permanent link">&para;</a></h2>
+<p>The <code>calendar</code> preset is a button (a line <em>Custom…</em> in the dropdown) that opens a pop-up to pick the period to show:</p>
+<p><img alt="range_calendar_popup" src="../../images/range_calendar_popup.png" /></p>
+<ul>
+<li><strong>From</strong> and <strong>To</strong> dates, past or future, with optional hours: without hours, the period runs from the start of the first day to the end of the last one.</li>
+<li><strong>Sampling</strong>: <em>Auto</em>, or a bucket size (<em>5 min</em>, <em>Hour</em>, <em>Day</em>, <em>Week</em>, <em>Month</em>) for the series that group their data. <em>Auto</em> keeps what the config gives them, or the bucket size <a href="#built-in-presets"><code>adapt_period</code></a> picks for the length of the period. A bucket size that would draw more than 1,000 buckets can't be picked. The choice only shows when a series groups its data.</li>
+<li><strong>Ranges</strong>: a list of presets. Clicking one shows its dates in the fields; <strong>Apply</strong> then shows that preset, which follows now like the presets of the bar. Editing a date afterwards gives those dates instead.</li>
+</ul>
+<p><strong>Apply</strong> shows what the pop-up holds; <strong>Cancel</strong> (or <kbd>Esc</kbd>) changes nothing. Clicking the calendar again opens the pop-up on the period shown, and clicking the text between the arrows goes back to the <code>default</code> preset.</p>
+<p><img alt="range_calendar" src="../../images/range_calendar.png" /></p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">range_selector</span><span class="p">:</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span><span class="nt">navigation</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span><span class="nt">presets</span><span class="p">:</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">today</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">this_week</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">this_month</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">calendar</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">      </span><span class="c1"># For the dates picked in the pop-up</span>
+</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">      </span><span class="nt">config</span><span class="p">:</span>
+</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">        </span><span class="nt">all_series_config</span><span class="p">:</span>
+</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">          </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">line</span>
+</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">      </span><span class="nt">ranges</span><span class="p">:</span>
+</span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">yesterday</span>
+</span><span id="__span-2-14"><a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">last_month</span>
+</span><span id="__span-2-15"><a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">last_30d</span>
+</span><span id="__span-2-16"><a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">heating_season</span>
+</span><span id="__span-2-17"><a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="w">          </span><span class="nt">label</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Heating season</span>
+</span><span id="__span-2-18"><a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a><span class="w">          </span><span class="nt">max</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+</span><span id="__span-2-19"><a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a><span class="w">          </span><span class="nt">config</span><span class="p">:</span>
+</span><span id="__span-2-20"><a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a><span class="w">            </span><span class="nt">graph_span</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">6month</span>
+</span><span id="__span-2-21"><a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a><span class="w">            </span><span class="nt">span</span><span class="p">:</span>
+</span><span id="__span-2-22"><a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a><span class="w">              </span><span class="nt">start</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">year</span>
+</span><span id="__span-2-23"><a id="__codelineno-2-23" name="__codelineno-2-23" href="#__codelineno-2-23"></a><span class="w">              </span><span class="nt">offset</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">+9month</span>
+</span><span id="__span-2-24"><a id="__codelineno-2-24" name="__codelineno-2-24" href="#__codelineno-2-24"></a><span class="w">            </span><span class="nt">all_series_config</span><span class="p">:</span>
+</span><span id="__span-2-25"><a id="__codelineno-2-25" name="__codelineno-2-25" href="#__codelineno-2-25"></a><span class="w">              </span><span class="nt">group_by</span><span class="p">:</span>
+</span><span id="__span-2-26"><a id="__codelineno-2-26" name="__codelineno-2-26" href="#__codelineno-2-26"></a><span class="w">                </span><span class="nt">duration</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1w</span>
+</span></code></pre></div>
+<ul>
+<li>The dates picked use the calendar preset's own <code>config</code>, like any preset's. The <code>ranges</code> are presets like the others, with their own <code>config</code>, <code>step</code>, <code>max</code>, <code>skip</code>...: they take nothing from the calendar preset.</li>
+<li>Without <code>ranges</code>, the pop-up lists <code>yesterday</code>, <code>last_week</code>, <code>last_month</code>, <code>last_year</code>, <code>last_24h</code>, <code>last_7d</code> and <code>last_30d</code>, less those the bar already has.</li>
+<li>The arrows move a period picked in the pop-up by its own length, into the future too. The calendar preset takes no <code>step</code> nor <code>max</code>.</li>
+<li>A range can be the <code>default</code>, the calendar preset can't: it has no dates before one is picked. Without <code>default</code>, a card whose first preset is the calendar starts on the next preset, or on the first range.</li>
+<li>The pop-up's sampling applies to what it shows (dates or a range) only, over the bucket size of every series that groups its data, wherever it was set. The other presets always use their own.</li>
+</ul>
 <h2 id="navigation">Navigation<a class="headerlink" href="#navigation" title="Permanent link">&para;</a></h2>
 <p>With <code>navigation: true</code>, arrows on each side of a text that says what the chart shows (eg. <em>Today</em>, <em>Yesterday</em>, <em>Dec 7 – 13, 2026</em>, <em>December 2026</em>, <em>Last 24 hours</em>) move the chart one period back or forward. A week goes to the week before, a month to the month before (whatever its length), the last 24 hours to the 24 hours before. A period shorter than the unit it starts or ends at moves by that unit: <code>graph_span: 8h</code> with <code>span: { start: day }</code> moves one day. A preset's <code>step</code> sets its own (eg. <code>1w</code> on a month). Clicking the active preset again, or picking another preset, brings the chart back to now. So does clicking the text between the arrows.</p>
 <p><code>navigation</code> can also be an object:</p>
@@ -2049,18 +2184,18 @@
 <p>The text between the arrows is in the card's language, except <em>Last…</em> for a period that ends now, which is in English. A preset's <code>range_label</code> replaces it.</p>
 <h3 id="skipping-periods">Skipping periods<a class="headerlink" href="#skipping-periods" title="Permanent link">&para;</a></h3>
 <p>A preset's <code>skip</code> passes over the periods it returns <code>true</code> for. The arrows go on to the next period that isn't skipped, and when the period of now is skipped, the chart shows the last one before it. For example, the US stock market session in Paris time, one session per click, without the weekends nor a session that hasn't started yet:</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">range_selector</span><span class="p">:</span>
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span><span class="nt">navigation</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
-</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span><span class="nt">presets</span><span class="p">:</span>
-</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">session</span>
-</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">      </span><span class="nt">label</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Day</span>
-</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">      </span><span class="nt">skip</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
-</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">        </span><span class="no">EVAL:(start, end) =&gt; start.getDay() === 0 || start.getDay() === 6 || start &gt; new Date()</span>
-</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">      </span><span class="nt">config</span><span class="p">:</span>
-</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">        </span><span class="nt">graph_span</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8h</span>
-</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">        </span><span class="nt">span</span><span class="p">:</span>
-</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">          </span><span class="nt">start</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">day</span>
-</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">          </span><span class="nt">offset</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">+15h</span>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">range_selector</span><span class="p">:</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="nt">navigation</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">  </span><span class="nt">presets</span><span class="p">:</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">session</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">      </span><span class="nt">label</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Day</span>
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">      </span><span class="nt">skip</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">        </span><span class="no">EVAL:(start, end) =&gt; start.getDay() === 0 || start.getDay() === 6 || start &gt; new Date()</span>
+</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">      </span><span class="nt">config</span><span class="p">:</span>
+</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">        </span><span class="nt">graph_span</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8h</span>
+</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w">        </span><span class="nt">span</span><span class="p">:</span>
+</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="w">          </span><span class="nt">start</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">day</span>
+</span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="w">          </span><span class="nt">offset</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">+15h</span>
 </span></code></pre></div>
 <p>Other examples: <code>EVAL:(start) =&gt; start.getHours() === 20</code> on an hourly chart passes over 8pm, and a list of dates passes over holidays: <code>EVAL:(start) =&gt; ['2026-12-25', '2027-01-01'].includes(start.toISOString().slice(0, 10))</code>.</p>
 

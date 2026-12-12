@@ -934,6 +934,60 @@
   
   
     <li class="md-nav__item">
+      <a href="../energy-date/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Energy date picker
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../downsample/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Downsampling
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../tooltip/" class="md-nav__link">
         
   
@@ -1874,10 +1928,22 @@
 <td>Drag over the chart to zoom into that time window. On a phone, a sweep shows the tooltip: hold your finger still for half a second first, then drag. The button at the top right of the chart (or <kbd>Esc</kbd>) zooms back out. Off by default with a <a href="../brush/">brush</a>, which already zooms the chart, and can't be <code>true</code> with it. Not for <code>chart_type: timeline</code></td>
 </tr>
 <tr>
+<td><code>downsample</code></td>
+<td style="text-align: center;">boolean or object</td>
+<td style="text-align: center;"><code>false</code></td>
+<td>Draws fewer points for series with many of them, and their detail again when you zoom in. See <a href="../downsample/">downsample</a></td>
+</tr>
+<tr>
 <td><code>sync</code></td>
 <td style="text-align: center;">object</td>
 <td style="text-align: center;"></td>
 <td>Cards of the same group share the hovered time, the range selector and the zoom. See <a href="../sync/">sync</a></td>
+</tr>
+<tr>
+<td><code>energy_date_selection</code></td>
+<td style="text-align: center;">boolean or object</td>
+<td style="text-align: center;"></td>
+<td><code>true</code>: the chart shows the period picked in Home Assistant's energy date picker of the dashboard. See <a href="../energy-date/">energy_date_selection</a></td>
 </tr>
 </tbody>
 </table>
@@ -1903,6 +1969,12 @@
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>false</code></td>
 <td>Show the last time the chart was updated on the bottom right</td>
+</tr>
+<tr>
+<td><code>background</code></td>
+<td style="text-align: center;">boolean</td>
+<td style="text-align: center;"><code>true</code></td>
+<td><code>false</code> removes the card's background, border and shadow: the chart sits straight on the dashboard, a picture or your own layout. The texts keep your theme's colours: pick a background they read on</td>
 </tr>
 <tr>
 <td><code>version</code></td>

@@ -18,7 +18,7 @@
         <link rel="prev" href="../brush/">
       
       
-        <link rel="next" href="../tooltip/">
+        <link rel="next" href="../energy-date/">
       
       
         
@@ -905,12 +905,83 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="One main card">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-range-bar" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A range bar
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
     </ul>
   
 </nav>
       
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../energy-date/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Energy date picker
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../downsample/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Downsampling
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -1640,6 +1711,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="One main card">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-range-bar" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A range bar
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
     </ul>
@@ -1754,7 +1842,32 @@
 </span><span id="__span-1-15"><a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="w">    </span><span class="nt">series</span><span class="p">:</span>
 </span><span id="__span-1-16"><a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.temperature</span>
 </span></code></pre></div>
-<p>A follower takes the time window of the main card's preset: its <code>graph_span</code> and <code>span</code>, and, for a built-in preset with <code>adapt_period</code>, the bucket size of the series that group their data. The rest of the preset's <code>config</code> (title, series...) stays on the main card. A follower with its own preset of the same <code>name</code> uses that one instead, so it can, for example, group its data differently for a period. A follower doesn't show its <code>range_selector</code>: only the main card's controls move the group. Its arrows move by the main card's steps.</p>
+<p>A follower takes the time window of the main card's preset: its <code>graph_span</code> and <code>span</code>, and, for a built-in preset with <code>adapt_period</code>, the bucket size of the series that group their data. The dates and the sampling picked in a <a href="../range-selector/#calendar">calendar</a> pop-up go to the followers too. The rest of the preset's <code>config</code> (title, series...) stays on the main card. A follower with its own preset of the same <code>name</code> uses that one instead, so it can, for example, group its data differently for a period. A follower doesn't show its <code>range_selector</code>: only the main card's controls move the group. Its arrows move by the main card's steps.</p>
+<h3 id="a-range-bar">A range bar<a class="headerlink" href="#a-range-bar" title="Permanent link">&para;</a></h3>
+<p>The main card doesn't need a chart: a card with a <code>range_selector</code> and no <code>series</code> is only its bar of presets and arrows, to place anywhere in your dashboard. It drives the cards of its group, which <code>follow</code> it.</p>
+<p><img alt="range_bar" src="../../images/range_bar.png" /></p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">vertical-stack</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="nt">cards</span><span class="p">:</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:apexcharts-card</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">    </span><span class="nt">sync</span><span class="p">:</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">      </span><span class="nt">group</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">energy</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">    </span><span class="nt">range_selector</span><span class="p">:</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">      </span><span class="nt">navigation</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">      </span><span class="nt">align</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">center</span>
+</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">      </span><span class="nt">presets</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">today</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">this_week</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">this_month</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">calendar</span><span class="p p-Indicator">]</span>
+</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:apexcharts-card</span>
+</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">    </span><span class="nt">sync</span><span class="p">:</span>
+</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">      </span><span class="nt">group</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">energy</span>
+</span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="w">      </span><span class="nt">follow</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</span><span id="__span-2-14"><a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="w">    </span><span class="nt">series</span><span class="p">:</span>
+</span><span id="__span-2-15"><a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.energy_consumption</span>
+</span></code></pre></div>
+<ul>
+<li>A range bar needs a <code>sync</code> <code>group</code>, and can't <code>follow</code> it.</li>
+<li>Its presets only set the period: their <code>config</code> takes <code>graph_span</code> and <code>span</code>, nothing else. What a period looks like on each chart goes in that chart's own preset of the same <code>name</code>.</li>
+<li>The sampling of its <a href="../range-selector/#calendar">calendar</a> pop-up is always there: it applies to the series of the cards it drives.</li>
+<li>It shows its <code>header</code> <code>title</code> if it has one, takes one row in a sections view, and <a href="../main/#main-show-options"><code>show: { background: false }</code></a> blends it into the dashboard.</li>
+</ul>
 <p>Things to know:</p>
 <ul>
 <li>Without <code>follow</code>, a <code>range_selector</code> preset is only picked on the cards that have a preset with the same <code>name</code>, and the arrows move each card by its own steps.</li>
@@ -1815,13 +1928,13 @@
         
         
           
-          <a href="../tooltip/" class="md-footer__link md-footer__link--next" aria-label="Next: Tooltip">
+          <a href="../energy-date/" class="md-footer__link md-footer__link--next" aria-label="Next: Energy date picker">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Tooltip
+                Energy date picker
               </div>
             </div>
             <div class="md-footer__button md-icon">
