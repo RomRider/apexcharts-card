@@ -139,6 +139,9 @@
   "sync.tooltip": { "label": "Tooltip on the other cards", "helper": "Off: they show only the crosshair" },
   "sync.follow": { "label": "Follow", "helper": "Takes the range selector and zoom of the other cards, without giving its own" },
 
+  "downsample": { "label": "Downsample", "helper": "Draws fewer points for long series, more as you zoom in. Not for timelines, and see the docs for its limits" },
+  "downsample.threshold": { "label": "Threshold", "helper": "Only series with more points than this. Default: 1000" },
+  "downsample.points": { "label": "Points", "helper": "Points drawn per series in the visible window. Default: 500" },
   "stacked": { "label": "Stacked", "helper": "Stacks the values of the series of the same type" },
   "color_list": { "label": "Colours", "helper": "The colours given to the series, in order. A series can also have its own, with its Colour option, which comes first" },
   "layout": { "label": "Layout" },

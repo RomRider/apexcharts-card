@@ -179,6 +179,7 @@ describe('configToForm and configFromForm', () => {
   // What the card's YAML says, and what the form shows for it
   const yaml = {
     type: 'custom:apexcharts-card',
+    downsample: true,
     range_selector: { navigation: true, presets: ['last_24h', { name: 'week', label: 'W', config: { graph_span: '7d' } }] },
     series: [
       {
@@ -191,6 +192,7 @@ describe('configToForm and configFromForm', () => {
   };
   const form = {
     type: 'custom:apexcharts-card',
+    downsample: {},
     range_selector: { navigation: {}, presets: [{ name: 'last_24h' }, { name: 'week', label: 'W', config: { graph_span: '7d' } }] },
     series: [
       {

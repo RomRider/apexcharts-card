@@ -4634,3 +4634,38 @@ views:
             - this_week
             - this_month
             - this_year
+  - title: Downsample
+    path: downsample
+    cards:
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'downsample: true (5000 points)' }
+        graph_span: 1d
+        downsample: true
+        series:
+          - entity: sensor.random0_100
+            name: dense
+            data_generator: |
+              return Array.from({ length: 5000 }, (_, i) => [start.getTime() + i * 17280, 50 + 30 * Math.sin(i / 200) + 10 * Math.sin(i * 1.7)]);
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'no downsample (5000 points)' }
+        graph_span: 1d
+        series:
+          - entity: sensor.random0_100
+            name: dense
+            data_generator: |
+              return Array.from({ length: 5000 }, (_, i) => [start.getTime() + i * 17280, 50 + 30 * Math.sin(i / 200) + 10 * Math.sin(i * 1.7)]);
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'downsample threshold 100 points 50, column' }
+        graph_span: 1d
+        downsample: { threshold: 100, points: 50 }
+        series:
+          - entity: sensor.random0_100
+            type: column
+            group_by: { duration: 5min, func: avg }
+      - type: custom:apexcharts-card
+        chart_type: timeline
+        header: { show: true, title: 'timeline + downsample (ignored)' }
+        graph_span: 1d
+        downsample: { threshold: 2, points: 2 }
+        series:
+          - entity: sun.sun
