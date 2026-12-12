@@ -1,0 +1,10 @@
+|
+  const pts = [];
+  const last = Math.min(end.getTime(), Date.now());
+  for (let t = moment(start).startOf('hour').valueOf(); t <= last; t += 3600 * 1000) {
+    const h = new Date(t).getHours();
+    const mean = 4 + 6 * Math.sin(((h - 9) / 24) * 2 * Math.PI) + 2 * Math.sin(t / 1.1e8);
+    const spread = 1.2 + 0.8 * Math.abs(Math.sin(t / 2.7e7));
+    pts.push([t, [mean - spread, mean + spread], mean]);
+  }
+  return pts;

@@ -1,4 +1,4 @@
-"""Backdated history for the "Docs screenshots" views of test/ui-lovelace.yaml.
+"""Backdated history for the "Docs screenshots" views (test/views/docs*.yaml).
 
 Writes 7 days of states, straight into the devcontainer's recorder database, for
 entities that only exist for the documentation: three room temperatures and the

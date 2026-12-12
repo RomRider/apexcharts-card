@@ -1,0 +1,22 @@
+title: Header layout (sections)
+path: header-layout-sections
+type: sections
+max_columns: 3
+sections:
+  - type: grid
+    cards:
+      - type: custom:apexcharts-card
+        graph_span: 24h
+        header: { title: 'position: right, table', position: right, mode: table }
+        yaxis: !include shared/header_layout_yaxis.yaml
+        series: !include shared/header_layout_series.yaml
+      - type: custom:apexcharts-card
+        graph_span: 24h
+        header: { title: 'position: left', position: left }
+        yaxis: !include shared/header_layout_yaxis.yaml
+        series: !include shared/header_layout_series.yaml
+      - type: custom:apexcharts-card
+        graph_span: 24h
+        header: { title: 'position: bottom, compact', position: bottom, mode: compact }
+        yaxis: !include shared/header_layout_yaxis.yaml
+        series: !include shared/header_layout_series.yaml

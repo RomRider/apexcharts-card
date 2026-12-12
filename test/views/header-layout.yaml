@@ -1,0 +1,55 @@
+# header.position, header.size and header.mode
+title: Header layout
+path: header-layout
+cards:
+  - type: custom:apexcharts-card
+    graph_span: 24h
+    header: { title: 'position: bottom', position: bottom }
+    yaxis: !include shared/header_layout_yaxis.yaml
+    series: !include shared/header_layout_series.yaml
+  - type: custom:apexcharts-card
+    graph_span: 24h
+    header: { title: 'position: left', position: left }
+    yaxis: !include shared/header_layout_yaxis.yaml
+    series: !include shared/header_layout_series.yaml
+  - type: custom:apexcharts-card
+    graph_span: 24h
+    header: { title: 'position: right, states_align: center', position: right, states_align: center }
+    yaxis: !include shared/header_layout_yaxis.yaml
+    series: !include shared/header_layout_series.yaml
+  - type: custom:apexcharts-card
+    graph_span: 24h
+    header: { title: 'mode: compact', mode: compact }
+    yaxis: !include shared/header_layout_yaxis.yaml
+    series: !include shared/header_layout_series.yaml
+  - type: custom:apexcharts-card
+    graph_span: 24h
+    header: { title: 'mode: table', mode: table }
+    yaxis: !include shared/header_layout_yaxis.yaml
+    series: !include shared/header_layout_series.yaml
+  - type: custom:apexcharts-card
+    graph_span: 24h
+    header: { title: 'mode: table, position: bottom', mode: table, position: bottom }
+    yaxis: !include shared/header_layout_yaxis.yaml
+    series: !include shared/header_layout_series.yaml
+  - type: custom:apexcharts-card
+    graph_span: 24h
+    header: { title: 'mode: table, position: right', mode: table, position: right }
+    yaxis: !include shared/header_layout_yaxis.yaml
+    series: !include shared/header_layout_series.yaml
+  - type: custom:apexcharts-card
+    graph_span: 24h
+    header: { title: 'size: small', size: small, icon: mdi:thermometer }
+    yaxis: !include shared/header_layout_yaxis.yaml
+    series: !include shared/header_layout_series.yaml
+  - type: custom:apexcharts-card
+    graph_span: 24h
+    header: { title: 'size: large', size: large, icon: mdi:thermometer }
+    yaxis: !include shared/header_layout_yaxis.yaml
+    series: !include shared/header_layout_series.yaml
+  - type: custom:apexcharts-card
+    graph_span: 24h
+    header: { position: bottom, mode: compact }
+    range_selector: { position: bottom, presets: [today, yesterday] }
+    yaxis: !include shared/header_layout_yaxis.yaml
+    series: !include shared/header_layout_series.yaml

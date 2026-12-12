@@ -1,4 +1,4 @@
-// Live states and statistics for the "Docs screenshots" views of test/ui-lovelace.yaml.
+// Live states and statistics for the "Docs screenshots" views (test/views/docs*.yaml).
 // Run test/docs-data.py first. Then, with the Playwright MCP logged in to the devcontainer HA:
 //   browser_run_code_unsafe with filename: test/docs-data.js
 // The states it creates are not real entities: they are gone when Home Assistant restarts.

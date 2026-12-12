@@ -4,7 +4,7 @@
 /src/types/types-config-ti.ts
 .DS_Store
 /test/dev-target.json
-/test/dev-dashboard.yaml
+/test/dev-dashboard/
 
 # Playwright MCP screenshots and snapshots
 .playwright-mcp/

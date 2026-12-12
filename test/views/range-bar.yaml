@@ -1,0 +1,36 @@
+title: Range bar
+path: range-bar
+cards:
+  - type: custom:apexcharts-card
+    sync: { group: bar }
+    range_selector:
+      navigation: true
+      align: center
+      presets: [today, this_week, this_month, calendar]
+  - type: custom:apexcharts-card
+    header: { show: true, title: 'follower 1 (columns)' }
+    sync: { group: bar, follow: true }
+    series:
+      - entity: sensor.random0_100
+        type: column
+        group_by: { func: avg, duration: 1h }
+  - type: custom:apexcharts-card
+    header: { show: true, title: 'follower 2 (line, own this_month)' }
+    sync: { group: bar, follow: true }
+    range_selector:
+      presets:
+        - name: this_month
+          config: { all_series_config: { type: line } }
+    series:
+      - entity: sensor.random0_100
+        group_by: { func: max, duration: 1h }
+  - type: custom:apexcharts-card
+    header: { show: true, title: Energy }
+    show: { background: false }
+    sync: { group: bar }
+    range_selector:
+      position: header
+      presets: [today, this_week, this_month]
+  - type: custom:apexcharts-card
+    range_selector:
+      presets: [today]

@@ -9,7 +9,7 @@ lovelace:
     lovelace-worktree:
       mode: yaml
       title: yaml (worktree)
-      filename: www/workspace/test/dev-dashboard.yaml
+      filename: www/workspace/test/dev-dashboard/ui-lovelace.yaml
 
 default_config:
 
