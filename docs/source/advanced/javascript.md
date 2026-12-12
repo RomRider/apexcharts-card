@@ -1,18 +1,24 @@
 # JavaScript code
 
-Some options take JavaScript code, written between `[[[` and `]]]` like in [button-card](https://github.com/custom-cards/button-card#javascript-templates). What the code gives back with `return` is the value the option uses.
+Any option of the card can be JavaScript code, written between `[[[` and `]]]` like in [button-card](https://github.com/custom-cards/button-card#javascript-templates). What the code gives back with `return` is the value the option uses.
 
 :warning: There is no safeguard around this code, so use it at your own risk.
 
 ```yaml
-yaxis:
-  - max: |
-      [[[
-        // never above 200, or 100 when zoom is off
-        if (states['input_boolean.zoom'].state === 'off') return 100;
-        return Math.min(value, 200);
-      ]]]
+type: custom:apexcharts-card
+graph_span: "[[[ return states['input_select.chart_span'].state; ]]]"
+header:
+  show: true
+  title: "[[[ return `Power for ${user.name}`; ]]]"
+series:
+  - entity: sensor.power
+    color: "[[[ return states['sun.sun'].state === 'below_horizon' ? 'indigo' : 'orange'; ]]]"
 ```
+
+* The code gives one value: a text, a number, `true` or `false`. An option whose code returns nothing is not set: the card's default applies.
+* The card runs the code before it reads its config, and again when an entity the code read changes: the chart is then drawn anew with the new values. With a sensor that changes every few seconds, that's a new chart every few seconds.
+* A mistake in the code shows in the card, with the option it is in.
+* Some options call their code themselves, each time they need it, with values of their own: see [below](#options-that-call-their-code).
 
 ## In every `[[[ ]]]`
 
@@ -24,9 +30,9 @@ yaxis:
 
 The card follows the entities the code reads through `states['...']` or `hass.states['...']`: when one of them changes, it runs the code again and draws the chart again.
 
-## Each option's own values
+## Options that call their code
 
-On top of those, each option gives its code the values it works with, under these names:
+These options call their code each time they need it, and give it the values they work with, under these names. The chart isn't drawn anew: the option only takes the new result.
 
 | Option | Its own values | When the code runs | What it returns |
 |--------|----------------|--------------------|-----------------|
@@ -56,6 +62,12 @@ apex_config:
 ```
 
 In the function you return, `states`, `hass` and `user` always hold the current values, each time ApexCharts calls it: when an entity it read changes, the chart is only drawn again, which is lighter than drawing it anew.
+
+## In the visual editor
+
+Write code in the card's code editor, or in any text field of the visual editor. A field that holds code but isn't a text field, like a switch, a number or a list of choices, shows the code as text, so that you can see and edit it. Empty the field to get the switch or the list back.
+
+In a list, like the series, Home Assistant edits every entry with the same form: when one series has code in a field, that field is text in every series. A plain value written there, like `2` or `true`, still goes to the card as a number or a switch.
 
 ## `EVAL:`
 
