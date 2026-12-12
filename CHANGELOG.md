@@ -1,3 +1,18 @@
+## [3.0.0-dev.11](https://github.com/RomRider/apexcharts-card/compare/v3.0.0-dev.10...v3.0.0-dev.11) (2026-12-12)
+
+### Features
+
+* [[[ ]]] JavaScript code in any option, like button-card ([#1288](https://github.com/RomRider/apexcharts-card/issues/1288)) ([671efcd](https://github.com/RomRider/apexcharts-card/commit/671efcd804f28fc54f12386d5dceae4448bb07b7)), closes [#290](https://github.com/RomRider/apexcharts-card/issues/290) [#344](https://github.com/RomRider/apexcharts-card/issues/344) [#735](https://github.com/RomRider/apexcharts-card/issues/735) [#933](https://github.com/RomRider/apexcharts-card/issues/933) [#439](https://github.com/RomRider/apexcharts-card/issues/439) [#1070](https://github.com/RomRider/apexcharts-card/issues/1070) [#980](https://github.com/RomRider/apexcharts-card/issues/980) [#1083](https://github.com/RomRider/apexcharts-card/issues/1083) [#509](https://github.com/RomRider/apexcharts-card/issues/509) [#668](https://github.com/RomRider/apexcharts-card/issues/668) [#1052](https://github.com/RomRider/apexcharts-card/issues/1052)
+
+  JavaScript code is now written between `[[[` and `]]]`, like in button-card,
+  eg. `max: "[[[ return Math.min(value, 200); ]]]"`. In the card's own options,
+  the code is the body of the function and gets its arguments by name; in
+  `apex_config`, what it returns is the value. `EVAL:` keeps working but is
+  deprecated.
+
+* **layout:** no ApexCharts legend in the modern layout ([#1286](https://github.com/RomRider/apexcharts-card/issues/1286)) ([7b7dfd4](https://github.com/RomRider/apexcharts-card/commit/7b7dfd4a3302ae2ffdedeea3cff65a615e65544b))
+* **range_selector:** compare control for previous periods ([#1287](https://github.com/RomRider/apexcharts-card/issues/1287)) ([9238cd4](https://github.com/RomRider/apexcharts-card/commit/9238cd422b9d077a14103940d1c078a36829a6c8))
+
 ## [3.0.0-dev.10](https://github.com/RomRider/apexcharts-card/compare/v3.0.0-dev.9...v3.0.0-dev.10) (2026-12-12)
 
 ### Features
