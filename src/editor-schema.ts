@@ -305,6 +305,7 @@ export const configForm = {
     section('show', [
       { name: 'loading', selector: boolean, default: true },
       { name: 'last_updated', selector: boolean },
+      { name: 'background', selector: boolean, default: true },
       { name: 'version', selector: boolean },
     ]),
     { name: 'config_templates', selector: yaml },

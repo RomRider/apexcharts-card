@@ -17,6 +17,8 @@ export interface ChartCardOptionsExternalConfig {
   show?: {
     loading?: boolean;
     last_updated?: boolean;
+    // false: no background, border nor shadow, eg. to sit on a picture or in a custom layout
+    background?: boolean;
     version?: boolean;
   };
   cache?: boolean;

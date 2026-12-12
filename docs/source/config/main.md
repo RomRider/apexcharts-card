@@ -43,6 +43,7 @@ The card strictly validates all the options available (but not for the `apex_con
 | ---- | :--: | :-----: | ----------- |
 | `loading` | boolean | `true` | Displays a spinning icon while the data is loading/updating |
 | `last_updated` | boolean | `false` | Show the last time the chart was updated on the bottom right |
+| `background` | boolean | `true` | `false` removes the card's background, border and shadow: the chart sits straight on the dashboard, a picture or your own layout. The texts keep your theme's colours: pick a background they read on |
 | `version` | boolean | `false` | Show the card version on the bottom left (useful for debug) |
 
 ## Experimental options
