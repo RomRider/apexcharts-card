@@ -1,6 +1,6 @@
 # `range_selector` Options
 
-Adds buttons (or a dropdown) to the card to switch the chart between presets, like _Today_, _Week_, _Month_ and _Year_, and arrows to show the period before or after.
+Adds buttons (or a dropdown) to the card to switch the chart between presets, like _Today_, _Week_, _Month_ and _Year_, and arrows to show the period before or after. Without `series`, the card is a [range bar](sync.md#a-range-bar) driving other cards.
 
 ![range_selector](../images/range_selector.png)
 

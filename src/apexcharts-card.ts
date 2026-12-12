@@ -95,6 +95,7 @@ import { alignBuckets, groupedChartEnd } from './bucket-align';
 import { Duration, offsetPointTime, offsetWindow, parseDuration, parseOffset } from './duration';
 import { spanDates } from './span';
 import { sectionGridOptions, sectionMode } from './section-mode';
+import { checkRangeBar, isRangeBar } from './range-bar';
 import './editor';
 import { stubConfig } from './stub-config';
 import {
@@ -623,10 +624,11 @@ class ChartsCard extends LitElement {
     this._evalPending = undefined;
     this._rerunUpdate = false;
     this._stateChanged = false;
+    // Also without a chart: a range bar loads again to join its sync group again
+    this._loaded = false;
     if (this._apexChart) {
       this._apexChart.destroy();
       this._apexChart = undefined;
-      this._loaded = false;
       this._dataLoaded = false;
       if (this._apexBrush) {
         this._apexBrush.destroy();
@@ -675,10 +677,13 @@ class ChartsCard extends LitElement {
       configDup = mergeConfigTemplates(getLovelace(), configDup);
     }
     try {
+      // A range bar may leave `series` out: it has none
+      if (configDup.series === undefined && configDup.range_selector) configDup.series = [];
       const { ChartCardExternalConfig } = createCheckers(exportedTypeSuite);
       if (!configDup.experimental?.disable_config_validation) {
         ChartCardExternalConfig.strictCheck(configDup);
       }
+      checkRangeBar(configDup);
       this._rawConfig = configDup;
       this._rangeSelector = configDup.range_selector ? parseRangeSelector(configDup.range_selector) : undefined;
       this._rangeShift = 0;
@@ -1101,6 +1106,7 @@ class ChartsCard extends LitElement {
       modern: this._config.layout === 'modern',
       'time-tooltip': timeTooltipOn(this._config),
       'no-background': this._config.show?.background === false,
+      'range-bar': !!this._rawConfig && isRangeBar(this._rawConfig),
     };
 
     const standardHeaderTitle = this._config.header?.standard_format ? this._config.header?.title : undefined;
@@ -1108,6 +1114,8 @@ class ChartsCard extends LitElement {
       !!this._config.header?.show && (!!this._config.header.show_states || !this._config.header.standard_format);
     // In the header, next to the title: above the chart when there is no header
     const range = rangeControls(this._rangeSelector, !!this._config.sync?.follow) && this._rangeSelector;
+    // A range bar: its title (if any) and its range_selector, no states nor chart
+    const rangeBar = !!this._rawConfig && isRangeBar(this._rawConfig);
     const rangeInHeader = range && range.position === 'header' && headerShown;
     // header.position: the states leave the header for their own place around the chart
     const statesAt = this._config.header?.show && this._config.header.show_states ? statesPosition(this._config.header) : 'top';
@@ -1131,13 +1139,15 @@ class ChartsCard extends LitElement {
           </div>
         </div>
         <div class=${classMap(wrapperClasses)}>
-          ${headerShown ? this._renderHeader(!!rangeInHeader, statesAt === 'top') : html``}
+          ${headerShown ? this._renderHeader(!!rangeInHeader, statesAt === 'top' && !rangeBar) : html``}
           ${range && !rangeInHeader ? this._renderRangeSelector() : html``}
-          <div id="graph-wrapper">
-            <div id="graph-box"><div id="graph"></div></div>
-            ${this._config.series_in_brush.length ? html`<div id="brush"></div>` : ``}
-          </div>
-          ${statesAt !== 'top' ? html`<div id="states-box">${this._renderStates()}</div>` : html``}
+          ${rangeBar
+            ? html``
+            : html`<div id="graph-wrapper">
+                  <div id="graph-box"><div id="graph"></div></div>
+                  ${this._config.series_in_brush.length ? html`<div id="brush"></div>` : ``}
+                </div>
+                ${statesAt !== 'top' ? html`<div id="states-box">${this._renderStates()}</div>` : html``}`}
         </div>
         ${this._renderLastUpdated()} ${this._renderVersion()} ${this._renderCalendar()}
       </ha-card>
@@ -1288,8 +1298,10 @@ class ChartsCard extends LitElement {
       log(e);
     }
     const window = range && config ? presetWindow(config, Date.now(), timezone) : period;
-    // Sampling only shows when a series groups its data: it would change nothing else
+    // Sampling only shows when a series groups its data, it would change nothing else; on a range bar, always: it
+    // is for the series of the cards it drives
     const auto = config && autoSampling(config);
+    const rangeBar = isRangeBar(raw);
     const options = window ? samplingOptions(window.end - window.start) : [];
     const sampling = options.some((o) => o.id === draft.sampling && !o.tooMany) ? draft.sampling : undefined;
     // Editing a field leaves the range picked in the list: Apply then shows those dates
@@ -1347,7 +1359,7 @@ class ChartsCard extends LitElement {
             </div>
           </div>
           <p class="calendar-hint">Hours are optional: empty means the whole day.</p>
-          ${calendar.calendar?.sampling && auto
+          ${calendar.calendar?.sampling && (auto || rangeBar)
             ? html`<label>
                 <span class="calendar-label">Sampling</span>
                 <select
@@ -1357,7 +1369,7 @@ class ChartsCard extends LitElement {
                       sampling: ((ev.target as HTMLSelectElement).value || undefined) as StatisticsPeriod | undefined,
                     })}
                 >
-                  <option value="" ?selected=${!sampling}>Auto (${auto})</option>
+                  <option value="" ?selected=${!sampling}>${auto ? `Auto (${auto})` : 'Auto'}</option>
                   ${options.map(
                     (o) =>
                       html`<option value=${o.id} ?disabled=${o.tooMany} ?selected=${o.id === sampling}>
@@ -1644,6 +1656,14 @@ class ChartsCard extends LitElement {
     await this.updateComplete;
     // Disconnected while waiting: building the chart now would leak it.
     if (!this.isConnected) return;
+    // A range bar has no chart: its range_selector only drives its sync group
+    if (this._rawConfig && isRangeBar(this._rawConfig)) {
+      this._loaded = true;
+      this.shadowRoot?.querySelector<HTMLElement>('ha-card')?.style.removeProperty('min-height');
+      const sync = this._config?.sync;
+      if (sync && !this._leaveSync) this._leaveSync = joinSync(sync.group, this._syncMember, false, this._syncRange());
+      return;
+    }
     const graph = this.shadowRoot?.querySelector('#graph');
     const brush = this.shadowRoot?.querySelector('#brush');
     if (!this._apexChart && graph && this._config) {
@@ -2601,7 +2621,7 @@ class ChartsCard extends LitElement {
   }
 
   public getGridOptions() {
-    return sectionGridOptions(this._rawConfig?.section_mode);
+    return sectionGridOptions(this._rawConfig?.section_mode, !!this._rawConfig && isRangeBar(this._rawConfig));
   }
 
   // Home Assistant's layout for the card: `grid` in a section, given after the config

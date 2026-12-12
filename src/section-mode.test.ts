@@ -25,4 +25,9 @@ describe('sectionGridOptions, the size the card asks for in a section', () => {
     expect(sectionGridOptions(true)).toEqual(size);
     expect(sectionGridOptions(false)).toEqual({});
   });
+
+  it('is one row for a range bar, which has no chart', () => {
+    expect(sectionGridOptions(undefined, true)).toEqual({ rows: 1, columns: 12, min_rows: 1, min_columns: 3 });
+    expect(sectionGridOptions(false, true)).toEqual({});
+  });
 });

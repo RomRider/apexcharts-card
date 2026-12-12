@@ -58,6 +58,35 @@ cards:
 
 A follower takes the time window of the main card's preset: its `graph_span` and `span`, and, for a built-in preset with `adapt_period`, the bucket size of the series that group their data. The dates and the sampling picked in a [calendar](range-selector.md#calendar) pop-up go to the followers too. The rest of the preset's `config` (title, series...) stays on the main card. A follower with its own preset of the same `name` uses that one instead, so it can, for example, group its data differently for a period. A follower doesn't show its `range_selector`: only the main card's controls move the group. Its arrows move by the main card's steps.
 
+### A range bar
+
+The main card doesn't need a chart: a card with a `range_selector` and no `series` is only its bar of presets and arrows, to place anywhere in your dashboard. It drives the cards of its group, which `follow` it.
+
+![range_bar](../images/range_bar.png)
+
+```yaml
+type: vertical-stack
+cards:
+  - type: custom:apexcharts-card
+    sync:
+      group: energy
+    range_selector:
+      navigation: true
+      align: center
+      presets: [today, this_week, this_month, calendar]
+  - type: custom:apexcharts-card
+    sync:
+      group: energy
+      follow: true
+    series:
+      - entity: sensor.energy_consumption
+```
+
+* A range bar needs a `sync` `group`, and can't `follow` it.
+* Its presets only set the period: their `config` takes `graph_span` and `span`, nothing else. What a period looks like on each chart goes in that chart's own preset of the same `name`.
+* The sampling of its [calendar](range-selector.md#calendar) pop-up is always there: it applies to the series of the cards it drives.
+* It shows its `header` `title` if it has one, takes one row in a sections view, and [`show: { background: false }`](main.md#main-show-options) blends it into the dashboard.
+
 Things to know:
 
 * Without `follow`, a `range_selector` preset is only picked on the cards that have a preset with the same `name`, and the arrows move each card by its own steps.
