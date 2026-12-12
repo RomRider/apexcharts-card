@@ -23,6 +23,8 @@ export interface SyncWindow {
   // A period picked in the calendar: its end (its length is graph_span), and the sampling picked there
   end?: number;
   sampling?: StatisticsPeriod;
+  // How many previous periods the main card's compare control compares
+  compare?: number;
 }
 type Kind = keyof SyncMember;
 type Value<K extends Kind> = Parameters<SyncMember[K]>[0];

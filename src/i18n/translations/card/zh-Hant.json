@@ -6,6 +6,8 @@
   "range.back_to_now": "回到現在",
   "range.chart_period": "圖表時段",
   "range.custom": "自訂",
+  "range.compare": "與之前的時段比較",
+  "range.compare_off": "不比較",
   "range.today": "今天",
   "range.yesterday": "昨天",
   "range.this_week": "週",

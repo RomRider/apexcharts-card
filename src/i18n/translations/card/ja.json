@@ -6,6 +6,8 @@
   "range.back_to_now": "現在に戻る",
   "range.chart_period": "グラフの期間",
   "range.custom": "カスタム",
+  "range.compare": "前の期間と比較",
+  "range.compare_off": "比較なし",
   "range.today": "今日",
   "range.yesterday": "昨日",
   "range.this_week": "週",

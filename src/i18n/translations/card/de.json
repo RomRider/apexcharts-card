@@ -6,6 +6,8 @@
   "range.back_to_now": "Zurück zu jetzt",
   "range.chart_period": "Diagrammzeitraum",
   "range.custom": "Benutzerdefiniert",
+  "range.compare": "Mit vorherigen Zeiträumen vergleichen",
+  "range.compare_off": "Kein Vergleich",
   "range.today": "Heute",
   "range.yesterday": "Gestern",
   "range.this_week": "Woche",

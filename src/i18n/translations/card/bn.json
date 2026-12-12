@@ -6,6 +6,8 @@
   "range.back_to_now": "বর্তমানে ফিরুন",
   "range.chart_period": "চার্টের সময়কাল",
   "range.custom": "কাস্টম",
+  "range.compare": "আগের সময়কালের সাথে তুলনা",
+  "range.compare_off": "কোনো তুলনা নেই",
   "range.today": "আজ",
   "range.yesterday": "গতকাল",
   "range.this_week": "সপ্তাহ",

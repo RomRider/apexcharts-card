@@ -213,6 +213,13 @@ describe('configToForm and configFromForm', () => {
     expect(configFromForm(form)).toEqual(yaml);
   });
 
+  it('shows range_selector.compare true or a number as a dialog, and gives them back', () => {
+    const config = (compare: unknown) => ({ type: 'custom:apexcharts-card', range_selector: { compare, presets: ['today'] } });
+    expect(configToForm(config(true)).range_selector).toEqual({ compare: {}, presets: [{ name: 'today' }] });
+    expect(configToForm(config(3)).range_selector).toEqual({ compare: { max: 3 }, presets: [{ name: 'today' }] });
+    [true, 3, { max: 2, default: 1 }].forEach((compare) => expect(configFromForm(configToForm(config(compare)))).toEqual(config(compare)));
+  });
+
   it('keeps navigation: false, which the form shows as not set', () => {
     const config = { type: 'custom:apexcharts-card', range_selector: { navigation: false, presets: ['last_24h'] } };
     expect(configFromForm(configToForm(config))).toEqual(config);

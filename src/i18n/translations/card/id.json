@@ -6,6 +6,8 @@
   "range.back_to_now": "Kembali ke sekarang",
   "range.chart_period": "Periode grafik",
   "range.custom": "Kustom",
+  "range.compare": "Bandingkan dengan periode sebelumnya",
+  "range.compare_off": "Tanpa perbandingan",
   "range.today": "Hari ini",
   "range.yesterday": "Kemarin",
   "range.this_week": "Minggu",

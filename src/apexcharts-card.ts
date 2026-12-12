@@ -107,6 +107,7 @@ import {
   parseRangeSelector,
   rangeControls,
   presetConfig,
+  compareChoices,
   RangePreset,
   rangeLabel,
   rangeNow,
@@ -460,6 +461,8 @@ class ChartsCard extends LitElement {
   // The period picked in the calendar's pop-up (not for presets nor ranges), and the sampling picked there
   private _rangePeriod?: CalendarPeriod;
   private _rangeSampling?: StatisticsPeriod;
+  // How many previous periods the range_selector's compare control compares the series with
+  @property({ attribute: false }) private _rangeCompare?: number;
   // The calendar's pop-up while it is open: its fields, the range picked in its list, and the sampling picked
   @property({ attribute: false }) private _calendarDraft?: {
     fields: CalendarFields;
@@ -707,6 +710,13 @@ class ChartsCard extends LitElement {
         : undefined;
       this._rangeShift = 0;
       const selector = this._rangeSelector;
+      // The compare picked stays when the config comes again, if it still can be picked
+      const compare = selector?.compare;
+      this._rangeCompare = !compare
+        ? 0
+        : this._rangeCompare !== undefined && this._rangeCompare <= compare.max
+        ? this._rangeCompare
+        : compare.default;
       if (selector) {
         // Every preset is applied once, so that a mistake in any of them shows now, not on a click
         selector.presets.forEach((preset) => {
@@ -749,7 +759,7 @@ class ChartsCard extends LitElement {
   // Applies a preset of the range_selector to the config
   private _applyPreset(preset: RangePreset, sampling?: StatisticsPeriod) {
     if (!this._rawConfig || !this._rangeSelector) return;
-    const config = presetConfig(this._rawConfig, preset, this._rangeSelector.adapt_period, sampling);
+    const config = presetConfig(this._rawConfig, preset, this._rangeSelector.adapt_period, sampling, this._rangeCompare);
     try {
       this._applyConfig(config);
     } catch (e) {
@@ -967,6 +977,25 @@ class ChartsCard extends LitElement {
     return true;
   }
 
+  // The compare control picked a number of previous periods: for this card and the others of its sync group. The
+  // window shown stays, arrows included
+  private _pickCompare(count: number) {
+    const preset = findPreset(this._rangeSelector, this._rangePreset);
+    if (!preset || count === this._rangeCompare) return;
+    const previous = this._rangeCompare;
+    this._rangeCompare = count;
+    try {
+      this._applyPreset(preset.calendar && this._rangePeriod ? calendarPreset(preset, this._rangePeriod) : preset, this._rangeSampling);
+    } catch (e) {
+      log(e);
+      this._rangeCompare = previous;
+      return;
+    }
+    const range = this._syncRange();
+    if (range) this._syncSend('range', range);
+    this._rebuildKeepingHeight();
+  }
+
   // energy_date_selection: follows the collection of Home Assistant's energy date picker, once it exists
   private _followEnergy(hass: HomeAssistant) {
     const option = this._rawConfig?.energy_date_selection;
@@ -1034,7 +1063,8 @@ class ChartsCard extends LitElement {
     return (
       preset !== this._rangePreset ||
       window?.end !== this._rangePeriod?.end ||
-      window?.sampling !== this._rangeSampling
+      window?.sampling !== this._rangeSampling ||
+      (window?.compare ?? 0) !== (this._rangeCompare ?? 0)
     );
   }
 
@@ -1060,6 +1090,7 @@ class ChartsCard extends LitElement {
         adapt: (!!preset.builtIn || !!this._rangePeriod) && this._rangeSelector.adapt_period,
         end: this._rangePeriod?.end,
         sampling: this._rangeSampling,
+        compare: this._rangeCompare,
       },
     };
   }
@@ -1071,14 +1102,23 @@ class ChartsCard extends LitElement {
     const period = syncedPeriod(window);
     const changed = this._rangeChanged(preset, window);
     if (changed) {
+      const previousCompare = this._rangeCompare;
+      // The main card's compare, read by _applyPreset
+      this._rangeCompare = window?.compare ?? 0;
       try {
         if (own && (!own.calendar || period)) {
           this._applyPreset(own.calendar && period ? calendarPreset(own, period) : own, window?.sampling);
         } else if (window) {
-          this._applyConfig(presetConfig(this._rawConfig, followedPreset(preset, window), window.adapt, window.sampling));
-        } else return;
+          this._applyConfig(
+            presetConfig(this._rawConfig, followedPreset(preset, window), window.adapt, window.sampling, window.compare),
+          );
+        } else {
+          this._rangeCompare = previousCompare;
+          return;
+        }
       } catch (e) {
         log(e);
+        this._rangeCompare = previousCompare;
         return;
       }
       this._rangePreset = preset;
@@ -1334,8 +1374,51 @@ class ChartsCard extends LitElement {
                 </button>`;
               })}
             </div>`}
+        ${controls.compare ? this._renderCompare() : html``}
       </div>
     `;
+  }
+
+  // range_selector.compare: a toggle for one previous period, a dropdown for more
+  private _renderCompare(): TemplateResult {
+    const compare = this._rangeSelector?.compare;
+    if (!compare || !this._config) return html``;
+    const choices = compareChoices(compare.max, this._config.graph_span, this._lang());
+    const count = this._rangeCompare ?? 0;
+    if (compare.max === 1) {
+      const active = count === 1;
+      const title = `${this._t('range.compare')}: ${choices[1].label}`;
+      return html`<div class="range-presets range-compare">
+        <button
+          class=${classMap({ 'range-preset': true, active })}
+          aria-pressed=${active ? 'true' : 'false'}
+          aria-label=${title}
+          title=${title}
+          @click=${() => this._pickCompare(active ? 0 : 1)}
+        >
+          <ha-icon icon="mdi:compare-horizontal"></ha-icon>
+        </button>
+      </div>`;
+    }
+    // Looks like the toggle (icon and count); a transparent native select over it opens the full choices. Chrome
+    // keeps a select :focus-visible after a mouse pick: its ring only shows once a key was pressed
+    const pointerFocus = (pointer: boolean) => (ev: Event) =>
+      (ev.currentTarget as HTMLElement).parentElement?.classList.toggle('pointer', pointer);
+    const label = `${this._t('range.compare')}: ${choices[count].label}`;
+    return html`<div class="range-presets range-compare">
+      <select
+        aria-label=${label}
+        title=${label}
+        @change=${(ev: Event) => this._pickCompare(Number((ev.target as HTMLSelectElement).value))}
+        @pointerdown=${pointerFocus(true)}
+        @keydown=${pointerFocus(false)}
+      >
+        ${choices.map((choice) => html`<option value=${choice.count} .selected=${choice.count === count}>${choice.label}</option>`)}
+      </select>
+      <span class=${classMap({ 'range-preset': true, active: count > 0 })} aria-hidden="true">
+        <ha-icon icon="mdi:compare-horizontal"></ha-icon>${count ? html`<span class="range-compare-count">${count}</span>` : ''}
+      </span>
+    </div>`;
   }
 
   // The calendar's pop-up: a period, or a range of its list, with the sampling. Apply shows what it holds
@@ -1703,7 +1786,7 @@ class ChartsCard extends LitElement {
       >
       ${!serie.show.as_duration && serie.show.unit === true
         ? html`<span id="uom">${computeUom(index, this._config?.series, this._entities)}</span>`
-        : ''}
+        : ''}${this._renderCompareChange(serie)}
     </div>`;
   }
 
@@ -2609,34 +2692,29 @@ class ChartsCard extends LitElement {
     return changes;
   }
 
-  // `compare`: the change against the previous period, after the series' header_stats: `-12.5% vs -1w`
+  // `compare`: the change against the previous period, beside the value (no line of its own: turning compare on
+  // and off doesn't resize the chart), what it's against in its title: `-12.5%`, "Change % vs -1w"
   private _renderCompareChange(serie: ChartCardSeriesConfig): TemplateResult | string {
     const copy = this._config?.series.find((s) => s.compare_of === serie.index);
     if (!copy) return '';
-    return html`<span title="${statName('diff_pct', this._lang())}"
-      >${this._renderStatValue(serie, 'diff_pct', this._compareChanges[serie.index])}<span class="stat__symbol">
-        ${this._t('compare.vs', { offset: formatOffset(copy.offset ?? '', this._lang()) })}</span
-      ></span
+    const vs = this._t('compare.vs', { offset: formatOffset(copy.offset ?? '', this._lang()) });
+    return html`<span id="state__compare" title="${statName('diff_pct', this._lang())} ${vs}"
+      >${this._renderStatValue(serie, 'diff_pct', this._compareChanges[serie.index])}</span
     >`;
   }
 
-  // `show.header_stats`: a small line under the series' value, `↓ 31.2  ⌀ 48.7  ↑ 64`, then the change against the
-  // compared period (see _renderCompareChange)
+  // `show.header_stats`: a small line under the series' value, `↓ 31.2  ⌀ 48.7  ↑ 64`
   private _renderHeaderStats(serie: ChartCardSeriesConfig, index: number): TemplateResult | string {
     const stats = serie.show.header_stats;
     const values = this._headerStats[index];
-    const compare = this._renderCompareChange(serie);
-    const shown = !!stats?.length && !!values?.length;
-    if (!shown && !compare) return '';
+    if (!stats?.length || !values?.length) return '';
     return html`<div id="state__stats">
-      ${shown
-        ? stats.map(
-            (stat, i) =>
-              html`<span title="${statName(stat, this._lang())}"
-                ><span class="stat__symbol">${statSymbol(stat)}</span>${this._renderStatValue(serie, stat, values[i])}</span
-              >`,
-          )
-        : ''}${compare}
+      ${stats.map(
+        (stat, i) =>
+          html`<span title="${statName(stat, this._lang())}"
+            ><span class="stat__symbol">${statSymbol(stat)}</span>${this._renderStatValue(serie, stat, values[i])}</span
+          >`,
+      )}
     </div>`;
   }
 

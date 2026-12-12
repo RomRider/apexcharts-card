@@ -6,6 +6,8 @@
   "range.back_to_now": "Повернутися до поточного",
   "range.chart_period": "Період графіка",
   "range.custom": "Довільний",
+  "range.compare": "Порівняти з попередніми періодами",
+  "range.compare_off": "Без порівняння",
   "range.today": "Сьогодні",
   "range.yesterday": "Учора",
   "range.this_week": "Тиждень",

@@ -6,6 +6,8 @@
   "range.back_to_now": "Wróć do bieżącego okresu",
   "range.chart_period": "Okres wykresu",
   "range.custom": "Niestandardowy",
+  "range.compare": "Porównaj z poprzednimi okresami",
+  "range.compare_off": "Bez porównania",
   "range.today": "Dzisiaj",
   "range.yesterday": "Wczoraj",
   "range.this_week": "Tydzień",

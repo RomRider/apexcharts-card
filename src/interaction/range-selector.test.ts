@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   bucketSize,
   builtInRange,
+  compareChoices,
   findPreset,
   parseRangeSelector,
   presetConfig,
@@ -577,21 +578,81 @@ describe('rangeControls', () => {
   const selector = (presets: string[], navigation?: boolean) => parseRangeSelector({ presets, navigation });
 
   it('shows the presets and the arrows of a card', () => {
-    expect(rangeControls(selector(['today', 'this_week'], true), false)).toEqual({ presets: true, navigation: true });
-    expect(rangeControls(selector(['today', 'this_week']), false)).toEqual({ presets: true, navigation: false });
+    expect(rangeControls(selector(['today', 'this_week'], true), false)).toEqual({ presets: true, navigation: true, compare: false });
+    expect(rangeControls(selector(['today', 'this_week']), false)).toEqual({ presets: true, navigation: false, compare: false });
   });
 
   it('hides a single preset: the arrows only, or nothing without them', () => {
-    expect(rangeControls(selector(['today'], true), false)).toEqual({ presets: false, navigation: true });
+    expect(rangeControls(selector(['today'], true), false)).toEqual({ presets: false, navigation: true, compare: false });
     expect(rangeControls(selector(['today']), false)).toBeUndefined();
   });
 
   it('shows the calendar even alone: its pop-up has the ranges', () => {
-    expect(rangeControls(selector(['calendar']), false)).toEqual({ presets: true, navigation: false });
+    expect(rangeControls(selector(['calendar']), false)).toEqual({ presets: true, navigation: false, compare: false });
+  });
+
+  it('shows the compare control even with a single preset and no arrows', () => {
+    expect(rangeControls(parseRangeSelector({ presets: ['today'], compare: 2 }), false)).toEqual({
+      presets: false,
+      navigation: false,
+      compare: true,
+    });
   });
 
   it('shows nothing on a follower, nor without a range_selector', () => {
     expect(rangeControls(selector(['today', 'this_week'], true), true)).toBeUndefined();
     expect(rangeControls(undefined, false)).toBeUndefined();
+  });
+});
+
+describe('range_selector compare', () => {
+  it('has none unless asked', () => {
+    expect(selector({}).compare).toBeUndefined();
+    expect(selector({ compare: false }).compare).toBeUndefined();
+  });
+
+  it('takes true, a number of periods, or max and default', () => {
+    expect(selector({ compare: true }).compare).toEqual({ max: 1, default: 0 });
+    expect(selector({ compare: 3 }).compare).toEqual({ max: 3, default: 0 });
+    expect(selector({ compare: { max: 2, default: 1 } }).compare).toEqual({ max: 2, default: 1 });
+    expect(selector({ compare: {} }).compare).toEqual({ max: 1, default: 0 });
+  });
+
+  it('refuses counts that are not whole numbers from 1, and a default past max', () => {
+    expect(() => selector({ compare: 0 })).toThrow(/range_selector.compare/);
+    expect(() => selector({ compare: 1.5 })).toThrow(/range_selector.compare/);
+    expect(() => selector({ compare: { max: -1 } })).toThrow(/range_selector.compare.max/);
+    expect(() => selector({ compare: { max: 2, default: 3 } })).toThrow(/range_selector.compare.default/);
+    expect(() => selector({ compare: { max: 2, default: -1 } })).toThrow(/range_selector.compare.default/);
+  });
+
+  describe('presetConfig', () => {
+    const card: ChartCardExternalConfig = {
+      type: 'custom:apexcharts-card',
+      graph_span: '1w',
+      series: [{ entity: 'sensor.a' }, { entity: 'sensor.b', compare: false }, { entity: 'sensor.c', compare: 1 }],
+    };
+    const preset: RangePreset = { name: 'p', label: 'p' };
+
+    it('compares the series without a compare of their own', () => {
+      const cfg = presetConfig(card, preset, true, undefined, 2);
+      expect(cfg.series.map((s) => s.compare)).toEqual([2, false, 1]);
+    });
+
+    it("leaves the series alone with 0, and the preset's own compare wins", () => {
+      expect(presetConfig(card, preset, true, undefined, 0).series.map((s) => s.compare)).toEqual([undefined, false, 1]);
+      const own = { ...preset, config: { series: [{ index: 0, compare: 3 }] } };
+      expect(presetConfig(card, own, true, undefined, 1).series[0].compare).toBe(3);
+    });
+  });
+
+  it('names each choice by the periods it adds, from the graph_span', () => {
+    expect(compareChoices(3, '1w', 'en')).toEqual([
+      { count: 0, label: 'No comparison' },
+      { count: 1, label: 'vs -1w' },
+      { count: 2, label: 'vs -1w, -2w' },
+      { count: 3, label: 'vs -1w, -2w, -3w' },
+    ]);
+    expect(compareChoices(1, '1month', 'en')[1].label).toBe('vs -1 mth');
   });
 });

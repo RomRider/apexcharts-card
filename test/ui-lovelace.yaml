@@ -4029,6 +4029,19 @@ views:
             float_precision: 1
             compare: 2
             statistics: { type: change, period: day }
+      # range_compare.png
+      - type: custom:apexcharts-card
+        header: { show: true, title: Energy, show_states: true }
+        series:
+          - entity: sensor.energy_consumption
+            name: Consumption
+            type: column
+            float_precision: 1
+            statistics: { type: change, period: day }
+        range_selector:
+          navigation: true
+          compare: { max: 3, default: 1 }
+          presets: [this_week, this_month]
       # energy_date.png (this card and the next)
       - type: energy-date-selection
       - type: custom:apexcharts-card
@@ -4771,6 +4784,71 @@ views:
           - entity: sensor.random0_100
             type: column
             group_by: { duration: 1h, func: avg }
+  - title: Range compare
+    path: range-compare
+    cards:
+      - type: vertical-stack
+        cards:
+          # Dropdown: No comparison / vs -1d / vs -1d, -2d / vs -1d, -2d, -3d, kept when switching presets or
+          # moving with the arrows. The second series has compare: false and never gets copies.
+          - type: custom:apexcharts-card
+            header: { show: true, title: Dropdown (max 3), show_states: true }
+            series:
+              - entity: sensor.temperature
+                name: Temperature
+                unit: °C
+                group_by: { func: avg, duration: 1h }
+                data_generator: |
+                  const points = [];
+                  const last = Math.min(end.getTime(), Date.now());
+                  for (let t = start.getTime() - 3 * 7 * 86400000; t < last; t += 1800 * 1000) {
+                    points.push([t, 20 + 3 * Math.sin(t / 3600000 / 24 * 2 * Math.PI) + Math.sin(t / 7200000)]);
+                  }
+                  return points;
+              - entity: sensor.temperature
+                name: Flat
+                unit: °C
+                compare: false
+                data_generator: |
+                  return [[start.getTime(), 21], [Math.min(end.getTime(), Date.now()), 21]];
+            range_selector:
+              navigation: true
+              compare: 3
+              presets: [today, this_week, last_24h]
+          # Toggle (max 1), dropdown presets, starts compared
+          - type: custom:apexcharts-card
+            header: { show: true, title: Toggle (compare true), show_states: true }
+            series:
+              - entity: sensor.energy_consumption
+                name: Consumption
+                type: column
+                statistics: { type: change, period: day }
+            range_selector:
+              type: dropdown
+              navigation: true
+              compare: { max: 1, default: 1 }
+              presets: [this_week, this_month]
+          # A range bar with a compare control drives the chart below (sync.follow)
+          - type: custom:apexcharts-card
+            sync: { group: compare-bar }
+            range_selector:
+              navigation: true
+              compare: 2
+              presets: [today, this_week]
+          - type: custom:apexcharts-card
+            header: { show: true, title: Follower, show_states: true }
+            sync: { group: compare-bar, follow: true }
+            series:
+              - entity: sensor.temperature
+                name: Temperature
+                unit: °C
+                data_generator: |
+                  const points = [];
+                  const last = Math.min(end.getTime(), Date.now());
+                  for (let t = start.getTime() - 3 * 7 * 86400000; t < last; t += 1800 * 1000) {
+                    points.push([t, 20 + 3 * Math.sin(t / 3600000 / 24 * 2 * Math.PI) + Math.sin(t / 7200000)]);
+                  }
+                  return points;
   - title: Range calendar
     path: range-calendar
     cards:
