@@ -1,0 +1,24 @@
+- entity: sensor.temperature
+  name: Temperature
+  unit: °C
+  yaxis_id: temp
+  data_generator: !include temperature.yaml
+  show: { header_stats: [min, avg, max] }
+- entity: sensor.humidity
+  name: Humidity
+  unit: '%'
+  yaxis_id: hum
+  data_generator: !include humidity.yaml
+  show: { header_stats: [min, max, diff] }
+- entity: sensor.temperature
+  name: A series with a very long name indeed
+  unit: °C
+  yaxis_id: temp
+  data_generator: |
+    const pts = [];
+    const last = Math.min(end.getTime(), Date.now());
+    for (let t = moment(start).startOf('hour').valueOf(); t <= last; t += 15 * 60 * 1000) {
+      const h = new Date(t).getHours() + new Date(t).getMinutes() / 60;
+      pts.push([t, 6 + 2 * Math.sin(((h - 11) / 24) * 2 * Math.PI)]);
+    }
+    return pts;

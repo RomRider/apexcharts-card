@@ -1,0 +1,146 @@
+# Screenshots of the documentation, wide ones: the grid at a 1240px wide viewport.
+title: Docs screenshots (wide)
+path: docs-wide
+panel: true
+cards:
+  - type: vertical-stack
+    cards:
+      # charts_type.png
+      - type: grid
+        columns: 3
+        square: false
+        cards:
+          - type: custom:apexcharts-card
+            chart_type: radialBar
+            header: { show: true, title: radialBar, show_states: true }
+            series:
+              - { entity: sensor.humidity, name: Battery, unit: '%', data_generator: 'return [[Date.now(), 72]];' }
+              - { entity: sensor.humidity, name: Humidity, unit: '%', data_generator: 'return [[Date.now(), 48]];' }
+          - type: custom:apexcharts-card
+            chart_type: pie
+            header: { show: true, title: pie, show_states: true }
+            all_series_config: { unit: kWh }
+            series: &shares
+              - { entity: sensor.temperature, name: Solar, data_generator: 'return [[Date.now(), 12.4]];' }
+              - { entity: sensor.temperature, name: Grid, data_generator: 'return [[Date.now(), 7.1]];' }
+              - { entity: sensor.temperature, name: Battery, data_generator: 'return [[Date.now(), 4.3]];' }
+          - type: custom:apexcharts-card
+            chart_type: donut
+            header: { show: true, title: donut, show_states: true }
+            all_series_config: { unit: kWh }
+            series: *shares
+          - type: custom:apexcharts-card
+            graph_span: 24h
+            header: { show: true, title: line, show_states: true }
+            series:
+              - { entity: sensor.temperature, name: Temperature, data_generator: !include shared/temperature.yaml }
+              - { entity: sensor.humidity, name: Humidity, data_generator: !include shared/humidity.yaml }
+          - type: custom:apexcharts-card
+            chart_type: scatter
+            graph_span: 24h
+            header: { show: true, title: scatter, show_states: true }
+            series:
+              - entity: sensor.temperature
+                name: Temperature
+                data_generator: |
+                  const pts = [];
+                  for (let t = moment(start).startOf('hour').valueOf(); t <= Math.min(end.getTime(), Date.now()); t += 40 * 60 * 1000) {
+                    const h = new Date(t).getHours();
+                    pts.push([t, 12 + 6 * Math.sin(((h - 9) / 24) * 2 * Math.PI) + 3 * Math.sin(t * 7.3e-5)]);
+                  }
+                  return pts;
+              - entity: sensor.humidity
+                name: Humidity
+                data_generator: |
+                  const pts = [];
+                  for (let t = moment(start).startOf('hour').valueOf(); t <= Math.min(end.getTime(), Date.now()); t += 40 * 60 * 1000) {
+                    const h = new Date(t).getHours();
+                    pts.push([t, 60 - 15 * Math.sin(((h - 9) / 24) * 2 * Math.PI) + 8 * Math.sin(t * 3.1e-5)]);
+                  }
+                  return pts;
+          - type: custom:apexcharts-card
+            chart_type: timeline
+            graph_span: 20min
+            header: { show: true, title: timeline, show_states: true }
+            # As tall as the line and scatter charts next to it: a timeline is as tall as its rows
+            apex_config: { chart: { height: 206 } }
+            series:
+              - { entity: input_boolean.test_boolean, name: Pump }
+              - { entity: cover.garage_door, name: Garage }
+              - { entity: lock.front_door, name: Front door }
+      # color_threshold.png
+      - type: grid
+        columns: 3
+        square: false
+        cards:
+          - type: custom:apexcharts-card
+            header: { show: false }
+            series:
+              - entity: sensor.temperature
+                name: Temperature
+                stroke_width: 4
+                data_generator: &wild |
+                  const pts = [];
+                  const last = Math.min(end.getTime(), Date.now());
+                  for (let t = moment(start).startOf('hour').valueOf(); t <= last; t += 20 * 60 * 1000) {
+                    pts.push([t, 10 + 18 * Math.sin(t / 1.6e7) + 8 * Math.sin(t / 4.3e6)]);
+                  }
+                  return pts;
+                color_threshold: &thresholds
+                  - { value: -10, color: blue }
+                  - { value: 0, color: cyan }
+                  - { value: 15, color: green }
+                  - { value: 25, color: orange }
+          - type: custom:apexcharts-card
+            header: { show: false }
+            series:
+              - { entity: sensor.temperature, name: Temperature, type: area, data_generator: *wild, color_threshold: *thresholds }
+          - type: custom:apexcharts-card
+            header: { show: false }
+            series:
+              - entity: sensor.temperature
+                name: Temperature
+                type: column
+                group_by: { func: avg, duration: 1h }
+                data_generator: *wild
+                color_threshold: *thresholds
+      # Header.png, in light and dark
+      - type: grid
+        columns: 1
+        square: false
+        cards:
+          - type: custom:apexcharts-card
+            graph_span: 24h
+            header: { show: true, title: Living room }
+            series:
+              - entity: sensor.humidity
+                name: Humidity
+                type: area
+                data_generator: !include shared/humidity.yaml
+              - entity: sensor.temperature
+                name: Power
+                type: column
+                unit: W
+                group_by: { func: avg, duration: 2h }
+                data_generator: |
+                  const pts = [];
+                  const last = Math.min(end.getTime(), Date.now());
+                  for (let t = moment(start).startOf('hour').valueOf(); t <= last; t += 30 * 60 * 1000) {
+                    pts.push([t, 30 + 12 * Math.abs(Math.sin(t / 5.1e6)) + 6 * Math.sin(t / 1.3e6)]);
+                  }
+                  return pts;
+          - type: custom:apexcharts-card
+            graph_span: 3d
+            header: { show: true, title: Outside temperature }
+            series:
+              - entity: sensor.temperature
+                name: Min/max
+                color: '#039be5'
+                type: rangeArea
+                opacity: 0.3
+                show: { in_header: false, legend_value: false }
+                data_generator: !include shared/band.yaml
+              - entity: sensor.temperature
+                name: Mean
+                color: '#039be5'
+                data_generator: !include shared/mean.yaml

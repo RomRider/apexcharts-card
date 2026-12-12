@@ -174,10 +174,14 @@ fi
 printf '{ "name": "%s", "path": "%s" }\n' "$name" "$path" >"$target_file"
 echo "Selected $name: /local/workspace/$path"
 
-# The "yaml (worktree)" dashboard reads test/dev-dashboard.yaml: point it at this
-# worktree's test dashboard. Relative, so it resolves the same in Home Assistant
-# (/config/www/workspace/test) and here.
-ln -sfn "../${rel:+$rel/}test/ui-lovelace.yaml" "$root/test/dev-dashboard.yaml"
+# The "yaml (worktree)" dashboard reads test/dev-dashboard/ui-lovelace.yaml: point it
+# at this worktree's test dashboard, and views/ next to it, since Home Assistant
+# resolves !include from the symlink's folder. Relative, so they resolve the same in
+# Home Assistant (/config/www/workspace/test) and here.
+rm -f "$root/test/dev-dashboard.yaml" # the single symlink of older versions
+mkdir -p "$root/test/dev-dashboard"
+ln -sfn "../../${rel:+$rel/}test/ui-lovelace.yaml" "$root/test/dev-dashboard/ui-lovelace.yaml"
+ln -sfn "../../${rel:+$rel/}test/views" "$root/test/dev-dashboard/views"
 echo "Dashboard: http://localhost:8123/lovelace-worktree (${rel:+$rel/}test/ui-lovelace.yaml)"
 
 cd "$dir"

@@ -1,0 +1,2 @@
+- { id: temp, decimals: 0 }
+- { id: hum, opposite: true, decimals: 0 }

@@ -1,0 +1,127 @@
+# The chart types and a few classic setups, kept from the first test views.
+title: Chart types
+path: chart-types
+cards:
+  - type: custom:apexcharts-card
+    header: { show: true, title: line, colorize_states: true }
+    graph_span: 15min
+    series:
+      - entity: sensor.random0_100
+        show: { extremas: true }
+        color_threshold:
+          - { value: 0, color: '#0000ff' }
+          - { value: 33, color: '#00ff00' }
+          - { value: 66, color: '#ff0000' }
+      - entity: sensor.random_0_1000
+        show: { extremas: true }
+
+  - type: custom:apexcharts-card
+    header: { show: true, title: Stacked areas }
+    stacked: true
+    graph_span: 15min
+    series:
+      - { entity: sensor.random_0_1000, name: RAM used, unit: Mb, type: area, curve: smooth }
+      - { entity: sensor.random_0_1000, name: RAM free, unit: Mb, type: area }
+
+  - type: custom:apexcharts-card
+    header: { show: true, title: 'Stacked columns, totals on top' }
+    stacked: true
+    graph_span: 10min
+    series:
+      - entity: sensor.random_0_1000
+        name: test1
+        type: column
+        transform: return x / 10;
+        group_by: { duration: 1min, func: last }
+        show: { datalabels: true }
+      - entity: sensor.random0_100
+        name: test2
+        type: column
+        group_by: { duration: 1min, func: last }
+        show: { datalabels: total }
+
+  - type: custom:apexcharts-card
+    header: { show: true, title: radialBar, show_states: true }
+    chart_type: radialBar
+    series:
+      - entity: sensor.random0_100
+      - entity: sensor.random_0_1000
+        unit: Mbits/s
+        min: 0
+        max: 1000
+        group_by: { func: avg, duration: 30min }
+
+  - type: custom:apexcharts-card
+    header: { show: true, title: pie }
+    chart_type: pie
+    series:
+      - entity: sensor.random0_100
+        unit: kWh
+        show: { datalabels: percent }
+      - entity: sensor.random_0_1000
+
+  - type: custom:apexcharts-card
+    header: { show: true, title: donut }
+    chart_type: donut
+    series:
+      - entity: sensor.random0_100
+      - entity: sensor.random_0_1000
+
+  - type: custom:apexcharts-card
+    header: { show: true, title: scatter }
+    chart_type: scatter
+    series:
+      - entity: sensor.random0_100
+        group_by: { func: sum, duration: 20min }
+      - entity: sensor.random_0_1000
+        group_by: { func: sum, duration: 20min }
+
+  - type: custom:apexcharts-card
+    header: { show: true, title: HVAC current temperature (attribute) }
+    graph_span: 24h
+    hours_12: true
+    series:
+      - entity: climate.hvac
+        attribute: current_temperature
+
+  - type: custom:apexcharts-card
+    header: { show: true, title: Brush }
+    graph_span: 2h
+    brush: { selection_span: 10min }
+    series:
+      - entity: sensor.random0_100
+        type: area
+        stroke_width: 1
+        color_threshold:
+          - { value: 0, color: red }
+          - { value: 50, color: yellow }
+          - { value: 100, color: green }
+      - entity: sensor.random0_100
+        stroke_width: 1
+        show: { in_brush: true, in_chart: false }
+
+  - type: custom:apexcharts-card
+    header:
+      show: true
+      title: Header and title actions
+      show_states: true
+      colorize_states: true
+      title_actions:
+        tap_action: { action: more-info, entity: sensor.random0_100 }
+    show: { last_updated: true }
+    graph_span: 20min
+    series:
+      - entity: sensor.random0_100
+        header_actions:
+          tap_action: { action: more-info, confirmation: { text: Open the more-info? } }
+          hold_action: { action: more-info, entity: sensor.random_0_1000 }
+      - entity: sensor.random0_100
+        transform: return Number(x) + 1230;
+        stroke_dash: 2
+
+  # apexcharts_card_templates at the top of ui-lovelace.yaml: black, 24h, hourly averages
+  - type: custom:apexcharts-card
+    header: { show: true, title: config_templates }
+    config_templates: [test]
+    series:
+      - entity: sensor.random0_100

@@ -1,0 +1,25 @@
+# sections.png: the card in a sections view, default size and smaller ones
+title: Docs screenshots (sections)
+path: docs-sections
+type: sections
+sections:
+  - type: grid
+    cards:
+      - type: heading
+        heading: Living room
+      - type: custom:apexcharts-card
+        grid_options: { columns: 6 }
+        header: { show: true, title: Humidity, show_states: true }
+        series:
+          - { entity: sensor.humidity, name: Humidity, color: '#039be5', type: area, data_generator: !include shared/humidity.yaml }
+      - type: custom:apexcharts-card
+        grid_options: { columns: 6, rows: 3 }
+        header: { show: true, title: Temperature, show_states: true }
+        series:
+          - { entity: sensor.temperature, name: Temperature, data_generator: !include shared/temperature.yaml }
+      - type: custom:apexcharts-card
+        grid_options: { columns: 6, rows: 3 }
+        graph_span: 6h
+        header: { show: true, title: Office, show_states: true }
+        series:
+          - { entity: sensor.random0_100, name: Office, color: '#9c27b0', type: column, group_by: { func: avg, duration: 30min } }

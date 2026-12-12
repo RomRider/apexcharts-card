@@ -1,0 +1,8 @@
+|
+  const pts = [];
+  const last = Math.min(end.getTime(), Date.now());
+  for (let t = moment(start).startOf('hour').valueOf(); t <= last; t += 15 * 60 * 1000) {
+    const h = new Date(t).getHours() + new Date(t).getMinutes() / 60;
+    pts.push([t, 65 - 15 * Math.sin(((h - 9) / 24) * 2 * Math.PI) + 4 * Math.sin(t / 1.9e6)]);
+  }
+  return pts;
