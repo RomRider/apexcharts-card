@@ -3,7 +3,7 @@
 | Name | Type | Default | Description |
 | ---- | :--: | :-----: | ----------- |
 | `show` | boolean | `true` | Show or hide the header. `false` by default before 3.0.0 |
-| `title` | string | | The title of the chart you want to display |
+| `title` | string | | The title of the chart you want to display. It looks like the title of Home Assistant's Heading card, and themes style it with the same `ha-heading-card-title-*` variables |
 | `icon` | string | | An icon shown before the title (eg. `mdi:flash`). Not shown with `standard_format: true` |
 | `title_actions` | object | | Actions to perform while tapping the title of the chart. See [title_actions](#header_actions-or-title_actions-options) |
 | `floating` | boolean | `false` | Makes the header float above the graph. The states then stay in it, whatever `position` |
