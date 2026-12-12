@@ -27,7 +27,7 @@ export interface ChartCardSeriesConfig extends ChartCardSeriesExternalConfig {
   entity: string;
   // A rangeArea series without an entity: it has no value of its own, only its band
   band_only?: boolean;
-  // A copy of a series drawn over a previous period (see compareSeries): the index of its series
+  // A copy `compare` draws over a previous period: the index of its series
   compare_of?: number;
   index: number;
   group_by: {

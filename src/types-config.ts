@@ -184,6 +184,8 @@ export interface ChartCardAllSeriesExternalConfig {
   min?: number;
   max?: number;
   offset?: string;
+  // The series drawn again over the previous period, or that many previous periods
+  compare?: boolean | number;
   time_delta?: string;
   fill_raw?: GroupByFill;
   show?: ChartCardSeriesShowConfigExt;

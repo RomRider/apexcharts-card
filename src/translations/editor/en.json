@@ -40,6 +40,7 @@
   "series.yaxis_id": { "label": "Y-axis", "helper": "The id of the y-axis of the series" },
   "series.min": { "label": "Minimum", "helper": "For a radialBar chart: the value shown as 0%. Default: 0" },
   "series.max": { "label": "Maximum", "helper": "For a radialBar chart: the value shown as 100%. Default: 100" },
+  "series.compare": { "label": "Compare", "helper": "Draws the series again over that many previous periods (one graph span back each), faded" },
   "series.offset": { "label": "Offset", "helper": "Shows the data of another period, eg. -1d to compare with yesterday" },
   "series.time_delta": { "label": "Time shift", "helper": "Moves every point by this time after fetching it, eg. -30min, +2h" },
   "series.fill_raw": { "label": "Fill missing values with", "helper": "null (the default): leaves gaps; last: the last value; zero: 0" },

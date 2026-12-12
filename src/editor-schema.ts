@@ -150,6 +150,7 @@ const seriesFields: FormField[] = [
   { name: 'min', selector: number },
   { name: 'max', selector: number },
   { name: 'offset', selector: text },
+  { name: 'compare', selector: { number: { min: 1, step: 1, mode: 'box' } } },
   { name: 'time_delta', selector: text },
   { name: 'fill_raw', selector: select('null', 'last', 'zero') },
   { name: 'group_by', selector: single([...groupBy, { name: 'align', selector: select('start', 'middle', 'end') }]) },

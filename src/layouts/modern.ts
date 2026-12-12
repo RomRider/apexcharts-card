@@ -50,7 +50,7 @@ export function headerIsLegend(config: ChartCardConfig): boolean {
     config.layout === 'modern' &&
     !!config.header?.show &&
     !!config.header.show_states &&
-    // The copies drawn over the previous periods go with their series (see compareSeries)
+    // The copies `compare` draws over the previous periods go with their series
     config.series_in_graph.every((serie) => serie.show.in_header || serie.compare_of !== undefined)
   );
 }

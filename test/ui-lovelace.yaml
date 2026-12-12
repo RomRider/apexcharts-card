@@ -4017,6 +4017,18 @@ views:
                 points.push([t, day * (1.5 + Math.sin((d.getHours() / 24) * 2 * Math.PI))]);
               }
               return points;
+      # compare.png
+      - type: custom:apexcharts-card
+        header: { show: true, title: Energy this week, show_states: true }
+        graph_span: 1w
+        span: { start: isoWeek }
+        series:
+          - entity: sensor.energy_consumption
+            name: Consumption
+            type: column
+            float_precision: 1
+            compare: 2
+            statistics: { type: change, period: day }
       # energy_date.png (this card and the next)
       - type: energy-date-selection
       - type: custom:apexcharts-card
@@ -4904,3 +4916,42 @@ views:
         range_selector: { presets: [today] }
         series:
           - entity: sensor.random0_100
+  - title: Compare
+    path: compare
+    cards:
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'compare: 2 on one series, graph_span 1d' }
+        graph_span: 1d
+        span: { start: day }
+        series:
+          - entity: sensor.random0_100
+            compare: 2
+            group_by: { func: avg, duration: 1h }
+            # Both with the compared periods
+            header_actions:
+              tap_action: { action: toggle-series }
+              hold_action: { action: isolate-series }
+          - entity: sensor.random0_100
+            name: not compared
+            group_by: { func: max, duration: 1h }
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'all_series_config compare: true + range_selector', show_states: true }
+        range_selector:
+          navigation: true
+          presets: [today, this_week, this_month]
+        all_series_config: { type: column, compare: true }
+        series:
+          - entity: sensor.energy_consumption
+            name: Consumption
+            statistics: { type: change }
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'header mode table', mode: table }
+        graph_span: 1w
+        span: { start: isoWeek }
+        all_series_config: { type: column, compare: 1, statistics: { type: change, period: day } }
+        series:
+          - entity: sensor.energy_consumption
+            name: Consumption
+            show: { header_stats: [min, max] }
+          - entity: sensor.total_energy_kwh
+            name: Total

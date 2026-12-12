@@ -411,7 +411,7 @@ function getTimeTooltip(
   if (!getPointerX || !timeTooltipOn(config)) return undefined;
   const timeFormatter = tooltipTimeFormatter(config, getHass);
   const custom = tooltipCustom(config, getHass);
-  // The copies drawn over previous periods (see compareSeries) under their series, by their index in the chart
+  // Series `compare`: the copies under their series, by their index in the chart
   const compared = config.series_in_graph.map((serie) => {
     if (serie.compare_of === undefined) return undefined;
     const of = config.series_in_graph.findIndex((s) => s.index === serie.compare_of);
