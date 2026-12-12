@@ -105,11 +105,9 @@ export const stylesApex: CSSResultGroup = css`
   /* header.size, and the CSS variables a theme or card-mod can set, which win over the preset */
   .wrapper.header-small {
     --ac-header-scale: 0.8;
-    --ac-header-title-size: 14px;
   }
   .wrapper.header-large {
     --ac-header-scale: 1.25;
-    --ac-header-title-size: 20px;
   }
 
   ha-card.section .wrapper {
@@ -169,10 +167,16 @@ export const stylesApex: CSSResultGroup = css`
     right: 0px;
   }
 
+  /* Like the title of HA's Heading card */
   #header__title {
-    color: var(--secondary-text-color);
-    font-size: var(--apexcharts-card-header-title-font-size, var(--ac-header-title-size, 16px));
-    font-weight: 500;
+    color: var(--ha-heading-card-title-color, var(--primary-text-color));
+    font-size: var(
+      --apexcharts-card-header-title-font-size,
+      calc(var(--ac-header-scale, 1) * var(--ha-heading-card-title-font-size, var(--ha-font-size-l, 16px)))
+    );
+    font-weight: var(--ha-heading-card-title-font-weight, var(--ha-font-weight-normal, 400));
+    letter-spacing: 0.1px;
+    line-height: var(--ha-heading-card-title-line-height, var(--ha-line-height-normal, 1.6));
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
@@ -242,8 +246,8 @@ export const stylesApex: CSSResultGroup = css`
     position: relative;
   }
   #header__title > ha-icon {
-    --mdc-icon-size: 1.25em;
-    margin-right: 6px;
+    --mdc-icon-size: 1.125em;
+    margin-right: 8px;
     vertical-align: top;
     /* centres the icon on the capitals rather than on the line box */
     position: relative;
