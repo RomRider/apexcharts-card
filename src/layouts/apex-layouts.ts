@@ -29,7 +29,7 @@ import { defaultLineWidth, layoutModern, MODERN_AREA_OPACITY, modernBar } from '
 import { getLocales, getDefaultLocale, resolveLocaleName } from '../i18n/locales';
 import GraphEntry from '../data/graphEntry';
 import { legendClusterGroupedSeries } from '../series/yaxis';
-import { evalString, isCode, liveHass } from '../data/eval-hass';
+import { evalString, isCode, liveHass, TrackedHass } from '../data/eval-hass';
 import { formatOffset, localize } from '../i18n/localize';
 import { TIMELINE_AXIS_HEIGHT, TIMELINE_ROW_HEIGHT, TimelinePoint, timelineTooltip } from '../series/timeline';
 import { changePct } from '../header/header-stats';
@@ -712,7 +712,7 @@ function getModernAreaGradient(config: ChartCardConfig, brush: boolean): { gradi
 }
 
 // Returns a copy of an `apex_config` with its code (`[[[ ]]]` or `EVAL:`) replaced by its result. The card calls it
-// once per config, in `setConfig`: the results of the code (functions, or any object the code returns) are
+// each time it builds the chart (see runApexConfig): the results of the code (functions, or any object the code returns) are
 // taken as they are and never walked into.
 // The code can use `hass`: the one given, see `liveHass`.
 // A `null` value (in YAML, a key with nothing under it) counts as not set: it would otherwise replace the
@@ -732,4 +732,16 @@ function evalApexValue(apexConfig: unknown, hass: HomeAssistant): unknown {
     if (value !== null) result[key] = evalApexValue(value, hass);
   });
   return result;
+}
+
+// Runs the code of an `apex_config` with the card's hass of the moment (see evalApexConfig). `read`: the entities
+// the code read while it ran, whose change needs it to run again; `tracked` also gets those its functions read
+// later, whose change only needs the chart drawn again.
+export function runApexConfig<T>(
+  apexConfig: T,
+  getHass: () => HomeAssistant | undefined,
+): { value: T; read: Set<string>; tracked: TrackedHass } {
+  const tracked = liveHass(getHass);
+  const value = evalApexConfig(apexConfig, tracked.hass);
+  return { value, read: new Set(tracked.entities), tracked };
 }

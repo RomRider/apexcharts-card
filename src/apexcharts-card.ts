@@ -46,7 +46,7 @@ import {
 import ApexCharts from 'apexcharts';
 import { stylesApex } from './card/styles';
 import { HassEntityState } from 'home-assistant-js-websocket';
-import { evalApexConfig, getBrushLayoutConfig, getLayoutConfig, timeTooltipOn } from './layouts/apex-layouts';
+import { runApexConfig, getBrushLayoutConfig, getLayoutConfig, timeTooltipOn } from './layouts/apex-layouts';
 import { historyState, legendStates, rawState } from './series/series-state';
 import { deepEqual } from './utils/deep-equal';
 import { nextUpdate } from './data/next-update';
@@ -271,6 +271,12 @@ class ChartsCard extends LitElement {
 
   // The `hass` of the `EVAL:` code, and the entities it read
   private _evalHass?: TrackedHass;
+  // The `apex_config`s as written: their code runs each time the chart is built (see _runApexConfig)
+  private _apexSource: { main?: ChartCardConfig['apex_config']; brush?: NonNullable<ChartCardConfig['brush']>['apex_config'] } =
+    {};
+  // The entities the `apex_config` code read when it ran, and the hass of the functions it gave
+  private _apexRead = new Set<string>();
+  private _apexTracked: TrackedHass[] = [];
 
   // What one of those entities changing during an update left to do after it: draw the chart again, or update
   // it first when a y-axis `min` or `max` depends on the states (the update computes the range of the y-axes)
@@ -607,7 +613,11 @@ class ChartsCard extends LitElement {
         this._updateAfterDelay();
       }
     }
-    if (this._evalHass && trackedEntityChanged(this._evalHass.entities, previousStates, hass.states)) {
+    const changed = (tracked?: TrackedHass) => !!tracked && trackedEntityChanged(tracked.entities, previousStates, hass.states);
+    if (this._apexChart && trackedEntityChanged(this._apexRead, previousStates, hass.states)) {
+      // The `apex_config` code read an entity that changed: it runs again, in a new chart
+      this._rebuildKeepingHeight();
+    } else if (changed(this._evalHass) || this._apexTracked.some(changed)) {
       // A bound that is a function or reads an entity changes with the states
       const dynamic = (bound?: YAxisBound) => bound?.type === minmax_type.FUNCTION || !!bound?.read;
       const bounds = this._yAxisConfig?.some((yaxis) => dynamic(yaxis.min_bound) || dynamic(yaxis.max_bound));
@@ -928,10 +938,25 @@ class ChartsCard extends LitElement {
     this._thresholds = config.series.map((serie, index) =>
       serie.color_threshold?.length ? parseThresholds(serie.color_threshold, evalHass.hass, `series[${index}]`) : undefined,
     );
-    // Evaluate the `EVAL:` values once. The chart reuses `apex_config.yaxis` on every update.
-    if (config.apex_config) config.apex_config = evalApexConfig(config.apex_config, evalHass.hass);
-    if (config.brush?.apex_config) {
-      config.brush.apex_config = evalApexConfig(config.brush.apex_config, evalHass.hass);
+    this._apexSource = { main: config.apex_config, brush: config.brush?.apex_config };
+    this._apexRead = new Set();
+    this._apexTracked = [];
+    // Its mistakes show as the card's error. Without hass, the code waits for the chart: it may read the states.
+    if (this._hass) this._runApexConfig(config, true);
+  }
+
+  // Runs the code of `apex_config` with the states of now. The chart reuses `apex_config.yaxis` on every update.
+  private _runApexConfig(config: ChartCardConfig, strict: boolean) {
+    try {
+      const main = runApexConfig(this._apexSource.main, () => this._hass);
+      const brush = runApexConfig(this._apexSource.brush, () => this._hass);
+      if (main.value) config.apex_config = main.value;
+      if (brush.value && config.brush) config.brush.apex_config = brush.value;
+      this._apexRead = new Set([...main.read, ...brush.read]);
+      this._apexTracked = [main.tracked, brush.tracked];
+    } catch (e) {
+      if (strict) throw e;
+      log(e);
     }
   }
 
@@ -1837,6 +1862,7 @@ class ChartsCard extends LitElement {
     const brush = this.shadowRoot?.querySelector('#brush');
     if (!this._apexChart && graph && this._config) {
       this._loaded = true;
+      this._runApexConfig(this._config, false);
       const layout = getLayoutConfig(
         this._config,
         () => this._hass,

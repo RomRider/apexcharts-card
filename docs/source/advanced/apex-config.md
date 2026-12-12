@@ -43,5 +43,5 @@ apex_config:
 ```
 
 - The card follows the entities your functions read with `states['...']`: when one of them changes, it draws the chart again, so that the text shows its new state.
-- The code runs once, when the card loads, and Home Assistant may not have passed the states to the card yet: read `states` inside the function it returns.
+- The code runs when the chart is drawn, and again when an entity it read changes: the chart is then drawn anew with its new result.
 - `EVAL:` followed by a JavaScript expression still works, but is deprecated: see [From `EVAL:` to `[[[ ]]]`](eval-migration.md).

@@ -37,13 +37,13 @@ On top of those, each option gives its code the values it works with, under thes
 | [`modern_tooltip`](../config/tooltip.md#custom-tooltip) `custom` | `time`, `title`, `rows`, `points`, `w`: see [Custom tooltip](../config/tooltip.md#custom-tooltip) | each hover | the tooltip's HTML |
 | [`range_selector`](../config/range-selector.md#skipping-periods) `skip` | `start`, `end`: the period (two `Date`) | for each period the arrows reach | `true` to pass over the period |
 | [`range_selector`](../config/range-selector.md) `range_label` | `start`, `end`: the period shown (two `Date`) | each time the period changes | the text between the arrows |
-| [`apex_config`](apex-config.md), any option | none | once, when the card loads | the value of the option: a function for an option that takes one |
+| [`apex_config`](apex-config.md), any option | none | when the chart is drawn, and again when an entity the code read changes | the value of the option: a function for an option that takes one |
 
 Don't declare a variable of one of these names with `let` or `const` in your code: it already exists.
 
 ## In `apex_config`
 
-The code runs only once, when the card loads, and gives the value of the option. For an option that takes a function, like a `formatter`, return a function: ApexCharts calls it with its own arguments, described in the [ApexCharts docs](https://apexcharts.com/docs/options/).
+The code gives the value of the option. It runs when the chart is drawn: when an entity it read changes, it runs again and the chart is drawn anew with the new value, eg. `title: { text: "[[[ return 'Price: ' + states['sensor.price'].state; ]]]" }`. For an option that takes a function, like a `formatter`, return a function: ApexCharts calls it with its own arguments, described in the [ApexCharts docs](https://apexcharts.com/docs/options/).
 
 ```yaml
 apex_config:
@@ -55,7 +55,7 @@ apex_config:
         ]]]
 ```
 
-Home Assistant may not have passed its states to the card yet when the code runs: read `states`, `hass` and `user` inside the function you return, not before. There, they always hold the current values, each time ApexCharts calls the function.
+In the function you return, `states`, `hass` and `user` always hold the current values, each time ApexCharts calls it: when an entity it read changes, the chart is only drawn again, which is lighter than drawing it anew.
 
 ## `EVAL:`
 

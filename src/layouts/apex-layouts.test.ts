@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { HomeAssistant } from 'custom-card-helpers';
 import {
   evalApexConfig,
+  runApexConfig,
   EXTREMA_TIME_PADDING,
   getBrushLayoutConfig,
   getLayoutConfig,
@@ -130,6 +131,36 @@ describe('candlestick tooltip', () => {
         '<span>Low</span><strong>8 kWh</strong><span>Close</span><strong>14 kWh</strong>' +
         '<span>Change</span><strong>+40%</strong></span>',
     );
+  });
+});
+
+describe('runApexConfig', () => {
+  const states = (state: string) =>
+    ({ states: { 'sensor.a': { state }, 'sensor.b': { state } } }) as unknown as HomeAssistant;
+
+  it('tells the entities the code read when it ran from those its functions read later', () => {
+    const run = runApexConfig(
+      { max: "[[[ return Number(states['sensor.a'].state) * 2; ]]]", f: "[[[ return () => states['sensor.b'].state; ]]]" },
+      () => states('3'),
+    );
+    expect((run.value as any).max).toBe(6);
+    expect([...run.read]).toEqual(['sensor.a']);
+    expect((run.value as any).f()).toBe('3');
+    expect([...run.read]).toEqual(['sensor.a']);
+    expect([...run.tracked.entities].sort()).toEqual(['sensor.a', 'sensor.b']);
+  });
+
+  it('gives the functions the states of the moment they are called', () => {
+    let hass = states('3');
+    const run = runApexConfig({ f: "[[[ return () => states['sensor.b'].state; ]]]" }, () => hass);
+    hass = states('4');
+    expect((run.value as any).f()).toBe('4');
+  });
+
+  it('leaves a config without code as it is', () => {
+    const run = runApexConfig({ chart: { height: 300 } }, () => undefined);
+    expect(run.value).toEqual({ chart: { height: 300 } });
+    expect(run.read.size).toBe(0);
   });
 });
 
