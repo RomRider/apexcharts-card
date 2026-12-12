@@ -13,9 +13,6 @@
         <loc>https://romrider.github.io/apexcharts-card/dev/advanced/data-processing/</loc>
       </url>
       <url>
-        <loc>https://romrider.github.io/apexcharts-card/dev/advanced/eval-migration/</loc>
-      </url>
-      <url>
         <loc>https://romrider.github.io/apexcharts-card/dev/advanced/javascript/</loc>
       </url>
       <url>
@@ -107,5 +104,8 @@
       </url>
       <url>
         <loc>https://romrider.github.io/apexcharts-card/dev/licence/</loc>
+      </url>
+      <url>
+        <loc>https://romrider.github.io/apexcharts-card/dev/migration/</loc>
       </url>
 </urlset>
