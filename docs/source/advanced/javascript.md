@@ -72,4 +72,4 @@ In a list, like the series, Home Assistant edits every entry with the same form:
 
 ## `EVAL:`
 
-`EVAL:` followed by a JavaScript expression is the old way of writing code. It still works, but it is deprecated: see [From `EVAL:` to `[[[ ]]]`](eval-migration.md).
+`EVAL:` followed by a JavaScript expression is the old way of writing code. It still works, but it is deprecated: see [From `EVAL:` to `[[[ ]]]`](../migration.md#from-eval-to).
