@@ -5032,3 +5032,59 @@ views:
             show: { header_stats: [min, max] }
           - entity: sensor.total_energy_kwh
             name: Total
+  - title: Templates
+    path: templates
+    cards:
+      - type: entities
+        entities:
+          - input_boolean.test_boolean
+      # apex_config values read from the toggle: the code runs again and the chart is drawn anew when it changes
+      - type: custom:apexcharts-card
+        header: { show: true, title: apex_config values (rebuilt) }
+        graph_span: 6h
+        series:
+          - entity: sensor.random0_100
+            group_by: { func: avg, duration: 10min }
+        apex_config:
+          title:
+            text: "[[[ return 'Toggle: ' + states['input_boolean.test_boolean'].state; ]]]"
+          stroke:
+            curve: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? 'stepline' : 'smooth'; ]]]"
+            width: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? 1 : 4; ]]]"
+          markers:
+            size: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? 5 : 0; ]]]"
+      # A function that reads the toggle each time ApexCharts calls it: the chart is only drawn again
+      - type: custom:apexcharts-card
+        header: { show: true, title: apex_config function (redrawn) }
+        graph_span: 6h
+        series:
+          - entity: sensor.random0_100
+            group_by: { func: avg, duration: 10min }
+        apex_config:
+          yaxis:
+            labels:
+              formatter: |
+                [[[
+                  return (v) => states['input_boolean.test_boolean'].state === 'on' ? `${v.toFixed(0)} %` : v.toFixed(1);
+                ]]]
+      # The card's own options: y-axis max, a color threshold and the now marker follow the toggle
+      - type: custom:apexcharts-card
+        header: { show: true, title: card options }
+        # 3 hours into the future: the now marker is in the chart
+        graph_span: 6h
+        span: { offset: +3h }
+        now:
+          show: true
+          label: "[[[ return `${user.name}: ${states['input_boolean.test_boolean'].state} at ${now.getHours()}h`; ]]]"
+          color: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? 'red' : 'green'; ]]]"
+        yaxis:
+          - max: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? 200 : value; ]]]"
+        series:
+          - entity: sensor.random0_100
+            group_by: { func: avg, duration: 10min }
+            extend_to: now
+            color_threshold:
+              - value: 0
+                color: blue
+              - value: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? 50 : min; ]]]"
+                color: orange
