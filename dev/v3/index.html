@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://romrider.github.io/apexcharts-card/dev/migration/">
+        <link rel="canonical" href="https://romrider.github.io/apexcharts-card/dev/v3/">
       
       
       
@@ -18,7 +18,7 @@
         <link rel="prev" href="../installation/">
       
       
-        <link rel="next" href="../config/main/">
+        <link rel="next" href="./migration/">
       
       
         
@@ -29,7 +29,7 @@
     
     
       
-        <title>Migrating from v2 - apexcharts-card documentation</title>
+        <title>What's new - apexcharts-card documentation</title>
       
     
     
@@ -138,7 +138,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Migrating from v2
+              What's new
             
           </span>
         </div>
@@ -260,14 +260,20 @@
     
   
   
-    <li class="md-tabs__item md-tabs__item--active">
-      <a href="././" class="md-tabs__link">
-        
+    
+      
+    
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="././" class="md-tabs__link">
+          
   
-  Migrating from v2
+  Version 3.0
 
-      </a>
-    </li>
+        </a>
+      </li>
+    
   
 
       
@@ -502,6 +508,62 @@
   
   
   
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Version 3.0
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Version 3.0
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+    
+  
+  
+  
     <li class="md-nav__item md-nav__item--active">
       
       
@@ -517,7 +579,7 @@
   <span class="md-ellipsis">
     
   
-  Migrating from v2
+  What's new
 
     
   </span>
@@ -534,7 +596,7 @@
   <span class="md-ellipsis">
     
   
-  Migrating from v2
+  What's new
 
     
   </span>
@@ -560,44 +622,22 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#before-you-update" class="md-nav__link">
+  <a href="#a-new-look" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Before you update
+        A new look
       </span>
     </span>
   </a>
   
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#breaking-changes" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Breaking changes
-      </span>
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Breaking changes">
+    <nav class="md-nav" aria-label="A new look">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#the-modern-layout-is-the-default" class="md-nav__link">
+  <a href="#the-modern-layout-on-by-default" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        The <code>modern</code> layout is the default
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#the-header-is-shown-with-colored-states" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        The header is shown, with colored states
+        The <code>modern</code> layout, on by default
       </span>
     </span>
   </a>
@@ -616,10 +656,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#experimental-is-no-longer-needed" class="md-nav__link">
+  <a href="#header-states-where-you-want-them" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        <code>experimental</code> is no longer needed
+        Header states where you want them
       </span>
     </span>
   </a>
@@ -627,32 +667,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#range_selector-navigationstep-and-navigationmax-are-removed" class="md-nav__link">
+  <a href="#a-card-without-a-background" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        <code>range_selector</code>: <code>navigation.step</code> and <code>navigation.max</code> are removed
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#charts-go-further-back-than-the-history" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Charts go further back than the history
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#eval-is-deprecated" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>EVAL:</code> is deprecated
+        A card without a background
       </span>
     </span>
   </a>
@@ -665,33 +683,22 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#getting-the-v2-look-back" class="md-nav__link">
+  <a href="#exploring-your-data" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Getting the v2 look back
+        Exploring your data
       </span>
     </span>
   </a>
   
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#from-eval-to" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        From <code>EVAL:</code> to <code>[[[ ]]]</code>
-      </span>
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="From EVAL: to [[[ ]]]">
+    <nav class="md-nav" aria-label="Exploring your data">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#the-rules" class="md-nav__link">
+  <a href="#zoom" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        The rules
+        Zoom
       </span>
     </span>
   </a>
@@ -699,10 +706,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#the-cards-own-options" class="md-nav__link">
+  <a href="#pick-any-period-with-the-calendar" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        The card's own options
+        Pick any period with the calendar
       </span>
     </span>
   </a>
@@ -710,10 +717,32 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#apex_config" class="md-nav__link">
+  <a href="#compare-with-previous-periods" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        <code>apex_config</code>
+        Compare with previous periods
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cards-that-move-together" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Cards that move together
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#home-assistants-energy-date-picker" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Home Assistant's energy date picker
       </span>
     </span>
   </a>
@@ -722,12 +751,159 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#more-from-your-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        More from your data
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="More from your data">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#charts-that-go-further-back" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Charts that go further back
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#stats-in-the-header-and-in-the-chart" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Stats in the header and in the chart
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#long-series-that-stay-fast" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Long series that stay fast
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#make-it-yours" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Make it yours
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Make it yours">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#javascript-code-in-any-option" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        JavaScript code in any option
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#show-and-hide-series-from-buttons" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Show and hide series from buttons
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#in-your-language" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        In your language
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#updating-from-v2" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Updating from v2
+      </span>
+    </span>
+  </a>
   
 </li>
       
     </ul>
   
 </nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Migrating from v2
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
       
     </li>
   
@@ -1907,44 +2083,22 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#before-you-update" class="md-nav__link">
+  <a href="#a-new-look" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Before you update
+        A new look
       </span>
     </span>
   </a>
   
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#breaking-changes" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Breaking changes
-      </span>
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Breaking changes">
+    <nav class="md-nav" aria-label="A new look">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#the-modern-layout-is-the-default" class="md-nav__link">
+  <a href="#the-modern-layout-on-by-default" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        The <code>modern</code> layout is the default
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#the-header-is-shown-with-colored-states" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        The header is shown, with colored states
+        The <code>modern</code> layout, on by default
       </span>
     </span>
   </a>
@@ -1963,10 +2117,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#experimental-is-no-longer-needed" class="md-nav__link">
+  <a href="#header-states-where-you-want-them" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        <code>experimental</code> is no longer needed
+        Header states where you want them
       </span>
     </span>
   </a>
@@ -1974,32 +2128,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#range_selector-navigationstep-and-navigationmax-are-removed" class="md-nav__link">
+  <a href="#a-card-without-a-background" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        <code>range_selector</code>: <code>navigation.step</code> and <code>navigation.max</code> are removed
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#charts-go-further-back-than-the-history" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Charts go further back than the history
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#eval-is-deprecated" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        <code>EVAL:</code> is deprecated
+        A card without a background
       </span>
     </span>
   </a>
@@ -2012,33 +2144,22 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#getting-the-v2-look-back" class="md-nav__link">
+  <a href="#exploring-your-data" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Getting the v2 look back
+        Exploring your data
       </span>
     </span>
   </a>
   
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#from-eval-to" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        From <code>EVAL:</code> to <code>[[[ ]]]</code>
-      </span>
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="From EVAL: to [[[ ]]]">
+    <nav class="md-nav" aria-label="Exploring your data">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#the-rules" class="md-nav__link">
+  <a href="#zoom" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        The rules
+        Zoom
       </span>
     </span>
   </a>
@@ -2046,10 +2167,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#the-cards-own-options" class="md-nav__link">
+  <a href="#pick-any-period-with-the-calendar" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        The card's own options
+        Pick any period with the calendar
       </span>
     </span>
   </a>
@@ -2057,10 +2178,32 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#apex_config" class="md-nav__link">
+  <a href="#compare-with-previous-periods" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        <code>apex_config</code>
+        Compare with previous periods
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cards-that-move-together" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Cards that move together
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#home-assistants-energy-date-picker" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Home Assistant's energy date picker
       </span>
     </span>
   </a>
@@ -2069,6 +2212,117 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#more-from-your-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        More from your data
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="More from your data">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#charts-that-go-further-back" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Charts that go further back
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#stats-in-the-header-and-in-the-chart" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Stats in the header and in the chart
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#long-series-that-stay-fast" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Long series that stay fast
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#make-it-yours" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Make it yours
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Make it yours">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#javascript-code-in-any-option" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        JavaScript code in any option
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#show-and-hide-series-from-buttons" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Show and hide series from buttons
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#in-your-language" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        In your language
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#updating-from-v2" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Updating from v2
+      </span>
+    </span>
+  </a>
   
 </li>
       
@@ -2089,7 +2343,7 @@
                   
 
   
-    <a href="https://github.com/RomRider/apexcharts-card/edit/dev/docs/source/migration.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+    <a href="https://github.com/RomRider/apexcharts-card/edit/dev/docs/source/v3/index.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
       
       <span aria-hidden="true">
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-file-pen" viewBox="0 0 24 24"><path d="M12.659 22H18a2 2 0 0 0 2-2V8a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 14 2H6a2 2 0 0 0-2 2v9.34"/><path d="M14 2v5a1 1 0 0 0 1 1h5M10.378 12.622a1 1 0 0 1 3 3.003L8.36 20.637a2 2 0 0 1-.854.506l-2.867.837a.5.5 0 0 1-.62-.62l.836-2.869a2 2 0 0 1 .506-.853z"/></svg>
@@ -2101,7 +2355,7 @@
     
       
     
-    <a href="https://github.com/RomRider/apexcharts-card/raw/dev/docs/source/migration.md" title="View source of this page" class="md-content__button md-icon">
+    <a href="https://github.com/RomRider/apexcharts-card/raw/dev/docs/source/v3/index.md" title="View source of this page" class="md-content__button md-icon">
       
       <span aria-hidden="true">
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-file-code-2" viewBox="0 0 24 24"><path d="M4 12.15V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.706.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2h-3.35"/><path d="M14 2v5a1 1 0 0 0 1 1h5M5 16l-3 3 3 3M9 22l3-3-3-3"/></svg>
@@ -2111,204 +2365,54 @@
   
 
 
-<h1 id="migrating-from-v2-to-v3">Migrating from v2 to v3<a class="headerlink" href="#migrating-from-v2-to-v3" title="Permanent link">&para;</a></h1>
-<p>3.0.0 changes the look of every card that doesn't set its own: the <code>modern</code> layout, the header with the states of the series, and a new tooltip are now the defaults. A few options changed too. Most cards keep working as they are, they just look different.</p>
-<p>This page lists what changes, what to do before and after updating, and how to get the v2 look back.</p>
-<h2 id="before-you-update">Before you update<a class="headerlink" href="#before-you-update" title="Permanent link">&para;</a></h2>
-<ol>
-<li><strong>Read the list of <a href="#breaking-changes">breaking changes</a></strong> below and look for the options it names in your cards.</li>
-<li><strong>Decide if you want the new look.</strong> If you don't, prepare the <a href="#getting-the-v2-look-back"><code>v2</code> template</a> now: everything in it, except <code>modern_tooltip</code>, already works in v2, so your cards look the same before and after the update.</li>
-<li><strong>Update the card</strong>, then reload the page with the browser's cache cleared (or restart the app on a phone).</li>
-<li><strong>Fix what the card reports.</strong> A removed option shows as a configuration error in the card. <code>EVAL:</code> code still works, but the browser's console warns about it: <a href="#from-eval-to">move it to <code>[[[ ]]]</code></a> when you have time.</li>
-</ol>
-<h2 id="breaking-changes">Breaking changes<a class="headerlink" href="#breaking-changes" title="Permanent link">&para;</a></h2>
-<h3 id="the-modern-layout-is-the-default">The <code>modern</code> layout is the default<a class="headerlink" href="#the-modern-layout-is-the-default" title="Permanent link">&para;</a></h3>
-<p>A card without <code>layout</code> uses the new <a href="../config/layouts/"><code>modern</code> layout</a>: the look of Home Assistant's own charts, thin lines, areas that fade out, no ApexCharts legend (the header names the series), and <a href="../config/main/">zoom</a> on by default.</p>
-<p>To keep the previous look, set <code>layout: classic</code>. <code>layout: default</code> still works and gives the same look.</p>
-<h3 id="the-header-is-shown-with-colored-states">The header is shown, with colored states<a class="headerlink" href="#the-header-is-shown-with-colored-states" title="Permanent link">&para;</a></h3>
-<p><a href="../config/header/"><code>header</code></a> <code>show</code>, <code>show_states</code> and <code>colorize_states</code> now default to <code>true</code>: every card shows its header, with the state of each series in its color. Set them to <code>false</code> to get the previous header (or no header) back:</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">header</span><span class="p">:</span>
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="nt">show</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
-</span></code></pre></div>
-<p>The title also looks like the title of Home Assistant's Heading card now. Themes style it with the <code>ha-heading-card-title-*</code> variables.</p>
+<h1 id="whats-new-in-30">What's new in 3.0<a class="headerlink" href="#whats-new-in-30" title="Permanent link">&para;</a></h1>
+<p>3.0.0 gives the card a new look that matches Home Assistant's own charts, new ways to explore your data, and JavaScript code in any option. This page shows the highlights. Each one links to its full documentation.</p>
+<p><img alt="The modern layout" src="../images/modern.png" /></p>
+<h2 id="a-new-look">A new look<a class="headerlink" href="#a-new-look" title="Permanent link">&para;</a></h2>
+<h3 id="the-modern-layout-on-by-default">The <code>modern</code> layout, on by default<a class="headerlink" href="#the-modern-layout-on-by-default" title="Permanent link">&para;</a></h3>
+<p>Cards now look like Home Assistant's own charts: thin lines, areas that fade out, and a header that names the series and shows their states in their colors. Hover a series in the header to fade the others. The title looks like the title of Home Assistant's Heading card, and <a href="../config/header/"><code>header.icon</code></a> puts an icon before it.</p>
+<p>Prefer the old look? <code>layout: classic</code> keeps it, see <a href="../config/layouts/">Layouts</a>.</p>
 <h3 id="a-new-tooltip">A new tooltip<a class="headerlink" href="#a-new-tooltip" title="Permanent link">&para;</a></h3>
-<p>The tooltip of a chart over time shows every series at the time under the mouse, and replaces ApexCharts' hover marker. ApexCharts' tooltip settings in <code>apex_config</code>, like <code>tooltip.shared</code> or <code>tooltip.intersect</code>, may not apply to it. See <a href="../config/tooltip/">tooltip</a>.</p>
-<p>A chart that sets <code>tooltip.custom</code> or <code>tooltip.x.format</code> in <code>apex_config</code> keeps ApexCharts' tooltip, as before. To keep it on any other chart:</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">modern_tooltip</span><span class="p">:</span>
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
-</span></code></pre></div>
-<p><code>modern_tooltip</code> doesn't exist in v2: add it after updating, or v2 reports it as an unknown option.</p>
-<h3 id="experimental-is-no-longer-needed"><code>experimental</code> is no longer needed<a class="headerlink" href="#experimental-is-no-longer-needed" title="Permanent link">&para;</a></h3>
-<p><a href="../config/color-threshold/"><code>color_threshold</code></a>, <a href="../config/brush/"><code>brush</code></a> and <a href="../config/series/#series-show-options"><code>hidden_by_default</code></a> work without their <code>experimental</code> flag, which is ignored. You can remove the <code>experimental</code> block.</p>
-<p>Check the cards that had these options <strong>without</strong> the flag: v2 ignored them, v3 applies them. A series with <code>color_threshold</code> gets its colors, a series with <code>show.in_brush: true</code> adds a brush to the card, and a series with <code>show.hidden_by_default: true</code> starts hidden. Remove the options you don't want.</p>
-<h3 id="range_selector-navigationstep-and-navigationmax-are-removed"><code>range_selector</code>: <code>navigation.step</code> and <code>navigation.max</code> are removed<a class="headerlink" href="#range_selector-navigationstep-and-navigationmax-are-removed" title="Permanent link">&para;</a></h3>
-<p>The arrows now move each preset by its own period (a week for <code>this_week</code>), and a preset can set its own <code>step</code> and <code>max</code>. Move them from <code>navigation</code> to the presets that need them: the card reports them as unknown options until you do. See <a href="../config/range-selector/#navigation">Navigation</a>.</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">v2</label><label for="__tabbed_1_2">v3</label></div>
-<div class="tabbed-content">
-<div class="tabbed-block">
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">range_selector</span><span class="p">:</span>
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span><span class="nt">navigation</span><span class="p">:</span>
-</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="nt">step</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1d</span>
-</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">    </span><span class="nt">max</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
-</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">  </span><span class="nt">presets</span><span class="p">:</span>
-</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">today</span>
-</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">this_week</span>
-</span></code></pre></div>
-</div>
-<div class="tabbed-block">
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">range_selector</span><span class="p">:</span>
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="nt">navigation</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">  </span><span class="nt">presets</span><span class="p">:</span>
-</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">today</span>
-</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">      </span><span class="nt">step</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1d</span>
-</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">      </span><span class="nt">max</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
-</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">this_week</span>
-</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">      </span><span class="nt">step</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1d</span>
-</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">      </span><span class="nt">max</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
-</span></code></pre></div>
-</div>
-</div>
-</div>
-<h3 id="charts-go-further-back-than-the-history">Charts go further back than the history<a class="headerlink" href="#charts-go-further-back-than-the-history" title="Permanent link">&para;</a></h3>
-<p>A chart that starts before Home Assistant's history (10 days by default) was empty until there. It now shows the hourly statistics of the entity instead, see <a href="../config/statistics/#older-than-the-history">Older than the history</a>. The values computed over the whole chart, like the average or the minimum in the header, count that part too. To keep a chart on the history only, shorten its <code>graph_span</code>.</p>
-<h3 id="eval-is-deprecated"><code>EVAL:</code> is deprecated<a class="headerlink" href="#eval-is-deprecated" title="Permanent link">&para;</a></h3>
-<p><code>EVAL:</code> still works, but JavaScript code is now written between <code>[[[</code> and <code>]]]</code>, like in button-card. See <a href="#from-eval-to">From <code>EVAL:</code> to <code>[[[ ]]]</code></a> below.</p>
-<h2 id="getting-the-v2-look-back">Getting the v2 look back<a class="headerlink" href="#getting-the-v2-look-back" title="Permanent link">&para;</a></h2>
-<p>To get the v2 look on all your cards, define a <a href="../advanced/templates/">config template</a> in your dashboard (in the raw configuration editor, or in your dashboard's YAML file):</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nt">apexcharts_card_templates</span><span class="p">:</span>
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="nt">v2</span><span class="p">:</span>
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="nt">layout</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">classic</span>
-</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">    </span><span class="nt">header</span><span class="p">:</span>
-</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">      </span><span class="nt">show</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
-</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">      </span><span class="nt">show_states</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
-</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">      </span><span class="nt">colorize_states</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
-</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">    </span><span class="nt">modern_tooltip</span><span class="p">:</span>
-</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">      </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
-</span></code></pre></div>
-<p>and use it in each card:</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:apexcharts-card</span>
-</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="nt">config_templates</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">v2</span>
-</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="nt">series</span><span class="p">:</span>
-</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.temperature</span>
-</span></code></pre></div>
-<p>The card's own options win over the template's: a card with <code>header: { show: true }</code> keeps its header, with the uncolored states of v2. Templates are defined per dashboard: add it to each dashboard that has cards.</p>
-<p>To prepare before updating, leave <code>modern_tooltip</code> out of the template and add it after the update. <code>layout: classic</code> already works in v2 (any layout name other than <code>minimal</code> gives the v2 look).</p>
-<p>To go back for a single card, set the same options in the card itself.</p>
-<h2 id="from-eval-to">From <code>EVAL:</code> to <code>[[[ ]]]</code><a class="headerlink" href="#from-eval-to" title="Permanent link">&para;</a></h2>
-<p>JavaScript code in the card's options is now written between <code>[[[</code> and <code>]]]</code>, like in <a href="https://github.com/custom-cards/button-card#javascript-templates">button-card</a>. <code>EVAL:</code> still works, but it is deprecated: the card says so in the browser's console, and it will be removed in a future version.</p>
-<p><code>transform</code> and <code>data_generator</code> don't change: they were never <code>EVAL:</code> code.</p>
-<h3 id="the-rules">The rules<a class="headerlink" href="#the-rules" title="Permanent link">&para;</a></h3>
-<ul>
-<li><strong>Use <code>return</code>.</strong> <code>EVAL:</code> took an expression; <code>[[[ ]]]</code> is a block of code, and what it gives back is what follows <code>return</code>.</li>
-<li><strong>In the card's own options, write only the body of the function.</strong> The card calls it with its arguments, under fixed names (see the table below).</li>
-<li><strong><code>hass</code>, <code>states</code> and <code>user</code> are always there</strong>, in every <code>[[[ ]]]</code>: <code>states['sensor.x']</code> is shorter than <code>hass.states['sensor.x']</code>. See <a href="../advanced/javascript/">JavaScript code</a> for everything each option gives.</li>
-<li><strong>In <code>apex_config</code>, return the value of the option.</strong> For an option that takes a function, return the function.</li>
-</ul>
-<h3 id="the-cards-own-options">The card's own options<a class="headerlink" href="#the-cards-own-options" title="Permanent link">&para;</a></h3>
-<table>
-<thead>
-<tr>
-<th>Option</th>
-<th>Names you can use</th>
-<th>Before</th>
-<th>After</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><a href="../config/yaxis/"><code>yaxis</code></a> <code>min</code> / <code>max</code></td>
-<td><code>value</code></td>
-<td><code>EVAL:function(max) { return Math.min(max, 200); }</code></td>
-<td><code>[[[ return Math.min(value, 200); ]]]</code></td>
-</tr>
-<tr>
-<td><a href="../config/color-threshold/"><code>color_threshold</code></a> <code>value</code></td>
-<td><code>min</code>, <code>max</code></td>
-<td><code>EVAL:function (min, max) { return (min + max) / 2; }</code></td>
-<td><code>[[[ return (min + max) / 2; ]]]</code></td>
-</tr>
-<tr>
-<td><a href="../config/now/"><code>now</code></a> <code>label</code> / <code>color</code></td>
-<td><code>now</code></td>
-<td><code>EVAL:(now, hass) =&gt; `Now ${now.getHours()}h`</code></td>
-<td><code>[[[ return `Now ${now.getHours()}h`; ]]]</code></td>
-</tr>
-<tr>
-<td><a href="../config/tooltip/"><code>modern_tooltip</code></a> <code>time_format</code></td>
-<td><code>time</code></td>
-<td><code>EVAL:(time) =&gt; time.toLocaleTimeString()</code></td>
-<td><code>[[[ return time.toLocaleTimeString(); ]]]</code></td>
-</tr>
-<tr>
-<td><a href="../config/tooltip/"><code>modern_tooltip</code></a> <code>custom</code></td>
-<td><code>title</code>, <code>rows</code>, <code>points</code>, <code>time</code>, <code>w</code></td>
-<td><code>EVAL:({ title, rows }) =&gt; title + rows.length</code></td>
-<td><code>[[[ return title + rows.length; ]]]</code></td>
-</tr>
-<tr>
-<td><a href="../config/range-selector/"><code>range_selector</code></a> <code>skip</code> / <code>range_label</code></td>
-<td><code>start</code>, <code>end</code></td>
-<td><code>EVAL:(start) =&gt; start.getDay() === 0</code></td>
-<td><code>[[[ return start.getDay() === 0; ]]]</code></td>
-</tr>
-</tbody>
-</table>
-<p>The names are fixed: if your function called its argument something else, like <code>function(max)</code> for a y-axis <code>max</code>, use <code>value</code> in its place.</p>
-<p>A value that never changes works too: <code>value: 'EVAL:20 * 1.8 + 32'</code> becomes <code>value: '[[[ return 20 * 1.8 + 32; ]]]'</code>.</p>
-<p>Code over several lines:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">Before</label><label for="__tabbed_2_2">After</label></div>
-<div class="tabbed-content">
-<div class="tabbed-block">
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="nt">now</span><span class="p">:</span>
-</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">  </span><span class="nt">show</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
-</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">  </span><span class="nt">color</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
-</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">    </span><span class="no">EVAL:(now, hass) =&gt; {</span>
-</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">      </span><span class="no">const price = Number(hass.states['sensor.electricity_price'].state);</span>
-</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">      </span><span class="no">return price &gt; 100 ? 'red' : 'green';</span>
-</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w">    </span><span class="no">}</span>
-</span></code></pre></div>
-</div>
-<div class="tabbed-block">
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="nt">now</span><span class="p">:</span>
-</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">  </span><span class="nt">show</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
-</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="w">  </span><span class="nt">color</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
-</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="w">    </span><span class="no">[[[</span>
-</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="w">      </span><span class="no">const price = Number(hass.states['sensor.electricity_price'].state);</span>
-</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="w">      </span><span class="no">return price &gt; 100 ? 'red' : 'green';</span>
-</span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="w">    </span><span class="no">]]]</span>
-</span></code></pre></div>
-</div>
-</div>
-</div>
-<h3 id="apex_config"><code>apex_config</code><a class="headerlink" href="#apex_config" title="Permanent link">&para;</a></h3>
-<p>Keep your function, and put <code>return</code> before it:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="3:2"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><div class="tabbed-labels"><label for="__tabbed_3_1">Before</label><label for="__tabbed_3_2">After</label></div>
-<div class="tabbed-content">
-<div class="tabbed-block">
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="nt">apex_config</span><span class="p">:</span>
-</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="w">  </span><span class="nt">yaxis</span><span class="p">:</span>
-</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="w">    </span><span class="nt">labels</span><span class="p">:</span>
-</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="w">      </span><span class="nt">formatter</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
-</span><span id="__span-8-5"><a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="w">        </span><span class="no">EVAL:function(value) {</span>
-</span><span id="__span-8-6"><a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="w">          </span><span class="no">return value.toFixed(1) + ' kWh';</span>
-</span><span id="__span-8-7"><a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a><span class="w">        </span><span class="no">}</span>
-</span></code></pre></div>
-</div>
-<div class="tabbed-block">
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="nt">apex_config</span><span class="p">:</span>
-</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="w">  </span><span class="nt">yaxis</span><span class="p">:</span>
-</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="w">    </span><span class="nt">labels</span><span class="p">:</span>
-</span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="w">      </span><span class="nt">formatter</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
-</span><span id="__span-9-5"><a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="w">        </span><span class="no">[[[</span>
-</span><span id="__span-9-6"><a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a><span class="w">          </span><span class="no">return function (value) {</span>
-</span><span id="__span-9-7"><a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a><span class="w">            </span><span class="no">return value.toFixed(1) + ' kWh';</span>
-</span><span id="__span-9-8"><a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a><span class="w">          </span><span class="no">};</span>
-</span><span id="__span-9-9"><a id="__codelineno-9-9" name="__codelineno-9-9" href="#__codelineno-9-9"></a><span class="w">        </span><span class="no">]]]</span>
-</span></code></pre></div>
-</div>
-</div>
-</div>
-<p>A value that isn't a function: <code>max: 'EVAL:100 * 2'</code> becomes <code>max: '[[[ return 100 * 2; ]]]'</code>.</p>
+<p>The tooltip shows every series at the time under the mouse, with the day when the chart covers more than one. Leave a series out with <code>show.in_tooltip: false</code>, or write your own tooltip with <a href="../config/tooltip/#custom-tooltip"><code>modern_tooltip.custom</code></a>.</p>
+<p><img alt="The tooltip" src="../images/tooltip_change.png" /></p>
+<h3 id="header-states-where-you-want-them">Header states where you want them<a class="headerlink" href="#header-states-where-you-want-them" title="Permanent link">&para;</a></h3>
+<p>Put the states above, under, left or right of the chart, as large values, a compact line or a table, in three sizes, and align them as you like. See <a href="../config/header/#position"><code>position</code>, <code>mode</code>, <code>size</code></a> and <a href="../config/header/#states_align"><code>states_align</code></a>.</p>
+<p><img alt="Header states in a table" src="../images/header_mode_table.png" /></p>
+<h3 id="a-card-without-a-background">A card without a background<a class="headerlink" href="#a-card-without-a-background" title="Permanent link">&para;</a></h3>
+<p><code>show.background: false</code> removes the card's background, border and shadow, so the chart sits straight on the dashboard or on a picture. See <a href="../config/main/#main-show-options">Main <code>show</code> options</a>.</p>
+<h2 id="exploring-your-data">Exploring your data<a class="headerlink" href="#exploring-your-data" title="Permanent link">&para;</a></h2>
+<h3 id="zoom">Zoom<a class="headerlink" href="#zoom" title="Permanent link">&para;</a></h3>
+<p>Drag over the chart to zoom into that time. On a phone, hold your finger still, then drag. On by default with the <code>modern</code> layout, see <a href="../config/main/"><code>zoom</code></a>.</p>
+<h3 id="pick-any-period-with-the-calendar">Pick any period with the calendar<a class="headerlink" href="#pick-any-period-with-the-calendar" title="Permanent link">&para;</a></h3>
+<p>The <code>calendar</code> preset of the <a href="../config/range-selector/#calendar">range selector</a> opens a pop-up to pick any period, its sampling, or one of a list of ranges. Each preset can also set how far its arrows move, and which periods they skip, like weekends.</p>
+<p><img alt="The calendar pop-up" src="../images/range_calendar_popup.png" /></p>
+<h3 id="compare-with-previous-periods">Compare with previous periods<a class="headerlink" href="#compare-with-previous-periods" title="Permanent link">&para;</a></h3>
+<p><a href="../config/series/#comparing-with-previous-periods"><code>compare</code></a> draws a series again over the previous day, week or year. The range selector can add a <a href="../config/range-selector/#comparing">compare control</a>, so you pick what to compare with from the dashboard.</p>
+<p><img alt="Compare with previous periods" src="../images/range_compare.png" /></p>
+<h3 id="cards-that-move-together">Cards that move together<a class="headerlink" href="#cards-that-move-together" title="Permanent link">&para;</a></h3>
+<p>Cards in the same <a href="../config/sync/"><code>sync</code></a> group share the hovered time, the range selector and the zoom. A card without series becomes a range bar that drives the whole group.</p>
+<p><img alt="A range bar" src="../images/range_bar.png" /></p>
+<h3 id="home-assistants-energy-date-picker">Home Assistant's energy date picker<a class="headerlink" href="#home-assistants-energy-date-picker" title="Permanent link">&para;</a></h3>
+<p>With <a href="../config/energy-date/"><code>energy_date_selection</code></a>, charts follow the date picker of your energy dashboard, including its compare option.</p>
+<p><img alt="The energy date picker" src="../images/energy_date.png" /></p>
+<h2 id="more-from-your-data">More from your data<a class="headerlink" href="#more-from-your-data" title="Permanent link">&para;</a></h2>
+<h3 id="charts-that-go-further-back">Charts that go further back<a class="headerlink" href="#charts-that-go-further-back" title="Permanent link">&para;</a></h3>
+<p>A chart that starts before Home Assistant keeps its history (10 days by default) used to be empty until there. It now fills that part with the hourly statistics of the entity. See <a href="../config/statistics/#older-than-the-history">Older than the history</a>.</p>
+<h3 id="stats-in-the-header-and-in-the-chart">Stats in the header and in the chart<a class="headerlink" href="#stats-in-the-header-and-in-the-chart" title="Permanent link">&para;</a></h3>
+<p><a href="../config/series/"><code>header_stats</code></a> adds a line of stats under a state, like the minimum, the average or the change in percent (<code>diff_pct</code>), with ups and downs in green and red. <a href="../config/series/"><code>chart_stats</code></a> draws those stats as lines across the chart.</p>
+<p><img alt="Header stats and an average line" src="../images/examples/header-stats.png" /></p>
+<h3 id="long-series-that-stay-fast">Long series that stay fast<a class="headerlink" href="#long-series-that-stay-fast" title="Permanent link">&para;</a></h3>
+<p><a href="../config/downsample/"><code>downsample</code></a> draws fewer points for a series with many of them, and shows the detail again when you zoom in.</p>
+<h2 id="make-it-yours">Make it yours<a class="headerlink" href="#make-it-yours" title="Permanent link">&para;</a></h2>
+<h3 id="javascript-code-in-any-option">JavaScript code in any option<a class="headerlink" href="#javascript-code-in-any-option" title="Permanent link">&para;</a></h3>
+<p>Write JavaScript code between <code>[[[</code> and <code>]]]</code> in any option, like in button-card. <code>hass</code>, <code>states</code> and <code>user</code> are always there. See <a href="../advanced/javascript/">JavaScript code</a>. The old <code>EVAL:</code> still works but is deprecated: see <a href="migration/#from-eval-to">From <code>EVAL:</code> to <code>[[[ ]]]</code></a>.</p>
+<h3 id="show-and-hide-series-from-buttons">Show and hide series from buttons<a class="headerlink" href="#show-and-hide-series-from-buttons" title="Permanent link">&para;</a></h3>
+<p>A tap on a series in the header can show only that series (<code>isolate-series</code>). Buttons in other cards, like a button-card or a tile card, can hide, show or isolate series in any chart. See <a href="../config/actions/#hide-or-show-series-from-another-card">Hide or show series from another card</a>.</p>
+<p><img alt="Series from buttons" src="../images/examples/series-buttons.png" /></p>
+<h3 id="in-your-language">In your language<a class="headerlink" href="#in-your-language" title="Permanent link">&para;</a></h3>
+<p>The card's own texts, like the range selector, the calendar and the visual editor, follow your Home Assistant language. Most translations are automatic: corrections are welcome on <a href="https://github.com/RomRider/apexcharts-card">GitHub</a>.</p>
+<h2 id="updating-from-v2">Updating from v2<a class="headerlink" href="#updating-from-v2" title="Permanent link">&para;</a></h2>
+<p>Most cards keep working as they are, they just look different. A few options were renamed or removed. <a href="migration/">Migrating from v2</a> lists every change and gives you a template to keep the v2 look.</p>
 
 
 
@@ -2363,13 +2467,13 @@
         
         
           
-          <a href="../config/main/" class="md-footer__link md-footer__link--next" aria-label="Next: Main options">
+          <a href="./migration/" class="md-footer__link md-footer__link--next" aria-label="Next: Migrating from v2">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Main options
+                Migrating from v2
               </div>
             </div>
             <div class="md-footer__button md-icon">

@@ -106,6 +106,9 @@
         <loc>https://romrider.github.io/apexcharts-card/dev/licence/</loc>
       </url>
       <url>
-        <loc>https://romrider.github.io/apexcharts-card/dev/migration/</loc>
+        <loc>https://romrider.github.io/apexcharts-card/dev/v3/</loc>
+      </url>
+      <url>
+        <loc>https://romrider.github.io/apexcharts-card/dev/v3/migration/</loc>
       </url>
 </urlset>
