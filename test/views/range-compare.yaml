@@ -82,6 +82,24 @@ cards:
             name: "false"
             unit: °C
             show: { header_compare: false }
+      # Compare to date, group_by: a meter going up 1 per hour. Today so far against yesterday until the same time:
+      # 0% (the whole of yesterday would give about -40% in the afternoon)
+      - type: custom:apexcharts-card
+        header: { show: true, title: To date (group_by increase), show_states: true }
+        graph_span: 1w
+        span: { start: isoWeek }
+        series:
+          - entity: sensor.temperature
+            name: Meter
+            unit: kWh
+            type: column
+            compare: true
+            group_by: { func: increase, duration: 1d }
+            data_generator: |
+              const points = [];
+              const last = Math.min(end.getTime(), Date.now());
+              for (let t = start.getTime() - 86400000; t < last; t += 600 * 1000) points.push([t, t / 3600000]);
+              return points;
       # Series compare as a list: the previous period, then last year (dashed, then dotted)
       - type: custom:apexcharts-card
         header: { show: true, title: "Series compare [-1span, -1y]", show_states: true }
