@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareChange, compareConfigError, compareOffsets, compareSeries, periodSpan } from './compare';
+import { compareChange, compareConfigError, compareOffsets, compareSeries, periodSpan, spanOffsets } from './compare';
 import { DEFAULT_COLORS, moment } from '../card/const';
 import { ChartCardConfig } from '../types/types';
 import { ChartCardExternalConfig } from '../types/types-config';
@@ -40,6 +40,24 @@ describe('compareOffsets, how far back each compared period is', () => {
   it('is in hours or minutes for a graph_span in other words', () => {
     expect(compareOffsets('86400000ms', 2)).toEqual(['-24h', '-48h']);
     expect(compareOffsets('1h30m', 1)).toEqual(['-90min']);
+  });
+});
+
+describe('spanOffsets, series offsets in graph_spans', () => {
+  const offsets = (graphSpan: string | undefined, ...offset: (string | undefined)[]) =>
+    spanOffsets({ graph_span: graphSpan, series: offset.map((o) => ({ entity: 'sensor.a', offset: o })) } as ChartCardExternalConfig).map((s) => s.offset);
+
+  it('is that many graph_spans, in its unit', () => {
+    expect(offsets('1w', '-1span', '+2span', ' - 3 SPAN ')).toEqual(['-1w', '+2w', '-3w']);
+    expect(offsets('1month', '-1span')).toEqual(['-1month']);
+    expect(offsets('86400000ms', '-2span')).toEqual(['-48h']);
+    expect(offsets(undefined, '-1span')).toEqual(['-24h']);
+  });
+
+  it('leaves other offsets and the series without one as they are', () => {
+    const series = [{ entity: 'sensor.a', offset: '-1d' }, { entity: 'sensor.b' }];
+    expect(spanOffsets({ graph_span: '1w', series } as ChartCardExternalConfig)).toBe(series);
+    expect(offsets('1w', '-1.5span', undefined)).toEqual(['-1.5span', undefined]);
   });
 });
 

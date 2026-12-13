@@ -93,7 +93,7 @@ import { addDuration, Duration, offsetPointTime, offsetWindow, parseDuration, pa
 import { spanDates } from './data/span';
 import { sectionGridOptions, sectionMode } from './card/section-mode';
 import { checkRangeBar, isRangeBar } from './series/range-bar';
-import { compareChange, compareConfigError, compareSeries } from './data/compare';
+import { compareChange, compareConfigError, compareSeries, spanOffsets } from './data/compare';
 import { apexForCompared, comparedYAxes, drawColumnsInOrder, ownPositions } from './data/compare-apex';
 import { checkEnergyDate, energyCollectionKey, energyConfig, EnergyState, EnergyWindow, energyWindow } from './data/energy-date';
 import './editor/editor';
@@ -1033,6 +1033,7 @@ class ChartsCard extends LitElement {
     const compareError = compareConfigError(configDup);
     if (compareError) throw new Error(compareError);
     // A new object: the series of the card's own config stay without the copies
+    configDup = { ...configDup, series: spanOffsets(configDup) };
     configDup = { ...configDup, series: compareSeries(configDup) };
     const error = configError(configDup);
     if (error) throw new Error(error);
