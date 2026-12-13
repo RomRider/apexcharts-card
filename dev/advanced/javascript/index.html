@@ -1906,7 +1906,12 @@
 </span></code></pre></div>
 <ul>
 <li>The code gives one value: a text, a number, <code>true</code> or <code>false</code>. An option whose code returns nothing is not set: the card's default applies.</li>
-<li>The card runs the code before it reads its config, and again when an entity the code read changes: the chart is then drawn anew with the new values. With a sensor that changes every few seconds, that's a new chart every few seconds.</li>
+<li>The card runs the code before it reads its config, and again when an entity the code read changes. What happens then depends on the options that changed:<ul>
+<li>Only options of the <a href="../../config/header/"><code>header</code></a>, like its <code>title</code>: the chart stays as it is.</li>
+<li>Only the look of the chart, like a <code>color</code>, a <code>name</code> or <code>apex_config</code>: the chart is drawn anew, at once, with the data it already has. Your zoom and the place you moved to with the arrows stay.</li>
+<li>An option that changes the data, like <code>entity</code>, <code>graph_span</code>, <code>group_by</code> or the <code>type</code> of a series: the card stays as it is while the new history loads, then the chart and the header change together. The chart stays on the period you moved to with the arrows, but a zoom is reset.</li>
+</ul>
+</li>
 <li>A mistake in the code shows in the card, with the option it is in.</li>
 <li>That includes <code>entity</code>: <code>entity: "[[[ return states['input_select.room'].state; ]]]"</code> charts the entity picked in <code>input_select.room</code>, and the card loads its history again when the pick changes.</li>
 <li>Some options call their code themselves, each time they need it, with values of their own: see <a href="#options-that-call-their-code">below</a>.</li>
@@ -1934,7 +1939,7 @@
 </tr>
 </tbody>
 </table>
-<p>The card follows the entities the code reads through <code>states['...']</code> or <code>hass.states['...']</code>: when one of them changes, it runs the code again and draws the chart again.</p>
+<p>The card follows the entities the code reads through <code>states['...']</code> or <code>hass.states['...']</code>: when one of them changes, it runs the code again, and updates the card when the result is different.</p>
 <h2 id="options-that-call-their-code">Options that call their code<a class="headerlink" href="#options-that-call-their-code" title="Permanent link">&para;</a></h2>
 <p>These options call their code each time they need it, and give it the values they work with, under these names. The chart isn't drawn anew: the option only takes the new result.</p>
 <table>
