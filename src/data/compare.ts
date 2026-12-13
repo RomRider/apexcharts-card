@@ -82,12 +82,14 @@ export function spanOffsets(config: ChartCardExternalConfig): ChartCardSeriesExt
   );
 }
 
-/** Whether `offset` is one a series can compare with: a duration with a sign, or a number of graph_spans */
+/**
+ * Whether `offset` is one a series can compare with: a duration with a sign (`-1y`, `-1h30min`), or a number of
+ * graph_spans (`-1span`). Not an offset of nothing (`-0d`), nor one written wrong (`--1d`, `-1span1`)
+ */
 export function isCompareOffset(offset: unknown): boolean {
-  if (typeof offset !== 'string') return false;
+  if (typeof offset !== 'string' || !/^\s*[+-]\s*(\d+(\.\d+)?\s*[a-zA-Z]+\s*)+$/.test(offset)) return false;
   try {
-    parseOffset(resolveSpanOffset(offset, DEFAULT_GRAPH_SPAN), 'compare');
-    return true;
+    return parseOffset(resolveSpanOffset(offset, DEFAULT_GRAPH_SPAN), 'compare').ms !== 0;
   } catch {
     return false;
   }

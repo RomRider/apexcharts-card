@@ -154,8 +154,9 @@ export default class GraphEntry {
   // A group_by series: its points before bucketing and the window of its buckets, to count a bucket up to a moment
   private _ungrouped?: { points: EntityCachePoints; from: number; to: number };
 
-  // The last count of hourly statistics up to a moment (valueToDate), by period start and 5 minutes
-  private _toDate?: { key: string; value: number | null };
+  // The last count of hourly statistics up to a moment (valueToDate), by period start and 5 minutes: the request
+  // itself, shared by the updates while it runs
+  private _toDate?: { key: string; value: Promise<number | null> };
 
   // The period of the statistics loaded: hourly ones may replace the 5-minute ones (see _fetchPeriod)
   private _loadedPeriod?: StatisticsPeriod;
@@ -302,11 +303,17 @@ export default class GraphEntry {
     if (!period || this._config.transform) return undefined;
     const start = periodStart(at, period, this._hass?.config.time_zone);
     const key = `${start}:${Math.floor(at / (5 * 60 * 1000))}`;
-    if (this._toDate?.key === key) return this._toDate.value;
-    const rows = await this._fetchStatistics(new Date(start), new Date(at + 60 * 60 * 1000), 'hour');
-    const value = rows ? sumToDate(rows, at) : null;
-    this._toDate = { key, value };
-    return value;
+    if (this._toDate?.key !== key) {
+      const value = this._fetchStatistics(new Date(start), new Date(at), 'hour').then((rows) =>
+        rows ? sumToDate(rows, at) : null,
+      );
+      this._toDate = { key, value };
+      // A failed request is asked again next time
+      value.catch(() => {
+        if (this._toDate?.value === value) this._toDate = undefined;
+      });
+    }
+    return this._toDate.value;
   }
 
   /** Lowest and highest points from start to end, of the points in the chart only (see historyInside) */

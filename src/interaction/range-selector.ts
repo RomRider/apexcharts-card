@@ -240,7 +240,8 @@ function parseCompare(conf: ChartCardRangeSelectorExtConfig['compare']): RangeSe
   }
   // A number N is the Nth previous period
   const offset = (choice: number | string) => (typeof choice === 'number' ? `-${choice}span` : choice);
-  const choices = given.map(offset);
+  // A period offered once, however it's written (1 and -1span)
+  const choices = [...new Set(given.map(offset))];
   const first = options.default ?? [];
   const ticked = (Array.isArray(first) ? first : first === 0 ? [] : [first]).map(offset);
   if (!ticked.every((choice) => choices.includes(choice))) {

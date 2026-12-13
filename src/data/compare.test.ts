@@ -84,6 +84,12 @@ describe('compareConfigError', () => {
     expect(compareConfigError(card([]))).toMatch(/series\[1\]\.compare/);
     expect(compareConfigError(card(['-1y', 2]))).toMatch(/series\[1\]\.compare/);
   });
+
+  it('refuses offsets of nothing, and offsets written wrong', () => {
+    ['-0span', '-0d', '+0h', '-0', '--1d', '-1span1', '-1y-'].forEach((offset) =>
+      expect(compareConfigError(card(offset)), offset).toMatch(/series\[1\]\.compare/),
+    );
+  });
 });
 
 describe('compareSeries, series drawn again over their previous periods', () => {

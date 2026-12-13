@@ -1,6 +1,7 @@
 import { LitElement, html, noChange, TemplateResult, PropertyValues, CSSResultGroup } from 'lit';
 import { property, customElement } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
+import { live } from 'lit/directives/live.js';
 import { ClassInfo, classMap } from 'lit/directives/class-map.js';
 import {
   ChartCardConfig,
@@ -376,8 +377,9 @@ class ChartsCard extends LitElement {
   private _comparedValues: (number | null)[] = [];
 
   // `compare` of a series that adds up: its copies' bucket counted up to the same moment, by copy index (see
-  // _refreshToDate)
+  // _refreshToDate), and the moment each was last asked for
   private _toDateValues: (number | null)[] = [];
+  private _toDateAsked: number[] = [];
   // `show.chart_stats` of each series in the chart, in the order it asks for them, computed at each update
   private _chartStats: (number | null)[][] = [];
   // The series hidden in the chart when the lines of chart_stats were last computed: theirs are left out
@@ -1068,6 +1070,7 @@ class ChartsCard extends LitElement {
     this._headerColors = [];
     this._headerState = [];
     this._toDateValues = [];
+    this._toDateAsked = [];
     this._legendNow = [];
     this._legendState = [];
     this._headerText = [];
@@ -1673,7 +1676,7 @@ class ChartsCard extends LitElement {
             (choice) => html`<label>
               <input
                 type="checkbox"
-                .checked=${picked.includes(choice.value)}
+                .checked=${live(picked.includes(choice.value))}
                 @change=${(ev: Event) =>
                   this._pickCompare(tickCompare(compare.choices, this._rangeCompare ?? [], choice.value, (ev.target as HTMLInputElement).checked))}
               />${choice.label}
@@ -1786,11 +1789,13 @@ class ChartsCard extends LitElement {
   // header.mode: table: a row per series, a column per stat
   private _renderStatesTable(series: ChartCardSeriesConfig[]): TemplateResult {
     const columns = tableStatColumns(series.map((serie) => serie.show.header_stats));
-    // Compared periods: a last column with show.header_compare against the first compared period, which all the series
-    // share
+    // Compared periods: a last column with show.header_compare against each series' first compared period, named in
+    // the column's title when all the series share it, else in each cell
     const copyOf = (serie: ChartCardSeriesConfig) =>
       headerCompareFunc(serie.show.header_compare) ? this._config?.series.find((s) => s.compare_of === serie.index) : undefined;
-    const compared = series.map(copyOf).find((copy) => copy)?.offset;
+    const offsets = series.map((serie) => copyOf(serie)?.offset).filter((offset): offset is string => !!offset);
+    const compared = offsets[0];
+    const shared = offsets.every((offset) => offset === compared);
     return html`
       <table id="header__states" class="mode-table">
         ${columns.length || compared
@@ -1799,7 +1804,9 @@ class ChartsCard extends LitElement {
                 <th></th>
                 <th></th>
                 ${columns.map((stat) => html`<th title="${statName(stat, this._lang())}">${statSymbol(stat)}</th>`)}
-                ${compared ? html`<th>${this._t('compare.vs', { offset: formatOffset(compared, this._lang()) })}</th>` : ''}
+                ${compared
+                  ? html`<th>${shared ? this._t('compare.vs', { offset: formatOffset(compared, this._lang()) }) : ''}</th>`
+                  : ''}
               </tr>
             </thead>`
           : ''}
@@ -1822,7 +1829,11 @@ class ChartsCard extends LitElement {
                 return html`<td>${i < 0 ? '' : this._renderStatValue(serie, stat, this._headerStats[serie.index]?.[i])}</td>`;
               })}
               ${compared
-                ? html`<td title=${this._renderCompared(serie)?.title ?? ''}>${this._renderCompared(serie)?.html ?? ''}</td>`
+                ? html`<td title=${this._renderCompared(serie)?.title ?? ''}>
+                    ${this._renderCompared(serie)?.html ?? ''}${!shared && copyOf(serie)
+                      ? html` <span class="compare__vs">${this._t('compare.vs', { offset: this._renderCompared(serie)?.offset ?? '' })}</span>`
+                      : ''}
+                  </td>`
                 : ''}
             </tr>`;
           })}
@@ -2175,7 +2186,7 @@ class ChartsCard extends LitElement {
       const currentMin = chartState?.minX;
       const currentMax = chartState?.maxX;
       this._headerStats = this._config.series.map((serie) => this._seriesStats(serie, serie.show.header_stats, start, end));
-      this._comparedValues = this._comparedAt(Math.min(viewNow, now.getTime()));
+      this._comparedValues = this._comparedAt(Math.min(viewNow, now.getTime()), viewNow >= now.getTime());
       this._headerState = [...this._headerState];
       if (this._apexBrush) {
         const newMin = this._chartTime(start.getTime());
@@ -2589,17 +2600,21 @@ class ChartsCard extends LitElement {
   }
 
   // `compare`: the value of each series' first copy at the same moment of its period, by series index. For a series
-  // that adds up, the copy's bucket up to that moment, which comes later (see _refreshToDate)
-  private _comparedAt(at: number): (number | null)[] {
+  // that adds up while the chart shows now (`live`), the copy's bucket up to that moment, which comes later (see
+  // _refreshToDate)
+  private _comparedAt(at: number, live: boolean): (number | null)[] {
     const values: (number | null)[] = [];
     this._config?.series.forEach((copy, index) => {
       const offset = this._seriesOffsetDuration[index];
       const graph = this._graphs?.[index];
       if (copy.compare_of === undefined || copy.compare_of in values || !offset || !graph) return;
       const moment = addDuration(at, offset, this._timezone());
-      const kind = toDateKind(this._config?.series[copy.compare_of] ?? copy, graph.statisticsPeriod);
+      const kind = toDateKind(this._config?.series[copy.compare_of] ?? copy, graph.statisticsPeriod, live);
       values[copy.compare_of] = kind ? this._toDateValues[index] ?? null : graph.nowValue(moment, true);
-      if (kind) this._refreshToDate(index, graph, moment, kind);
+      if (kind) {
+        this._toDateAsked[index] = moment;
+        this._refreshToDate(index, graph, moment, kind);
+      }
     });
     return values;
   }
@@ -2613,9 +2628,9 @@ class ChartsCard extends LitElement {
       log(e);
       return;
     }
-    // A config or graphs changed meanwhile: their own refresh comes
+    // A config, graphs or moment changed meanwhile (answers come in any order): their own refresh comes
     const of = this._config?.series[index]?.compare_of;
-    if (this._graphs?.[index] !== graph || of === undefined) return;
+    if (this._graphs?.[index] !== graph || this._toDateAsked[index] !== moment || of === undefined) return;
     // Not countable: the value at that moment, as for any series
     value ??= graph.nowValue(moment, true);
     if (this._toDateValues[index] === value && this._comparedValues[of] === value) return;
@@ -2634,8 +2649,12 @@ class ChartsCard extends LitElement {
     const title = `${statName(func, this._lang())} ${this._t('compare.vs', { offset })}`;
     const stat = compareStat(func, this._headerState[serie.index], this._comparedValues[serie.index]);
     if (stat === null) return { offset, title, html: html`<span class="stat__value">${NO_VALUE}</span>` };
-    const uom = computeUom(serie.index, this._config?.series, this._entities);
-    const parts = compareParts(func, stat, (value) => String(this._computeLastState(value, serie.index)), uom);
+    // Written like the value beside it: as a duration, with its unit after or before it, or without
+    const duration = func !== 'diff_pct' && !!serie.show.as_duration;
+    const uom = duration || !serie.show.unit ? '' : computeUom(serie.index, this._config?.series, this._entities);
+    const format = (value: number) =>
+      String(func === 'diff_pct' ? this._computeLastState(value, serie.index) : this._formatStat(serie, value, serie.index));
+    const parts = compareParts(func, stat, format, uom, serie.show.unit === 'before_value');
     const colored = serie.show.header_stats_color;
     const color = colored && func !== 'last' ? statColor(func, stat, colored === 'inverted') : undefined;
     return {

@@ -52,11 +52,13 @@ const single = (fields: FormField[]) => ({ object: { fields: byName(fields) } })
 const section = (name: string, schema: FormField[]): FormField => ({ name, type: 'expandable', schema });
 // A list of texts, each a number or an offset (`compare`): one value given back as it is, numbers as numbers. `options`:
 // a select that offers them, other values can still be written
-const numberOrText = (value: unknown) => (typeof value === 'string' && NUMBER.test(value.trim()) ? Number(value) : value);
+// true and false too: `compare: false` keeps a series out of the range_selector's compare control
+const numberOrText = (value: unknown) =>
+  value === 'true' || value === 'false' ? value === 'true' : typeof value === 'string' && NUMBER.test(value.trim()) ? Number(value) : value;
 const compareList = (single: boolean, options?: string[]): Omit<FormField, 'name'> => ({
   selector: options ? { select: { multiple: true, custom_value: true, options } } : { text: { multiple: true } },
   toForm: (value) =>
-    value === undefined ? value : (Array.isArray(value) ? value : [value === true ? 1 : value]).map(String),
+    value === undefined ? value : (Array.isArray(value) ? value : [value]).map(String),
   fromForm: (value) => {
     if (!Array.isArray(value)) return value;
     const values = value.filter((v) => v !== '').map(numberOrText);

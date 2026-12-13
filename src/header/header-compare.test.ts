@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareParts, compareStat, headerCompareFunc } from './header-compare';
+import { compareParts, compareStat, headerCompareFunc, tooltipChange } from './header-compare';
 
 describe('headerCompareFunc, what show.header_compare shows', () => {
   it('is diff_pct by default and with true, nothing with false', () => {
@@ -37,8 +37,39 @@ describe('compareParts, how it is written', () => {
     expect(compareParts('diff', 0.5, format, '')).toEqual({ arrow: '▲', text: '0.5' });
   });
 
+  it('writes the unit before the value where the series does', () => {
+    expect(compareParts('diff', 5, format, '€', true)).toEqual({ arrow: '▲', text: '€ 5.0' });
+    expect(compareParts('diff_pct', 5, format, '€', true)).toEqual({ arrow: '▲', text: '5.0%' });
+  });
+
   it('writes no arrow without a change, nor for the compared value', () => {
     expect(compareParts('diff_pct', 0, format, '')).toEqual({ arrow: '', text: '0.0%' });
     expect(compareParts('last', 20.8, format, '°C')).toEqual({ arrow: '', text: '20.8 °C' });
+  });
+});
+
+describe('tooltipChange, the change a compared row of the tooltip shows', () => {
+  const format = (n: number) => n.toFixed(1);
+
+  it('is the change in percent, or in the unit with diff, with its sign', () => {
+    expect(tooltipChange('diff_pct', 10, 8, { invert: false, format, unit: 'kWh' })).toEqual({ text: '+25.0%', color: undefined });
+    expect(tooltipChange('diff', 10, 8, { invert: false, format, unit: 'kWh' })).toEqual({ text: '+2.0 kWh', color: undefined });
+  });
+
+  it('counts an inverted series from its real values, not the drawn ones', () => {
+    expect(tooltipChange('diff_pct', -10, -8, { invert: true, format, unit: '' })?.text).toBe('+25.0%');
+  });
+
+  it('is coloured like the header stats', () => {
+    expect(tooltipChange('diff_pct', 10, 8, { invert: false, format, unit: '', colored: 'inverted' })?.color).toBe('var(--error-color)');
+  });
+
+  it('is nothing with header_compare false, and without a change', () => {
+    expect(tooltipChange(undefined, 10, 8, { invert: false, format, unit: '' })).toBeUndefined();
+    expect(tooltipChange('diff_pct', 10, 0, { invert: false, format, unit: '' })).toBeUndefined();
+  });
+
+  it('is in percent with last, the tooltip showing the compared value already', () => {
+    expect(tooltipChange('last', 10, 8, { invert: false, format, unit: '' })?.text).toBe('+25.0%');
   });
 });

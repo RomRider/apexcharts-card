@@ -32,8 +32,8 @@ import { legendClusterGroupedSeries } from '../series/yaxis';
 import { evalString, isCode, liveHass, TrackedHass } from '../data/eval-hass';
 import { formatOffset, localize } from '../i18n/localize';
 import { TIMELINE_AXIS_HEIGHT, TIMELINE_ROW_HEIGHT, TimelinePoint, timelineTooltip } from '../series/timeline';
-import { changePct, statColor } from '../header/header-stats';
-import { compareStat, headerCompareFunc } from '../header/header-compare';
+import { changePct } from '../header/header-stats';
+import { headerCompareFunc, tooltipChange } from '../header/header-compare';
 import { zoomOn } from '../interaction/zoom';
 import { dataReducer } from '../data/downsample';
 
@@ -424,7 +424,7 @@ function getTimeTooltip(
     // show.header_compare: diff, else in percent (the tooltip shows the compared value already)
     const base = config.series_in_graph[of];
     const colored = base.show.header_stats_color;
-    const func = headerCompareFunc(base.show.header_compare) === 'diff' ? 'diff' : 'diff_pct';
+    const func = headerCompareFunc(base.show.header_compare);
     return {
       of,
       label: formatOffset(serie.offset, getLang(config, getHass())),
@@ -433,15 +433,13 @@ function getTimeTooltip(
       width: serie.stroke_width,
       opacity: line ? undefined : serie.opacity,
       change: (own: number, compared: number) => {
-        const change = compareStat(func, own, compared);
-        if (change === null) return undefined;
         const hass = getHass();
-        const number = myFormatNumber(change, hass?.locale, base.float_precision);
-        const uom = computeUom(0, [base], undefined, hass?.states[base.entity]);
-        return {
-          text: `${change > 0 ? '+' : ''}${number}${func === 'diff_pct' ? '%' : uom ? ` ${uom}` : ''}`,
-          color: colored ? statColor(func, change, colored === 'inverted') : undefined,
-        };
+        return tooltipChange(func, own, compared, {
+          invert: !!base.invert,
+          format: (value) => String(myFormatNumber(value, hass?.locale, base.float_precision)),
+          unit: computeUom(0, [base], undefined, hass?.states[base.entity]),
+          colored,
+        });
       },
     };
   });

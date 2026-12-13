@@ -379,6 +379,9 @@ export const stylesApex: CSSResultGroup = css`
   }
   #compare-menu {
     position: fixed;
+    /* Placed by top and left only: the browser's inset would win over left in right-to-left languages */
+    right: auto;
+    bottom: auto;
     margin: 0;
     padding: 0;
     border: none;
@@ -478,6 +481,10 @@ export const stylesApex: CSSResultGroup = css`
   }
   #state__compare .stat__value {
     font-weight: 500;
+  }
+  .compare__vs {
+    color: var(--secondary-text-color);
+    white-space: nowrap;
   }
   /* Arrows are drawn small in most fonts */
   .compare__arrow {

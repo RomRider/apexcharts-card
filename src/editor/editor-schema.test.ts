@@ -237,6 +237,13 @@ describe('configToForm and configFromForm', () => {
     [2, '-1y', ['-1span', '-1y']].forEach((compare) => expect(configFromForm(configToForm(config(compare)))).toEqual(config(compare)));
   });
 
+  it('gives back a series compare of true or false as it was: false keeps a series out of the compare control', () => {
+    const config = (compare: unknown) => ({ type: 'custom:apexcharts-card', series: [{ entity: 'sensor.a', compare }] });
+    [true, false].forEach((compare) => expect(configFromForm(configToForm(config(compare)))).toEqual(config(compare)));
+    const all = { type: 'custom:apexcharts-card', all_series_config: { compare: false }, series: [{ entity: 'sensor.a' }] };
+    expect(configFromForm(configToForm(all))).toEqual(all);
+  });
+
   it('keeps navigation: false, which the form shows as not set', () => {
     const config = { type: 'custom:apexcharts-card', range_selector: { navigation: false, presets: ['last_24h'] } };
     expect(configFromForm(configToForm(config))).toEqual(config);

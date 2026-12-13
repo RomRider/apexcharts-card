@@ -652,6 +652,11 @@ describe('range_selector compare', () => {
     expect(selector({ compare: [2, 1] }).compare).toEqual({ choices: ['-2span', '-1span'], default: [] });
   });
 
+  it('offers a period once, however it is written', () => {
+    expect(selector({ compare: [1, '-1span', '-1y', '-1y'] }).compare).toEqual({ choices: ['-1span', '-1y'], default: [] });
+    expect(selector({ compare: { choices: [1, '-1span'], default: ['-1span', 1] } }).compare?.default).toEqual(['-1span']);
+  });
+
   it('starts with the choices of default ticked: one, or a list of them', () => {
     expect(selector({ compare: { default: 1 } }).compare).toEqual({ choices: ['-1span'], default: ['-1span'] });
     expect(selector({ compare: { choices: [1, '-1y'], default: '-1y' } }).compare?.default).toEqual(['-1y']);
