@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { withCardDefaults } from './card-defaults';
+import { ChartCardSeriesConfig } from '../types/types';
+import { ChartCardExternalConfig } from '../types/types-config';
+import { applyAllSeriesConfig, configError, fillSeries, withCardDefaults } from './card-defaults';
 
 describe('withCardDefaults', () => {
   it('shows the modern layout and a header with the colored states', () => {
@@ -16,5 +18,95 @@ describe('withCardDefaults', () => {
     const config = withCardDefaults({ layout: 'classic', header: { show: false, title: 'T' }, series: [] });
     expect(config.layout).toBe('classic');
     expect(config.header).toEqual({ show: false, title: 'T', show_states: true, colorize_states: true });
+  });
+});
+
+const card = (config: Record<string, unknown>) => ({ type: 'custom:apexcharts-card', series: [], ...config }) as unknown as ChartCardExternalConfig;
+
+describe('applyAllSeriesConfig', () => {
+  it('gives its options to every series, which keep their own', () => {
+    const config = card({
+      all_series_config: { type: 'area', group_by: { func: 'avg', duration: '1h' } },
+      series: [{ entity: 'sensor.a' }, { entity: 'sensor.b', type: 'line', group_by: { func: 'max' } }],
+    });
+    applyAllSeriesConfig(config);
+    expect(config.series).toEqual([
+      { entity: 'sensor.a', type: 'area', group_by: { func: 'avg', duration: '1h' } },
+      { entity: 'sensor.b', type: 'line', group_by: { func: 'max', duration: '1h' } },
+    ]);
+    // Copies: a series filled in later doesn't change the others
+    expect(config.series[0].group_by).not.toBe(config.all_series_config?.group_by);
+  });
+
+  it('leaves the series alone without it', () => {
+    const series = [{ entity: 'sensor.a' }];
+    const config = card({ series });
+    applyAllSeriesConfig(config);
+    expect(config.series).toBe(series);
+  });
+});
+
+describe('configError', () => {
+  it('gives the first mistake, or nothing', () => {
+    expect(configError(card({ series: [{ entity: 'sensor.a' }] }))).toBeUndefined();
+    expect(configError(card({ zoom: true, series: [{ entity: 'sensor.a', show: { in_brush: true } }] }))).toMatch(/^zoom:/);
+    expect(configError(card({ chart_type: 'timeline', series: [{ entity: 'sensor.a', show: { in_brush: true } }] }))).toMatch(/timeline/);
+  });
+});
+
+describe('fillSeries', () => {
+  const filled = (serie: Record<string, unknown>, chartType?: string) => {
+    const copy = { entity: 'sensor.a', ...serie } as unknown as ChartCardSeriesConfig;
+    fillSeries(copy, 2, chartType as Parameters<typeof fillSeries>[2]);
+    return copy;
+  };
+
+  it('fills in what a series leaves out', () => {
+    expect(filled({})).toMatchObject({
+      index: 2,
+      type: 'line',
+      extend_to: 'end',
+      fill_raw: 'null',
+      timeline: false,
+      ignore_history: false,
+      group_by: { duration: '1h', func: 'raw', fill: 'last' },
+      show: { in_chart: true, in_header: true },
+    });
+  });
+
+  it('keeps what it sets', () => {
+    expect(filled({ type: 'column', extend_to: false, fill_raw: 'zero', group_by: { func: 'avg' } })).toMatchObject({
+      type: 'column',
+      extend_to: false,
+      fill_raw: 'zero',
+      group_by: { duration: '1h', func: 'avg', fill: 'last' },
+    });
+  });
+
+  it('closes the candles on the last value of their bucket', () => {
+    expect(filled({ type: 'candlestick', group_by: { duration: '1h' } }).group_by.func).toBe('last');
+    expect(filled({ type: 'candlestick' }).group_by.func).toBe('raw');
+  });
+
+  it('shows a timeline until now, without a series type', () => {
+    expect(filled({}, 'timeline')).toMatchObject({ timeline: true, extend_to: 'now', type: undefined });
+  });
+
+  it('needs no history for the current state in a pie', () => {
+    expect(filled({}, 'donut').ignore_history).toBe(true);
+    expect(filled({ group_by: { func: 'raw' } }, 'pie').ignore_history).toBe(true);
+    for (const own of [{ group_by: { func: 'avg' } }, { offset: '-1d' }, { statistics: { type: 'mean' } }, { data_generator: 'return [];' }]) {
+      expect(filled(own, 'pie').ignore_history).toBe(false);
+    }
+  });
+
+  it("takes the low edge's entity for a band without a value, out of the header unless asked for", () => {
+    const band = { entity: undefined, type: 'rangeArea', range: { low: { entity: 'sensor.low' } } };
+    expect(filled(band)).toMatchObject({ entity: 'sensor.low', band_only: true, show: { in_header: false, legend_value: false } });
+    expect(filled({ ...band, show: { in_header: true } }).show.in_header).toBe(true);
+  });
+
+  it('refuses a duration it can not read', () => {
+    expect(() => filled({ group_by: { func: 'avg', duration: 'soon' } })).toThrow('series[2].group_by.duration');
   });
 });

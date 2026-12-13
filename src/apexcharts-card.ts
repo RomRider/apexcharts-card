@@ -6,15 +6,11 @@ import {
   ChartCardConfig,
   ChartCardSeriesConfig,
   ChartCardYAxis,
-  EntityCachePoints,
-  HistoryPoint,
   minmax_type,
-  RangePoint,
-  CandlePoint,
   YAxisBound,
   ActionHandlerDetail,
 } from './types/types';
-import { forwardHaptic, HomeAssistant } from 'custom-card-helpers';
+import { HomeAssistant } from 'custom-card-helpers';
 import { historyCache } from './data/history-cache';
 import * as pjson from '../package.json';
 import { computeColor, computeColors } from './series/color';
@@ -30,18 +26,14 @@ import {
   is12Hour,
   log,
   mergeConfigTemplates,
-  mergeDeepConfig,
   myFormatNumber,
   offsetData,
-  objectPoints,
-  invertData,
   prettyPrintTime,
   validateInterval,
   validateOffset,
   getLovelace,
   isUsingServerTimezone,
   serverTimeToChartTime,
-  seriesShowWithDefaults,
 } from './utils/utils';
 import ApexCharts from 'apexcharts';
 import { stylesApex } from './card/styles';
@@ -73,30 +65,26 @@ import {
   isolateSeriesAt,
   toggleSeriesAt,
 } from './series/series-toggle';
-import { CHANGE_STATS, headerStats, statColor, statLines, statName, statsConfigError, statSymbol } from './header/header-stats';
+import { CHANGE_STATS, headerStats, statColor, statLines, statName, statSymbol } from './header/header-stats';
 import { stateOnRight, statesAlignClass, statesPosition, tableStatColumns } from './header/header-states';
 import { applyZIndex } from './card/z-index';
-import { clearHighlight, highlightPoints, HighlightW, overPlot, placeTooltip, pointerTime, timeClientX, tooltipGap } from './interaction/time-tooltip';
+import { hoverAt, listenPointer, listenTouch } from './interaction/chart-listeners';
 import { joinSync, syncSend, SyncMember, SyncWindow } from './interaction/sync';
 import { headerIsLegend } from './layouts/modern';
-import { withCardDefaults } from './card/card-defaults';
+import { applyAllSeriesConfig, configError, fillSeries, withCardDefaults } from './card/card-defaults';
 import { onlyHeaderChanged } from './card/header-change';
 import { holdHeight } from './card/hold-height';
 import {
-  axisSeries,
-  generateYAxes,
+  parseYAxes,
   seriesYAxisIndex,
-  applyYAxisBound,
   hiddenSeries,
-  niceMinMax,
-  parseYAxisBound,
-  stackedMinMax,
   stackedPoints,
+  updateYAxisRanges,
   withSeriesNames,
-  yAxisBound,
 } from './series/yaxis';
-import { chartBuckets, columnBucketDuration, padColumnBuckets } from './data/column-buckets';
-import { alignBuckets, groupedChartEnd } from './data/bucket-align';
+import { chartBuckets } from './data/column-buckets';
+import { groupedChartEnd } from './data/bucket-align';
+import { ChartPoints, chartPoints } from './data/chart-points';
 import { addDuration, Duration, offsetPointTime, offsetWindow, parseDuration, parseOffset } from './data/duration';
 import { spanDates } from './data/span';
 import { sectionGridOptions, sectionMode } from './card/section-mode';
@@ -134,19 +122,15 @@ import {
   ActionsConfig,
   ChartCardExternalConfig,
   ChartCardSeriesExternalConfig,
-  ChartCardSeriesShowConfigExt,
   HeaderStat,
   StatisticsPeriod,
 } from './types/types-config';
 import exportedTypeSuite from './types/types-config-ti';
-import { entityNameFormatterChanged, withSeriesName } from './series/entity-name';
-import { invertRange, rangeAreaConfigError } from './series/range-area';
-import { candlestickConfigError, invertCandles } from './series/candlestick';
+import { entityNameFormatterChanged } from './series/entity-name';
 import {
   stateLabel,
   StateColors,
   timelineAxisRange,
-  timelineConfigError,
   timelineRowEnd,
   timelineSeries,
   TimelineRow,
@@ -154,22 +138,17 @@ import {
 } from './series/timeline';
 import {
   DEFAULT_COLORS,
-  DEFAULT_DURATION,
-  DEFAULT_FILL_RAW,
-  DEFAULT_FUNC,
-  DEFAULT_GROUP_BY_FILL,
   DEFAULT_GRAPH_SPAN,
-  DEFAULT_SERIE_TYPE,
   DEFAULT_UPDATE_DELAY,
   HOUR_24,
   NO_VALUE,
   TIMESERIES_TYPES,
 } from './card/const';
-import { TinyColor } from '@ctrl/tinycolor';
-import { actionHandler, hideHoldIndicator, showHoldIndicator } from './card/action-handler-directive';
+import { actionHandler } from './card/action-handler-directive';
 import { getEntitySuggestion } from './editor/entity-suggestion';
 import { fireEvent } from './card/fire-event';
-import { extremaLabelOffsets, extremaOnLowSide, extremaPlot, ExtremaPlot } from './series/extremas';
+import { extremaPlot } from './series/extremas';
+import { extremaAnnotations, nowAnnotation } from './series/annotations';
 import {
   DrawnAxis,
   drawnAxes,
@@ -182,8 +161,7 @@ import {
   thresholdStrokeColors,
   usesStepColors,
 } from './series/color-threshold';
-import { touchGesture } from './interaction/touch-gesture';
-import { zoomConfigError, zoomOn } from './interaction/zoom';
+import { zoomOn } from './interaction/zoom';
 
 /* eslint no-console: 0 */
 console.info(
@@ -212,9 +190,6 @@ declare global {
 Object.assign(globalThis, { ApexCharts });
 
 // A series as the card sends it to the chart
-// The points of a time series: a value per timestamp, or a band for a rangeArea series
-type ChartPoints = [number, number | null | RangePoint[1] | CandlePoint[1]][];
-
 type SeriesUpdate = { data: ChartPoints; name?: string };
 
 type TimelineSeries = ReturnType<typeof timelineSeries>;
@@ -396,21 +371,6 @@ class ChartsCard extends LitElement {
   // The series hidden in the chart when the lines of chart_stats were last computed: theirs are left out
   private _statLinesHidden: number[] = [];
 
-  // Places the tooltip by time, `gap` px from the pointer and inside the card (see placeTooltip). ApexCharts puts it on the
-  // right of the pointer in the left half of the chart, however wide it is, and the card cut off what ran past it.
-  // Its own position stays on the element but doesn't apply: the card's, in CSS variables, comes first (styles.ts)
-  private _placeTooltip(graph: Element, pointer: { x: number; y: number }, gap: number): void {
-    const tooltip = graph.querySelector<HTMLElement>('.apexcharts-tooltip.apexcharts-active');
-    const card = this.shadowRoot?.querySelector('ha-card')?.getBoundingClientRect();
-    const parent = tooltip?.offsetParent?.getBoundingClientRect();
-    if (!tooltip || !card || !parent) return;
-    const size = { width: tooltip.offsetWidth, height: tooltip.offsetHeight };
-    const place = placeTooltip(size, card, pointer, gap);
-    tooltip.style.setProperty('--card-tooltip-left', `${place.left - parent.left}px`);
-    tooltip.style.setProperty('--card-tooltip-top', `${place.top - parent.top}px`);
-    tooltip.dataset.cardPlaced = '';
-  }
-
   // The window the user zoomed or panned to. ApexCharts drops it whenever the series are updated: put back after each
   private _zoom?: { min: number; max: number };
 
@@ -446,29 +406,9 @@ class ChartsCard extends LitElement {
     if (group) syncSend(group, this._syncMember, kind, value);
   }
 
-  // The time hovered on another card of the group: a move of the pointer over it, made up, so this card shows it the
-  // way it shows its own (tooltip and highlight). With `tooltip: false`, the highlight only
+  // The time hovered on another card of the `sync` group
   private _syncHover(time: number | undefined) {
-    const graph = this.shadowRoot?.querySelector('#graph');
-    const w = (this._apexChart as unknown as { w?: HighlightW } | undefined)?.w;
-    const svg = w?.dom?.Paper?.node;
-    const box = svg?.getBoundingClientRect();
-    const x =
-      w?.layout && box && time !== undefined
-        ? timeClientX(time, box.left + w.layout.translateX, w.layout.gridWidth, w.globals.minX, w.globals.maxX)
-        : undefined;
-    if (!graph || !w || !svg || !box || x === undefined) {
-      if (svg) svg.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: null }));
-      if (graph) clearHighlight(graph.querySelector('.apexcharts-graphical'));
-      return;
-    }
-    if (this._config?.sync?.tooltip === false) {
-      highlightPoints(w, time as number);
-      return;
-    }
-    const y = box.top + (w.layout?.translateY ?? 0) + (w.layout?.gridHeight ?? 0) / 2;
-    svg.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: x, clientY: y }));
-    svg.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: x, clientY: y }));
+    hoverAt(this.shadowRoot?.querySelector('#graph'), this._apexChart, time, this._config?.sync?.tooltip !== false);
   }
 
   // The positions in `series_in_graph` of the series hidden in the chart, from the legend or the header
@@ -1079,29 +1019,13 @@ class ChartsCard extends LitElement {
 
   // Reads a config whose templates are merged: throws on a mistake
   private _applyConfig(configDup: ChartCardExternalConfig) {
-    if (configDup.all_series_config) {
-      configDup.series.forEach((serie, index) => {
-        const allDup = JSON.parse(JSON.stringify(configDup.all_series_config));
-        configDup.series[index] = withSeriesName(
-          mergeDeepConfig(allDup, serie) as ChartCardSeriesExternalConfig,
-          serie,
-        );
-      });
-    }
+    applyAllSeriesConfig(configDup);
     const compareError = compareConfigError(configDup);
     if (compareError) throw new Error(compareError);
     // A new object: the series of the card's own config stay without the copies
     configDup = { ...configDup, series: compareSeries(configDup) };
-    const timelineError = timelineConfigError(configDup);
-    if (timelineError) throw new Error(timelineError);
-    const rangeAreaError = rangeAreaConfigError(configDup);
-    if (rangeAreaError) throw new Error(rangeAreaError);
-    const candlestickError = candlestickConfigError(configDup);
-    if (candlestickError) throw new Error(candlestickError);
-    const statsError = statsConfigError(configDup);
-    if (statsError) throw new Error(statsError);
-    const zoomError = zoomConfigError(configDup);
-    if (zoomError) throw new Error(zoomError);
+    const error = configError(configDup);
+    if (error) throw new Error(error);
     // setConfig can be called again on a card that is already displayed (dashboard editor,
     // card wrappers updating a template): start from the defaults so that nothing set by the
     // previous config survives in the new one.
@@ -1145,39 +1069,11 @@ class ChartsCard extends LitElement {
     this._config = config;
 
     const defColors = config.color_list || DEFAULT_COLORS;
-    const pieLike = ['donut', 'pie', 'radialBar'].includes(config.chart_type ?? '');
     // disable caching for editor
     const caching = getLovelace()?.editMode === true ? false : config.cache;
     this._graphs = config.series.map((serie, index) => {
-      serie.index = index;
-      serie.ignore_history =
-        pieLike &&
-        (!serie.group_by || serie.group_by.func === 'raw') &&
-        !serie.data_generator &&
-        !serie.statistics &&
-        !serie.offset;
+      fillSeries(serie, index, config.chart_type);
       this._headerColors[index] = serie.color || defColors[index % defColors.length];
-      serie.fill_raw = serie.fill_raw || DEFAULT_FILL_RAW;
-      serie.timeline = config.chart_type === 'timeline';
-      // A timeline shows the current state until now, like Home Assistant's history graph
-      serie.extend_to = serie.extend_to !== undefined ? serie.extend_to : serie.timeline ? 'now' : 'end';
-      serie.type = config.chart_type ? undefined : serie.type || DEFAULT_SERIE_TYPE;
-      serie.group_by = {
-        ...serie.group_by,
-        duration: serie.group_by?.duration || DEFAULT_DURATION,
-        // The close of a candle is the last value of its bucket
-        func: serie.group_by?.func || (serie.type === 'candlestick' && serie.group_by?.duration ? 'last' : DEFAULT_FUNC),
-        fill: serie.group_by?.fill || DEFAULT_GROUP_BY_FILL,
-      };
-      if (!serie.entity && serie.range?.low?.entity) {
-        // No value of its own: the low edge's entity gives its name, unit and actions
-        serie.entity = serie.range.low.entity;
-        serie.band_only = true;
-      }
-      serie.show = seriesShowWithDefaults(
-        serie.band_only ? { in_header: false, legend_value: false, ...(serie.show as ChartCardSeriesShowConfigExt) } : serie.show,
-      );
-      validateInterval(serie.group_by.duration, `series[${index}].group_by.duration`);
       if (!serie.entity) return undefined;
       const graphEntry = new GraphEntry(index, this._graphSpan, caching, serie, config.span);
       if (this._hass) graphEntry.hass = this._hass;
@@ -1187,33 +1083,13 @@ class ChartsCard extends LitElement {
     config.series_in_brush = config.series.filter((serie) => serie.show.in_brush);
     this._colors = config.series_in_graph.map((serie) => this._headerColors[serie.index]);
     this._brushColors = config.series_in_brush.map((serie) => this._headerColors[serie.index]);
-    if (config.yaxis && config.yaxis.length > 1) {
-      if (config.series_in_graph.some((serie) => !serie.yaxis_id)) {
-        throw new Error(`Multiple yaxis detected: Some series are missing the 'yaxis_id' configuration.`);
-      }
-      if (config.yaxis.some((yaxis) => !yaxis.id)) {
-        throw new Error(`Multiple yaxis detected: Some yaxis are missing an 'id'.`);
-      }
-    }
     // The code of `EVAL:` reads the card's hass of the moment it runs, even if the card has none yet.
     const evalHass = liveHass(() => this._hass);
     this._evalHass = evalHass;
     this._yAxisConfig = undefined;
-    if (config.yaxis) {
-      const yAxes = generateYAxes(config);
-      this._yAxisConfig = yAxes?.axes;
-      const yAxisConfig = yAxes?.apexYAxes;
-      config.apex_config = { ...config.apex_config, yaxis: yAxisConfig };
-      this._yAxisConfig?.forEach((yaxis, index) => {
-        const min = parseYAxisBound(yaxis.min, evalHass.hass);
-        const max = parseYAxisBound(yaxis.max, evalHass.hass);
-        [yaxis.min, yaxis.min_type, yaxis.min_bound] = [min.value, min.type, min];
-        [yaxis.max, yaxis.max_type, yaxis.max_bound] = [max.value, max.type, max];
-        // A fixed bound from `EVAL:` was a string for `generateYAxes`
-        if (yAxisConfig?.[index] && min.type === minmax_type.FIXED) yAxisConfig[index].min = min.value;
-        if (yAxisConfig?.[index] && max.type === minmax_type.FIXED) yAxisConfig[index].max = max.value;
-      });
-    }
+    const yAxes = config.yaxis && parseYAxes(config, evalHass.hass);
+    this._yAxisConfig = yAxes?.axes;
+    if (yAxes) config.apex_config = { ...config.apex_config, yaxis: yAxes.apexYAxes };
     // Thresholds get their values on each update of the data (see _resolveThresholds)
     this._thresholds = config.series.map((serie, index) =>
       serie.color_threshold?.length ? parseThresholds(serie.color_threshold, evalHass.hass, `series[${index}]`) : undefined,
@@ -1817,85 +1693,6 @@ class ChartsCard extends LitElement {
     }
   }
 
-  // A sideways sweep shows the tooltip, without the page scrolling under it. With zoom, ApexCharts would start its
-  // selection on any touch: its zoom stays off for a touch until it is held still. The selection then starts where
-  // the finger went down, as ApexCharts noted it.
-  private _touchGestures(graph: Element, zoom: boolean, signal: AbortSignal) {
-    // ApexCharts' `w`, not typed by it
-    const setZoom = (enabled: boolean) => {
-      const interact = (this._apexChart as unknown as { w?: { interact: { zoomEnabled: boolean } } })?.w?.interact;
-      if (zoom && interact) interact.zoomEnabled = enabled;
-    };
-    // No tooltip, crosshair or highlight, here and on the cards of the `sync` group. On the next frame: after the
-    // tooltip's own, which a last move asked for
-    const hideHover = () =>
-      requestAnimationFrame(() => {
-        this._syncHover(undefined);
-        this._syncSend('hover', undefined);
-      });
-    const gesture = touchGesture((x, y) => {
-      if (!zoom) return;
-      setZoom(true);
-      showHoldIndicator(x, y);
-      // The companion apps vibrate on HA's haptic event, Android browsers on vibrate (Safari has neither)
-      forwardHaptic('selection');
-      navigator.vibrate?.(50);
-    });
-    // Capture: before ApexCharts' own listeners, on the chart's svg
-    graph.addEventListener('mousedown', () => setZoom(true), { capture: true, signal });
-    graph.addEventListener(
-      'touchstart',
-      (ev) => {
-        setZoom(false);
-        const { touches } = ev as TouchEvent;
-        if (touches.length === 1) gesture.start(touches[0].clientX, touches[0].clientY);
-        else gesture.end();
-      },
-      { capture: true, passive: true, signal },
-    );
-    graph.addEventListener(
-      'touchmove',
-      (ev) => {
-        const touch = (ev as TouchEvent).touches[0];
-        gesture.move(touch.clientX, touch.clientY);
-        // The selection is drawn from here, the circle would hide it
-        if (gesture.held) hideHoldIndicator();
-        if (gesture.locked && ev.cancelable) ev.preventDefault();
-        if (gesture.scrolling) {
-          ev.stopImmediatePropagation();
-          hideHover();
-        }
-      },
-      { capture: true, passive: false, signal },
-    );
-    ['touchend', 'touchcancel'].forEach((type) =>
-      graph.addEventListener(
-        type,
-        () => {
-          if (gesture.held) {
-            hideHoldIndicator();
-            // ApexCharts focuses the zoomed chart for its Escape key, which a phone has no use for, and which a browser
-            // can ring like a keyboard focus (right after a page load): let it go once the zoom is done
-            requestAnimationFrame(() => (graph.querySelector('.apexcharts-svg') as SVGElement | null)?.blur());
-          }
-          gesture.end();
-          hideHover();
-        },
-        { capture: true, signal },
-      ),
-    );
-    // Android's long-press menu
-    if (zoom) {
-      graph.addEventListener(
-        'contextmenu',
-        (ev) => {
-          if ((ev as PointerEvent).pointerType === 'touch') ev.preventDefault();
-        },
-        { signal },
-      );
-    }
-  }
-
   private _renderTitle(): TemplateResult {
     const header = this._config?.header;
     const actions = header?.title_actions;
@@ -2087,57 +1884,28 @@ class ChartsCard extends LitElement {
         (index) => this._legendState[index],
         () => this._pointerX,
       );
-      // The tooltip shows the series at the time under the pointer: before ApexCharts handles the move.
-      // The highlight of those points is drawn after it, on the next frame, so ApexCharts' crosshair doesn't undo it
-      let frame = 0;
-      const pointer = (ev: Event) => {
-        const { clientX: x, clientY: y } = (ev as TouchEvent).touches?.[0] ?? (ev as PointerEvent);
-        this._pointerX = x;
-        // Made up by _syncHover: the time came from another card of the group, which told the others already
-        const fromUser = ev.isTrusted;
-        const gap = tooltipGap(ev);
-        if (!this._config || (!timeTooltipOn(this._config) && !this._config.sync)) return;
-        cancelAnimationFrame(frame);
-        frame = requestAnimationFrame(() => {
-          // ApexCharts' `w`, not typed by it
-          const w = (this._apexChart as unknown as { w?: HighlightW } | undefined)?.w;
-          // Over the legend or an axis, ApexCharts shows no tooltip: no highlight either
-          const time = w && overPlot(w, x, y) ? pointerTime(w, x) : undefined;
-          if (fromUser) this._syncSend('hover', time);
-          if (!this._config || !timeTooltipOn(this._config)) return;
-          if (w && time !== undefined) highlightPoints(w, time);
-          else clearHighlight(graph.querySelector('.apexcharts-graphical'));
-          this._placeTooltip(graph, { x, y }, gap);
-        });
-      };
       // First: a scroll's moves don't reach the tooltip
       this._chartListeners?.abort();
       const { signal } = (this._chartListeners = new AbortController());
-      this._touchGestures(graph, zoomOn(this._config), signal);
-      graph.addEventListener('pointermove', pointer, { capture: true, signal });
-      graph.addEventListener('pointerdown', pointer, { capture: true, signal });
-      // On a phone, pointer events stop once the page scrolls with the finger; touch events go on, like ApexCharts' tooltip
-      graph.addEventListener('touchmove', pointer, { capture: true, passive: true, signal });
-      // ApexCharts hides its tooltip at any mouseout, even from a column to the plot under it: at each column's edge
-      // the tooltip went and came back at the next move. Only a mouseout out of the chart reaches it then
-      graph.addEventListener(
-        'mouseout',
-        (ev) => {
-          const svg = graph.querySelector('.apexcharts-svg');
-          const to = (ev as MouseEvent).relatedTarget as Node | null;
-          if (this._config && timeTooltipOn(this._config) && svg && to && svg.contains(to)) ev.stopPropagation();
+      const chart = () => this._apexChart;
+      listenTouch(graph, {
+        zoom: zoomOn(this._config),
+        chart,
+        // No tooltip, crosshair or highlight, here and on the cards of the `sync` group
+        hideHover: () => {
+          this._syncHover(undefined);
+          this._syncSend('hover', undefined);
         },
-        { capture: true, signal },
-      );
-      graph.addEventListener(
-        'pointerleave',
-        (ev) => {
-          cancelAnimationFrame(frame);
-          clearHighlight(graph.querySelector('.apexcharts-graphical'));
-          if (ev.isTrusted) this._syncSend('hover', undefined);
-        },
-        { signal },
-      );
+        signal,
+      });
+      listenPointer(graph, {
+        config: () => this._config,
+        chart,
+        card: () => this.shadowRoot?.querySelector('ha-card'),
+        moved: (x) => (this._pointerX = x),
+        hover: (time) => this._syncSend('hover', time),
+        signal,
+      });
       if (this._yAxisConfig && Array.isArray(layout.yaxis)) {
         layout.yaxis = withSeriesNames(layout.yaxis, this._yAxisConfig, this._seriesNames());
       } else if (Array.isArray(layout.yaxis)) {
@@ -2284,6 +2052,7 @@ class ChartsCard extends LitElement {
         const chartStart = this._chartTime(start.getTime());
         const chartEnd = this._chartTime(end.getTime());
         const chartNow = this._chartTime(now.getTime());
+        const lastBucket = this._findEndOfChart(new Date(chartEnd), false, false);
         this._graphs.forEach((graph, index) => {
           const serie = this._config?.series[index];
           if (!graph || !serie) return;
@@ -2292,44 +2061,14 @@ class ChartsCard extends LitElement {
           if (headerState !== undefined) this._headerState[index] = headerState;
           this._legendNow[index] = historyState(serie.show.legend_value, graph, seriesNow);
           if (!serie.show.in_chart && !serie.show.in_brush) return;
-          const range = serie.type === 'rangeArea';
-          const candle = serie.type === 'candlestick';
-          // rangeArea and candlestick series draw their band or candles, their history is the value shown in the header and legend
-          const points: ChartPoints = range ? graph.range : candle ? graph.candles : graph.history;
-          let data: ChartPoints = [];
-          if (points.length > 0) {
-            data = offsetData<ChartPoints[number][1]>(points, this._drawnAt(index));
-            const lastPoint = data[data.length - 1];
-            if (serie.type === 'column') {
-              const bucket = columnBucketDuration(serie);
-              if (bucket) {
-                // Statistics are cut in Home Assistant's calendar, which isn't the browser's unless the card moved them there
-                const timezone = serie.statistics && !isUsingServerTimezone(this._hass) ? this._hass?.config.time_zone : undefined;
-                data = padColumnBuckets(
-                  data as EntityCachePoints,
-                  bucket,
-                  chartStart,
-                  this._findEndOfChart(new Date(chartEnd), false, false),
-                  timezone,
-                );
-              }
-            } else if (!candle) {
-              // Not for candles: a copy of the last candle would be a candle that never was
-              const extendTo = serie.extend_to === 'end' ? chartEnd : serie.extend_to === 'now' ? chartNow : undefined;
-              if (extendTo !== undefined && lastPoint[0] < extendTo) data.push([extendTo, lastPoint[1]]);
-            }
-            const groupBy = serie.group_by;
-            if (groupBy.func !== 'raw' && groupBy.align && groupBy.align !== 'start') {
-              const bucket = parseDuration(groupBy.duration, `series[${index}].group_by.duration`);
-              data = alignBuckets(data, bucket, groupBy.align);
-            }
-            if (serie.invert) {
-              if (range) data = invertRange(data as RangePoint[]);
-              else if (candle) data = invertCandles(data as CandlePoint[]);
-              else data = invertData(data as EntityCachePoints);
-            }
-            if (serie.data_generator) data = objectPoints(data) as ChartPoints;
-          }
+          const data = chartPoints(serie, graph, {
+            start: chartStart,
+            end: chartEnd,
+            now: chartNow,
+            lastBucket,
+            drawnAt: this._drawnAt(index),
+            statisticsTimezone: isUsingServerTimezone(this._hass) ? undefined : this._hass?.config.time_zone,
+          });
           if (serie.show.in_chart) graphSeries.push({ data });
           if (serie.show.in_brush) brushSeries.push({ data });
         });
@@ -2490,7 +2229,6 @@ class ChartsCard extends LitElement {
     return this._toChartTime ? this._toChartTime(ts) : ts;
   }
 
-  // The time range series `index` shows over the chart's `start`..`end`: moved by its offset (see offsetWindow)
   // The stats of a series over the points the chart shows (see headerStats)
   private _seriesStats(serie: ChartCardSeriesConfig, stats: string[] | undefined, start: Date, end: Date) {
     const graph = this._graphs?.[serie.index];
@@ -2499,6 +2237,7 @@ class ChartsCard extends LitElement {
     return headerStats(graph.history, from, to, stats, serie.group_by.func === 'raw', graph.candles);
   }
 
+  // The time range series `index` shows over the chart's `start`..`end`: moved by its offset (see offsetWindow)
   private _seriesWindow(index: number, start: Date, end: Date): [number, number] {
     const shift = this._seriesOffset[index] || 0;
     return [start.getTime() + shift, this._seriesOffsetEnd[index] ?? end.getTime() + shift];
@@ -2565,112 +2304,31 @@ class ChartsCard extends LitElement {
     // Free space between the top of the chart and its plot area: the plot area's offset in the SVG
     const inner = this.shadowRoot?.querySelector<SVGGraphicsElement>('#graph .apexcharts-inner');
     const spaceAbove = inner?.transform.baseVal.consolidate()?.matrix.f;
-    const minMaxPoints = this._config?.series_in_graph.flatMap((serie, index) => {
-      const extremas = serie.show.extremas;
-      if (!extremas) return [];
-      const plot = extremaPlot(axes, index, plotHeight, spaceAbove);
-      const { min, max } = this._graphs?.[serie.index]?.minMaxWithTimestamp(
-        ...this._seriesWindow(serie.index, start, end),
-        -(this._seriesTimeDelta[serie.index] || 0),
-      ) || { min: [0, null], max: [0, null] };
-      const bgColor = computeColor(this._colors[index], this);
-      const txtColor = computeTextColor(bgColor);
-      return (
-        [
-          ['min', min],
-          ['max', max],
-        ] as const
-      ).flatMap(([which, point]) =>
-        point[0] && [which, `${which}+time`, true, 'time'].includes(extremas)
-          ? this._getPointAnnotationStyle(
-              point,
-              this._drawnAt(serie.index, true, false),
-              bgColor,
-              txtColor,
-              serie,
-              index,
-              sameDay,
-              extremas === 'time' || extremas === `${which}+time`,
-              which,
-              plot,
-            )
-          : [],
-      );
-    });
-    return { points: [...(minMaxPoints || []), ...(this._config?.apex_config?.annotations?.points || [])] };
-  }
-
-  private _getPointAnnotationStyle(
-    value: HistoryPoint,
-    drawnAt: (ts: number) => number | undefined,
-    bgColor: string,
-    txtColor: string,
-    serie: ChartCardSeriesConfig,
-    index: number,
-    sameDay: boolean,
-    withTime: boolean,
-    which: 'min' | 'max',
-    plot?: ExtremaPlot,
-  ): ApexCharts.PointAnnotations[] {
-    const x = drawnAt(value[0]);
-    // A 29 February the chart doesn't show (see offsetPointTime)
-    if (x === undefined) return [];
-    const position = {
-      x,
-      y: serie.invert && value[1] ? -value[1] : value[1],
-      seriesIndex: index,
-      yAxisIndex: this._yAxisIndex(index),
-    };
-    const onLowSide = extremaOnLowSide(which, serie, position.y);
-    const labelOffsets = extremaLabelOffsets(position.y, onLowSide, withTime, plot);
-    const points: ApexCharts.PointAnnotations[] = [
-      {
-        ...position,
-        marker: {
-          strokeColor: bgColor,
-          fillColor: 'var(--card-background-color)',
-        },
-        label: {
-          text: myFormatNumber(value[1], this._hass?.locale, serie.float_precision) ?? undefined,
-          borderColor: 'var(--card-background-color)',
-          offsetY: labelOffsets.value,
-          borderWidth: 2,
-          style: {
-            background: bgColor,
-            color: txtColor,
-          },
-        },
-      },
-    ];
-    if (withTime) {
-      let bgColorTime = new TinyColor(computeColor('var(--card-background-color)', this));
-      bgColorTime =
-        bgColorTime.isValid && bgColorTime.getLuminance() > 0.5 ? bgColorTime.darken(20) : bgColorTime.lighten(20);
-      const options: Intl.DateTimeFormatOptions = {
+    const formatTime = (ts: number) =>
+      new Intl.DateTimeFormat(getLang(this._config, this._hass), {
         timeStyle: 'medium',
         ...(sameDay ? {} : { dateStyle: 'medium' }),
         ...(is12Hour(this._config, this._hass) ? { hour12: true } : { hourCycle: 'h23' }),
-      };
-      points.push({
-        ...position,
-        marker: {
-          size: 0,
-        },
-        label: {
-          text: Intl.DateTimeFormat(getLang(this._config, this._hass), options).format(this._chartTime(value[0])),
-          borderColor: 'var(--card-background-color)',
-          offsetY: labelOffsets.time,
-          borderWidth: 0,
-          style: {
-            background: bgColorTime.toHexString(),
-            color: computeTextColor(bgColorTime.toHexString()),
-            fontSize: '8px',
-            fontWeight: 200,
-          },
-        },
+      }).format(this._chartTime(ts));
+    const points = this._config?.series_in_graph.flatMap((serie, index) => {
+      if (!serie.show.extremas) return [];
+      const minMax = this._graphs?.[serie.index]?.minMaxWithTimestamp(
+        ...this._seriesWindow(serie.index, start, end),
+        -(this._seriesTimeDelta[serie.index] || 0),
+      );
+      if (!minMax) return [];
+      return extremaAnnotations(serie, minMax, {
+        seriesIndex: index,
+        yAxisIndex: this._yAxisIndex(index),
+        color: computeColor(this._colors[index], this),
+        cardBackground: computeColor('var(--card-background-color)', this),
+        plot: extremaPlot(axes, index, plotHeight, spaceAbove),
+        drawnAt: this._drawnAt(serie.index, true, false),
+        formatValue: (value) => myFormatNumber(value, this._hass?.locale, serie.float_precision) ?? undefined,
+        formatTime,
       });
-    }
-    return points;
+    });
+    return { points: [...(points || []), ...(this._config?.apex_config?.annotations?.points || [])] };
   }
 
   private _computeNowAnnotation(now: Date) {
@@ -2679,23 +2337,9 @@ class ChartsCard extends LitElement {
       // The functions get the real time: `now` is in the chart's time zone
       const real = new Date();
       const color = computeColor(evalText(nowColor, this._evalHass.hass, 'now', real) || 'var(--primary-color)', this);
-      const textColor = computeTextColor(color);
       return {
         xaxis: [
-          {
-            x: now.getTime(),
-            strokeDashArray: 3,
-            label: {
-              text: evalText(label, this._evalHass.hass, 'now', real),
-              borderColor: 'var(--card-background-color)',
-              borderWidth: 2,
-              style: {
-                color: textColor,
-                background: color,
-              },
-            },
-            borderColor: color,
-          },
+          nowAnnotation(now.getTime(), evalText(label, this._evalHass.hass, 'now', real), color),
           ...(this._config?.apex_config?.annotations?.xaxis || []),
         ],
       };
@@ -2710,91 +2354,15 @@ class ChartsCard extends LitElement {
     // One per card `yaxis`, generated in setConfig when `yaxis` is set, which is when this runs
     const apexYAxes = this._config.apex_config?.yaxis;
     if (!Array.isArray(apexYAxes)) return apexYAxes;
-    // With several axes, ApexCharts draws all of them with the ticks of the first one that has visible series.
-    // `undefined`: that axis wasn't reached yet, `null`: its ticks are left to ApexCharts.
-    const multiple = apexYAxes.length > 1;
-    let sharedTicks: number | null | undefined;
-    this._yAxisConfig?.forEach((yaxis, yaxisIndex) => {
-      const series = this._config ? axisSeries(this._config, yaxis, hidden) : [];
-      const userTicks = (yaxis.apex_config as { tickAmount?: unknown } | undefined)?.tickAmount;
-      const ownTicks = typeof userTicks === 'number' ? userTicks : undefined;
-      const first = multiple && sharedTicks === undefined && series.length > 0;
-      // An earlier update may have set the ticks of this axis
-      if (multiple) apexYAxes[yaxisIndex].tickAmount = userTicks as number | undefined;
-      if (first) sharedTicks = ownTicks ?? null;
-      if (yaxis.min_type !== minmax_type.FIXED || yaxis.max_type !== minmax_type.FIXED) {
-        let min: number | null = null;
-        let max: number | null = null;
-        series.forEach(({ index: id }) => {
-          const range = this._graphs?.[id]?.minMaxWithTimestampForYAxis(...this._seriesWindow(id, start, end));
-          if (!range) return;
-          // Inverted series are drawn upside down
-          const negate = (value: number | null) => (value === null ? null : -value);
-          const invert = this._config?.series[id].invert;
-          const low = invert ? negate(range.max[1]) : range.min[1];
-          const high = invert ? negate(range.min[1]) : range.max[1];
-          if (low !== null && (min === null || low < min)) min = low;
-          if (high !== null && (max === null || high > max)) max = high;
-        });
-        if (this._config?.stacked) {
-          // Stacked series are drawn on top of each other: make room for the whole stack
-          const stacked = stackedMinMax(
-            series.flatMap((serie) => {
-              const history = this._graphs?.[serie.index]?.history;
-              if (!history) return [];
-              const [from, to] = this._seriesWindow(serie.index, start, end);
-              return stackedPoints(serie, history, from, to, 0, this._drawnAt(serie.index, false));
-            }),
-          );
-          if (stacked) {
-            min = min === null ? stacked.min : Math.min(min, stacked.min);
-            max = max === null ? stacked.max : Math.max(max, stacked.max);
-          }
-        }
-        if (yaxis.align_to !== undefined) {
-          if (min !== null && yaxis.min_type !== minmax_type.FIXED) {
-            if (min % yaxis.align_to !== 0) {
-              min = min >= 0 ? min - (min % yaxis.align_to) : -(yaxis.align_to + (min % yaxis.align_to) - min);
-            }
-          }
-          if (max !== null && yaxis.max_type !== minmax_type.FIXED) {
-            if (max % yaxis.align_to !== 0) {
-              max = max >= 0 ? yaxis.align_to - (max % yaxis.align_to) + max : max - (max % yaxis.align_to);
-            }
-          }
-        }
-        let autoMin = false;
-        let autoMax = false;
-        if (min !== null && yaxis.min_type !== minmax_type.FIXED) {
-          apexYAxes[yaxisIndex].min = applyYAxisBound(true, min, yAxisBound(yaxis, true));
-          // The state of an entity is kept as it is, like a number
-          autoMin = yaxis.min_type !== minmax_type.ENTITY;
-        }
-        if (max !== null && yaxis.max_type !== minmax_type.FIXED) {
-          apexYAxes[yaxisIndex].max = applyYAxisBound(false, max, yAxisBound(yaxis, false));
-          autoMax = yaxis.max_type !== minmax_type.ENTITY;
-        }
-        // `forceNiceScale` can't round the `min`/`max` the card gives ApexCharts: round the automatic ones here
-        const axisMin = apexYAxes[yaxisIndex].min;
-        const axisMax = apexYAxes[yaxisIndex].max;
-        if (apexYAxes[yaxisIndex].forceNiceScale && typeof axisMin === 'number' && typeof axisMax === 'number') {
-          const ticks = ownTicks ?? (first ? undefined : sharedTicks ?? undefined);
-          const nice = niceMinMax(axisMin, axisMax, {
-            keepMin: !autoMin,
-            keepMax: !autoMax,
-            ticks,
-            exactTicks: ticks !== undefined,
-          });
-          apexYAxes[yaxisIndex].min = nice.min;
-          apexYAxes[yaxisIndex].max = nice.max;
-          if (multiple && nice.ticks !== undefined) {
-            apexYAxes[yaxisIndex].tickAmount = nice.ticks;
-            if (first) sharedTicks = nice.ticks;
-          }
-        }
-      }
+    const axes = this._yAxisConfig || [];
+    updateYAxisRanges(this._config, apexYAxes, axes, hidden, {
+      minMax: (index) => this._graphs?.[index]?.minMaxWithTimestampForYAxis(...this._seriesWindow(index, start, end)),
+      stacked: (serie) => {
+        const history = this._graphs?.[serie.index]?.history;
+        return history && stackedPoints(serie, history, ...this._seriesWindow(serie.index, start, end), 0, this._drawnAt(serie.index, false));
+      },
     });
-    return withSeriesNames(apexYAxes, this._yAxisConfig || [], names);
+    return withSeriesNames(apexYAxes, axes, names);
   }
 
   private _computeChartColors(brush: boolean): (string | (({ value }) => string))[] {
