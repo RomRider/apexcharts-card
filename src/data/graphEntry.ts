@@ -17,11 +17,12 @@ import { isUsingServerTimezone, log, pointFromObject } from '../utils/utils';
 import { addDuration, bucketStarts, Duration, historyStart, parseDuration } from './duration';
 import { statisticsPeriodDuration } from './column-buckets';
 import { historyCache } from './history-cache';
+import { canReadOlder, olderPoints, olderWindow } from './older-statistics';
 import { HassEntityState } from 'home-assistant-js-websocket';
 import { DateRange } from 'moment-range';
 import { DEFAULT_STATISTICS_PERIOD, DEFAULT_STATISTICS_TYPE, moment } from '../card/const';
 import SparkMD5 from 'spark-md5';
-import { ChartCardSpanExtConfig, StatisticsPeriod } from '../types/types-config';
+import { ChartCardSpanExtConfig, GroupByFunc, StatisticsPeriod } from '../types/types-config';
 import * as pjson from '../../package.json';
 import { resumeStateCache, StatePoint, timelineState } from '../series/timeline';
 import { edgeConfig, mergeEdges, rangePoints, splitGeneratedRange } from '../series/range-area';
@@ -132,6 +133,9 @@ export default class GraphEntry {
 
   // The browser cache entry last read or written, and when it was last written
   private _cached?: { data: unknown; written: number };
+
+  // The hourly statistics last read for the part of the chart before the history, and the hours they cover
+  private _older?: { from: number; to: number; rows: StatisticValue[] };
 
   private _graphSpan: number;
 
@@ -543,6 +547,21 @@ export default class GraphEntry {
 
         if (this._cache) await this._setCache(this._entityID, history);
       }
+
+      // After the cache, which only keeps the history
+      const first = history?.data[0]?.[0] ?? Infinity;
+      if (first > startHistory.getTime() && canReadOlder(this._config, this._entityState.attributes)) {
+        const { func } = this._config.group_by;
+        const older = await this._fetchOlder(startHistory.getTime(), end.getTime(), first, candle ? ['raw', 'min', 'max'] : [func]);
+        if (older?.[0].length) {
+          const recent = history?.data ?? [];
+          if (candle) [lowData, highData] = [older[1].concat(recent), older[2].concat(recent)];
+          history = {
+            ...(history ?? { span: this._graphSpan, card_version: pjson.version, last_fetched: new Date() }),
+            data: older[0].concat(recent),
+          };
+        }
+      }
     }
 
     this._computedLow = undefined;
@@ -711,6 +730,43 @@ export default class GraphEntry {
       last_fetched: new Date(),
       data,
     };
+  }
+
+  // The part of the chart before `first`, the first state of the history, from the hourly statistics: Home Assistant
+  // gives the state in effect at the start of the chart unless its history is purged. One list of points per func.
+  private async _fetchOlder(
+    start: number,
+    end: number,
+    first: number,
+    funcs: GroupByFunc[],
+  ): Promise<EntityCachePoints[] | undefined> {
+    const [from, to] = olderWindow(start, Math.min(first, end));
+    try {
+      if (!this._older || this._older.to !== to || this._older.from > from) {
+        const rows = (await this._fetchStatistics(new Date(from), new Date(to), 'hour')) ?? [];
+        this._older = { from, to, rows };
+      }
+      const increasing = this._entityState?.attributes.state_class === 'total_increasing';
+      const { rows } = this._older;
+      return funcs.map((func) => {
+        let lastNonNull: number | null = null;
+        return olderPoints(rows, func, first, increasing).map(([ts, value]): HistoryPoint => {
+          const at = new Date(ts).toISOString();
+          const state = value === null ? 'unavailable' : String(value);
+          let parsed: number | null = null;
+          [lastNonNull, parsed] = this._transformAndFill(
+            state,
+            { state, attributes: {}, last_changed: at, last_updated: at },
+            lastNonNull,
+          );
+          return [ts, parsed];
+        });
+      });
+    } catch (err) {
+      // The history is still there to draw
+      log(err);
+      return undefined;
+    }
   }
 
   private async _fetchStatistics(

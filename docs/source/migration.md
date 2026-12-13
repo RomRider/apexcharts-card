@@ -79,6 +79,10 @@ The arrows now move each preset by its own period (a week for `this_week`), and 
           max: 2
     ```
 
+### Charts go further back than the history
+
+A chart that starts before Home Assistant's history (10 days by default) was empty until there. It now shows the hourly statistics of the entity instead, see [Older than the history](config/statistics.md#older-than-the-history). The values computed over the whole chart, like the average or the minimum in the header, count that part too. To keep a chart on the history only, shorten its `graph_span`.
+
 ### `EVAL:` is deprecated
 
 `EVAL:` still works, but JavaScript code is now written between `[[[` and `]]]`, like in button-card. See [From `EVAL:` to `[[[ ]]]`](#from-eval-to) below.
