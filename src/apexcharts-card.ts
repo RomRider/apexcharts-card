@@ -539,7 +539,9 @@ class ChartsCard extends LitElement {
     this._updateData(data);
   }
 
-  public set hass(hass: HomeAssistant) {
+  public set hass(hass: HomeAssistant | undefined) {
+    // Some containers, like Tabbed Card, set it to undefined while they build their cards: keep the last one
+    if (!hass) return;
     const previousStates = this._hass?.states;
     // A rename of an entity, device or area changes the names, not the states
     const namesChanged = entityNameFormatterChanged(this._sourceHass, hass);
@@ -573,8 +575,8 @@ class ChartsCard extends LitElement {
       this._rangeSelector = parseRangeSelector(this._rawConfig.range_selector, rangeLang);
       this._rangeSelectorLang = rangeLang;
     }
-    if (hass) this._followEnergy(hass);
-    if (!this._config || !this._graphs || !hass) return;
+    this._followEnergy(hass);
+    if (!this._config || !this._graphs) return;
     this._lookUpStatistics(hass);
     hass = withStatisticEntities(hass, this._statisticEntities);
     this._hass = hass;
