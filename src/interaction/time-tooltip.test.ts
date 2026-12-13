@@ -124,6 +124,15 @@ describe('timeTooltip', () => {
     expect(hoveredPoints(w([0]), 27)).toEqual([{ i: 1, j: 1 }]);
   });
 
+  it('never picks a point outside the chart, which only draws a line in or out of it', () => {
+    const inside = (minX: number, maxX: number): TimeTooltipW => ({ ...w(), globals: { ...w().globals, minX, maxX } });
+    expect(hoveredPoints(inside(10, 40), 2)).toEqual([
+      { i: 0, j: 1 },
+      { i: 1, j: 1 },
+    ]);
+    expect(hoveredPoints(inside(0, 40), 44)[0]).toEqual({ i: 0, j: 2 });
+  });
+
   it('moves the crosshair to the point nearest the hovered time, the first series on a tie', () => {
     expect(nearestPoint(w(), hoveredPoints(w(), 27), 27)).toEqual({ i: 0, j: 2 });
     expect(nearestPoint(w(), hoveredPoints(w(), 8), 8)).toEqual({ i: 0, j: 1 });

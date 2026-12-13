@@ -43,6 +43,17 @@ describe('chartPoints', () => {
     expect(points(serie({ extend_to: 'now' }), { history }, { now: at(0.5) })).toEqual(history);
   });
 
+  // Statistics on a past window end with their first point after the end (see GraphEntry._leadsIn): now is later still
+  it('a line that already reaches the end of a past chart is not extended', () => {
+    const ledOut: [number, number | null][] = [...history, [at(5), 7]];
+    const past = { now: at(30) };
+    expect(points(serie({ extend_to: 'end' }), { history: ledOut }, past)).toEqual(ledOut);
+    expect(points(serie({ extend_to: 'now' }), { history: ledOut }, past)).toEqual(ledOut);
+    expect(points(serie({ extend_to: 'now' }), { history: [...history, [at(4), 7]] }, past)).toEqual([...history, [at(4), 7]]);
+    // One that stops before the end still goes on to now, through the end of the chart
+    expect(points(serie({ extend_to: 'now' }), { history }, past).slice(-1)).toEqual([[at(30), 2]]);
+  });
+
   it('gives a column to every bucket instead', () => {
     const column = serie({ type: 'column', extend_to: 'end', group_by: { func: 'avg', duration: '1h' } });
     expect(points(column, { history: [[at(1), 2]] })).toEqual([

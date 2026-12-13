@@ -315,15 +315,51 @@ describe('5-minute statistics picked by the range selector', () => {
   ])('are all hourly where %s of them are purged, drawn in the middle of the hours', async (_, start) => {
     const { entry, values } = await load(start, start + 6 * HOUR);
     expect(values).toEqual([12]);
-    expect(entry.history.map(([x]) => x)).toEqual([0, 1, 2, 3, 4, 5].map((h) => start + (h + 0.5) * HOUR));
+    // With the hours before the start and after the end, the line enters and leaves the chart from
+    expect(entry.history.map(([x]) => x)).toEqual([-1, 0, 1, 2, 3, 4, 5, 6].map((h) => start + (h + 0.5) * HOUR));
     expect(entry.statisticsPeriod).toBe('hour');
+  });
+
+  it('stay when only the start of the window has none: the hourly ones before it are not a purge', async () => {
+    // Unavailable from 10 minutes before to 20 minutes after the start, every hour kept
+    const start = T0 + 20 * HOUR;
+    const entry = new GraphEntry(
+      0,
+      2 * HOUR,
+      false,
+      { entity: ENTITY, statistics: { type: 'mean', period: '5minute' }, period_picked: true, group_by: { func: 'raw', duration: '1h', fill: 'last' } } as any,
+      undefined,
+    );
+    entry.hass = {
+      config: { time_zone: 'UTC' },
+      locale: {},
+      states: { [ENTITY]: {} },
+      callWS: async (msg: any) => {
+        const length = msg.period === 'hour' ? HOUR : 5 * MIN;
+        const rows: StatisticValue[] = [];
+        for (let t = Math.ceil(Date.parse(msg.start_time) / length) * length; t < Date.parse(msg.end_time); t += length)
+          if (length === HOUR || t < start - 10 * MIN || t >= start + 20 * MIN)
+            rows.push({ ...row(0, { mean: 1 }), start: t, end: t + length });
+        return rows.length ? { [ENTITY]: rows } : {};
+      },
+    } as any;
+    await entry._updateHistory(new Date(start), new Date(start + 2 * HOUR));
+    expect(entry.statisticsPeriod).toBe('5minute');
+  });
+
+  it('hourly, a line still enters the chart from the hour before the start', async () => {
+    const start = T0 + 8 * HOUR + 20 * MIN;
+    const { entry } = await load(start, start + 6 * HOUR);
+    expect(entry.statisticsPeriod).toBe('hour');
+    expect(entry.history.slice(0, 2).map(([x]) => x)).toEqual([T0 + 7.5 * HOUR, T0 + 8.5 * HOUR]);
   });
 
   it('go back to 5 minutes with the window', async () => {
     const { entry } = await load(T0, T0 + 6 * HOUR);
     await entry._updateHistory(new Date(PURGED + DAY), new Date(PURGED + DAY + HOUR));
     expect(entry.statisticsPeriod).toBe('5minute');
-    expect(entry.history).toHaveLength(12);
+    // 12 in the hour, and the ones before and after it the line enters and leaves from
+    expect(entry.history).toHaveLength(14);
   });
 
   it('stay when the hourly ones do not go further back: the entity is new, or was unavailable', async () => {

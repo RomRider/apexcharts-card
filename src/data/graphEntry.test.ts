@@ -688,10 +688,11 @@ describe('GraphEntry statistics with missing periods', () => {
     ]);
   });
 
-  // HA rounds start_time down to its period: a millisecond earlier would fetch the whole previous month
-  it('asks for statistics from the start of the chart, not before', async () => {
+  // HA rounds start_time down to its period: a millisecond earlier would fetch the whole previous month. A line asks
+  // for it on purpose, to enter the chart from it.
+  it('asks columns for statistics from the start of the chart, not before', async () => {
     const calls: Record<string, unknown>[] = [];
-    const entry = makeEntry({ func: 'raw' }, { statistics: { type: 'change', period: 'month' } });
+    const entry = makeEntry({ func: 'raw' }, { type: 'column', statistics: { type: 'change', period: 'month' } });
     entry.hass = {
       states: { 'sensor.test': { state: '1', attributes: {}, last_updated: '', last_changed: '' } },
       config: { time_zone: 'UTC' },
@@ -863,9 +864,9 @@ describe('GraphEntry rangeArea from statistics', () => {
       min: [T0 + 2 * HOUR, 3],
       max: [T0 + HOUR, 25],
     });
-    // Only the part shown counts, with the point before it
+    // Only the part shown counts, with the points before and after it
     expect(entry.minMaxWithTimestampForYAxis(T0 + HOUR + 1, T0 + HOUR + 2)).toEqual({
-      min: [T0 + HOUR, 12],
+      min: [T0 + 2 * HOUR, 3],
       max: [T0 + HOUR, 25],
     });
   });
@@ -977,6 +978,39 @@ describe('GraphEntry extremas with the state in effect at the start', () => {
       min: [T0 + 3 * HOUR, 26],
       max: [T0 + 2 * HOUR, 28.5],
     });
+  });
+  it('not for statistics, whose point before the start only leads the line in', () => {
+    const entry = makeEntry({ func: 'raw' }, { statistics: { type: 'mean', period: 'hour' } });
+    entry._computedHistory = cached;
+    expect(entry.carriesIn).toBe(false);
+    expect(entry.minMaxWithTimestamp(T0, T0 + 4 * HOUR, 0)).toEqual({
+      min: [T0 + 3 * HOUR, 26],
+      max: [T0 + 2 * HOUR, 28.5],
+    });
+  });
+
+  it('the y axis reaches the first point after the end too, where the line leaves the chart', () => {
+    const entry = makeEntry({ func: 'raw' });
+    entry._computedHistory = [...cached, [T0 + 5 * HOUR, -50], [T0 + 6 * HOUR, 200]];
+    const range = entry.minMaxWithTimestampForYAxis(T0, T0 + 4 * HOUR);
+    expect([range.min[1], range.max[1]]).toEqual([-50, 29]);
+  });
+
+  it('a band: the y axis reaches the first points of its edges after the end, not those of its value', () => {
+    const entry = makeEntry({ func: 'raw' }, { type: 'rangeArea' });
+    entry._computedHistory = cached;
+    entry._computedLow = [...cached, [T0 + 5 * HOUR, 0]];
+    entry._computedHigh = [...cached, [T0 + 5 * HOUR, 90]];
+    const range = entry.minMaxWithTimestampForYAxis(T0, T0 + 4 * HOUR);
+    expect([range.min[1], range.max[1]]).toEqual([0, 90]);
+  });
+
+  it('a raw line that jumps right before the start: the y axis reaches where it enters the chart', () => {
+    // A stepline enters at the state before the start, a straight line between it and the first point inside
+    const entry = makeEntry({ func: 'raw' });
+    entry._computedHistory = [[T0 - 1000, 100], ...cached.slice(1)];
+    const range = entry.minMaxWithTimestampForYAxis(T0, T0 + 4 * HOUR);
+    expect([range.min[1], range.max[1]]).toEqual([26, 100]);
   });
 });
 

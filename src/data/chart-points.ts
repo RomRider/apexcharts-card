@@ -44,7 +44,8 @@ export function chartPoints(
     } else if (!candle) {
       // Not for candles: a copy of the last candle would be a candle that never was
       const extendTo = serie.extend_to === 'end' ? o.end : serie.extend_to === 'now' ? o.now : undefined;
-      if (extendTo !== undefined && lastPoint && lastPoint[0] < extendTo) data.push([extendTo, lastPoint[1]]);
+      // Not past a last point that already reaches the end: statistics' first one after it (see GraphEntry._leadsIn)
+      if (extendTo !== undefined && lastPoint && lastPoint[0] < Math.min(extendTo, o.end)) data.push([extendTo, lastPoint[1]]);
     }
     const groupBy = serie.group_by;
     if (groupBy.func !== 'raw' && groupBy.align && groupBy.align !== 'start') {
