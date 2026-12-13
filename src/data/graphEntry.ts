@@ -15,6 +15,7 @@ import {
 } from '../types/types';
 import { isUsingServerTimezone, log, pointFromObject } from '../utils/utils';
 import { addDuration, bucketStarts, Duration, historyStart, parseDuration, subtractDuration } from './duration';
+import { periodStart, pointsToDate, sumToDate } from './to-date';
 import { statisticsPeriodDuration } from './column-buckets';
 import { historyCache } from './history-cache';
 import { canReadOlder, olderPoints, olderWindow } from './older-statistics';
@@ -150,6 +151,12 @@ export default class GraphEntry {
   // The hourly statistics last read for the part of the chart before the history, and the hours they cover
   private _older?: { from: number; to: number; rows: StatisticValue[] };
 
+  // A group_by series: its points before bucketing and the window of its buckets, to count a bucket up to a moment
+  private _ungrouped?: { points: EntityCachePoints; from: number; to: number };
+
+  // The last count of hourly statistics up to a moment (valueToDate), by period start and 5 minutes
+  private _toDate?: { key: string; value: number | null };
+
   // The period of the statistics loaded: hourly ones may replace the 5-minute ones (see _fetchPeriod)
   private _loadedPeriod?: StatisticsPeriod;
 
@@ -274,6 +281,32 @@ export default class GraphEntry {
     });
     if (index === -1) return null;
     return history[index][1];
+  }
+
+  /**
+   * The value of the bucket holding `at` counted from its start up to `at` only (see to-date.ts): from the points of a
+   * group_by, or from hourly statistics. undefined when it can't be counted
+   */
+  public async valueToDate(at: number, kind: 'group_by' | 'statistics'): Promise<number | null | undefined> {
+    if (kind === 'group_by') {
+      if (!this._ungrouped) return undefined;
+      const { points, from, to } = this._ungrouped;
+      const start = bucketStarts(from, to, this._groupByDuration, this._timezone)
+        .filter((ts) => ts < at)
+        .pop();
+      if (start === undefined) return null;
+      return this._func(pointsToDate(points, start, at, !!this._config.group_by.start_with_last), at);
+    }
+    const period = this.statisticsPeriod;
+    // shortcut: the rows aren't transformed, so a series with a transform keeps its whole bucket
+    if (!period || this._config.transform) return undefined;
+    const start = periodStart(at, period, this._hass?.config.time_zone);
+    const key = `${start}:${Math.floor(at / (5 * 60 * 1000))}`;
+    if (this._toDate?.key === key) return this._toDate.value;
+    const rows = await this._fetchStatistics(new Date(start), new Date(at + 60 * 60 * 1000), 'hour');
+    const value = rows ? sumToDate(rows, at) : null;
+    this._toDate = { key, value };
+    return value;
   }
 
   /** Lowest and highest points from start to end, of the points in the chart only (see historyInside) */
@@ -660,6 +693,7 @@ export default class GraphEntry {
     this._computedLow = undefined;
     this._computedHigh = undefined;
     this._computedOpen = undefined;
+    this._ungrouped = undefined;
     // Only raw statistics lead in and out, which aren't bucketed below
     [this._leadIn, this._leadOut] = [leadIn, leadOut];
     [this._bandLeadIn, this._bandLeadOut] = [leadIn, leadOut];
@@ -686,6 +720,7 @@ export default class GraphEntry {
           ],
         );
       const res = bucketed(history.data, (items, bucketEnd) => this._func(items, bucketEnd));
+      this._ungrouped = { points: history.data, from: startHistory.getTime(), to: end.getTime() };
       // A bucket of a band spans from its lowest low to its highest high
       let low = lowData && bucketed(lowData, (items) => this._minimum(items));
       let high = highData && bucketed(highData, (items) => this._maximum(items));

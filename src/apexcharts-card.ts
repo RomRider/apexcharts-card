@@ -47,6 +47,7 @@ import { CardKey, formatOffset, localize } from './i18n/localize';
 import { evalString, evalText, isCode, liveHass, TrackedHass, trackedEntityChanged, usesEval } from './data/eval-hass';
 import { hasCode, resolveCode } from './data/code-config';
 import GraphEntry from './data/graphEntry';
+import { toDateKind } from './data/to-date';
 import {
   headerActions,
   lookUpStatistics,
@@ -373,6 +374,10 @@ class ChartsCard extends LitElement {
   private _headerStats: (number | null)[][] = [];
   // `compare`: what each series' header value is compared with, see _comparedAt
   private _comparedValues: (number | null)[] = [];
+
+  // `compare` of a series that adds up: its copies' bucket counted up to the same moment, by copy index (see
+  // _refreshToDate)
+  private _toDateValues: (number | null)[] = [];
   // `show.chart_stats` of each series in the chart, in the order it asks for them, computed at each update
   private _chartStats: (number | null)[][] = [];
   // The series hidden in the chart when the lines of chart_stats were last computed: theirs are left out
@@ -1062,6 +1067,7 @@ class ChartsCard extends LitElement {
     this._seriesTimeDelta = [];
     this._headerColors = [];
     this._headerState = [];
+    this._toDateValues = [];
     this._legendNow = [];
     this._legendState = [];
     this._headerText = [];
@@ -2582,16 +2588,40 @@ class ChartsCard extends LitElement {
     return color ? `color: ${color};` : '';
   }
 
-  // `compare`: the value of each series' first copy at the same moment of its period, by series index
+  // `compare`: the value of each series' first copy at the same moment of its period, by series index. For a series
+  // that adds up, the copy's bucket up to that moment, which comes later (see _refreshToDate)
   private _comparedAt(at: number): (number | null)[] {
     const values: (number | null)[] = [];
     this._config?.series.forEach((copy, index) => {
       const offset = this._seriesOffsetDuration[index];
       const graph = this._graphs?.[index];
       if (copy.compare_of === undefined || copy.compare_of in values || !offset || !graph) return;
-      values[copy.compare_of] = graph.nowValue(addDuration(at, offset, this._timezone()), true);
+      const moment = addDuration(at, offset, this._timezone());
+      const kind = toDateKind(this._config?.series[copy.compare_of] ?? copy, graph.statisticsPeriod);
+      values[copy.compare_of] = kind ? this._toDateValues[index] ?? null : graph.nowValue(moment, true);
+      if (kind) this._refreshToDate(index, graph, moment, kind);
     });
     return values;
+  }
+
+  // The bucket of copy `index` counted up to `moment`, then shown in the header. Kept by the graph for 5 minutes
+  private async _refreshToDate(index: number, graph: GraphEntry, moment: number, kind: 'group_by' | 'statistics') {
+    let value: number | null | undefined;
+    try {
+      value = await graph.valueToDate(moment, kind);
+    } catch (e) {
+      log(e);
+      return;
+    }
+    // A config or graphs changed meanwhile: their own refresh comes
+    const of = this._config?.series[index]?.compare_of;
+    if (this._graphs?.[index] !== graph || of === undefined) return;
+    // Not countable: the value at that moment, as for any series
+    value ??= graph.nowValue(moment, true);
+    if (this._toDateValues[index] === value && this._comparedValues[of] === value) return;
+    this._toDateValues[index] = value;
+    this._comparedValues = Object.assign([...this._comparedValues], { [of]: value });
+    this.requestUpdate();
   }
 
   // `show.header_compare` of a compared series, as its header shows it: `▼ 2.3%`, `▲ 0.5 °C`, `20.8 °C`, coloured
