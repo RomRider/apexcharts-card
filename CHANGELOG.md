@@ -1,3 +1,212 @@
+## [3.0.0](https://github.com/RomRider/apexcharts-card/compare/v2.5.1...v3.0.0) (2026-12-13)
+
+### ⚠ BREAKING CHANGES
+
+* **range_selector:** `range_selector.navigation.step` is removed. Set `step` on
+the presets that need it instead.
+
+* feat(range_selector)!: `navigation.max` replaced by the preset `max`
+
+`max` counts steps, and each preset has its own step: 2 steps are 2 days on a
+day preset but 2 months on a month one. It's now set on the presets that show
+a forecast.
+* **range_selector:** `range_selector.navigation.max` is removed. Set `max` on the
+presets that can go into the future instead.
+
+* feat(range_selector): `navigation.position` puts the arrows before or after the presets
+
+Release notes: `range_selector.navigation.position: end` shows the arrows after the preset buttons.
+
+* test: preset `max` in the range selector view
+* cards without `layout` now use the `modern` layout (`layout: classic` gives the previous look), and the header with colored states is shown by default (`header.show`, `show_states` and `colorize_states` default to `true`). `color_threshold`, `brush` (any series with `show.in_brush`) and `show.hidden_by_default` apply without their `experimental` flag.
+* **tooltip:** charts over time get the new tooltip by default. It follows the mouse, highlights the points it lists, and replaces ApexCharts' hover marker and its highlight of the nearest column. Settings of ApexCharts' tooltip in `apex_config`, like `tooltip.shared` or `tooltip.intersect`, may not apply to it. To keep ApexCharts' own tooltip, set `modern_tooltip: { enabled: false }`. A chart that sets `tooltip.custom` or `tooltip.x.format` in `apex_config` keeps it as before.
+
+### Features
+
+* [[[ ]]] JavaScript code in any option, like button-card ([#1288](https://github.com/RomRider/apexcharts-card/issues/1288)) ([671efcd](https://github.com/RomRider/apexcharts-card/commit/671efcd804f28fc54f12386d5dceae4448bb07b7)), closes [#290](https://github.com/RomRider/apexcharts-card/issues/290) [#344](https://github.com/RomRider/apexcharts-card/issues/344) [#735](https://github.com/RomRider/apexcharts-card/issues/735) [#933](https://github.com/RomRider/apexcharts-card/issues/933) [#439](https://github.com/RomRider/apexcharts-card/issues/439) [#1070](https://github.com/RomRider/apexcharts-card/issues/1070) [#980](https://github.com/RomRider/apexcharts-card/issues/980) [#1083](https://github.com/RomRider/apexcharts-card/issues/1083) [#509](https://github.com/RomRider/apexcharts-card/issues/509) [#668](https://github.com/RomRider/apexcharts-card/issues/668) [#1052](https://github.com/RomRider/apexcharts-card/issues/1052)
+
+  JavaScript code is now written between `[[[` and `]]]`, like in button-card,
+  eg. `max: "[[[ return Math.min(value, 200); ]]]"`. In the card's own options,
+  the code is the body of the function and gets its arguments by name; in
+  `apex_config`, what it returns is the value. `EVAL:` keeps working but is
+  deprecated.
+
+* **actions:** `isolate-series` shows only the tapped series ([#1264](https://github.com/RomRider/apexcharts-card/issues/1264)) ([c398881](https://github.com/RomRider/apexcharts-card/commit/c398881886f4c00ff0a6eb31e1ef81852b6caa86))
+* **actions:** buttons of other cards can hide, show or isolate series in the charts ([#1302](https://github.com/RomRider/apexcharts-card/issues/1302)) ([368d521](https://github.com/RomRider/apexcharts-card/commit/368d521555c07108a98bc2d9e27cf06d6e8f7151))
+
+  Buttons of other cards can now hide, show or isolate series in your charts, with Home Assistant's
+  `fire-dom-event` action. One button can drive several charts, named with `chart_id`, and series can get an `id`
+  to pick them. See [Hide or show series from another card](https://romrider.github.io/apexcharts-card/dev/config/actions/#hide-or-show-series-from-another-card).
+
+  ![Series from buttons](https://github.com/RomRider/apexcharts-card/blob/25120b3a868b562c2ef7bb706fd4575e94193920/docs/source/images/examples/series-buttons.png?raw=true)
+
+* charts that start before the history show the hourly statistics of the entity ([#1297](https://github.com/RomRider/apexcharts-card/issues/1297)) ([b103d72](https://github.com/RomRider/apexcharts-card/commit/b103d7293ce86f31400965ba02a3dd3f569cae41)), closes [#1186](https://github.com/RomRider/apexcharts-card/issues/1186)
+
+  Charts are no longer empty further back than Home Assistant's history (10 days by default): they show the hourly statistics there, like the History page of Home Assistant. It works with long `graph_span`s, the arrows of the range selector, `offset` and `compare`, without any option to set.
+
+* **compare:** `compare` draws a series again over its previous periods ([#1279](https://github.com/RomRider/apexcharts-card/issues/1279)) ([c205ec0](https://github.com/RomRider/apexcharts-card/commit/c205ec02f0082fb80629305d108a765f931164ec))
+
+  A series with `compare: true` (or a number of periods) is drawn again over
+  its previous periods, one graph_span back each, faded in its own colour,
+  with the change against the previous period under its value in the header.
+  `all_series_config: { compare: 1 }` compares every series.
+
+* **compare:** compare with last year, and tick several periods in the range selector ([#1306](https://github.com/RomRider/apexcharts-card/issues/1306)) ([c904447](https://github.com/RomRider/apexcharts-card/commit/c904447dcb6fa8f3b3c1d4d6f80e265cbdcf51e2))
+
+  Compare a series with the same period last year: `compare: -1y`, or several
+  periods at once with `compare: [-1span, -1y]`. In the range selector, the
+  compare button opens a menu where you tick last week, last year, or both:
+  `compare: [1, -1y]`. The header says what it compares with (▼ 12.9% vs -1w,
+  `show.header_compare` picks diff_pct, diff or last), counts energy to date,
+  and the tooltip shows the change against each period
+  (`show.tooltip_compare`).
+
+  ![range_compare](https://github.com/RomRider/apexcharts-card/blob/a6655dcbc4f42edc6c84fc7c338cefec691f6de5/docs/source/images/range_compare.png?raw=true)
+
+* **downsample:** draw fewer points for long series, with the detail back on zoom ([#1274](https://github.com/RomRider/apexcharts-card/issues/1274)) ([eccf349](https://github.com/RomRider/apexcharts-card/commit/eccf349bc2576ef98281f69e7e6e719486440760))
+
+  Long series can be drawn faster with `downsample: true`: fewer points,
+  and the detail comes back when you zoom in. Best on line and area charts
+  without gaps, step lines or stacking; see the docs for its limits.
+
+* **energy_date_selection:** charts follow Home Assistant's energy date picker ([#1278](https://github.com/RomRider/apexcharts-card/issues/1278)) ([f7718a3](https://github.com/RomRider/apexcharts-card/commit/f7718a3cf00081bfd736bf1bf7e05a15883ff9f1))
+
+  `energy_date_selection: true` makes the chart show the period picked in
+  Home Assistant's energy date picker of the dashboard, with the buckets of
+  the energy cards. When the picker compares, each series is drawn again over
+  the previous period, faded in its own colour, listed under it in the
+  tooltip, with the change against it in the header.
+
+* **header:** `diff_pct` stat, colored changes, and the change of each candle ([#1258](https://github.com/RomRider/apexcharts-card/issues/1258)) ([d93a266](https://github.com/RomRider/apexcharts-card/commit/d93a266f85aa6ad9bdaaae7f73d8748463ceecf2))
+* **header:** `header.icon` shows an icon before the title ([#1235](https://github.com/RomRider/apexcharts-card/issues/1235)) ([469e9e3](https://github.com/RomRider/apexcharts-card/commit/469e9e3a18cabcaf94058d42c113f900e1ad2132))
+* **header:** `header.states_align` places the states in the header ([#1255](https://github.com/RomRider/apexcharts-card/issues/1255)) ([5bf4b6e](https://github.com/RomRider/apexcharts-card/commit/5bf4b6e6653d6fc8c6d08ade418c4ba1dc717e97)), closes [#1248](https://github.com/RomRider/apexcharts-card/issues/1248)
+* **header:** `position`, `mode` and `size` of the header states ([#1266](https://github.com/RomRider/apexcharts-card/issues/1266)) ([a84f1f9](https://github.com/RomRider/apexcharts-card/commit/a84f1f9d2f3229f68b2b21db6ad44e2438e5e2b6))
+
+  The header is now the card's legend, and you can shape it:
+
+  - `header.position`: the states can sit in the header (`top`, the default), under the chart (`bottom`), or beside it (`left`, `right`). The title stays on top.
+  - `header.mode`: `stacked` (the default), `compact` (name, value and stats on one line), or `table`: one row per series, with a column for each stat the series show in `header_stats`. Tapping or hovering a row toggles or highlights its series, as with the other modes.
+  - `header.size`: `small`, `medium` or `large`, plus CSS variables (`--apexcharts-card-header-font-size` and others) for themes and card-mod.
+
+  ![header mode: table](https://github.com/RomRider/apexcharts-card/blob/3d67ac812f7697d15ace9d4fdb5ccd637bdc42e8/docs/source/images/header_mode_table.png?raw=true)
+
+* **header:** the title looks like Home Assistant's Heading card title ([#1282](https://github.com/RomRider/apexcharts-card/issues/1282)) ([53efba2](https://github.com/RomRider/apexcharts-card/commit/53efba2949c81b95d21a960022409fa7cbe51f36))
+
+  The title looks like the title of Home Assistant's Heading card and
+  follows your theme's heading variables.
+
+* **layout:** hovering a series in the modern header fades the others ([#1230](https://github.com/RomRider/apexcharts-card/issues/1230)) ([79eb2a5](https://github.com/RomRider/apexcharts-card/commit/79eb2a5dbc59a18ff7c82c719c055a2eee9cf157))
+* **layout:** new `modern` layout, with the header as its legend ([#1227](https://github.com/RomRider/apexcharts-card/issues/1227)) ([cdc69dd](https://github.com/RomRider/apexcharts-card/commit/cdc69ddc2ca9e36af64968076731507790224a88))
+
+  A new `modern` layout gives your charts the look of Home Assistant's own charts:
+  thin lines, areas that fade out, rounded columns and a light grid. The header
+  can now be the legend: a tap on a series hides or shows it, with the new
+  `toggle-series` action, which works with every layout. Also new:
+  `show.header_stats` for min, average or max under a series' state, and series
+  `z_index` to choose which series is drawn in front.
+
+  ![modern](https://github.com/RomRider/apexcharts-card/blob/63791e32d087b06a95abb581fc54cb0f0e6af961/docs/modern.png?raw=true)
+
+* **layout:** no ApexCharts legend in the modern layout ([#1286](https://github.com/RomRider/apexcharts-card/issues/1286)) ([7b7dfd4](https://github.com/RomRider/apexcharts-card/commit/7b7dfd4a3302ae2ffdedeea3cff65a615e65544b))
+* modern layout, header and colored states by default; color_threshold, brush and hidden_by_default leave experimental ([#1233](https://github.com/RomRider/apexcharts-card/issues/1233)) ([7e96d58](https://github.com/RomRider/apexcharts-card/commit/7e96d58707e1f82fd365574cbd07800771029818))
+
+  New cards and cards without these options now get the `modern` layout and a header that shows each series' state in its color. The header then acts as the legend, so the legend is hidden. To keep the old look, set `layout: classic` and `header: { show: false }`. `color_threshold`, `brush` and `hidden_by_default` work without the `experimental` flags, which are now ignored.
+
+* **now:** `EVAL:` label and color for the now marker ([#1262](https://github.com/RomRider/apexcharts-card/issues/1262)) ([0f054c2](https://github.com/RomRider/apexcharts-card/commit/0f054c2b50fad45e09ebe150085dab005b482aec)), closes [#1080](https://github.com/RomRider/apexcharts-card/issues/1080)
+* **range_selector:** a `calendar` preset to pick any period, its sampling, or one of a list of ranges ([#1276](https://github.com/RomRider/apexcharts-card/issues/1276)) ([9c61031](https://github.com/RomRider/apexcharts-card/commit/9c610310cc16c86f7ebc7091ea46969ed1e19448))
+
+  `calendar` in the range_selector's presets adds a button that opens a
+  pop-up: from/to dates with optional hours, past or future, a sampling
+  (Auto, 5 min, hour, day, week, month), and a list of `ranges`, presets
+  of their own. Synced cards follow what it shows.
+
+* **range_selector:** a card without series is a range bar driving its sync group ([#1277](https://github.com/RomRider/apexcharts-card/issues/1277)) ([e3df2dd](https://github.com/RomRider/apexcharts-card/commit/e3df2ddff4438f08761253d26b9806a26fea7aad))
+
+  A card with a `range_selector`, a `sync` group and no `series` shows
+  only its presets, arrows and calendar, to place anywhere in a dashboard:
+  the charts that `follow` the group change with it. One row in sections
+  views, and `show: { background: false }` blends it in.
+
+* **range_selector:** arrow `step`, `skip` and `max` per preset, arrows before or after the presets ([#1269](https://github.com/RomRider/apexcharts-card/issues/1269)) ([edbf23a](https://github.com/RomRider/apexcharts-card/commit/edbf23a1de717009167fcce63fa65c530f8b6d1b))
+* **range_selector:** compare control for previous periods ([#1287](https://github.com/RomRider/apexcharts-card/issues/1287)) ([9238cd4](https://github.com/RomRider/apexcharts-card/commit/9238cd422b9d077a14103940d1c078a36829a6c8))
+* **series:** offset in chart spans (-1span) that follows the range selector ([#1305](https://github.com/RomRider/apexcharts-card/issues/1305)) ([20f3c2b](https://github.com/RomRider/apexcharts-card/commit/20f3c2b6c690dbc4b209c5d13f45d3621395d95c))
+* **show:** `show.background: false` takes the card's background, border and shadow away ([#1275](https://github.com/RomRider/apexcharts-card/issues/1275)) ([038bce6](https://github.com/RomRider/apexcharts-card/commit/038bce6e5300366467f8e769497d7b111c5e94ab))
+
+  The chart can now sit straight on the dashboard, a picture or a custom
+  layout: `show: { background: false }`, also in the visual editor.
+
+* **statistics:** lines with 5-minute statistics show the hourly ones where Home Assistant deleted them ([#1307](https://github.com/RomRider/apexcharts-card/issues/1307)) ([03d0d32](https://github.com/RomRider/apexcharts-card/commit/03d0d32778c1bc110ec597205e0bfaf9bd142923)), closes [#1186](https://github.com/RomRider/apexcharts-card/issues/1186)
+* **stats:** `show.chart_stats` draws stat lines in the chart, more stats for `header_stats` ([#1252](https://github.com/RomRider/apexcharts-card/issues/1252)) ([bd2c6a2](https://github.com/RomRider/apexcharts-card/commit/bd2c6a23149298e9afb0c58a58e59a527a65d865))
+* **sync:** synchronized cards with `sync` (hover, range selector, zoom) ([#1259](https://github.com/RomRider/apexcharts-card/issues/1259)) ([db3f6de](https://github.com/RomRider/apexcharts-card/commit/db3f6de88997f1f4e3324fd29ef52ec7e7d1ed73)), closes [#703](https://github.com/RomRider/apexcharts-card/issues/703)
+
+  Synchronized charts: cards with the same `sync.group` show the hovered time on each other (crosshair and tooltip), and share the range selector and the zoom. With `sync.follow: true`, one main card drives the others. Also: a zoomed chart stays zoomed when its data refreshes, a range selector with a single preset shows only its arrows, and clicking the text between the arrows brings the chart back to now. See the new "Synchronized cards" docs page.
+
+* the card keeps its chart when JavaScript code changes its options ([#1294](https://github.com/RomRider/apexcharts-card/issues/1294)) ([bc881e8](https://github.com/RomRider/apexcharts-card/commit/bc881e8e9bee460655cbff308ba69feb23a71fbc))
+* the card's own texts are translated into Home Assistant's languages ([#1281](https://github.com/RomRider/apexcharts-card/issues/1281)) ([93fc842](https://github.com/RomRider/apexcharts-card/commit/93fc842701e37ff02a26322ef7fd89538742c8ac))
+* **tooltip:** `modern_tooltip.custom` writes your own tooltip ([#1254](https://github.com/RomRider/apexcharts-card/issues/1254)) ([a472aa0](https://github.com/RomRider/apexcharts-card/commit/a472aa0614c33c53afd811722426c39a5a37a8a1))
+
+  A custom tooltip that keeps the modern tooltip's behaviour, eg. a line under a series or the change from yesterday. See the `modern_tooltip` docs.
+
+* **tooltip:** `show.in_tooltip: false` leaves a series out of the tooltip ([#1251](https://github.com/RomRider/apexcharts-card/issues/1251)) ([7852fb4](https://github.com/RomRider/apexcharts-card/commit/7852fb4255420ce49a996e0652efbe5c42ff8ae9)), closes [#1249](https://github.com/RomRider/apexcharts-card/issues/1249)
+
+  A series with `show.in_tooltip: false` is left out of the tooltip, the modern one and ApexCharts' own, on time charts. Useful for an average or a threshold line you don't need to read on hover.
+
+* **tooltip:** the modern tooltip shows the day when the chart covers more than one day ([#1232](https://github.com/RomRider/apexcharts-card/issues/1232)) ([d4de748](https://github.com/RomRider/apexcharts-card/commit/d4de74845ea24218d9e393cd717b4ece53ad0520))
+* **tooltip:** the tooltip shows every series at the time under the mouse ([#1229](https://github.com/RomRider/apexcharts-card/issues/1229)) ([5a0e9b0](https://github.com/RomRider/apexcharts-card/commit/5a0e9b096a0cc046455b49e3c82e8cebc6d5db90))
+
+  The tooltip of a chart over time now lists every series at the time under the
+  mouse, even a column drawn behind an area, and highlights the points it shows.
+  The new `modern_tooltip` option turns it off, or sets the format of its time.
+
+* **zoom:** zoom into the chart, hold to zoom on phones ([#1260](https://github.com/RomRider/apexcharts-card/issues/1260)) ([e4b84f2](https://github.com/RomRider/apexcharts-card/commit/e4b84f208d3750962bcfa774c165d2c96dbb7300))
+
+### Bug Fixes
+
+* **annotations:** stat line and now labels outlined in the card's background ([#1263](https://github.com/RomRider/apexcharts-card/issues/1263)) ([97c9e2b](https://github.com/RomRider/apexcharts-card/commit/97c9e2bffab09ac06ee9895bf9987980fbf274a3))
+* **brush:** the brush stays inside the card in a sections view ([#1223](https://github.com/RomRider/apexcharts-card/issues/1223)) ([a778aec](https://github.com/RomRider/apexcharts-card/commit/a778aec8ad2066fe253aca755d911970bf93d807)), closes [#966](https://github.com/RomRider/apexcharts-card/issues/966)
+* **candlestick:** header stats change from the first open, min and max from the lows and highs ([#1273](https://github.com/RomRider/apexcharts-card/issues/1273)) ([e953d38](https://github.com/RomRider/apexcharts-card/commit/e953d38df23914ee7a95f7c01088841354ae3b25))
+* cards inside Tabbed Card and similar containers no longer go blank ([#1301](https://github.com/RomRider/apexcharts-card/issues/1301)) ([0fdd123](https://github.com/RomRider/apexcharts-card/commit/0fdd1239b47f87f22ad469067fd925ecac7735ae)), closes [#1300](https://github.com/RomRider/apexcharts-card/issues/1300)
+* charts show the right values with the cache, in timelines, and for past days or months from statistics ([#1246](https://github.com/RomRider/apexcharts-card/issues/1246)) ([5aa9bef](https://github.com/RomRider/apexcharts-card/commit/5aa9bef2cc37a6832782999e0b17d1df4b86eb61))
+* **compare:** series keep their index and their apex_config lists when comparing periods ([#1293](https://github.com/RomRider/apexcharts-card/issues/1293)) ([42dd69d](https://github.com/RomRider/apexcharts-card/commit/42dd69d33a4fa22ee1a0821e0e78b8f56e23052a))
+
+  With `compare`, your series keep their position in the chart: the lists in
+  `apex_config` (gradients, strokes, markers, `yaxis`...) and the functions using
+  `seriesIndex` apply to the same series whether comparing is on or off.
+
+* **data_generator:** elements after the value of a point reach the chart again ([#1237](https://github.com/RomRider/apexcharts-card/issues/1237)) ([#1239](https://github.com/RomRider/apexcharts-card/issues/1239)) ([4b9ba2d](https://github.com/RomRider/apexcharts-card/commit/4b9ba2db1dbeae3bd796637da0e6b48ef75c45be))
+* **data_generator:** points returned as {x, y, fillColor} objects draw again, with their own colour ([#1241](https://github.com/RomRider/apexcharts-card/issues/1241)) ([#1242](https://github.com/RomRider/apexcharts-card/issues/1242)) ([d934e40](https://github.com/RomRider/apexcharts-card/commit/d934e4048efccd8cf50c87af9e39b3dcfe4ae1cb))
+* **data_generator:** points with a Date timestamp show again with time_delta or offset ([#1225](https://github.com/RomRider/apexcharts-card/issues/1225)) ([#1238](https://github.com/RomRider/apexcharts-card/issues/1238)) ([0a5ee44](https://github.com/RomRider/apexcharts-card/commit/0a5ee445b403f56294231fb7ffecdf0cc0b89504))
+* **deps:** update ApexCharts to 8.10.1 ([#1292](https://github.com/RomRider/apexcharts-card/issues/1292)) ([8742c5f](https://github.com/RomRider/apexcharts-card/commit/8742c5f8713a327a6827b9559d98c5e6297bcb95))
+
+  Charts with `stacked: true`, `stackType: '100%'` and a `yaxis` go from 0 to
+  100 again. Columns that cover only a part of the graph no longer leave wide
+  empty margins, and zooming again and again stops before the chart is empty.
+  HTML in a series' `name` is now shown as text in the legend, like in the
+  header.
+
+* **extremas:** the value at the start of the chart counts in the extremas and header stats ([#1244](https://github.com/RomRider/apexcharts-card/issues/1244)) ([580c2ea](https://github.com/RomRider/apexcharts-card/commit/580c2ea6c79d831f4d5136a6291deccc703e9067)), closes [#1234](https://github.com/RomRider/apexcharts-card/issues/1234) [#1234](https://github.com/RomRider/apexcharts-card/issues/1234)
+
+  The header stats and extremas now include the value at the start of the chart and its first group_by bucket.
+  `diff` is the last value minus the value at the start of the chart.
+
+* **range_selector:** going back further than the history shows hourly statistics instead of an empty chart ([#1298](https://github.com/RomRider/apexcharts-card/issues/1298)) ([fab5b8b](https://github.com/RomRider/apexcharts-card/commit/fab5b8bf968c0a410aea39f92e13ded5613b746d))
+* **range_selector:** the calendar's dates and hours follow the formats of the Home Assistant profile ([#1295](https://github.com/RomRider/apexcharts-card/issues/1295)) ([660040e](https://github.com/RomRider/apexcharts-card/commit/660040ec06d0d594ae0e0b58d8517c0927d36efa))
+* **statistics:** lines from statistics go from edge to edge of the chart ([#1303](https://github.com/RomRider/apexcharts-card/issues/1303)) ([1f06915](https://github.com/RomRider/apexcharts-card/commit/1f0691513174ee39d055143eb1a77250d9991543))
+* **statistics:** no extra period before or after the chart ([#1236](https://github.com/RomRider/apexcharts-card/issues/1236)) ([07a5482](https://github.com/RomRider/apexcharts-card/commit/07a548256bb544bc80b615959ba53375433627f1))
+* **tooltip:** the modern tooltip stays further from the finger on phones ([#1270](https://github.com/RomRider/apexcharts-card/issues/1270)) ([09567bd](https://github.com/RomRider/apexcharts-card/commit/09567bd2f10336147cbec15cc7c371d9d61889fe))
+* **tooltip:** the modern tooltip's dot sits on the series name's line ([#1257](https://github.com/RomRider/apexcharts-card/issues/1257)) ([5e7dd68](https://github.com/RomRider/apexcharts-card/commit/5e7dd68203346204a9b44340f9430c9339c7939a))
+* **touch:** the modern tooltip follows the finger, and picking a range preset keeps a pop-up's scroll position ([#1240](https://github.com/RomRider/apexcharts-card/issues/1240)) ([584643d](https://github.com/RomRider/apexcharts-card/commit/584643dcfdd3637ae69be7834c2601382a088414))
+
+### Documentation
+
+* a Version 3.0 section with what's new and the migration guide ([#1304](https://github.com/RomRider/apexcharts-card/issues/1304)) ([c9fd017](https://github.com/RomRider/apexcharts-card/commit/c9fd017deff8566fd8ec240fd9290c1ec1110bfc))
+* easier option tables, `show.in_legend` documented ([#1261](https://github.com/RomRider/apexcharts-card/issues/1261)) ([01673cc](https://github.com/RomRider/apexcharts-card/commit/01673ccf330030f8ad61ccab1dbdcd1507fd2083))
+* keep the changelog out of the search results ([#1280](https://github.com/RomRider/apexcharts-card/issues/1280)) ([2b5f929](https://github.com/RomRider/apexcharts-card/commit/2b5f92921a2e1e4df00f695794692359498f18bd))
+* migration guide from v2 to v3 ([#1289](https://github.com/RomRider/apexcharts-card/issues/1289)) ([f01c0d8](https://github.com/RomRider/apexcharts-card/commit/f01c0d89309a5dc69f7f36a78693cd9a9d87fbb2))
+* no NEXT_VERSION in the docs, versions come from the versioned site ([#1265](https://github.com/RomRider/apexcharts-card/issues/1265)) ([8678629](https://github.com/RomRider/apexcharts-card/commit/86786294dc1495f1a0d904d3f27eb0912877140e))
+* the documentation moves to its own website, with examples and recipes ([#1253](https://github.com/RomRider/apexcharts-card/issues/1253)) ([13c0775](https://github.com/RomRider/apexcharts-card/commit/13c0775a196edd0e031463b599c494117ec3d915))
+* the main page picture shows the new title ([#1283](https://github.com/RomRider/apexcharts-card/issues/1283)) ([d67b496](https://github.com/RomRider/apexcharts-card/commit/d67b49624479ddc3f74937286d0fd4603f3d4d60))
+
 ## [3.0.0-dev.17](https://github.com/RomRider/apexcharts-card/compare/v3.0.0-dev.16...v3.0.0-dev.17) (2026-12-13)
 
 ### Features
