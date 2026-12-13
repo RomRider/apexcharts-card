@@ -5,6 +5,7 @@ import { getBabelOutputPlugin } from '@rollup/plugin-babel';
 import terser from '@rollup/plugin-terser';
 import serve from 'rollup-plugin-serve';
 import json from '@rollup/plugin-json';
+import privateApexGlobals from './scripts/private-apex-globals.mjs';
 
 // eslint-disable-next-line no-undef
 const dev = process.env.ROLLUP_WATCH;
@@ -21,6 +22,7 @@ const serveopts = {
 
 const plugins = [
   nodeResolve({ browser: true }),
+  privateApexGlobals(),
   commonjs(),
   typescript(),
   json(),
