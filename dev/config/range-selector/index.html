@@ -2179,7 +2179,7 @@
 <p>To change the series:</p>
 <ul>
 <li><code>all_series_config</code> in a preset applies to every series, <strong>over</strong> the series' own options (unlike the card's <code>all_series_config</code>, which only gives defaults).</li>
-<li><code>series</code> changes one series: each item picks a series with <code>entity</code> (and <code>attribute</code> if two series have the same entity) or with <code>index</code> (<code>0</code> is the first series), and takes the <a href="../series/">series options</a> to change. A preset can't add or remove series: hide one with <code>show: { in_chart: false }</code>.</li>
+<li><code>series</code> changes one series: each item picks a series with its <a href="../series/"><code>id</code></a>, with <code>entity</code> (and <code>attribute</code> if two series have the same entity) or with <code>index</code> (<code>0</code> is the first series), and takes the <a href="../series/">series options</a> to change. Unlike <code>index</code>, <code>id</code> keeps working when you reorder the series. A preset can't add or remove series: hide one with <code>show: { in_chart: false }</code>.</li>
 </ul>
 <p>The series' options apply in this order, each over the one before: the series' own options, the card's <code>all_series_config</code>, the bucket size of a built-in preset (<code>adapt_period</code>), the preset's <code>all_series_config</code>, the preset's <code>series</code>.</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">range_selector</span><span class="p">:</span>

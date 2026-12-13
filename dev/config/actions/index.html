@@ -673,6 +673,23 @@
         
       
       
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Actions
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
       <a href="././" class="md-nav__link md-nav__link--active">
         
   
@@ -688,6 +705,37 @@
   
 
       </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#hide-or-show-series-from-another-card" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Hide or show series from another card
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
       
     </li>
   
@@ -1683,6 +1731,11 @@
                       
                     
                     
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
                   
                   <div class="md-sidebar__inner">
                     
@@ -1694,6 +1747,25 @@
   
     
   
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#hide-or-show-series-from-another-card" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Hide or show series from another card
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
   
 </nav>
                   </div>
@@ -1735,7 +1807,14 @@
 <h1 id="_action-options"><code>*_action</code> options<a class="headerlink" href="#_action-options" title="Permanent link">&para;</a></h1>
 <p>Since v2.5.0, the card hands its actions to Home Assistant, which performs them the same way as for its own cards: any of <a href="https://www.home-assistant.io/dashboards/actions/">Home Assistant's actions</a> works, with all its options, including <code>confirmation</code>. You can also set them up in the visual editor.</p>
 <p>When an action needs an entity and doesn't set one, like <code>more-info</code> or <code>toggle</code>, it uses the series' entity in <code>header_actions</code>.</p>
-<p>The card has actions of its own for <code>header_actions</code>: <code>toggle-series</code> hides the series in the chart, or shows it again, like a click on its name in the legend. The header then shows the hidden series dimmed. With the <a href="../layouts/"><code>modern</code> layout</a>, it is what a tap on a series in the header does by default, and a hold opens its more-info dialog.</p>
+<p>The card has actions of its own for <code>header_actions</code>, which act on the series in the chart:</p>
+<ul>
+<li><code>toggle-series</code> hides the series, or shows it again, like a click on its name in the legend. With the <a href="../layouts/"><code>modern</code> layout</a>, it is what a tap on a series in the header does by default, and a hold opens its more-info dialog.</li>
+<li><code>isolate-series</code> shows only that series and hides all the others. A second tap on the same series, while it's the only one shown, shows every series again. A tap on another series shows only that one instead.</li>
+<li><code>show-series</code> always shows the series, however often you tap.</li>
+<li><code>hide-series</code> always hides the series, however often you tap.</li>
+</ul>
+<p>The header shows the hidden series dimmed. Buttons of other cards can run them too, see <a href="#hide-or-show-series-from-another-card">below</a>.</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:apexcharts-card</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nt">header</span><span class="p">:</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="nt">show</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
@@ -1746,8 +1825,7 @@
 </span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">      </span><span class="nt">tap_action</span><span class="p">:</span>
 </span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">        </span><span class="nt">action</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">toggle-series</span>
 </span></code></pre></div>
-<p><code>isolate-series</code> shows only that series in the chart and hides all the others. A second tap on the same series, while it's the only one shown, shows every series again. A tap on another series shows only that one instead.</p>
-<p>A series drawn again over its previous periods (with <a href="../series/#comparing-with-previous-periods"><code>compare</code></a>, or when the <a href="../energy-date/">energy date picker</a> compares) takes them along: <code>toggle-series</code> hides or shows them with it, <code>isolate-series</code> keeps them with it, and hovering it keeps them highlighted.</p>
+<p>A series drawn again over its previous periods (with <a href="../series/#comparing-with-previous-periods"><code>compare</code></a>, or when the <a href="../energy-date/">energy date picker</a> compares) takes them along: <code>toggle-series</code>, <code>show-series</code> and <code>hide-series</code> hide or show them with it, <code>isolate-series</code> keeps them with it, and hovering it keeps them highlighted.</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:apexcharts-card</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nt">header</span><span class="p">:</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span><span class="nt">show</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
@@ -1777,6 +1855,57 @@
 </span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">          </span><span class="nt">exemptions</span><span class="p">:</span>
 </span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="w">            </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">user</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">befc8496799848bda1824f2a8111e30a</span>
 </span></code></pre></div></p>
+<h2 id="hide-or-show-series-from-another-card">Hide or show series from another card<a class="headerlink" href="#hide-or-show-series-from-another-card" title="Permanent link">&para;</a></h2>
+<p>A button of any other card can hide or show series in the charts, with Home Assistant's <code>fire-dom-event</code> action and an <code>apexcharts_card</code> part:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">button</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Indoor</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="nt">tap_action</span><span class="p">:</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">  </span><span class="nt">action</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">fire-dom-event</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">  </span><span class="nt">apexcharts_card</span><span class="p">:</span>
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">    </span><span class="nt">action</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">isolate-series</span>
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">    </span><span class="nt">chart_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">climate</span>
+</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">    </span><span class="nt">series</span><span class="p">:</span>
+</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.indoor_temperature</span>
+</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.indoor_humidity</span>
+</span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th style="text-align: center;">Type</th>
+<th style="text-align: center;">Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>action</code></td>
+<td style="text-align: center;">string</td>
+<td style="text-align: center;"></td>
+<td><code>toggle-series</code>, <code>isolate-series</code>, <code>show-series</code> or <code>hide-series</code>, see below</td>
+</tr>
+<tr>
+<td><code>chart_id</code></td>
+<td style="text-align: center;">string</td>
+<td style="text-align: center;"></td>
+<td>The charts with that <a href="../main/"><code>chart_id</code></a>. Without it, every chart on the page</td>
+</tr>
+<tr>
+<td><code>series</code></td>
+<td style="text-align: center;">object or list</td>
+<td style="text-align: center;"></td>
+<td>The series: each one picked with its <a href="../series/"><code>id</code></a>, with <code>entity</code> (and <code>attribute</code>), or with <code>index</code> (<code>0</code> is the first series of the chart). <code>entity</code> picks every series of that entity, <code>id</code> picks one, which keeps working when you reorder the series. Not needed by <code>show-series</code>, which then shows every series</td>
+</tr>
+</tbody>
+</table>
+<p>A chart acts on the series it has and leaves out the others, so one button can drive series spread over several charts. The charts end up the same, whatever each one showed before:</p>
+<ul>
+<li><code>toggle-series</code> hides all the series picked when one of them is shown in any of the charts, and shows them all otherwise.</li>
+<li><code>isolate-series</code> shows only the series picked in every chart. When every chart already does, it shows every series again.</li>
+<li><code>show-series</code> and <code>hide-series</code> always show or always hide them.</li>
+</ul>
+<p>The charts remember what is hidden until the page is reloaded. To keep it, or to show it on the button, use a helper instead: <code>hidden_by_default: "[[[ return states['input_boolean.show_indoor'].state === 'off' ]]]"</code> hides the series while the helper is off, see <a href="../../advanced/javascript/">JavaScript code</a>.</p>
+<p>See <a href="../../examples/features/#hide-or-show-series-from-buttons">the example</a>.</p>
 
 
 
