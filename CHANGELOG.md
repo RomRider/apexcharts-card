@@ -1,3 +1,21 @@
+## [3.0.0-dev.15](https://github.com/RomRider/apexcharts-card/compare/v3.0.0-dev.14...v3.0.0-dev.15) (2026-12-13)
+
+### Features
+
+* **actions:** buttons of other cards can hide, show or isolate series in the charts ([#1302](https://github.com/RomRider/apexcharts-card/issues/1302)) ([368d521](https://github.com/RomRider/apexcharts-card/commit/368d521555c07108a98bc2d9e27cf06d6e8f7151))
+
+  Buttons of other cards can now hide, show or isolate series in your charts, with Home Assistant's
+  `fire-dom-event` action. One button can drive several charts, named with `chart_id`, and series can get an `id`
+  to pick them. See [Hide or show series from another card](https://romrider.github.io/apexcharts-card/dev/config/actions/#hide-or-show-series-from-another-card).
+
+  ![Series from buttons](https://github.com/RomRider/apexcharts-card/blob/25120b3a868b562c2ef7bb706fd4575e94193920/docs/source/images/examples/series-buttons.png?raw=true)
+
+
+### Bug Fixes
+
+* cards inside Tabbed Card and similar containers no longer go blank ([#1301](https://github.com/RomRider/apexcharts-card/issues/1301)) ([0fdd123](https://github.com/RomRider/apexcharts-card/commit/0fdd1239b47f87f22ad469067fd925ecac7735ae)), closes [#1300](https://github.com/RomRider/apexcharts-card/issues/1300)
+* **statistics:** lines from statistics go from edge to edge of the chart ([#1303](https://github.com/RomRider/apexcharts-card/issues/1303)) ([1f06915](https://github.com/RomRider/apexcharts-card/commit/1f0691513174ee39d055143eb1a77250d9991543))
+
 ## [3.0.0-dev.14](https://github.com/RomRider/apexcharts-card/compare/v3.0.0-dev.13...v3.0.0-dev.14) (2026-12-13)
 
 ### Features
