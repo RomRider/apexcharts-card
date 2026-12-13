@@ -1,3 +1,11 @@
+## [3.0.1-dev.1](https://github.com/RomRider/apexcharts-card/compare/v3.0.0...v3.0.1-dev.1) (2026-12-13)
+
+### Bug Fixes
+
+* charts no longer clash with another copy of ApexCharts on the page ([#1312](https://github.com/RomRider/apexcharts-card/issues/1312)) ([8d4b1dc](https://github.com/RomRider/apexcharts-card/commit/8d4b1dc520be5417d2fcaf0ddfcdfa5618e9645b)), closes [#1308](https://github.com/RomRider/apexcharts-card/issues/1308)
+* **compare:** the header compares a forecast's value with the same moment of the compared period ([#1311](https://github.com/RomRider/apexcharts-card/issues/1311)) ([d90f800](https://github.com/RomRider/apexcharts-card/commit/d90f8006c80adfdb463196bd0939ea54a2792456))
+* **layout:** charts take the whole main column again in a sidebar view with an empty sidebar ([#1310](https://github.com/RomRider/apexcharts-card/issues/1310)) ([19220cc](https://github.com/RomRider/apexcharts-card/commit/19220ccf0d4cca1bad2414698aa4c5021240586b)), closes [#1309](https://github.com/RomRider/apexcharts-card/issues/1309)
+
 ## [3.0.0](https://github.com/RomRider/apexcharts-card/compare/v2.5.1...v3.0.0) (2026-12-13)
 
 ### ⚠ BREAKING CHANGES
