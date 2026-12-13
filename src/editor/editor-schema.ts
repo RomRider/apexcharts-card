@@ -136,6 +136,7 @@ const show = single([
   { name: 'chart_stats', selector: { select: { multiple: true, custom_value: true, options: LEVEL_STATS } } },
   { name: 'header_stats_color', selector: select('true', 'false', 'inverted') },
   { name: 'header_compare', selector: select('diff_pct', 'diff', 'last', 'false') },
+  { name: 'tooltip_compare', selector: select('diff_pct', 'diff', 'false') },
   { name: 'header_color_threshold', selector: boolean },
   { name: 'unit', selector: select('true', 'false', 'before_value') },
   { name: 'as_duration', selector: select('millisecond', 'second', 'minute', 'hour', 'day', 'week', 'month', 'year') },

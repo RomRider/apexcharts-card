@@ -255,6 +255,8 @@ export type HeaderStat = string;
 // What the header shows against a compared period (series `compare`): the change in percent or in the series' unit,
 // or the compared value
 export type HeaderCompare = 'diff_pct' | 'diff' | 'last';
+// What a compared row of the tooltip shows beside the compared value: the change in percent or in the series' unit
+export type TooltipCompare = 'diff_pct' | 'diff';
 
 export interface ChartCardSeriesShowConfigExt {
   as_duration?: ChartCardPrettyTime;
@@ -273,6 +275,8 @@ export interface ChartCardSeriesShowConfigExt {
   header_stats_color?: boolean | 'inverted';
   // Beside the value of a compared series: diff_pct (the default), diff or last against its first compared period
   header_compare?: boolean | HeaderCompare;
+  // Beside the value of each compared row of the tooltip: diff_pct (the default) or diff
+  tooltip_compare?: boolean | TooltipCompare;
   in_chart?: boolean;
   datalabels?: boolean | 'total' | 'percent';
   hidden_by_default?: boolean;

@@ -54,9 +54,10 @@ cards:
           navigation: true
           compare: { choices: [1, -1y], default: -1y }
           presets: [this_week, this_month]
-      # show.header_compare: diff (▲ 0.5 °C vs -1d, coloured), last (-1d: 20.8 °C), false (nothing)
+      # show.header_compare: diff (▲ 0.5 °C vs -1d, coloured), last (-1d: 20.8 °C), false (nothing); the tooltip_compare
+      # of the first and last too: diff (+0.5 °C), false (nothing)
       - type: custom:apexcharts-card
-        header: { show: true, title: header_compare diff / last / false, show_states: true }
+        header: { show: true, title: header_compare + tooltip_compare, show_states: true }
         graph_span: 1d
         span: { start: day }
         all_series_config:
@@ -73,7 +74,7 @@ cards:
           - entity: sensor.temperature
             name: diff
             unit: °C
-            show: { header_compare: diff, header_stats_color: true }
+            show: { header_compare: diff, tooltip_compare: diff, header_stats_color: true }
           - entity: sensor.temperature
             name: last
             unit: °C
@@ -81,7 +82,7 @@ cards:
           - entity: sensor.temperature
             name: "false"
             unit: °C
-            show: { header_compare: false }
+            show: { header_compare: false, tooltip_compare: false }
       # Compare to date, group_by: a meter going up 1 per hour. Today so far against yesterday until the same time:
       # 0% (the whole of yesterday would give about -40% in the afternoon)
       - type: custom:apexcharts-card

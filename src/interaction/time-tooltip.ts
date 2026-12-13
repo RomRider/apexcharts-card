@@ -110,7 +110,7 @@ export interface TooltipContext {
 
 // A series drawn over a previous period of another (series `compare`): that series' index, the offset, and how it's
 // drawn: a line with its `dash` and `width`, else a column of that `opacity`. `change`: how the series' value `own`
-// against this period's `compared` shows (show.header_compare), undefined when it shows nothing
+// against this period's `compared` shows (show.tooltip_compare), undefined when it shows nothing
 export interface ComparedSeries {
   of: number;
   label: string;

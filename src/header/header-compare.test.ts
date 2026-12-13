@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareParts, compareStat, headerCompareFunc, tooltipChange } from './header-compare';
+import { compareParts, compareStat, headerCompareFunc, tooltipChange, tooltipCompareFunc } from './header-compare';
 
 describe('headerCompareFunc, what show.header_compare shows', () => {
   it('is diff_pct by default and with true, nothing with false', () => {
@@ -8,6 +8,15 @@ describe('headerCompareFunc, what show.header_compare shows', () => {
     expect(headerCompareFunc(false)).toBeUndefined();
     expect(headerCompareFunc('diff')).toBe('diff');
     expect(headerCompareFunc('last')).toBe('last');
+  });
+});
+
+describe('tooltipCompareFunc, what show.tooltip_compare shows', () => {
+  it('is diff_pct by default and with true, nothing with false', () => {
+    expect(tooltipCompareFunc(undefined)).toBe('diff_pct');
+    expect(tooltipCompareFunc(true)).toBe('diff_pct');
+    expect(tooltipCompareFunc(false)).toBeUndefined();
+    expect(tooltipCompareFunc('diff')).toBe('diff');
   });
 });
 
@@ -64,12 +73,8 @@ describe('tooltipChange, the change a compared row of the tooltip shows', () => 
     expect(tooltipChange('diff_pct', 10, 8, { invert: false, format, unit: '', colored: 'inverted' })?.color).toBe('var(--error-color)');
   });
 
-  it('is nothing with header_compare false, and without a change', () => {
+  it('is nothing with tooltip_compare false, and without a change', () => {
     expect(tooltipChange(undefined, 10, 8, { invert: false, format, unit: '' })).toBeUndefined();
     expect(tooltipChange('diff_pct', 10, 0, { invert: false, format, unit: '' })).toBeUndefined();
-  });
-
-  it('is in percent with last, the tooltip showing the compared value already', () => {
-    expect(tooltipChange('last', 10, 8, { invert: false, format, unit: '' })?.text).toBe('+25.0%');
   });
 });
