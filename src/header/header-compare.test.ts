@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareParts, compareStat, headerCompareFunc, tooltipChange, tooltipCompareFunc } from './header-compare';
+import { compareParts, compareStat, comparedMoment, headerCompareFunc, tooltipChange, tooltipCompareFunc } from './header-compare';
 
 describe('headerCompareFunc, what show.header_compare shows', () => {
   it('is diff_pct by default and with true, nothing with false', () => {
@@ -76,5 +76,30 @@ describe('tooltipChange, the change a compared row of the tooltip shows', () => 
   it('is nothing with tooltip_compare false, and without a change', () => {
     expect(tooltipChange(undefined, 10, 8, { invert: false, format, unit: '' })).toBeUndefined();
     expect(tooltipChange('diff_pct', 10, 0, { invert: false, format, unit: '' })).toBeUndefined();
+  });
+});
+
+describe('comparedMoment, when a compared copy is read', () => {
+  const H = 3600e3;
+  const NOW = 14.5 * H;
+  // Hourly points up to 14:00 (stops at now) or 23:00 (a forecast)
+  const points = (last: number): [number, number][] => Array.from({ length: last + 1 }, (_, h) => [h * H, h]);
+
+  it('is now when the header shows a value at or before now', () => {
+    expect(comparedMoment(true, points(14), NOW)).toBe(NOW);
+    expect(comparedMoment('before_now', points(23), NOW)).toBe(NOW);
+    expect(comparedMoment('raw', points(23), NOW)).toBe(NOW);
+    expect(comparedMoment(false, points(23), NOW)).toBe(NOW);
+  });
+
+  it("is the shown point's time when it is after now: a forecast's last point, after_now's next one", () => {
+    expect(comparedMoment(true, points(23), NOW)).toBe(23 * H);
+    expect(comparedMoment('after_now', points(23), NOW)).toBe(15 * H);
+  });
+
+  it('is now without points, or without one after now for after_now', () => {
+    expect(comparedMoment(true, [], NOW)).toBe(NOW);
+    expect(comparedMoment(true, undefined, NOW)).toBe(NOW);
+    expect(comparedMoment('after_now', points(14), NOW)).toBe(NOW);
   });
 });

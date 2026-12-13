@@ -1,0 +1,48 @@
+title: Compare header
+path: compare-header
+# show.header_compare against the period before, with generated values that say when they're from:
+# date * 100 + hour (13th 14:00 → 1314). `last` shows the compared value itself, `diff` the change
+cards:
+  - type: custom:apexcharts-card
+    header: { show: true, title: 'header_compare: last (yesterday''s value that is compared)', mode: table }
+    graph_span: 1d
+    span: { start: day }
+    all_series_config:
+      entity: sun.sun
+      compare: true
+      show: { header_compare: last }
+    series:
+      - name: stops at now, in_header true
+        data_generator: &now |
+          return Array.from({ length: 24 }, (_, h) => moment(start).startOf('day').add(h, 'hour'))
+            .filter((t) => t.valueOf() <= Math.min(end.getTime(), Date.now()))
+            .map((t) => [t.valueOf(), t.date() * 100 + t.hour()]);
+      - name: forecast, in_header true
+        data_generator: &forecast |
+          return Array.from({ length: 24 }, (_, h) => moment(start).startOf('day').add(h, 'hour'))
+            .map((t) => [t.valueOf(), t.date() * 100 + t.hour()]);
+      - name: forecast, before_now
+        show: { header_compare: last, in_header: before_now }
+        data_generator: *forecast
+      - name: forecast, after_now
+        show: { header_compare: last, in_header: after_now }
+        data_generator: *forecast
+  - type: custom:apexcharts-card
+    header: { show: true, title: 'header_compare: diff', mode: table }
+    graph_span: 1d
+    span: { start: day }
+    all_series_config:
+      entity: sun.sun
+      compare: true
+      show: { header_compare: diff }
+    series:
+      - name: stops at now, in_header true
+        data_generator: *now
+      - name: forecast, in_header true
+        data_generator: *forecast
+      - name: forecast, before_now
+        show: { header_compare: diff, in_header: before_now }
+        data_generator: *forecast
+      - name: forecast, after_now
+        show: { header_compare: diff, in_header: after_now }
+        data_generator: *forecast
