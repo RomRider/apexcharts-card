@@ -1,3 +1,25 @@
+## [3.0.0-dev.16](https://github.com/RomRider/apexcharts-card/compare/v3.0.0-dev.15...v3.0.0-dev.16) (2026-12-13)
+
+### Features
+
+* **compare:** compare with last year, and tick several periods in the range selector ([#1306](https://github.com/RomRider/apexcharts-card/issues/1306)) ([c904447](https://github.com/RomRider/apexcharts-card/commit/c904447dcb6fa8f3b3c1d4d6f80e265cbdcf51e2))
+
+  Compare a series with the same period last year: `compare: -1y`, or several
+  periods at once with `compare: [-1span, -1y]`. In the range selector, the
+  compare button opens a menu where you tick last week, last year, or both:
+  `compare: [1, -1y]`. The header says what it compares with (▼ 12.9% vs -1w,
+  `show.header_compare` picks diff_pct, diff or last), counts energy to date,
+  and the tooltip shows the change against each period
+  (`show.tooltip_compare`).
+
+  ![range_compare](https://github.com/RomRider/apexcharts-card/blob/a6655dcbc4f42edc6c84fc7c338cefec691f6de5/docs/source/images/range_compare.png?raw=true)
+
+* **series:** offset in chart spans (-1span) that follows the range selector ([#1305](https://github.com/RomRider/apexcharts-card/issues/1305)) ([20f3c2b](https://github.com/RomRider/apexcharts-card/commit/20f3c2b6c690dbc4b209c5d13f45d3621395d95c))
+
+### Documentation
+
+* a Version 3.0 section with what's new and the migration guide ([#1304](https://github.com/RomRider/apexcharts-card/issues/1304)) ([c9fd017](https://github.com/RomRider/apexcharts-card/commit/c9fd017deff8566fd8ec240fd9290c1ec1110bfc))
+
 ## [3.0.0-dev.15](https://github.com/RomRider/apexcharts-card/compare/v3.0.0-dev.14...v3.0.0-dev.15) (2026-12-13)
 
 ### Features
