@@ -2,7 +2,6 @@
 // they have points at the same times; otherwise only the series with the point nearest the pointer (in x and y), so
 // over a column it could show an area drawn in front of it instead. Its `tooltip.custom` calls this.
 
-import { compareChange } from '../data/compare';
 
 // What the tooltip reads of ApexCharts' `w`
 export interface TimeTooltipW {
@@ -110,8 +109,8 @@ export interface TooltipContext {
 }
 
 // A series drawn over a previous period of another (series `compare`): that series' index, the offset, and how it's
-// drawn: a line with its `dash` and `width`, else a column of that `opacity`. `change`: how the change of the series'
-// value against this period's shows, in percent (like the header's diff_pct)
+// drawn: a line with its `dash` and `width`, else a column of that `opacity`. `change`: how the series' value `own`
+// against this period's `compared` shows (show.header_compare), undefined when it shows nothing
 export interface ComparedSeries {
   of: number;
   label: string;
@@ -119,7 +118,7 @@ export interface ComparedSeries {
   dash?: number | number[];
   width?: number;
   opacity?: number;
-  change?: (pct: number) => { text: string; color?: string };
+  change?: (own: number, compared: number) => { text: string; color?: string } | undefined;
 }
 
 // A sample of how a compared period is drawn, 12px like the dots: a bit of its line, or a square of its column
@@ -187,8 +186,7 @@ export function timeTooltip(
     if (!sub || !listed.has(sub.of)) return html;
     // Beside its offset, the change of its series' value against it
     const own = rows.find((row) => row.seriesIndex === sub.of)?.value;
-    const pct = sub.change && typeof own === 'number' && typeof value === 'number' ? compareChange(own, value) : null;
-    const shown = pct !== null && sub.change ? sub.change(pct) : undefined;
+    const shown = sub.change && typeof own === 'number' && typeof value === 'number' ? sub.change(own, value) : undefined;
     const change = shown
       ? `<span class="compare-change"${shown.color ? ` style="color: ${escape(shown.color)}"` : ''}>${escape(shown.text)}</span>`
       : '';

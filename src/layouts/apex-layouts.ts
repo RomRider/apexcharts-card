@@ -33,6 +33,7 @@ import { evalString, isCode, liveHass, TrackedHass } from '../data/eval-hass';
 import { formatOffset, localize } from '../i18n/localize';
 import { TIMELINE_AXIS_HEIGHT, TIMELINE_ROW_HEIGHT, TimelinePoint, timelineTooltip } from '../series/timeline';
 import { changePct, statColor } from '../header/header-stats';
+import { compareStat, headerCompareFunc } from '../header/header-compare';
 import { zoomOn } from '../interaction/zoom';
 import { dataReducer } from '../data/downsample';
 
@@ -419,9 +420,11 @@ function getTimeTooltip(
     const of = config.series_in_graph.findIndex((s) => s.index === serie.compare_of);
     if (of < 0 || !serie.offset) return undefined;
     const line = serie.stroke_dash !== undefined;
-    // The change of its series' value against it, written and coloured like the header's
+    // The change of its series' value against it, written and coloured like the header's: in the series' unit with
+    // show.header_compare: diff, else in percent (the tooltip shows the compared value already)
     const base = config.series_in_graph[of];
     const colored = base.show.header_stats_color;
+    const func = headerCompareFunc(base.show.header_compare) === 'diff' ? 'diff' : 'diff_pct';
     return {
       of,
       label: formatOffset(serie.offset, getLang(config, getHass())),
@@ -429,10 +432,17 @@ function getTimeTooltip(
       dash: serie.stroke_dash,
       width: serie.stroke_width,
       opacity: line ? undefined : serie.opacity,
-      change: (pct: number) => ({
-        text: `${pct > 0 ? '+' : ''}${myFormatNumber(pct, getHass()?.locale, base.float_precision)}%`,
-        color: colored ? statColor('diff_pct', pct, colored === 'inverted') : undefined,
-      }),
+      change: (own: number, compared: number) => {
+        const change = compareStat(func, own, compared);
+        if (change === null) return undefined;
+        const hass = getHass();
+        const number = myFormatNumber(change, hass?.locale, base.float_precision);
+        const uom = computeUom(0, [base], undefined, hass?.states[base.entity]);
+        return {
+          text: `${change > 0 ? '+' : ''}${number}${func === 'diff_pct' ? '%' : uom ? ` ${uom}` : ''}`,
+          color: colored ? statColor(func, change, colored === 'inverted') : undefined,
+        };
+      },
     };
   });
   // ApexCharts' `w`, not typed by it

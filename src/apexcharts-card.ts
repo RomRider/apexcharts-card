@@ -69,6 +69,7 @@ import {
   toggleSeriesAt,
 } from './series/series-toggle';
 import { CHANGE_STATS, headerStats, statColor, statLines, statName, statSymbol } from './header/header-stats';
+import { compareParts, compareStat, headerCompareFunc } from './header/header-compare';
 import { stateOnRight, statesAlignClass, statesPosition, tableStatColumns } from './header/header-states';
 import { applyZIndex } from './card/z-index';
 import { hoverAt, listenPointer, listenTouch } from './interaction/chart-listeners';
@@ -93,7 +94,7 @@ import { addDuration, Duration, offsetPointTime, offsetWindow, parseDuration, pa
 import { spanDates } from './data/span';
 import { sectionGridOptions, sectionMode } from './card/section-mode';
 import { checkRangeBar, isRangeBar } from './series/range-bar';
-import { compareChange, compareConfigError, compareSeries, spanOffsets } from './data/compare';
+import { compareConfigError, compareSeries, spanOffsets } from './data/compare';
 import { apexForCompared, comparedYAxes, drawColumnsInOrder, ownPositions } from './data/compare-apex';
 import { checkEnergyDate, energyCollectionKey, energyConfig, EnergyState, EnergyWindow, energyWindow } from './data/energy-date';
 import './editor/editor';
@@ -370,8 +371,8 @@ class ChartsCard extends LitElement {
 
   // `show.header_stats` of each series, in the order it asks for them, computed at each update
   private _headerStats: (number | null)[][] = [];
-  // `compare`: the change of each series' header value, see _compareChangesAt
-  private _compareChanges: (number | null)[] = [];
+  // `compare`: what each series' header value is compared with, see _comparedAt
+  private _comparedValues: (number | null)[] = [];
   // `show.chart_stats` of each series in the chart, in the order it asks for them, computed at each update
   private _chartStats: (number | null)[][] = [];
   // The series hidden in the chart when the lines of chart_stats were last computed: theirs are left out
@@ -1779,8 +1780,10 @@ class ChartsCard extends LitElement {
   // header.mode: table: a row per series, a column per stat
   private _renderStatesTable(series: ChartCardSeriesConfig[]): TemplateResult {
     const columns = tableStatColumns(series.map((serie) => serie.show.header_stats));
-    // Compared periods: a last column with the change against the previous period, which all the series share
-    const copyOf = (serie: ChartCardSeriesConfig) => this._config?.series.find((s) => s.compare_of === serie.index);
+    // Compared periods: a last column with show.header_compare against the first compared period, which all the series
+    // share
+    const copyOf = (serie: ChartCardSeriesConfig) =>
+      headerCompareFunc(serie.show.header_compare) ? this._config?.series.find((s) => s.compare_of === serie.index) : undefined;
     const compared = series.map(copyOf).find((copy) => copy)?.offset;
     return html`
       <table id="header__states" class="mode-table">
@@ -1790,7 +1793,7 @@ class ChartsCard extends LitElement {
                 <th></th>
                 <th></th>
                 ${columns.map((stat) => html`<th title="${statName(stat, this._lang())}">${statSymbol(stat)}</th>`)}
-                ${compared ? html`<th title="${statName('diff_pct', this._lang())}">${this._t('compare.vs', { offset: formatOffset(compared, this._lang()) })}</th>` : ''}
+                ${compared ? html`<th>${this._t('compare.vs', { offset: formatOffset(compared, this._lang()) })}</th>` : ''}
               </tr>
             </thead>`
           : ''}
@@ -1813,7 +1816,7 @@ class ChartsCard extends LitElement {
                 return html`<td>${i < 0 ? '' : this._renderStatValue(serie, stat, this._headerStats[serie.index]?.[i])}</td>`;
               })}
               ${compared
-                ? html`<td>${copyOf(serie) ? this._renderStatValue(serie, 'diff_pct', this._compareChanges[serie.index]) : ''}</td>`
+                ? html`<td title=${this._renderCompared(serie)?.title ?? ''}>${this._renderCompared(serie)?.html ?? ''}</td>`
                 : ''}
             </tr>`;
           })}
@@ -2166,7 +2169,7 @@ class ChartsCard extends LitElement {
       const currentMin = chartState?.minX;
       const currentMax = chartState?.maxX;
       this._headerStats = this._config.series.map((serie) => this._seriesStats(serie, serie.show.header_stats, start, end));
-      this._compareChanges = this._compareChangesAt(Math.min(viewNow, now.getTime()));
+      this._comparedValues = this._comparedAt(Math.min(viewNow, now.getTime()));
       this._headerState = [...this._headerState];
       if (this._apexBrush) {
         const newMin = this._chartTime(start.getTime());
@@ -2579,29 +2582,51 @@ class ChartsCard extends LitElement {
     return color ? `color: ${color};` : '';
   }
 
-  // `compare`: each series' header value against its copy's, at the same moment of the previous period, by series
-  // index
-  private _compareChangesAt(at: number): (number | null)[] {
-    const changes: (number | null)[] = [];
+  // `compare`: the value of each series' first copy at the same moment of its period, by series index
+  private _comparedAt(at: number): (number | null)[] {
+    const values: (number | null)[] = [];
     this._config?.series.forEach((copy, index) => {
       const offset = this._seriesOffsetDuration[index];
       const graph = this._graphs?.[index];
-      // The previous period: the first copy of the series
-      if (copy.compare_of === undefined || copy.compare_of in changes || !offset || !graph) return;
-      const compared = graph.nowValue(addDuration(at, offset, this._timezone()), true);
-      changes[copy.compare_of] = compareChange(this._headerState[copy.compare_of], compared);
+      if (copy.compare_of === undefined || copy.compare_of in values || !offset || !graph) return;
+      values[copy.compare_of] = graph.nowValue(addDuration(at, offset, this._timezone()), true);
     });
-    return changes;
+    return values;
   }
 
-  // `compare`: the change against the previous period, beside the value (no line of its own: turning compare on
-  // and off doesn't resize the chart), what it's against in its title: `-12.5%`, "Change % vs -1w"
-  private _renderCompareChange(serie: ChartCardSeriesConfig): TemplateResult | string {
+  // `show.header_compare` of a compared series, as its header shows it: `▼ 2.3%`, `▲ 0.5 °C`, `20.8 °C`, coloured
+  // like the header stats. undefined when it shows nothing
+  private _renderCompared(serie: ChartCardSeriesConfig): { offset: string; html: TemplateResult; title: string } | undefined {
     const copy = this._config?.series.find((s) => s.compare_of === serie.index);
-    if (!copy) return '';
-    const vs = this._t('compare.vs', { offset: formatOffset(copy.offset ?? '', this._lang()) });
-    return html`<span id="state__compare" title="${statName('diff_pct', this._lang())} ${vs}"
-      >${this._renderStatValue(serie, 'diff_pct', this._compareChanges[serie.index])}</span
+    const func = headerCompareFunc(serie.show.header_compare);
+    if (!copy || !func) return undefined;
+    const offset = formatOffset(copy.offset ?? '', this._lang());
+    const title = `${statName(func, this._lang())} ${this._t('compare.vs', { offset })}`;
+    const stat = compareStat(func, this._headerState[serie.index], this._comparedValues[serie.index]);
+    if (stat === null) return { offset, title, html: html`<span class="stat__value">${NO_VALUE}</span>` };
+    const uom = computeUom(serie.index, this._config?.series, this._entities);
+    const parts = compareParts(func, stat, (value) => String(this._computeLastState(value, serie.index)), uom);
+    const colored = serie.show.header_stats_color;
+    const color = colored && func !== 'last' ? statColor(func, stat, colored === 'inverted') : undefined;
+    return {
+      offset,
+      title,
+      html: html`<span class="stat__value" style="color: ${color || 'inherit'}"
+        >${parts.arrow ? html`<span class="compare__arrow">${parts.arrow}</span>` : ''}${parts.text}</span
+      >`,
+    };
+  }
+
+  // Beside the value (no line of its own: turning compare on and off doesn't resize the chart): `▼ 2.3% vs -1d`, or
+  // `-1d: 20.8 °C`
+  private _renderCompareChange(serie: ChartCardSeriesConfig): TemplateResult | string {
+    const compared = this._renderCompared(serie);
+    if (!compared) return '';
+    const { offset, title } = compared;
+    return html`<span id="state__compare" title="${title}"
+      >${headerCompareFunc(serie.show.header_compare) === 'last'
+        ? html`${offset}: ${compared.html}`
+        : html`${compared.html} ${this._t('compare.vs', { offset })}`}</span
     >`;
   }
 

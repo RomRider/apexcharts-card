@@ -479,6 +479,11 @@ export const stylesApex: CSSResultGroup = css`
   #state__compare .stat__value {
     font-weight: 500;
   }
+  /* Arrows are drawn small in most fonts */
+  .compare__arrow {
+    margin-right: 2px;
+    font-size: 0.9em;
+  }
 
   #state__name {
     font-size: var(--apexcharts-card-header-name-font-size, 0.8em);

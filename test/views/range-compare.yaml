@@ -54,6 +54,34 @@ cards:
           navigation: true
           compare: { choices: [1, -1y], default: -1y }
           presets: [this_week, this_month]
+      # show.header_compare: diff (▲ 0.5 °C vs -1d, coloured), last (-1d: 20.8 °C), false (nothing)
+      - type: custom:apexcharts-card
+        header: { show: true, title: header_compare diff / last / false, show_states: true }
+        graph_span: 1d
+        span: { start: day }
+        all_series_config:
+          compare: true
+          group_by: { func: avg, duration: 1h }
+          data_generator: |
+            const points = [];
+            const last = Math.min(end.getTime(), Date.now());
+            for (let t = start.getTime() - 2 * 86400000; t < last; t += 1800 * 1000) {
+              points.push([t, 20 + 3 * Math.sin(t / 3600000 / 24 * 2 * Math.PI) + Math.sin(t / 7200000)]);
+            }
+            return points;
+        series:
+          - entity: sensor.temperature
+            name: diff
+            unit: °C
+            show: { header_compare: diff, header_stats_color: true }
+          - entity: sensor.temperature
+            name: last
+            unit: °C
+            show: { header_compare: last }
+          - entity: sensor.temperature
+            name: "false"
+            unit: °C
+            show: { header_compare: false }
       # Series compare as a list: the previous period, then last year (dashed, then dotted)
       - type: custom:apexcharts-card
         header: { show: true, title: "Series compare [-1span, -1y]", show_states: true }

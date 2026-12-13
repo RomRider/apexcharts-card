@@ -206,14 +206,18 @@ describe('timeTooltip', () => {
     });
 
     it("shows beside its offset the change of the series' value against it, as the period gives it", () => {
-      const change = (pct: number) => ({ text: `${pct > 0 ? '+' : ''}${pct}%`, color: pct < 0 ? 'red' : undefined });
+      // The change as the series shows it: here in percent
+      const change = (own: number, before: number) => {
+        const pct = ((own - before) / Math.abs(before)) * 100;
+        return { text: `${pct > 0 ? '+' : ''}${pct}%`, color: pct < 0 ? 'red' : undefined };
+      };
       const html = timeTooltip(w(), 27, formatX, formatY, undefined, [undefined, { ...power, change }]);
       // Humidity 50 against 200 a day back
       expect(html).toContain('<span class="apexcharts-tooltip-text-y-label">-1d<span class="compare-change" style="color: red">-75%</span></span>');
     });
 
-    it('shows no change without a way to show it, without a value of the series, or from zero', () => {
-      const change = (pct: number) => ({ text: `${pct}%` });
+    it('shows no change without a way to show it, or when it has none', () => {
+      const change = (own: number, before: number) => (before ? { text: `${own - before}` } : undefined);
       expect(timeTooltip(w(), 27, formatX, formatY, undefined, compared)).not.toContain('compare-change');
       const zero: TimeTooltipW = { ...w(), seriesData: { ...w().seriesData, series: [[40, 45, 50, 55], [100, 0], [null, null]] } };
       expect(timeTooltip(zero, 27, formatX, formatY, undefined, [undefined, { ...power, change }])).not.toContain('compare-change');
