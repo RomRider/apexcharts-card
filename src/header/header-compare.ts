@@ -1,5 +1,7 @@
 // `show.header_compare`: what the header shows beside a compared series' value, against its first compared period
 import { compareChange } from '../data/compare';
+import { StateSource } from '../series/series-state';
+import { EntityCachePoints } from '../types/types';
 import { HeaderCompare, TooltipCompare } from '../types/types-config';
 import { statColor } from './header-stats';
 
@@ -13,6 +15,17 @@ export function headerCompareFunc(option: boolean | HeaderCompare | undefined): 
 export function tooltipCompareFunc(option: boolean | TooltipCompare | undefined): TooltipCompare | undefined {
   if (option === false) return undefined;
   return option === undefined || option === true ? 'diff_pct' : option;
+}
+
+/**
+ * When a series' compared copy is read, before its offset: when the header's value is from (`in_header`), so both
+ * sides are the same moment of their period. That is `now`, or the point shown when it's later: a forecast's last
+ * point, or the next one with after_now
+ */
+export function comparedMoment(source: StateSource, history: EntityCachePoints | undefined, now: number): number {
+  const shown =
+    source === true ? history?.[history.length - 1] : source === 'after_now' ? history?.find(([x]) => x > now) : undefined;
+  return Math.max(now, shown?.[0] ?? now);
 }
 
 /**
