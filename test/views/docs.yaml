@@ -181,8 +181,20 @@ cards:
         statistics: { type: change, period: day }
     range_selector:
       navigation: true
-      compare: { max: 3, default: 1 }
+      compare: { choices: [1, 2, -1y], default: [1, -1y] }
       presets: [this_week, this_month]
+  # compare_yoy.png
+  - type: custom:apexcharts-card
+    header: { show: true, title: Energy this month, show_states: true }
+    graph_span: 1month
+    span: { start: month }
+    series:
+      - entity: sensor.energy_consumption
+        name: Consumption
+        type: column
+        float_precision: 1
+        compare: -1y
+        statistics: { type: change, period: day }
   # energy_date.png (this card and the next)
   - type: energy-date-selection
   - type: custom:apexcharts-card

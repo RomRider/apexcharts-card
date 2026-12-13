@@ -33,6 +33,7 @@ import { evalString, isCode, liveHass, TrackedHass } from '../data/eval-hass';
 import { formatOffset, localize } from '../i18n/localize';
 import { TIMELINE_AXIS_HEIGHT, TIMELINE_ROW_HEIGHT, TimelinePoint, timelineTooltip } from '../series/timeline';
 import { changePct } from '../header/header-stats';
+import { tooltipChange, tooltipCompareFunc } from '../header/header-compare';
 import { zoomOn } from '../interaction/zoom';
 import { dataReducer } from '../data/downsample';
 
@@ -419,6 +420,10 @@ function getTimeTooltip(
     const of = config.series_in_graph.findIndex((s) => s.index === serie.compare_of);
     if (of < 0 || !serie.offset) return undefined;
     const line = serie.stroke_dash !== undefined;
+    // The change of its series' value against it (show.tooltip_compare), coloured like the header's
+    const base = config.series_in_graph[of];
+    const colored = base.show.header_stats_color;
+    const func = tooltipCompareFunc(base.show.tooltip_compare);
     return {
       of,
       label: formatOffset(serie.offset, getLang(config, getHass())),
@@ -426,6 +431,15 @@ function getTimeTooltip(
       dash: serie.stroke_dash,
       width: serie.stroke_width,
       opacity: line ? undefined : serie.opacity,
+      change: (own: number, compared: number) => {
+        const hass = getHass();
+        return tooltipChange(func, own, compared, {
+          invert: !!base.invert,
+          format: (value) => String(myFormatNumber(value, hass?.locale, base.float_precision)),
+          unit: computeUom(0, [base], undefined, hass?.states[base.entity]),
+          colored,
+        });
+      },
     };
   });
   // ApexCharts' `w`, not typed by it

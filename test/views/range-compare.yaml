@@ -3,10 +3,10 @@ path: range-compare
 cards:
   - type: vertical-stack
     cards:
-      # Dropdown: No comparison / vs -1d / vs -1d, -2d / vs -1d, -2d, -3d, kept when switching presets or
-      # moving with the arrows. The second series has compare: false and never gets copies.
+      # Menu of checkboxes: vs -1d, vs -2d, vs -3d, any of them at once, kept when switching presets or moving with
+      # the arrows. The second series has compare: false and never gets copies.
       - type: custom:apexcharts-card
-        header: { show: true, title: Dropdown (max 3), show_states: true }
+        header: { show: true, title: Menu (compare 3), show_states: true }
         series:
           - entity: sensor.temperature
             name: Temperature
@@ -29,7 +29,7 @@ cards:
           navigation: true
           compare: 3
           presets: [today, this_week, last_24h]
-      # Toggle (max 1), dropdown presets, starts compared
+      # Toggle (one choice), dropdown presets, starts compared
       - type: custom:apexcharts-card
         header: { show: true, title: Toggle (compare true), show_states: true }
         series:
@@ -40,8 +40,78 @@ cards:
         range_selector:
           type: dropdown
           navigation: true
-          compare: { max: 1, default: 1 }
+          compare: { default: 1 }
           presets: [this_week, this_month]
+      # Choices with an offset: vs -1w and vs -1y, starts with last year ticked. The button shows -1y, or 2 with both
+      - type: custom:apexcharts-card
+        header: { show: true, title: "Choices (1, -1y)", show_states: true }
+        series:
+          - entity: sensor.energy_consumption
+            name: Consumption
+            type: column
+            statistics: { type: change, period: day }
+        range_selector:
+          navigation: true
+          compare: { choices: [1, -1y], default: -1y }
+          presets: [this_week, this_month]
+      # show.header_compare: diff (▲ 0.5 °C vs -1d, coloured), last (-1d: 20.8 °C), false (nothing); the tooltip_compare
+      # of the first and last too: diff (+0.5 °C), false (nothing)
+      - type: custom:apexcharts-card
+        header: { show: true, title: header_compare + tooltip_compare, show_states: true }
+        graph_span: 1d
+        span: { start: day }
+        all_series_config:
+          compare: true
+          group_by: { func: avg, duration: 1h }
+          data_generator: |
+            const points = [];
+            const last = Math.min(end.getTime(), Date.now());
+            for (let t = start.getTime() - 2 * 86400000; t < last; t += 1800 * 1000) {
+              points.push([t, 20 + 3 * Math.sin(t / 3600000 / 24 * 2 * Math.PI) + Math.sin(t / 7200000)]);
+            }
+            return points;
+        series:
+          - entity: sensor.temperature
+            name: diff
+            unit: °C
+            show: { header_compare: diff, tooltip_compare: diff, header_stats_color: true }
+          - entity: sensor.temperature
+            name: last
+            unit: °C
+            show: { header_compare: last }
+          - entity: sensor.temperature
+            name: "false"
+            unit: °C
+            show: { header_compare: false, tooltip_compare: false }
+      # Compare to date, group_by: a meter going up 1 per hour. Today so far against yesterday until the same time:
+      # 0% (the whole of yesterday would give about -40% in the afternoon)
+      - type: custom:apexcharts-card
+        header: { show: true, title: To date (group_by increase), show_states: true }
+        graph_span: 1w
+        span: { start: isoWeek }
+        series:
+          - entity: sensor.temperature
+            name: Meter
+            unit: kWh
+            type: column
+            compare: true
+            group_by: { func: increase, duration: 1d }
+            data_generator: |
+              const points = [];
+              const last = Math.min(end.getTime(), Date.now());
+              for (let t = start.getTime() - 86400000; t < last; t += 600 * 1000) points.push([t, t / 3600000]);
+              return points;
+      # Series compare as a list: the previous period, then last year (dashed, then dotted)
+      - type: custom:apexcharts-card
+        header: { show: true, title: "Series compare [-1span, -1y]", show_states: true }
+        graph_span: 1w
+        span: { start: isoWeek }
+        series:
+          - entity: sensor.energy_consumption
+            name: Consumption
+            curve: monotoneCubic
+            compare: [-1span, -1y]
+            statistics: { type: change, period: day }
       # A range bar with a compare control drives the chart below (sync.follow)
       - type: custom:apexcharts-card
         sync: { group: compare-bar }

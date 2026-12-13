@@ -39,7 +39,7 @@ range_selector:
 | `default` | string | the first preset | The name of the preset the card shows first |
 | `adapt_period` | boolean | `true` | With the built-in presets, series that group their data get a bucket size that suits the period shown. See [Built-in presets](#built-in-presets) |
 | `navigation` | boolean or object | | `true` to show arrows that move the chart back and forth in time. See [Navigation](#navigation) |
-| `compare` | boolean, number or object | | A control to compare the series with their previous periods. See [Comparing](#comparing) |
+| `compare` | boolean, number, list or object | | A control to compare the series with their previous periods, or with last year, several at once. See [Comparing](#comparing) |
 
 When you pick another preset, the chart and the header keep showing the previous period, with the loading spinner, until the new one is loaded. The card opens on the `default` preset again when the page is reloaded.
 
@@ -174,7 +174,7 @@ range_selector:
 
 ## Comparing
 
-With `compare`, the range_selector gets a control that draws the series again over their previous periods, the same way as the series option [`compare`](series.md#comparing-with-previous-periods). Each period is one period of the chart further back: the last weeks on a week, the last days on today.
+With `compare`, the range_selector gets a control that draws the series again over other periods, the same way as the series option [`compare`](series.md#comparing-with-previous-periods): the previous ones, or the same period last year. Several can be ticked at once.
 
 ![range_compare](../images/range_compare.png)
 
@@ -193,21 +193,30 @@ series:
 range_selector:
   navigation: true
   compare:
-    max: 3
-    default: 1
+    choices: [1, 2, -1y]
+    default: [1, -1y]
   presets:
     - this_week
     - this_month
 ```
 
-`compare: true` is a toggle button for the previous period. A number, or an object, is the same button with the number of periods compared: clicking it lists them (_No comparison_, _vs -1w_, _vs -1w, -2w_…):
+`compare: true` is a toggle button for the previous period: once on, it shows that period beside its icon (`-1w` on a week). A number, a list or an object is a button that opens a menu of periods to tick: beside its icon, it shows the period ticked, or how many are. A number `N` offers each of the `N` previous periods, a list is the `choices` alone:
 
 | Name | Type | Default | Description |
 | ---- | :--: | :-----: | ----------- |
-| `max` | number | `1` | How many previous periods can be picked. With `1`, the button is a toggle |
-| `default` | number | `0` | How many previous periods the card compares when it opens |
+| `choices` | list | `[1]` | The periods that can be ticked: a number `N` is the `N`th previous period (`1` the previous one, `2` the one before), an offset is the period that far back, like the series [`compare`](series.md#same-period-last-year) (`-1y`). With a single choice, the button is a toggle |
+| `default` | number, string or list | | The choices ticked when the card opens. None by default |
 
-The periods picked stay while you switch presets, move with the arrows or pick dates in the calendar. A series with a `compare` of its own keeps it (`compare: false` leaves it out), and so does a series that a preset gives one. In a [`sync`](sync.md) group, the main card's comparison also applies to the cards that follow it, so a range bar can compare the charts of a whole dashboard.
+To compare with the previous week, the same week last year, or both:
+
+```yaml
+range_selector:
+  compare: [1, -1y]
+  presets:
+    - this_week
+```
+
+Each period is one period of the chart further back: the last weeks on a week, the last days on today. The periods ticked stay while you switch presets, move with the arrows or pick dates in the calendar. A series with a `compare` of its own keeps it (`compare: false` leaves it out), and so does a series that a preset gives one. In a [`sync`](sync.md) group, the main card's comparison also applies to the cards that follow it, so a range bar can compare the charts of a whole dashboard.
 
 ## Navigation
 

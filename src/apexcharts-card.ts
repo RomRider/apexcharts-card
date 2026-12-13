@@ -1,6 +1,7 @@
 import { LitElement, html, noChange, TemplateResult, PropertyValues, CSSResultGroup } from 'lit';
 import { property, customElement } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
+import { live } from 'lit/directives/live.js';
 import { ClassInfo, classMap } from 'lit/directives/class-map.js';
 import {
   ChartCardConfig,
@@ -47,6 +48,7 @@ import { CardKey, formatOffset, localize } from './i18n/localize';
 import { evalString, evalText, isCode, liveHass, TrackedHass, trackedEntityChanged, usesEval } from './data/eval-hass';
 import { hasCode, resolveCode } from './data/code-config';
 import GraphEntry from './data/graphEntry';
+import { toDateKind } from './data/to-date';
 import {
   headerActions,
   lookUpStatistics,
@@ -69,6 +71,7 @@ import {
   toggleSeriesAt,
 } from './series/series-toggle';
 import { CHANGE_STATS, headerStats, statColor, statLines, statName, statSymbol } from './header/header-stats';
+import { compareParts, compareStat, headerCompareFunc } from './header/header-compare';
 import { stateOnRight, statesAlignClass, statesPosition, tableStatColumns } from './header/header-states';
 import { applyZIndex } from './card/z-index';
 import { hoverAt, listenPointer, listenTouch } from './interaction/chart-listeners';
@@ -93,7 +96,7 @@ import { addDuration, Duration, offsetPointTime, offsetWindow, parseDuration, pa
 import { spanDates } from './data/span';
 import { sectionGridOptions, sectionMode } from './card/section-mode';
 import { checkRangeBar, isRangeBar } from './series/range-bar';
-import { compareChange, compareConfigError, compareSeries, spanOffsets } from './data/compare';
+import { compareConfigError, compareSeries, spanOffsets } from './data/compare';
 import { apexForCompared, comparedYAxes, drawColumnsInOrder, ownPositions } from './data/compare-apex';
 import { checkEnergyDate, energyCollectionKey, energyConfig, EnergyState, EnergyWindow, energyWindow } from './data/energy-date';
 import './editor/editor';
@@ -105,6 +108,8 @@ import {
   rangeControls,
   presetConfig,
   compareChoices,
+  comparePicked,
+  tickCompare,
   RangePreset,
   rangeLabel,
   rangeNow,
@@ -368,8 +373,13 @@ class ChartsCard extends LitElement {
 
   // `show.header_stats` of each series, in the order it asks for them, computed at each update
   private _headerStats: (number | null)[][] = [];
-  // `compare`: the change of each series' header value, see _compareChangesAt
-  private _compareChanges: (number | null)[] = [];
+  // `compare`: what each series' header value is compared with, see _comparedAt
+  private _comparedValues: (number | null)[] = [];
+
+  // `compare` of a series that adds up: its copies' bucket counted up to the same moment, by copy index (see
+  // _refreshToDate), and the moment each was last asked for
+  private _toDateValues: (number | null)[] = [];
+  private _toDateAsked: number[] = [];
   // `show.chart_stats` of each series in the chart, in the order it asks for them, computed at each update
   private _chartStats: (number | null)[][] = [];
   // The series hidden in the chart when the lines of chart_stats were last computed: theirs are left out
@@ -462,7 +472,8 @@ class ChartsCard extends LitElement {
   private _rangePeriod?: CalendarPeriod;
   private _rangeSampling?: StatisticsPeriod;
   // How many previous periods the range_selector's compare control compares the series with
-  @property({ attribute: false }) private _rangeCompare?: number;
+  // The periods the compare control has ticked, as series `compare` offsets
+  @property({ attribute: false }) private _rangeCompare?: string[];
 
   // The chart must load its data again after the update that runs: the arrows moved it meanwhile
   private _rerunUpdate = false;
@@ -809,8 +820,8 @@ class ChartsCard extends LitElement {
       // The compare picked stays when the config comes again, if it still can be picked
       const compare = selector?.compare;
       this._rangeCompare = !compare
-        ? 0
-        : this._rangeCompare !== undefined && this._rangeCompare <= compare.max
+        ? []
+        : this._rangeCompare !== undefined && this._rangeCompare.every((choice) => compare.choices.includes(choice))
         ? this._rangeCompare
         : compare.default;
       if (selector) {
@@ -1058,6 +1069,8 @@ class ChartsCard extends LitElement {
     this._seriesTimeDelta = [];
     this._headerColors = [];
     this._headerState = [];
+    this._toDateValues = [];
+    this._toDateAsked = [];
     this._legendNow = [];
     this._legendState = [];
     this._headerText = [];
@@ -1202,14 +1215,14 @@ class ChartsCard extends LitElement {
     return true;
   }
 
-  // The compare control picked a number of previous periods: for this card and the others of its sync group. The
-  // window shown stays, arrows included
-  private _pickCompare(count: number) {
+  // The compare control ticked these periods: for this card and the others of its sync group. The window shown stays,
+  // arrows included
+  private _pickCompare(picked: string[]) {
     const preset = findPreset(this._rangeSelector, this._rangePreset);
-    if (!preset || count === this._rangeCompare) return;
+    if (!preset || picked.join() === (this._rangeCompare ?? []).join()) return;
     const previous = this._rangeCompare;
     const shown = this._shownData();
-    this._rangeCompare = count;
+    this._rangeCompare = picked;
     try {
       this._applyPreset(preset.calendar && this._rangePeriod ? calendarPreset(preset, this._rangePeriod) : preset, this._rangeSampling);
     } catch (e) {
@@ -1289,7 +1302,7 @@ class ChartsCard extends LitElement {
       preset !== this._rangePreset ||
       window?.end !== this._rangePeriod?.end ||
       window?.sampling !== this._rangeSampling ||
-      (window?.compare ?? 0) !== (this._rangeCompare ?? 0)
+      (window?.compare ?? []).join() !== (this._rangeCompare ?? []).join()
     );
   }
 
@@ -1332,7 +1345,7 @@ class ChartsCard extends LitElement {
     if (changed) {
       const previousCompare = this._rangeCompare;
       // The main card's compare, read by _applyPreset
-      this._rangeCompare = window?.compare ?? 0;
+      this._rangeCompare = window?.compare ?? [];
       try {
         if (own && (!own.calendar || period)) {
           this._applyPreset(own.calendar && period ? calendarPreset(own, period) : own, window?.sampling);
@@ -1618,46 +1631,74 @@ class ChartsCard extends LitElement {
     `;
   }
 
-  // range_selector.compare: a toggle for one previous period, a dropdown for more
+  // range_selector.compare: a toggle for a single choice, else a button that opens a menu where periods are ticked. Both
+  // show the period compared beside their icon
   private _renderCompare(): TemplateResult {
     const compare = this._rangeSelector?.compare;
     if (!compare || !this._config) return html``;
-    const choices = compareChoices(compare.max, this._config.graph_span, this._lang());
-    const count = this._rangeCompare ?? 0;
-    if (compare.max === 1) {
-      const active = count === 1;
-      const title = `${this._t('range.compare')}: ${choices[1].label}`;
+    const lang = this._lang();
+    const picked = this._rangeCompare ?? [];
+    const summary = comparePicked(picked, this._config.graph_span, lang);
+    const title = `${this._t('range.compare')}: ${summary.label}`;
+    const active = picked.length > 0;
+    if (compare.choices.length === 1) {
+      const toggleTitle = `${this._t('range.compare')}: ${compareChoices(compare.choices, this._config.graph_span, lang)[0].label}`;
       return html`<div class="range-presets range-compare">
         <button
           class=${classMap({ 'range-preset': true, active })}
           aria-pressed=${active ? 'true' : 'false'}
-          aria-label=${title}
-          title=${title}
-          @click=${() => this._pickCompare(active ? 0 : 1)}
+          aria-label=${toggleTitle}
+          title=${toggleTitle}
+          @click=${() => this._pickCompare(active ? [] : compare.choices)}
         >
-          <ha-icon icon="mdi:compare-horizontal"></ha-icon>
+          <ha-icon icon="mdi:compare-horizontal"></ha-icon>${summary.badge ? html`<span class="range-compare-count">${summary.badge}</span>` : ''}
         </button>
       </div>`;
     }
-    // Looks like the toggle (icon and count); a transparent native select over it opens the full choices. Chrome
-    // keeps a select :focus-visible after a mouse pick: its ring only shows once a key was pressed
-    const pointerFocus = (pointer: boolean) => (ev: Event) =>
-      (ev.currentTarget as HTMLElement).parentElement?.classList.toggle('pointer', pointer);
-    const label = `${this._t('range.compare')}: ${choices[count].label}`;
+    const choices = compareChoices(compare.choices, this._config.graph_span, lang);
     return html`<div class="range-presets range-compare">
-      <select
-        aria-label=${label}
-        title=${label}
-        @change=${(ev: Event) => this._pickCompare(Number((ev.target as HTMLSelectElement).value))}
-        @pointerdown=${pointerFocus(true)}
-        @keydown=${pointerFocus(false)}
+      <button
+        class=${classMap({ 'range-preset': true, active })}
+        aria-haspopup="dialog"
+        aria-label=${title}
+        title=${title}
+        @click=${this._openCompareMenu}
       >
-        ${choices.map((choice) => html`<option value=${choice.count} .selected=${choice.count === count}>${choice.label}</option>`)}
-      </select>
-      <span class=${classMap({ 'range-preset': true, active: count > 0 })} aria-hidden="true">
-        <ha-icon icon="mdi:compare-horizontal"></ha-icon>${count ? html`<span class="range-compare-count">${count}</span>` : ''}
-      </span>
+        <ha-icon icon="mdi:compare-horizontal"></ha-icon>${summary.badge ? html`<span class="range-compare-count">${summary.badge}</span>` : ''}
+      </button>
+      <dialog
+        id="compare-menu"
+        aria-label=${this._t('range.compare')}
+        @click=${(ev: Event) => ev.target === ev.currentTarget && (ev.currentTarget as HTMLDialogElement).close()}
+      >
+        <div class="compare-menu">
+          ${choices.map(
+            (choice) => html`<label>
+              <input
+                type="checkbox"
+                .checked=${live(picked.includes(choice.value))}
+                @change=${(ev: Event) =>
+                  this._pickCompare(tickCompare(compare.choices, this._rangeCompare ?? [], choice.value, (ev.target as HTMLInputElement).checked))}
+              />${choice.label}
+            </label>`,
+          )}
+        </div>
+      </dialog>
     </div>`;
+  }
+
+  // The compare menu, under its button (above it when there's no room below), kept inside the window. A modal dialog:
+  // above everything, closed by Escape or a click outside
+  private _openCompareMenu(ev: Event) {
+    const button = ev.currentTarget as HTMLElement;
+    const menu = button.parentElement?.querySelector('dialog');
+    if (!menu || menu.open) return;
+    menu.showModal();
+    const box = button.getBoundingClientRect();
+    const { offsetWidth: width, offsetHeight: height } = menu;
+    const below = box.bottom + 4 + height <= window.innerHeight;
+    menu.style.left = `${Math.max(8, Math.min(box.right - width, window.innerWidth - width - 8))}px`;
+    menu.style.top = `${below ? box.bottom + 4 : Math.max(8, box.top - 4 - height)}px`;
   }
 
   private _renderCalendar(): TemplateResult {
@@ -1748,9 +1789,13 @@ class ChartsCard extends LitElement {
   // header.mode: table: a row per series, a column per stat
   private _renderStatesTable(series: ChartCardSeriesConfig[]): TemplateResult {
     const columns = tableStatColumns(series.map((serie) => serie.show.header_stats));
-    // Compared periods: a last column with the change against the previous period, which all the series share
-    const copyOf = (serie: ChartCardSeriesConfig) => this._config?.series.find((s) => s.compare_of === serie.index);
-    const compared = series.map(copyOf).find((copy) => copy)?.offset;
+    // Compared periods: a last column with show.header_compare against each series' first compared period, named in
+    // the column's title when all the series share it, else in each cell
+    const copyOf = (serie: ChartCardSeriesConfig) =>
+      headerCompareFunc(serie.show.header_compare) ? this._config?.series.find((s) => s.compare_of === serie.index) : undefined;
+    const offsets = series.map((serie) => copyOf(serie)?.offset).filter((offset): offset is string => !!offset);
+    const compared = offsets[0];
+    const shared = offsets.every((offset) => offset === compared);
     return html`
       <table id="header__states" class="mode-table">
         ${columns.length || compared
@@ -1759,7 +1804,9 @@ class ChartsCard extends LitElement {
                 <th></th>
                 <th></th>
                 ${columns.map((stat) => html`<th title="${statName(stat, this._lang())}">${statSymbol(stat)}</th>`)}
-                ${compared ? html`<th title="${statName('diff_pct', this._lang())}">${this._t('compare.vs', { offset: formatOffset(compared, this._lang()) })}</th>` : ''}
+                ${compared
+                  ? html`<th>${shared ? this._t('compare.vs', { offset: formatOffset(compared, this._lang()) }) : ''}</th>`
+                  : ''}
               </tr>
             </thead>`
           : ''}
@@ -1782,7 +1829,11 @@ class ChartsCard extends LitElement {
                 return html`<td>${i < 0 ? '' : this._renderStatValue(serie, stat, this._headerStats[serie.index]?.[i])}</td>`;
               })}
               ${compared
-                ? html`<td>${copyOf(serie) ? this._renderStatValue(serie, 'diff_pct', this._compareChanges[serie.index]) : ''}</td>`
+                ? html`<td title=${this._renderCompared(serie)?.title ?? ''}>
+                    ${this._renderCompared(serie)?.html ?? ''}${!shared && copyOf(serie)
+                      ? html` <span class="compare__vs">${this._t('compare.vs', { offset: this._renderCompared(serie)?.offset ?? '' })}</span>`
+                      : ''}
+                  </td>`
                 : ''}
             </tr>`;
           })}
@@ -2135,7 +2186,7 @@ class ChartsCard extends LitElement {
       const currentMin = chartState?.minX;
       const currentMax = chartState?.maxX;
       this._headerStats = this._config.series.map((serie) => this._seriesStats(serie, serie.show.header_stats, start, end));
-      this._compareChanges = this._compareChangesAt(Math.min(viewNow, now.getTime()));
+      this._comparedValues = this._comparedAt(Math.min(viewNow, now.getTime()), viewNow >= now.getTime());
       this._headerState = [...this._headerState];
       if (this._apexBrush) {
         const newMin = this._chartTime(start.getTime());
@@ -2548,29 +2599,83 @@ class ChartsCard extends LitElement {
     return color ? `color: ${color};` : '';
   }
 
-  // `compare`: each series' header value against its copy's, at the same moment of the previous period, by series
-  // index
-  private _compareChangesAt(at: number): (number | null)[] {
-    const changes: (number | null)[] = [];
+  // `compare`: the value of each series' first copy at the same moment of its period, by series index. For a series
+  // that adds up while the chart shows now (`live`), the copy's bucket up to that moment, which comes later (see
+  // _refreshToDate)
+  private _comparedAt(at: number, live: boolean): (number | null)[] {
+    const values: (number | null)[] = [];
     this._config?.series.forEach((copy, index) => {
       const offset = this._seriesOffsetDuration[index];
       const graph = this._graphs?.[index];
-      // The previous period: the first copy of the series
-      if (copy.compare_of === undefined || copy.compare_of in changes || !offset || !graph) return;
-      const compared = graph.nowValue(addDuration(at, offset, this._timezone()), true);
-      changes[copy.compare_of] = compareChange(this._headerState[copy.compare_of], compared);
+      if (copy.compare_of === undefined || copy.compare_of in values || !offset || !graph) return;
+      const moment = addDuration(at, offset, this._timezone());
+      const kind = toDateKind(this._config?.series[copy.compare_of] ?? copy, graph.statisticsPeriod, live);
+      values[copy.compare_of] = kind ? this._toDateValues[index] ?? null : graph.nowValue(moment, true);
+      if (kind) {
+        this._toDateAsked[index] = moment;
+        this._refreshToDate(index, graph, moment, kind);
+      }
     });
-    return changes;
+    return values;
   }
 
-  // `compare`: the change against the previous period, beside the value (no line of its own: turning compare on
-  // and off doesn't resize the chart), what it's against in its title: `-12.5%`, "Change % vs -1w"
-  private _renderCompareChange(serie: ChartCardSeriesConfig): TemplateResult | string {
+  // The bucket of copy `index` counted up to `moment`, then shown in the header. Kept by the graph for 5 minutes
+  private async _refreshToDate(index: number, graph: GraphEntry, moment: number, kind: 'group_by' | 'statistics') {
+    let value: number | null | undefined;
+    try {
+      value = await graph.valueToDate(moment, kind);
+    } catch (e) {
+      log(e);
+      return;
+    }
+    // A config, graphs or moment changed meanwhile (answers come in any order): their own refresh comes
+    const of = this._config?.series[index]?.compare_of;
+    if (this._graphs?.[index] !== graph || this._toDateAsked[index] !== moment || of === undefined) return;
+    // Not countable: the value at that moment, as for any series
+    value ??= graph.nowValue(moment, true);
+    if (this._toDateValues[index] === value && this._comparedValues[of] === value) return;
+    this._toDateValues[index] = value;
+    this._comparedValues = Object.assign([...this._comparedValues], { [of]: value });
+    this.requestUpdate();
+  }
+
+  // `show.header_compare` of a compared series, as its header shows it: `▼ 2.3%`, `▲ 0.5 °C`, `20.8 °C`, coloured
+  // like the header stats. undefined when it shows nothing
+  private _renderCompared(serie: ChartCardSeriesConfig): { offset: string; html: TemplateResult; title: string } | undefined {
     const copy = this._config?.series.find((s) => s.compare_of === serie.index);
-    if (!copy) return '';
-    const vs = this._t('compare.vs', { offset: formatOffset(copy.offset ?? '', this._lang()) });
-    return html`<span id="state__compare" title="${statName('diff_pct', this._lang())} ${vs}"
-      >${this._renderStatValue(serie, 'diff_pct', this._compareChanges[serie.index])}</span
+    const func = headerCompareFunc(serie.show.header_compare);
+    if (!copy || !func) return undefined;
+    const offset = formatOffset(copy.offset ?? '', this._lang());
+    const title = `${statName(func, this._lang())} ${this._t('compare.vs', { offset })}`;
+    const stat = compareStat(func, this._headerState[serie.index], this._comparedValues[serie.index]);
+    if (stat === null) return { offset, title, html: html`<span class="stat__value">${NO_VALUE}</span>` };
+    // Written like the value beside it: as a duration, with its unit after or before it, or without
+    const duration = func !== 'diff_pct' && !!serie.show.as_duration;
+    const uom = duration || !serie.show.unit ? '' : computeUom(serie.index, this._config?.series, this._entities);
+    const format = (value: number) =>
+      String(func === 'diff_pct' ? this._computeLastState(value, serie.index) : this._formatStat(serie, value, serie.index));
+    const parts = compareParts(func, stat, format, uom, serie.show.unit === 'before_value');
+    const colored = serie.show.header_stats_color;
+    const color = colored && func !== 'last' ? statColor(func, stat, colored === 'inverted') : undefined;
+    return {
+      offset,
+      title,
+      html: html`<span class="stat__value" style="color: ${color || 'inherit'}"
+        >${parts.arrow ? html`<span class="compare__arrow">${parts.arrow}</span>` : ''}${parts.text}</span
+      >`,
+    };
+  }
+
+  // Beside the value (no line of its own: turning compare on and off doesn't resize the chart): `▼ 2.3% vs -1d`, or
+  // `-1d: 20.8 °C`
+  private _renderCompareChange(serie: ChartCardSeriesConfig): TemplateResult | string {
+    const compared = this._renderCompared(serie);
+    if (!compared) return '';
+    const { offset, title } = compared;
+    return html`<span id="state__compare" title="${title}"
+      >${headerCompareFunc(serie.show.header_compare) === 'last'
+        ? html`${offset}: ${compared.html}`
+        : html`${compared.html} ${this._t('compare.vs', { offset })}`}</span
     >`;
   }
 

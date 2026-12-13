@@ -373,26 +373,48 @@ export const stylesApex: CSSResultGroup = css`
   .range-preset:hover:not(.active) {
     background: rgba(127, 127, 127, 0.15);
   }
-  /* range_selector.compare with several periods: the select is invisible over the icon and count */
-  .range-compare {
-    position: relative;
-  }
-  .range-compare select {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    opacity: 0;
-    cursor: pointer;
-    font-size: 16px;
-    z-index: 1;
-  }
+  /* range_selector.compare with several periods: a menu of checkboxes under its button */
   .range-compare-count {
     margin-left: 4px;
   }
-  .range-compare:not(.pointer) select:focus-visible + .range-preset {
-    box-shadow: inset 0 0 0 2px var(--primary-color);
+  #compare-menu {
+    position: fixed;
+    /* Placed by top and left only: the browser's inset would win over left in right-to-left languages */
+    right: auto;
+    bottom: auto;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: 12px;
+    background: var(--card-background-color, white);
+    color: var(--primary-text-color);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  }
+  #compare-menu::backdrop {
+    background: transparent;
+  }
+  .compare-menu {
+    display: flex;
+    flex-direction: column;
+    padding: 6px 0;
+  }
+  .compare-menu label {
+    display: flex;
+    align-items: center;
+    padding: 6px 16px 6px 12px;
+    cursor: pointer;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .compare-menu label:hover {
+    background: rgba(127, 127, 127, 0.15);
+  }
+  .compare-menu input {
+    margin: 0 10px 0 0;
+    width: 18px;
+    height: 18px;
+    accent-color: var(--primary-color);
+    cursor: pointer;
   }
   .range-select {
     height: 32px;
@@ -460,6 +482,15 @@ export const stylesApex: CSSResultGroup = css`
   #state__compare .stat__value {
     font-weight: 500;
   }
+  .compare__vs {
+    color: var(--secondary-text-color);
+    white-space: nowrap;
+  }
+  /* Arrows are drawn small in most fonts */
+  .compare__arrow {
+    margin-right: 2px;
+    font-size: 0.9em;
+  }
 
   #state__name {
     font-size: var(--apexcharts-card-header-name-font-size, 0.8em);
@@ -523,6 +554,11 @@ export const stylesApex: CSSResultGroup = css`
   ha-card.time-tooltip .compare-row .apexcharts-tooltip-y-group {
     font-size: 0.9em;
     opacity: 0.7;
+  }
+  /* Beside its offset: the change of its series' value against it */
+  ha-card.time-tooltip .compare-change {
+    margin-left: 6px;
+    font-weight: 500;
   }
   /* The name on the left of its row, the value on the right: the values of all the rows aligned */
   ha-card.time-tooltip .apexcharts-tooltip-text {

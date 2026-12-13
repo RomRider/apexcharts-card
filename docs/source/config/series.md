@@ -23,7 +23,7 @@
 | `data_generator` | string | | See [data_generator](../advanced/data-generator.md) |
 | `statistics` | object | | Use HA statistical data (long-term). See [statistics](statistics.md) |
 | `offset` | string | | This is different from the main `offset` parameter. This is at the series level. It is only useful if you want to display data from for eg. yesterday on top of the data from today for the same sensor and compare the data. The time displayed in the tooltip will be wrong as will the x-axis information, unless you also set `time_delta` to the same value. Valid values are any time string starting with `-` or `+`, eg: `-1h`, `-12min`, `-1d`, `-1h25`, `-10sec`, `-1month`, `-1y`, `+15min`, ... Combined with `group_by`, it also shifts where this series' buckets start, see [group_by](group-by.md).<br/>`-1span`, `+2span`... is a number of `graph_span`s: with `graph_span: 1w`, `-1span` is `-1w`. It follows the `graph_span` shown, so with a [range selector](range-selector.md) the series always shows the period before the one on screen.<br/>With a whole number of days, weeks, months or years, each point keeps its date: with `-1y`, last year's 1 March is drawn on this year's 1 March, and with `-1month` the 15th of last month on the 15th of this one. A date the graph doesn't have is left out (since v2.5.0): 29 February drawn in a year without one, or 29 to 31 January drawn in February. Monthly and yearly `group_by` buckets always start on the 1st, so they are never left out: 29 February counts in last year's February. |
-| `compare` | boolean or number | | `true`: the series is drawn again over the previous period, one `graph_span` back. A number: over that many previous periods. See [Comparing with previous periods](#comparing-with-previous-periods) |
+| `compare` | boolean, number, string or list | | `true`: the series is drawn again over the previous period, one `graph_span` back. A number: over that many previous periods. An offset, or a list of them (`-1y`, `[-1span, -1y]`): over the period that far back, like a series `offset`. See [Comparing with previous periods](#comparing-with-previous-periods) |
 | `time_delta` | string | | This applies a time delta to all the data points of your chart **after** fetching them. You can cumulate it with `offset`. Valid values are any time strings starting with `+` or `-`, eg: `-30min`, `+2h`, `-2d`, ... |
 | `min` | number | `0` | Only used when `chart_type = radialBar`, see [chart_type](../charts/chart-type.md). Used to convert the value into a percentage. Minimum value of the sensor |
 | `max` | number | `100` | Only used when `chart_type = radialBar`, see [chart_type](../charts/chart-type.md). Used to convert the value into a percentage. Maximum value of the sensor |
@@ -55,10 +55,34 @@ series:
 ```
 
 * Each previous period is in the series' colour, fainter the further back it is: a lighter column, or a thinner line, dashed, then dotted, then dash-dot. A line fades only with a hex colour (`#ff9800`, the default colours are), a named or CSS colour keeps its strength. Its name says how far back it is: `Consumption (-1w)`. It isn't in the header.
-* Beside the series' value, the header shows the change against the same moment of the previous period: `-64.7%` (hovering it says what it is against: _vs -1w_). In a `table` header (`header.mode: table`), it's a `vs -1w` column. [`show.header_stats_color`](#series-show-options) colours it.
-* In the tooltip, the previous periods are listed under their series, with how far back they are and a sample of their line or column: `-1w  29.2 kWh`. When the series itself has no value at that time, they keep their full name.
+* Beside the series' value, the header shows the change against the same moment of the first compared period: `▼ 2.3% vs -1d`. [`show.header_compare`](#series-show-options) shows the change in the series' unit instead (`diff`: `▼ 0.5 °C vs -1d`), the compared value (`last`: `-1d: 20.8 °C`), or nothing (`false`). In a `table` header (`header.mode: table`), it's a `vs -1d` column. [`show.header_stats_color`](#series-show-options) colours the change.
+* A series whose buckets add up (`statistics: { type: change }` by day, week or month, or a `group_by` with `sum`, `delta`, `diff` or `increase`) shows in the header a bucket still filling up: today so far. Its compared bucket is then counted up to the same moment too, today until 14:37 against yesterday until 14:37, not against the whole of yesterday. This is only while the chart shows now: in a past period, whole buckets are compared. Statistics are counted in whole hours, like the bucket of today, which Home Assistant fills hour by hour: until 14:00 at 14:37, and nothing yet in the first hour of the period. The chart and the tooltip still show whole buckets.
+* In the tooltip, the previous periods are listed under their series, with how far back they are, the change of the series' value against them, and a sample of their line or column: `-1w +12.4%  29.2 kWh`. [`show.tooltip_compare`](#series-show-options) shows the change in the series' unit instead (`diff`), or nothing (`false`). [`show.header_stats_color`](#series-show-options) colours the change too. When the series itself has no value at that time, they keep their full name.
 * With a [`range_selector`](range-selector.md), the periods follow the preset shown: the days before on `today`, the weeks before on `this_week`.
 * A series with an `offset` of its own isn't compared, and charts without a time axis (`chart_type`) aren't either.
+
+![compare_tooltip](../images/compare_tooltip.png)
+
+### Same period last year
+
+Give `compare` an offset instead of a number of periods, and the series is drawn again that far back: `-1y` is the same period last year, whatever the `graph_span` or [range selector](range-selector.md) preset shown. A list draws several, in its order: the header's change is against the first one.
+
+![compare_yoy](../images/compare_yoy.png)
+
+```yaml
+series:
+  - entity: sensor.energy_consumption
+    type: column
+    # the previous period, and the same period last year
+    compare: [-1span, -1y]
+    statistics:
+      type: change
+      period: day
+```
+
+* Offsets are written like a series `offset`: `-1y`, `-2y`, `-6month`... `-1span` is one `graph_span` back, so `compare: [-1span, -2span]` is the same as `compare: 2`.
+* `-1y` keeps the dates: on a chart of a week, last year's week starts on another day. `-52w` keeps the days of the week instead.
+* Home Assistant purges the history after 10 days (`purge_keep_days`). Older periods are drawn from its hourly long-term statistics, for entities that have a `state_class`. Without one, there's nothing to draw a year back.
 
 ### With `apex_config`
 
@@ -154,6 +178,8 @@ A `name` in a series replaces the one from `all_series_config`.
 | `zero_in_header` | boolean | `true` | Only valid if `in_header: true`. If `false`, it will hide the name of the series in the header if the value is zero |
 | `header_stats` | array | | Only valid if `in_header` is enabled. Stats shown in a small line under the state in the header, in the order of the list. They are computed over the points the chart shows: after `group_by` and `transform`, between the start and the end of the chart. Eg. `header_stats: [min, avg, max]`. Each stat:<ul><li>`min` (↓), `max` (↑)</li><li>`avg` (⌀): the mean of the points</li><li>`time_avg` (⌀ₜ): the average weighted by how long each value held, until the next point (the last one until the end of the chart). Better than `avg` for a sensor that reports more often at some times than others</li><li>`median` (x̃)</li><li>`first` (⇤), `last` (⇥): the first and the last value the chart shows</li><li>`sum` (Σ)</li><li>`diff` (Δ): the last value minus the first, with a `+` when it went up</li><li>`diff_pct` (Δ%): `diff` in percent of the first value, eg. `+25%` from 4 to 5, with a `+` when it went up. Nothing when the first value is 0</li><li>`range` (↕): the max minus the min</li><li>`p<N>` (P with N in subscript, eg. P₉₅): the Nth percentile, from `p0` to `p100`, decimals allowed. Eg. `p95` is the value 95% of the points are below</li></ul> |
 | `header_stats_color` | boolean \| `inverted` | `false` | If `true`, the values of `diff` and `diff_pct` in `header_stats` are written in green when the series went up and red when it went down, in the theme's `success-color` and `error-color`. `inverted`: red when it went up and green when it went down, for a series where less is better (eg. energy use) |
+| `header_compare` | `diff_pct` \| `diff` \| `last` \| boolean | `diff_pct` | With [`compare`](#comparing-with-previous-periods), what the header shows beside the value, against the same moment of the first compared period: `diff_pct` the change in percent (`▼ 2.3% vs -1d`), `diff` the change in the series' unit (`▼ 0.5 °C vs -1d`), `last` the compared period's value (`-1d: 20.8 °C`). `false` shows nothing, `true` is `diff_pct`. The tooltip has its own [`tooltip_compare`](#series-show-options) |
+| `tooltip_compare` | `diff_pct` \| `diff` \| boolean | `diff_pct` | With [`compare`](#comparing-with-previous-periods), what each compared row of the tooltip shows beside the compared value: `diff_pct` the change of the series' value in percent (`-1w +12.4%  29.2 kWh`), `diff` the change in the series' unit (`-1w +3.2 kWh  29.2 kWh`). `false` shows nothing, `true` is `diff_pct` |
 | `chart_stats` | array | | Draws a dashed line across the chart in the color of the series at each stat of the list, with its value on the right. The same stats as `header_stats`, except `sum`, `diff`, `diff_pct` and `range` which are not a level of the series. Eg. `chart_stats: [avg]` for an average line, `chart_stats: [p5, p95]` for the band most values stay in. Lines of a series hidden from the legend or the header are hidden too. Not with `stacked: true` nor `chart_type: timeline` |
 | `header_color_threshold` | boolean | `false` | If `true` and the series has a `color_threshold`, it will colorize the header's state based on the threshold (ignoring opacity). |
 | `in_chart` | boolean | `true` | If `false`, hides the series from the chart |

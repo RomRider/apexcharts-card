@@ -3,6 +3,8 @@ import {
   bucketSize,
   builtInRange,
   compareChoices,
+  comparePicked,
+  tickCompare,
   findPreset,
   parseRangeSelector,
   presetConfig,
@@ -639,19 +641,38 @@ describe('range_selector compare', () => {
     expect(selector({ compare: false }).compare).toBeUndefined();
   });
 
-  it('takes true, a number of periods, or max and default', () => {
-    expect(selector({ compare: true }).compare).toEqual({ max: 1, default: 0 });
-    expect(selector({ compare: 3 }).compare).toEqual({ max: 3, default: 0 });
-    expect(selector({ compare: { max: 2, default: 1 } }).compare).toEqual({ max: 2, default: 1 });
-    expect(selector({ compare: {} }).compare).toEqual({ max: 1, default: 0 });
+  it('offers the previous period with true, each of the N previous periods with a number N', () => {
+    expect(selector({ compare: true }).compare).toEqual({ choices: ['-1span'], default: [] });
+    expect(selector({ compare: 3 }).compare).toEqual({ choices: ['-1span', '-2span', '-3span'], default: [] });
+    expect(selector({ compare: {} }).compare).toEqual({ choices: ['-1span'], default: [] });
   });
 
-  it('refuses counts that are not whole numbers from 1, and a default past max', () => {
+  it('takes a list of choices: a number is that previous period, or an offset', () => {
+    expect(selector({ compare: [1, '-1y'] }).compare).toEqual({ choices: ['-1span', '-1y'], default: [] });
+    expect(selector({ compare: [2, 1] }).compare).toEqual({ choices: ['-2span', '-1span'], default: [] });
+  });
+
+  it('offers a period once, however it is written', () => {
+    expect(selector({ compare: [1, '-1span', '-1y', '-1y'] }).compare).toEqual({ choices: ['-1span', '-1y'], default: [] });
+    expect(selector({ compare: { choices: [1, '-1span'], default: ['-1span', 1] } }).compare?.default).toEqual(['-1span']);
+  });
+
+  it('starts with the choices of default ticked: one, or a list of them', () => {
+    expect(selector({ compare: { default: 1 } }).compare).toEqual({ choices: ['-1span'], default: ['-1span'] });
+    expect(selector({ compare: { choices: [1, '-1y'], default: '-1y' } }).compare?.default).toEqual(['-1y']);
+    // In the order of the choices
+    expect(selector({ compare: { choices: [1, 2, '-1y'], default: ['-1y', 1] } }).compare?.default).toEqual(['-1span', '-1y']);
+    expect(selector({ compare: { choices: [1, '-1y'], default: 0 } }).compare?.default).toEqual([]);
+  });
+
+  it('refuses a choice that is no previous period nor offset, and a default not among the choices', () => {
+    expect(() => selector({ compare: [] })).toThrow(/range_selector.compare/);
+    expect(() => selector({ compare: [1, '1y'] })).toThrow(/range_selector.compare/);
+    expect(() => selector({ compare: [0] })).toThrow(/range_selector.compare/);
     expect(() => selector({ compare: 0 })).toThrow(/range_selector.compare/);
     expect(() => selector({ compare: 1.5 })).toThrow(/range_selector.compare/);
-    expect(() => selector({ compare: { max: -1 } })).toThrow(/range_selector.compare.max/);
-    expect(() => selector({ compare: { max: 2, default: 3 } })).toThrow(/range_selector.compare.default/);
-    expect(() => selector({ compare: { max: 2, default: -1 } })).toThrow(/range_selector.compare.default/);
+    expect(() => selector({ compare: { choices: [1, '-1y'], default: 2 } })).toThrow(/range_selector.compare.default/);
+    expect(() => selector({ compare: { choices: [1, 2], default: ['-1y'] } })).toThrow(/range_selector.compare.default/);
   });
 
   describe('presetConfig', () => {
@@ -662,25 +683,37 @@ describe('range_selector compare', () => {
     };
     const preset: RangePreset = { name: 'p', label: 'p' };
 
-    it('compares the series without a compare of their own', () => {
-      const cfg = presetConfig(card, preset, true, undefined, 2);
-      expect(cfg.series.map((s) => s.compare)).toEqual([2, false, 1]);
+    it('compares the series without a compare of their own with the periods ticked', () => {
+      const cfg = presetConfig(card, preset, true, undefined, ['-1span', '-1y']);
+      expect(cfg.series.map((s) => s.compare)).toEqual([['-1span', '-1y'], false, 1]);
     });
 
-    it("leaves the series alone with 0, and the preset's own compare wins", () => {
-      expect(presetConfig(card, preset, true, undefined, 0).series.map((s) => s.compare)).toEqual([undefined, false, 1]);
+    it("leaves the series alone with none ticked, and the preset's own compare wins", () => {
+      expect(presetConfig(card, preset, true, undefined, []).series.map((s) => s.compare)).toEqual([undefined, false, 1]);
       const own = { ...preset, config: { series: [{ index: 0, compare: 3 }] } };
-      expect(presetConfig(card, own, true, undefined, 1).series[0].compare).toBe(3);
+      expect(presetConfig(card, own, true, undefined, ['-1y']).series[0].compare).toBe(3);
     });
   });
 
-  it('names each choice by the periods it adds, from the graph_span', () => {
-    expect(compareChoices(3, '1w', 'en')).toEqual([
-      { count: 0, label: 'No comparison' },
-      { count: 1, label: 'vs -1w' },
-      { count: 2, label: 'vs -1w, -2w' },
-      { count: 3, label: 'vs -1w, -2w, -3w' },
+  it('names each choice by its offset, graph_spans counted in the graph_span', () => {
+    expect(compareChoices(['-1span', '-2span', '-1y'], '1w', 'en')).toEqual([
+      { value: '-1span', label: 'vs -1w', short: '-1w' },
+      { value: '-2span', label: 'vs -2w', short: '-2w' },
+      { value: '-1y', label: 'vs -1y', short: '-1y' },
     ]);
-    expect(compareChoices(1, '1month', 'en')[1].label).toBe('vs -1 mth');
+    expect(compareChoices(['-1span'], '1month', 'en')[0].label).toBe('vs -1 mth');
+  });
+
+  it('ticks and unticks a choice, keeping the order of the choices', () => {
+    const choices = ['-1span', '-2span', '-1y'];
+    expect(tickCompare(choices, [], '-1y', true)).toEqual(['-1y']);
+    expect(tickCompare(choices, ['-1y'], '-1span', true)).toEqual(['-1span', '-1y']);
+    expect(tickCompare(choices, ['-1span', '-1y'], '-1span', false)).toEqual(['-1y']);
+  });
+
+  it('sums up the periods ticked: the button shows the one ticked, or how many', () => {
+    expect(comparePicked([], '1w', 'en')).toEqual({ label: 'No comparison', badge: '' });
+    expect(comparePicked(['-1y'], '1w', 'en')).toEqual({ label: 'vs -1y', badge: '-1y' });
+    expect(comparePicked(['-1span', '-1y'], '1w', 'en')).toEqual({ label: 'vs -1w, -1y', badge: '2' });
   });
 });

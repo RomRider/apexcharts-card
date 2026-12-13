@@ -165,7 +165,8 @@ describe('timeTooltip', () => {
 
   describe('compared series (series compare)', () => {
     // Power is Humidity one day back
-    const compared = [undefined, { of: 0, label: '-1d', color: '#ff980099', dash: [2, 3], width: 1 }];
+    const power = { of: 0, label: '-1d', color: '#ff980099', dash: [2, 3], width: 1 };
+    const compared = [undefined, power];
 
     it('shows a previous period as a sub-entry under its series: its offset and its value, without a dot', () => {
       const html = timeTooltip(w(), 27, formatX, formatY, undefined, compared);
@@ -202,6 +203,24 @@ describe('timeTooltip', () => {
       const html = timeTooltip(three, 27, formatX, formatY, custom, [undefined, undefined, { of: 0, label: '-1d', color: 'red' }]);
       expect(indexes).toEqual([0, 2, 1]);
       expect(html.indexOf('-1d')).toBeLessThan(html.indexOf('>B<'));
+    });
+
+    it("shows beside its offset the change of the series' value against it, as the period gives it", () => {
+      // The change as the series shows it: here in percent
+      const change = (own: number, before: number) => {
+        const pct = ((own - before) / Math.abs(before)) * 100;
+        return { text: `${pct > 0 ? '+' : ''}${pct}%`, color: pct < 0 ? 'red' : undefined };
+      };
+      const html = timeTooltip(w(), 27, formatX, formatY, undefined, [undefined, { ...power, change }]);
+      // Humidity 50 against 200 a day back
+      expect(html).toContain('<span class="apexcharts-tooltip-text-y-label">-1d<span class="compare-change" style="color: red">-75%</span></span>');
+    });
+
+    it('shows no change without a way to show it, or when it has none', () => {
+      const change = (own: number, before: number) => (before ? { text: `${own - before}` } : undefined);
+      expect(timeTooltip(w(), 27, formatX, formatY, undefined, compared)).not.toContain('compare-change');
+      const zero: TimeTooltipW = { ...w(), seriesData: { ...w().seriesData, series: [[40, 45, 50, 55], [100, 0], [null, null]] } };
+      expect(timeTooltip(zero, 27, formatX, formatY, undefined, [undefined, { ...power, change }])).not.toContain('compare-change');
     });
 
     it('gives custom the rows as they are', () => {
