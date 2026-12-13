@@ -62,13 +62,17 @@ import {
   seriesHiddenAt,
   TOGGLE_SERIES,
   ISOLATE_SERIES,
+  SHOW_SERIES,
+  HIDE_SERIES,
   isolateSeriesAt,
+  setSeriesHiddenAt,
   toggleSeriesAt,
 } from './series/series-toggle';
 import { CHANGE_STATS, headerStats, statColor, statLines, statName, statSymbol } from './header/header-stats';
 import { stateOnRight, statesAlignClass, statesPosition, tableStatColumns } from './header/header-states';
 import { applyZIndex } from './card/z-index';
 import { hoverAt, listenPointer, listenTouch } from './interaction/chart-listeners';
+import { joinCommands, SeriesChart } from './interaction/series-command';
 import { joinSync, syncSend, SyncMember, SyncWindow } from './interaction/sync';
 import { headerIsLegend } from './layouts/modern';
 import { applyAllSeriesConfig, configError, fillSeries, withCardDefaults } from './card/card-defaults';
@@ -376,6 +380,8 @@ class ChartsCard extends LitElement {
 
   // `sync`: what the other cards of the group tell this one (see sync.ts)
   private _leaveSync?: () => void;
+
+  private _leaveCommands?: () => void;
   // `sync.follow`: what the group gave last, applied again to a new config
   private _followed?: { group: string; value: Parameters<SyncMember['range']>[0] };
 
@@ -466,6 +472,7 @@ class ChartsCard extends LitElement {
 
   public connectedCallback() {
     super.connectedCallback();
+    this._leaveCommands = joinCommands(() => this._seriesChart());
     const ready = !!this._config && !!this._hass;
     if (ready && !this._loaded) this._initialLoad();
     if (this._sourceHass) this._followEnergy(this._sourceHass);
@@ -476,6 +483,7 @@ class ChartsCard extends LitElement {
   }
 
   disconnectedCallback() {
+    this._leaveCommands?.();
     this._stopInterval();
     this._energyUnsub?.();
     this._energyUnsub = undefined;
@@ -2653,13 +2661,15 @@ class ChartsCard extends LitElement {
     const action = ev.detail?.action;
     if (!this._hass || (action !== 'tap' && action !== 'hold' && action !== 'double_tap')) return;
     const own = gestureAction(actions, action)?.action;
-    if (own === TOGGLE_SERIES || own === ISOLATE_SERIES) {
+    if (own === TOGGLE_SERIES || own === ISOLATE_SERIES || own === SHOW_SERIES || own === HIDE_SERIES) {
       const chart = this._apexInternals();
       if (chart && inChart >= 0) {
         // The series' compared periods go with it
         const compared = this._comparedInChart(index);
         if (own === TOGGLE_SERIES) toggleSeriesAt(chart, inChart, compared);
-        else isolateSeriesAt(chart, inChart, this._config?.series_in_graph.length ?? 0, compared);
+        else if (own === ISOLATE_SERIES)
+          isolateSeriesAt(chart, inChart, this._config?.series_in_graph.length ?? 0, compared);
+        else setSeriesHiddenAt(chart, [inChart, ...compared], own === HIDE_SERIES);
       }
       return;
     }
@@ -2684,6 +2694,13 @@ class ChartsCard extends LitElement {
   // ApexCharts' public calls find a series by its name, these internals by its position: names may repeat
   private _apexInternals(): ApexSeriesInternals | undefined {
     return this._apexChart as unknown as ApexSeriesInternals | undefined;
+  }
+
+  // For the buttons of other cards. While a new config loads, the chart still has the series of the old one
+  private _seriesChart(): SeriesChart | undefined {
+    const chart = this._apexInternals();
+    const config = this._swap?.config ?? this._config;
+    return chart && config && { chartId: config.chart_id, series: config.series_in_graph, chart };
   }
 
   public getCardSize(): number {

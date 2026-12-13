@@ -314,6 +314,7 @@ export const configForm = {
       { name: 'tooltip', selector: boolean, default: true },
       { name: 'follow', selector: boolean },
     ]),
+    { name: 'chart_id', selector: text },
     { name: 'stacked', selector: boolean },
     { name: 'color_list', selector: { text: { multiple: true } } },
     { name: 'layout', selector: select('modern', 'classic', 'minimal') },
@@ -350,7 +351,7 @@ export const GROUPS: { id: string; fields: string[] }[] = [
   { id: 'header', fields: ['header', 'range_selector', 'now', 'brush', 'zoom', 'sync', 'energy_date_selection'] },
   { id: 'appearance', fields: ['layout', 'color_list', 'show', 'locale', 'hours_12', 'modern_tooltip', 'section_mode'] },
   { id: 'updates', fields: ['update_interval', 'update_delay', 'cache'] },
-  { id: 'advanced', fields: ['config_templates', 'experimental', 'apex_config'] },
+  { id: 'advanced', fields: ['chart_id', 'config_templates', 'experimental', 'apex_config'] },
 ];
 
 export const NOT_IN_FORM = [

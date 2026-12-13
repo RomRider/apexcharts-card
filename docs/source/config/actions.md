@@ -4,7 +4,14 @@ Since v2.5.0, the card hands its actions to Home Assistant, which performs them 
 
 When an action needs an entity and doesn't set one, like `more-info` or `toggle`, it uses the series' entity in `header_actions`.
 
-The card has actions of its own for `header_actions`: `toggle-series` hides the series in the chart, or shows it again, like a click on its name in the legend. The header then shows the hidden series dimmed. With the [`modern` layout](layouts.md), it is what a tap on a series in the header does by default, and a hold opens its more-info dialog.
+The card has actions of its own for `header_actions`, which act on the series in the chart:
+
+* `toggle-series` hides the series, or shows it again, like a click on its name in the legend. With the [`modern` layout](layouts.md), it is what a tap on a series in the header does by default, and a hold opens its more-info dialog.
+* `isolate-series` shows only that series and hides all the others. A second tap on the same series, while it's the only one shown, shows every series again. A tap on another series shows only that one instead.
+* `show-series` always shows the series, however often you tap.
+* `hide-series` always hides the series, however often you tap.
+
+The header shows the hidden series dimmed. Buttons of other cards can run them too, see [below](#hide-or-show-series-from-another-card).
 
 ```yaml
 type: custom:apexcharts-card
@@ -18,9 +25,7 @@ series:
         action: toggle-series
 ```
 
-`isolate-series` shows only that series in the chart and hides all the others. A second tap on the same series, while it's the only one shown, shows every series again. A tap on another series shows only that one instead.
-
-A series drawn again over its previous periods (with [`compare`](series.md#comparing-with-previous-periods), or when the [energy date picker](energy-date.md) compares) takes them along: `toggle-series` hides or shows them with it, `isolate-series` keeps them with it, and hovering it keeps them highlighted.
+A series drawn again over its previous periods (with [`compare`](series.md#comparing-with-previous-periods), or when the [energy date picker](energy-date.md) compares) takes them along: `toggle-series`, `show-series` and `hide-series` hide or show them with it, `isolate-series` keeps them with it, and hovering it keeps them highlighted.
 
 ```yaml
 type: custom:apexcharts-card
@@ -54,3 +59,36 @@ series:
           exemptions:
             - user: befc8496799848bda1824f2a8111e30a
 ```
+
+## Hide or show series from another card
+
+A button of any other card can hide or show series in the charts, with Home Assistant's `fire-dom-event` action and an `apexcharts_card` part:
+
+```yaml
+type: button
+name: Indoor
+tap_action:
+  action: fire-dom-event
+  apexcharts_card:
+    action: isolate-series
+    chart_id: climate
+    series:
+      - entity: sensor.indoor_temperature
+      - entity: sensor.indoor_humidity
+```
+
+| Name | Type | Default | Description |
+| ---- | :--: | :-----: | ----------- |
+| `action` | string | | `toggle-series`, `isolate-series`, `show-series` or `hide-series`, see below |
+| `chart_id` | string | | The charts with that [`chart_id`](main.md). Without it, every chart on the page |
+| `series` | object or list | | The series: each one picked with `entity` (and `attribute`), or with `index` (`0` is the first series of the chart). `entity` picks every series of that entity. Not needed by `show-series`, which then shows every series |
+
+A chart acts on the series it has and leaves out the others, so one button can drive series spread over several charts. The charts end up the same, whatever each one showed before:
+
+* `toggle-series` hides all the series picked when one of them is shown in any of the charts, and shows them all otherwise.
+* `isolate-series` shows only the series picked in every chart. When every chart already does, it shows every series again.
+* `show-series` and `hide-series` always show or always hide them.
+
+The charts remember what is hidden until the page is reloaded. To keep it, or to show it on the button, use a helper instead: `hidden_by_default: "[[[ return states['input_boolean.show_indoor'].state === 'off' ]]]"` hides the series while the helper is off, see [JavaScript code](../advanced/javascript.md).
+
+See [the example](../examples/features.md#hide-or-show-series-from-buttons).

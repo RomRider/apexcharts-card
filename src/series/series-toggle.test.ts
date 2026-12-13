@@ -4,6 +4,7 @@ import {
   highlightSeriesAt,
   isolateSeriesAt,
   seriesHiddenAt,
+  setSeriesHiddenAt,
   TOGGLE_SERIES,
   toggleSeriesAt,
 } from './series-toggle';
@@ -107,6 +108,17 @@ describe('toggleSeriesAt', () => {
   it('does nothing without a legend module', () => {
     const { chart } = fakeChart();
     expect(() => toggleSeriesAt({ ...chart, legend: null }, 0)).not.toThrow();
+  });
+});
+
+describe('setSeriesHiddenAt', () => {
+  it('changes only the series that are not in that state yet', () => {
+    const { chart, toggled } = fakeChart(true, [1]);
+    setSeriesHiddenAt(chart, [0, 1], true);
+    expect(toggled).toEqual([[0, false]]);
+    toggled.length = 0;
+    setSeriesHiddenAt(chart, [0, 1], false);
+    expect(toggled).toEqual([[1, true]]);
   });
 });
 

@@ -1,0 +1,82 @@
+# Series hidden or shown from buttons of other cards (fire-dom-event + apexcharts_card), chart_id and series id
+title: Series commands
+path: series-commands
+panel: true
+cards:
+  - type: vertical-stack
+    cards:
+      - type: markdown
+        content: |
+          **Charts A1 and A2** have `chart_id: a`, **B** has `chart_id: b`, **None** has no `chart_id`.
+          Buttons *(a)* reach A1 + A2 only; buttons *(all)* reach every chart that has the series.
+          *Mistake* only logs an error in the browser console. Header of B: tap *Random* hides it, hold shows it.
+      - type: grid
+        columns: 4
+        square: false
+        cards:
+          - type: button
+            name: Toggle random (a)
+            icon: mdi:toggle-switch
+            tap_action: { action: fire-dom-event, apexcharts_card: { action: toggle-series, chart_id: a, series: { entity: sensor.random0_100 } } }
+          - type: button
+            name: Isolate random + 1000 (a)
+            icon: mdi:filter
+            tap_action: { action: fire-dom-event, apexcharts_card: { action: isolate-series, chart_id: a, series: [{ entity: sensor.random0_100 }, { entity: sensor.random_0_1000 }] } }
+          - type: button
+            name: Show all (a)
+            icon: mdi:eye
+            tap_action: { action: fire-dom-event, apexcharts_card: { action: show-series, chart_id: a } }
+          - type: button
+            name: Mistake
+            icon: mdi:alert
+            tap_action: { action: fire-dom-event, apexcharts_card: { action: toggle, chart_id: a } }
+          - type: button
+            name: Toggle id max (all)
+            icon: mdi:identifier
+            tap_action: { action: fire-dom-event, apexcharts_card: { action: toggle-series, series: { id: max } } }
+          - type: button
+            name: Hide temperature (all)
+            icon: mdi:eye-off
+            tap_action: { action: fire-dom-event, apexcharts_card: { action: hide-series, series: { entity: sensor.temperature } } }
+          - type: button
+            name: Hide index 1 (all)
+            icon: mdi:numeric-1-box
+            tap_action: { action: fire-dom-event, apexcharts_card: { action: hide-series, series: { index: 1 } } }
+          - type: button
+            name: Show all (all)
+            icon: mdi:eye-check
+            tap_action: { action: fire-dom-event, apexcharts_card: { action: show-series } }
+      - type: grid
+        columns: 4
+        cards:
+          - type: custom:apexcharts-card
+            chart_id: a
+            header: { show: true, title: 'A1 (chart_id a): avg + compare, max (id max), temp', show_states: true }
+            graph_span: 6h
+            series:
+              - { entity: sensor.random0_100, name: Avg, group_by: { func: avg, duration: 15min }, compare: true }
+              - { entity: sensor.random0_100, name: Max, id: max, group_by: { func: max, duration: 15min } }
+              - { entity: sensor.temperature, name: Temp }
+          - type: custom:apexcharts-card
+            chart_id: a
+            header: { show: true, title: 'A2 (chart_id a): 1000, temp', show_states: true }
+            graph_span: 6h
+            series:
+              - { entity: sensor.random_0_1000, name: '1000', group_by: { func: avg, duration: 15min } }
+              - { entity: sensor.temperature, name: Temp }
+          - type: custom:apexcharts-card
+            chart_id: b
+            header: { show: true, title: 'B (chart_id b): random (hide/show in header), temp', show_states: true }
+            graph_span: 6h
+            series:
+              - entity: sensor.random0_100
+                name: Random
+                header_actions: { tap_action: { action: hide-series }, hold_action: { action: show-series } }
+              - { entity: sensor.temperature, name: Temp }
+          - type: custom:apexcharts-card
+            header: { show: true, title: 'None (no chart_id): random, max (id max), temp', show_states: true }
+            graph_span: 6h
+            series:
+              - { entity: sensor.random0_100, name: Random, group_by: { func: avg, duration: 15min } }
+              - { entity: sensor.random0_100, name: Max, id: max, group_by: { func: max, duration: 15min } }
+              - { entity: sensor.temperature, name: Temp }
