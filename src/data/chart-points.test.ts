@@ -81,6 +81,10 @@ describe('chartPoints', () => {
     expect(points(serie({ type: 'candlestick', invert: true }), { candles: [[at(0), [1, 4, 0, 2]]] })[0][1]).toEqual([-1, -0, -4, -2]);
   });
 
+  it('draws nothing when no point has a date in the chart', () => {
+    expect(points(serie({ extend_to: 'end' }), { history }, { drawnAt: () => undefined })).toEqual([]);
+  });
+
   it("leaves the series' own data alone", () => {
     const own = history.map((point) => [...point] as [number, number | null]);
     points(serie({ extend_to: 'end', invert: true }), { history: own });

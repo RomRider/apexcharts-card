@@ -32,7 +32,7 @@ export function chartPoints(
   let data: ChartPoints = [];
   if (points.length > 0) {
     data = offsetData<ChartPoints[number][1]>(points, o.drawnAt);
-    const lastPoint = data[data.length - 1];
+    const lastPoint: ChartPoints[number] | undefined = data[data.length - 1];
     if (serie.type === 'column') {
       const bucket = columnBucketDuration(serie);
       if (bucket) {
@@ -43,7 +43,7 @@ export function chartPoints(
     } else if (!candle) {
       // Not for candles: a copy of the last candle would be a candle that never was
       const extendTo = serie.extend_to === 'end' ? o.end : serie.extend_to === 'now' ? o.now : undefined;
-      if (extendTo !== undefined && lastPoint[0] < extendTo) data.push([extendTo, lastPoint[1]]);
+      if (extendTo !== undefined && lastPoint && lastPoint[0] < extendTo) data.push([extendTo, lastPoint[1]]);
     }
     const groupBy = serie.group_by;
     if (groupBy.func !== 'raw' && groupBy.align && groupBy.align !== 'start') {
