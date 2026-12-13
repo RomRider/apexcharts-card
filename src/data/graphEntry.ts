@@ -14,7 +14,7 @@ import {
   StatisticValue,
 } from '../types/types';
 import { isUsingServerTimezone, log, pointFromObject } from '../utils/utils';
-import { addDuration, bucketStarts, Duration, historyStart, parseDuration } from './duration';
+import { addDuration, bucketStarts, Duration, historyStart, parseDuration, subtractDuration } from './duration';
 import { statisticsPeriodDuration } from './column-buckets';
 import { historyCache } from './history-cache';
 import { canReadOlder, olderPoints, olderWindow } from './older-statistics';
@@ -101,6 +101,19 @@ const LOOK: { [option in keyof ChartCardSeriesConfig]?: undefined } = {
 
 export default class GraphEntry {
   private _computedHistory?: EntityCachePoints;
+
+  // How many points of the history come before the start and after the end of the chart: statistics only draw their
+  // line in and out of it with them (see _leadsIn). The same for the edges of a band, which a range loads on its own.
+  private _leadIn = 0;
+
+  private _leadOut = 0;
+
+  private _bandLeadIn = 0;
+
+  private _bandLeadOut = 0;
+
+  // An edge of a band from `range`, loaded on its own: drawn by its parent series only
+  private _edge = false;
 
   // rangeArea series: the low (statistics' min) and high (max) edges of the band, with the timestamps of the history
   private _computedLow?: EntityCachePoints;
@@ -189,6 +202,7 @@ export default class GraphEntry {
         new GraphEntry(index, graphSpan, cache, edgeConfig(config, 'low'), span),
         new GraphEntry(index, graphSpan, cache, edgeConfig(config, 'high'), span),
       ];
+      this._edges.forEach((edge) => (edge._edge = true));
     }
   }
 
@@ -239,38 +253,65 @@ export default class GraphEntry {
     return this._loadedPeriod ?? this._config.statistics?.period;
   }
 
+  /** The history in the chart: without the points before its start and after its end that only draw the line */
+  get historyInside(): EntityCachePoints {
+    return this.history.slice(this._leadIn, this.history.length - this._leadOut);
+  }
+
   get lastState(): number | null {
-    return this.history.length > 0 ? this.history[this.history.length - 1][1] : null;
+    const history = this.historyInside;
+    return history.length > 0 ? history[history.length - 1][1] : null;
   }
 
   public nowValue(now: number, before: boolean): number | null {
-    if (this.history.length === 0) return null;
-    const index = this.history.findIndex((point, index, arr) => {
+    const history = this.historyInside;
+    if (history.length === 0) return null;
+    const index = history.findIndex((point, index, arr) => {
       if (!before && point[0] > now) return true;
       // The point in effect at now: the last one, when the data stops before now
       if (before && point[0] <= now && (!arr[index + 1] || arr[index + 1][0] > now)) return true;
       return false;
     });
     if (index === -1) return null;
-    return this.history[index][1];
+    return history[index][1];
   }
 
+  /** Lowest and highest points from start to end, of the points in the chart only (see historyInside) */
   public minMaxWithTimestamp(
     start: number,
     end: number,
     offset: number,
   ): { min: HistoryPoint; max: HistoryPoint } | undefined {
+    return this._minMax(start, end, offset, true);
+  }
+
+  // The history, or a band's low and high edges, with (`inside`) or without the points that only draw the line
+  private _points(inside: boolean): EntityCachePoints[] {
+    const cut = (points: EntityCachePoints, before: number, after: number) =>
+      inside ? points.slice(before, points.length - after) : points;
+    if (this._computedLow && this._computedHigh) {
+      return [this._computedLow, this._computedHigh].map((edge) => cut(edge, this._bandLeadIn, this._bandLeadOut));
+    }
+    return this._computedHistory ? [cut(this._computedHistory, this._leadIn, this._leadOut)] : [];
+  }
+
+  private _minMax(
+    start: number,
+    end: number,
+    offset: number,
+    inside: boolean,
+  ): { min: HistoryPoint; max: HistoryPoint } | undefined {
     if (!this._computedHistory) return undefined;
     let minMax: { min: HistoryPoint; max: HistoryPoint } | undefined;
-    // A group_by bucket is on the start of the chart; a raw series enters it with the state in effect then
-    const carryIn = this._config.group_by.func === 'raw';
-    if (this._computedLow && this._computedHigh) {
+    const carryIn = this.carriesIn;
+    const points = this._points(inside);
+    if (points.length === 2) {
       // A band goes from its low to its high edge
-      const low = minMaxOf(this._computedLow, start, end, carryIn);
-      const high = minMaxOf(this._computedHigh, start, end, carryIn);
+      const low = minMaxOf(points[0], start, end, carryIn);
+      const high = minMaxOf(points[1], start, end, carryIn);
       minMax = low && high ? { min: low.min, max: high.max } : undefined;
     } else {
-      minMax = minMaxOf(this._computedHistory, start, end, carryIn);
+      minMax = minMaxOf(points[0], start, end, carryIn);
     }
     if (!minMax) return undefined;
     if (offset) {
@@ -280,16 +321,33 @@ export default class GraphEntry {
     return minMax;
   }
 
+  /**
+   * Whether the state in effect at the start counts in the extremas and header stats (see windowPoints): a raw
+   * series enters the chart with it. Not a group_by bucket, which is on the start, nor statistics, whose point before
+   * the start only leads the line in.
+   */
+  public get carriesIn(): boolean {
+    return this._config.group_by.func === 'raw' && !this._config.statistics;
+  }
+
+  // Statistics led in by their last periods before the start and out by the first ones after the end, so that the line
+  // goes from edge to edge. Not a column or a candle, which would be drawn cut in half, nor the edges of a band from
+  // `range`, whose parent couldn't tell their points outside the chart
+  private get _leadsIn(): boolean {
+    const { statistics, group_by: groupBy, type } = this._config;
+    return !!statistics && groupBy.func === 'raw' && type !== 'column' && type !== 'candlestick' && !this._edge;
+  }
+
+  /**
+   * Lowest and highest points of what the chart draws from start to end: with the last point before the start and the
+   * first one after the end, where the line goes from the edges of the chart, like in HA's charts.
+   */
   public minMaxWithTimestampForYAxis(start: number, end: number): { min: HistoryPoint; max: HistoryPoint } | undefined {
     if (!this._computedHistory || this._computedHistory.length === 0) return undefined;
-    let lastTimestampBeforeStart = start;
-    const lastHistoryIndexBeforeStart =
-      this._computedHistory.findIndex((hist) => {
-        return hist[0] >= start;
-      }) - 1;
-    if (lastHistoryIndexBeforeStart >= 0)
-      lastTimestampBeforeStart = this._computedHistory[lastHistoryIndexBeforeStart][0];
-    return this.minMaxWithTimestamp(lastTimestampBeforeStart, end, 0);
+    const points = this._points(false);
+    const before = Math.min(...points.map((p) => p.filter(([ts]) => ts < start).pop()?.[0] ?? start));
+    const after = Math.max(...points.map((p) => p.find(([ts]) => ts > end)?.[0] ?? end));
+    return this._minMax(before, after, 0, false);
   }
 
   // The browser cache is read on the first load only: later updates start from the copy kept here
@@ -378,8 +436,13 @@ export default class GraphEntry {
     const band = mergeEdges(edges[0].history, edges[1].history);
     this._computedLow = band.low;
     this._computedHigh = band.high;
+    // The edges have no point outside the chart (see _leadsIn)
+    [this._bandLeadIn, this._bandLeadOut] = [0, 0];
     // No value of its own: null points on the band's timestamps, so that the band sizes the chart like a history
-    if (this._config.band_only) this._computedHistory = band.low.map(([x]): HistoryPoint => [x, null]);
+    if (this._config.band_only) {
+      this._computedHistory = band.low.map(([x]): HistoryPoint => [x, null]);
+      [this._leadIn, this._leadOut] = [0, 0];
+    }
     return hasValue || band.low.length > 0;
   }
 
@@ -402,6 +465,8 @@ export default class GraphEntry {
     }
 
     let history: EntityEntryCache | undefined = undefined;
+    let leadIn = 0;
+    let leadOut = 0;
     let lowData: EntityCachePoints | undefined;
     let highData: EntityCachePoints | undefined;
     let openData: EntityCachePoints | undefined;
@@ -457,7 +522,8 @@ export default class GraphEntry {
       let lastNonNull: number | null = lastCachedPoint?.[1] ?? null;
 
       if (this._config.statistics) {
-        const newHistory = await this._fetchPeriod(fetchStart, fetchEnd);
+        const leadsIn = this._leadsIn;
+        const newHistory = await this._fetchPeriod(fetchStart, fetchEnd, leadsIn);
         if (newHistory && newHistory.length > 0) {
           updateGraphHistory = true;
           const { align } = this._config.statistics;
@@ -510,6 +576,24 @@ export default class GraphEntry {
             }
             return [displayDate, !Number.isNaN(stateParsed) ? stateParsed : null];
           });
+          if (leadsIn) {
+            // In the chart: the periods HA gives for it, from its start to before its end. Around them, only the periods
+            // the line needs to reach its edges.
+            const [from, to] = [startHistory.getTime(), end.getTime()];
+            const first = rows.findIndex((row) => row.start >= from);
+            let last = rows.length - 1;
+            while (last >= 0 && rows[last].start >= to) last--;
+            let keep = first;
+            while (keep > 0 && newStateHistory[keep][0] > from) keep--;
+            let stop = last;
+            while (stop >= 0 && stop < rows.length - 1 && newStateHistory[stop][0] < to) stop++;
+            const empty = first === -1 || first > last;
+            [leadIn, leadOut] = empty ? [0, 0] : [first - keep, stop - last];
+            const cut = (points: EntityCachePoints) => (empty ? [] : points.slice(keep, stop + 1));
+            newStateHistory = cut(newStateHistory);
+            lowData = lowData && cut(lowData);
+            highData = highData && cut(highData);
+          }
         }
       } else {
         const newHistory = await this._fetchRecent(
@@ -576,6 +660,9 @@ export default class GraphEntry {
     this._computedLow = undefined;
     this._computedHigh = undefined;
     this._computedOpen = undefined;
+    // Only raw statistics lead in and out, which aren't bucketed below
+    [this._leadIn, this._leadOut] = [leadIn, leadOut];
+    [this._bandLeadIn, this._bandLeadOut] = [leadIn, leadOut];
     if (!history || history.data.length === 0) {
       this._computedHistory = undefined;
       return false;
@@ -780,13 +867,21 @@ export default class GraphEntry {
 
   // The statistics of the series. Home Assistant purges the 5-minute ones along with the history: when the range selector
   // picked them and the hourly ones go further back, the whole window is hourly, as columns and changes of both can't mix
-  private async _fetchPeriod(start: Date, end: Date): Promise<StatisticValue[] | undefined> {
+  // `leadIn`: two periods earlier and later too, which always hold the last one drawn before the start and the first
+  // one after the end, whatever the align
+  private async _fetchPeriod(start: Date, end: Date, leadIn = false): Promise<StatisticValue[] | undefined> {
+    const moved = (date: Date, period: StatisticsPeriod | undefined, times: number) =>
+      leadIn ? new Date(subtractDuration(date.getTime(), statisticsPeriodDuration(period), times, this._timezone)) : date;
+    const from = (period: StatisticsPeriod | undefined) => moved(start, period, 2);
+    const to = (period: StatisticsPeriod | undefined) => moved(end, period, -2);
     const period = this._config.statistics?.period;
-    const rows = await this._fetchStatistics(start, end, period);
-    const first = rows?.[0]?.start ?? Infinity;
+    const rows = await this._fetchStatistics(from(period), to(period), period);
+    const first = rows?.find((row) => row.end > start.getTime())?.start ?? Infinity;
     if (this._config.period_picked && first - start.getTime() >= 5 * 60 * 1000) {
-      const hourly = await this._fetchStatistics(start, end, 'hour');
-      if (hourly?.length && hourly[0].end <= first) {
+      const hourly = await this._fetchStatistics(from('hour'), to('hour'), 'hour');
+      // The hourly ones in the window go further back: those before it only lead the line in
+      const firstHourly = hourly?.find((row) => row.start >= start.getTime());
+      if (firstHourly && firstHourly.end <= first) {
         this._loadedPeriod = 'hour';
         return hourly;
       }

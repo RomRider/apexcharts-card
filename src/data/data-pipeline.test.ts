@@ -574,7 +574,8 @@ function fakeStatistics(hours: HourStat[]) {
     const end = new Date(msg.end_time).getTime();
     const { period } = msg;
     const periods = new Map<number, HourStat[]>();
-    for (const hour of hours) {
+    // None yet for the hours to come
+    for (const hour of hours.filter((h) => h.start <= Date.now())) {
       const p = periodStart(hour.start, period);
       const inside = period === 'hour' ? hour.start >= start && hour.start < end : p >= periodStart(start, period) && p <= end;
       if (inside) periods.set(p, [...(periods.get(p) ?? []), hour]);
@@ -607,8 +608,8 @@ describe('data pipeline: statistics', () => {
     const mean = (t - Date.UTC(new Date(t).getUTCFullYear(), new Date(t).getUTCMonth(), 1)) / HOUR;
     hours.push({ start: t, mean, min: mean - 0.5, max: mean + 0.5, sum });
   }
-  const statsEntry = (statistics: Record<string, unknown>, span: ChartCardSpanExtConfig, graphSpan: string) => {
-    const series = makeEntry(false, { statistics }, parseDuration(graphSpan, 'graph_span').ms, span);
+  const statsEntry = (statistics: Record<string, unknown>, span: ChartCardSpanExtConfig, graphSpan: string, extra = {}) => {
+    const series = makeEntry(false, { statistics, ...extra }, parseDuration(graphSpan, 'graph_span').ms, span);
     series.hass = { config: { time_zone: 'UTC' }, locale: {}, states: { [ENTITY]: {} }, callWS: fakeStatistics(hours) } as any;
     return series;
   };
@@ -625,7 +626,8 @@ describe('data pipeline: statistics', () => {
     const span = { end: 'day', offset: '-1d' } as ChartCardSpanExtConfig;
     const series = statsEntry({ type: 'mean', period: 'day', align: 'start' }, span, '1d');
     const { start, end } = await load(series, now, '1d', span);
-    expect(series.history.every(([x]) => x >= start && x < end)).toBe(true);
+    // The days around it only draw the line to the edges
+    expect(series.historyInside.every(([x]) => x >= start && x < end)).toBe(true);
     expect(series.lastState).toBe(24 + 11.5);
   });
 
@@ -633,15 +635,195 @@ describe('data pipeline: statistics', () => {
     const span = { end: 'month', offset: '-1month' } as ChartCardSpanExtConfig;
     const series = statsEntry({ type: 'change', period: 'month', align: 'start' }, span, '1month');
     await load(series, now, '1month', span);
-    expect(series.history).toEqual([[Date.UTC(2023, 11, 1), 31 * 24]]);
+    expect(series.historyInside).toEqual([[Date.UTC(2023, 11, 1), 31 * 24]]);
   });
 
-  it('by hour, from the first whole hour of the chart to the current one', async () => {
+  it('by hour, from the first whole hour of the chart to the current one, led in by the hour before', async () => {
     const span = {} as ChartCardSpanExtConfig;
     const series = statsEntry({ type: 'mean', period: 'hour', align: 'start' }, span, '6h');
     const { start } = await load(series, now, '6h', span);
     const first = start - (start % HOUR) + HOUR;
-    expect(series.history[0][0]).toBe(first);
+    // The line enters the chart from the hour the start is in: one point before the start, no more
+    expect(series.history[0][0]).toBe(first - HOUR);
+    expect(series.history[1][0]).toBe(first);
     expect(series.history[series.history.length - 1][0]).toBe(now - (now % HOUR));
+  });
+
+  it('align middle: led in by the last middle before the start, the hour the start is in counting', async () => {
+    const span = {} as ChartCardSpanExtConfig;
+    const series = statsEntry({ type: 'mean', period: 'hour' }, span, '6h');
+    const { start } = await load(series, now, '6h', span);
+    const startHour = start - (start % HOUR);
+    // now is at :07, so the middle of the hour the start is in comes after the start
+    expect(series.history.slice(0, 2).map(([x]) => x)).toEqual([startHour - HOUR / 2, startHour + HOUR / 2]);
+  });
+
+  it('a chart starting on an hour needs no point before it', async () => {
+    const span = {} as ChartCardSpanExtConfig;
+    const onHour = now - (now % HOUR);
+    const series = statsEntry({ type: 'mean', period: 'hour', align: 'start' }, span, '6h');
+    const { start } = await load(series, onHour, '6h', span);
+    expect(series.history[0][0]).toBe(start);
+  });
+
+  it('the point before the start counts in no extrema and no header stat', async () => {
+    const span = {} as ChartCardSpanExtConfig;
+    const series = statsEntry({ type: 'mean', period: 'hour', align: 'start' }, span, '6h');
+    const { start, end } = await load(series, now, '6h', span);
+    const leadIn = series.history[0];
+    expect(leadIn[0]).toBeLessThan(start);
+    // The mean grows hour after hour: the point before would be the lowest
+    expect(series.minMaxWithTimestamp(start, end, 0)?.min).toEqual(series.history[1]);
+    expect(series.carriesIn).toBe(false);
+  });
+
+  it('nothing in the window: no point before it either', async () => {
+    const series = statsEntry({ type: 'mean', period: 'hour', align: 'start' }, {}, '6h');
+    vi.setSystemTime(now);
+    // Past the last statistics, which end on 31 January
+    const start = Date.UTC(2024, 1, 1, 0, 30);
+    await series._updateHistory(new Date(start), new Date(start + 6 * HOUR));
+    expect(series.history).toEqual([]);
+  });
+
+  // Yesterday, 6 hours to 15:07: the chart ends inside an hour
+  const past = { offset: '-1d' } as ChartCardSpanExtConfig;
+
+  it('a past window: led out by the first point after the end, which is not its state', async () => {
+    const series = statsEntry({ type: 'mean', period: 'hour', align: 'start' }, past, '6h');
+    const { end } = await load(series, now, '6h', past);
+    const endHour = end - (end % HOUR);
+    const tail = series.history.slice(-2);
+    // The hour the end is in is the chart's last; the next one only draws the line out
+    expect(tail.map(([x]) => x)).toEqual([endHour, endHour + HOUR]);
+    expect(series.lastState).toBe(tail[0][1]);
+    expect(series.nowValue(now, true)).toBe(tail[0][1]);
+  });
+
+  it('a past window: the point after the end counts in no extrema', async () => {
+    const series = statsEntry({ type: 'mean', period: 'hour', align: 'start' }, past, '6h');
+    const { start, end } = await load(series, now, '6h', past);
+    const leadOut = series.history[series.history.length - 1];
+    expect(leadOut[0]).toBeGreaterThan(end);
+    // The mean grows hour after hour: the point after would be the highest
+    expect(series.minMaxWithTimestamp(start, end, 0)?.max).toEqual(series.history[series.history.length - 2]);
+  });
+
+  it('align middle: none, the hour the end is in is already drawn after it', async () => {
+    const series = statsEntry({ type: 'mean', period: 'hour' }, past, '6h');
+    const { end } = await load(series, now, '6h', past);
+    expect(series.history[series.history.length - 1][0]).toBe(end - (end % HOUR) + HOUR / 2);
+  });
+
+  it('a past window ending on an hour, align end: no point after it', async () => {
+    const span = { end: 'hour', offset: '-1d' } as ChartCardSpanExtConfig;
+    const series = statsEntry({ type: 'mean', period: 'hour', align: 'end' }, span, '6h');
+    const { end } = await load(series, now, '6h', span);
+    expect(series.history[series.history.length - 1][0]).toBe(end);
+  });
+
+  it('a past window ending on an hour, align start: led out by the period starting on the end, which counts nowhere', async () => {
+    const span = { end: 'hour', offset: '-1d' } as ChartCardSpanExtConfig;
+    const series = statsEntry({ type: 'mean', period: 'hour', align: 'start' }, span, '6h');
+    const { start, end } = await load(series, now, '6h', span);
+    const tail = series.history.slice(-2);
+    expect(tail.map(([x]) => x)).toEqual([end - HOUR, end]);
+    expect(series.lastState).toBe(tail[0][1]);
+    expect(series.minMaxWithTimestamp(start, end, 0)?.max).toEqual(tail[0]);
+  });
+
+  it('a window starting on an hour, align end: led in by the period ending on the start, which counts nowhere', async () => {
+    const span = { start: 'hour', offset: '-1d' } as ChartCardSpanExtConfig;
+    const series = statsEntry({ type: 'mean', period: 'hour', align: 'end' }, span, '6h');
+    const { start, end } = await load(series, now, '6h', span);
+    const head = series.history.slice(0, 2);
+    // The period before the window is drawn right on its start
+    expect(head.map(([x]) => x)).toEqual([start, start + HOUR]);
+    expect(series.minMaxWithTimestamp(start, end, 0)?.min).toEqual(head[1]);
+  });
+
+  it('a window inside one hour, with periods on both sides only: nothing, like before', async () => {
+    const series = statsEntry({ type: 'mean', period: 'hour' }, {}, '20min');
+    vi.setSystemTime(now);
+    const start = T0 + DAY + 5 * HOUR + 35 * MIN;
+    await series._updateHistory(new Date(start), new Date(start + 20 * MIN));
+    expect(series.history).toEqual([]);
+    expect(series.lastState).toBe(null);
+    expect(series.minMaxWithTimestamp(start, start + 20 * MIN, 0)).toBeUndefined();
+  });
+
+  it('a window before the first statistics: no point after it either', async () => {
+    const series = statsEntry({ type: 'mean', period: 'hour', align: 'start' }, {}, '6h');
+    vi.setSystemTime(now);
+    const start = Date.UTC(2023, 10, 30, 17, 30);
+    await series._updateHistory(new Date(start), new Date(start + 6 * HOUR));
+    expect(series.history).toEqual([]);
+    expect(series.minMaxWithTimestamp(start, start + 6 * HOUR, 0)).toBeUndefined();
+  });
+
+  it('a band from statistics edges, on a series of its own without: nothing outside the chart counts', async () => {
+    // The series itself has no statistics: it counts the state in effect at its start (carriesIn)
+    const edge = (type: string) => ({ statistics: { type, period: 'hour', align: 'start' } });
+    const series = makeEntry(false, { type: 'rangeArea', band_only: true, range: { low: edge('min'), high: edge('max') } }, 6 * HOUR, past);
+    series.hass = { config: { time_zone: 'UTC' }, locale: {}, states: { [ENTITY]: {} }, callWS: fakeStatistics(hours) } as any;
+    const { start, end } = await load(series, now, '6h', past);
+    const startHour = start - (start % HOUR);
+    const endHour = end - (end % HOUR);
+    const meanAt = (t: number) => (t - Date.UTC(2024, 0, 1)) / HOUR;
+    // Inside: the hours from the first whole one to the one the end is in
+    expect(series.minMaxWithTimestamp(start, end, 0)).toEqual({
+      min: [startHour + HOUR, meanAt(startHour + HOUR) - 0.5],
+      max: [endHour, meanAt(endHour) + 0.5],
+    });
+  });
+
+  it('columns on a past window: no point after the end', async () => {
+    const series = statsEntry({ type: 'mean', period: 'hour', align: 'start' }, past, '6h');
+    (series as any)._config.type = 'column';
+    const { end } = await load(series, now, '6h', past);
+    expect(series.history[series.history.length - 1][0]).toBe(end - (end % HOUR));
+  });
+
+  for (const [name, span] of [
+    ['ending now', {}],
+    ['past', { offset: '-1d' }],
+  ] as [string, ChartCardSpanExtConfig][]) {
+    it(`group_by, ${name}: asks for the window only and has no point outside it, as before`, async () => {
+      const group_by = { func: 'avg', duration: '2h', fill: 'last', start_with_last: false };
+      const series = statsEntry({ type: 'mean', period: 'hour', align: 'start' }, span, '6h', { group_by });
+      const asked: { start_time: string; end_time: string }[] = [];
+      const fetch = (series as any)._hass.callWS;
+      (series as any)._hass.callWS = (msg: { start_time: string; end_time: string }) => {
+        asked.push(msg);
+        return fetch(msg);
+      };
+      const { start, end } = await load(series, now, '6h', span);
+      // From the start of the first bucket, as group_by always did
+      const first = historyStart(start, end, parseDuration('2h', ''));
+      expect(asked.map((msg) => [Date.parse(msg.start_time), Date.parse(msg.end_time)])).toEqual([[first, end]]);
+      expect(series.history.length).toBeGreaterThan(0);
+      expect(series.history.every(([x]) => x >= first && x <= end)).toBe(true);
+      expect(series.carriesIn).toBe(false);
+    });
+  }
+
+  for (const type of ['column', 'candlestick']) {
+    it(`${type}: no point before the start, it would be a ${type === 'column' ? 'column' : 'candle'} of its own`, async () => {
+      const span = {} as ChartCardSpanExtConfig;
+      const series = statsEntry({ type: 'mean', period: 'hour', align: 'start' }, span, '6h');
+      (series as any)._config.type = type;
+      const { start } = await load(series, now, '6h', span);
+      expect(series.history[0][0]).toBe(start - (start % HOUR) + HOUR);
+    });
+  }
+
+  it('rangeArea: its band is led in like its line', async () => {
+    const span = {} as ChartCardSpanExtConfig;
+    const series = statsEntry({ type: 'mean', period: 'hour', align: 'start' }, span, '6h');
+    (series as any)._config.type = 'rangeArea';
+    const { start } = await load(series, now, '6h', span);
+    const startHour = start - (start % HOUR);
+    expect(series.history[0][0]).toBe(startHour);
+    expect(series.range[0][0]).toBe(startHour);
   });
 });

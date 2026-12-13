@@ -4,7 +4,7 @@
 
 // What the tooltip reads of ApexCharts' `w`
 export interface TimeTooltipW {
-  globals: { seriesNames: string[]; colors: unknown[]; collapsedSeriesIndices: number[] };
+  globals: { seriesNames: string[]; colors: unknown[]; collapsedSeriesIndices: number[]; minX?: number; maxX?: number };
   seriesData: { seriesX: number[][]; series: (number | null)[][] };
   // The data as the card gave it: a range band's points are [time, [low, high]]
   config?: {
@@ -65,7 +65,13 @@ export function hoveredPoints(w: TimeTooltipW, time: number, all = false): { i: 
     const enabledOn = w.config?.tooltip?.enabledOnSeries;
     if (!all && Array.isArray(enabledOn) && !enabledOn.includes(i)) return [];
     const xs = w.seriesData.seriesX[i] ?? [];
-    const j = nearestIndex(xs, time);
+    // Not a point outside the chart, which only draws the line in or out of it: the nearest inside
+    const { minX = -Infinity, maxX = Infinity } = w.globals;
+    const first = xs.findIndex((x) => x >= minX);
+    const after = xs.findIndex((x) => x > maxX);
+    const inside = first === -1 ? [] : xs.slice(first, after === -1 ? xs.length : after);
+    const k = nearestIndex(inside, time);
+    const j = k < 0 ? -1 : k + first;
     const value = data?.[j];
     if (j < 0 || value === null || value === undefined) return [];
     return Math.abs(xs[j] - time) <= reach(w, i, xs) ? [{ i, j }] : [];

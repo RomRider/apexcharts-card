@@ -2244,7 +2244,7 @@ class ChartsCard extends LitElement {
     const graph = this._graphs?.[serie.index];
     if (!graph || !stats?.length || this._config?.chart_type === 'timeline') return [];
     const [from, to] = this._seriesWindow(serie.index, start, end);
-    return headerStats(graph.history, from, to, stats, serie.group_by.func === 'raw', graph.candles);
+    return headerStats(graph.historyInside, from, to, stats, graph.carriesIn, graph.candles);
   }
 
   // The time range series `index` shows over the chart's `start`..`end`: moved by its offset (see offsetWindow)
@@ -2394,7 +2394,8 @@ class ChartsCard extends LitElement {
     this._config?.series.forEach((serie, index) => {
       const parsed = this._thresholds[index];
       if (!parsed) return;
-      const range = this._graphs?.[index]?.minMaxWithTimestampForYAxis(...this._seriesWindow(index, start, end));
+      // Over the points in the chart only, not those outside it the y axis fits too
+      const range = this._graphs?.[index]?.minMaxWithTimestamp(...this._seriesWindow(index, start, end), 0);
       const [min, max] = [range?.min[1], range?.max[1]];
       serie.thresholds = resolveThresholds(parsed, typeof min === 'number' && typeof max === 'number' ? { min, max } : undefined);
     });
