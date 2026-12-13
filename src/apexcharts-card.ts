@@ -6,7 +6,6 @@ import {
   ChartCardConfig,
   ChartCardSeriesConfig,
   ChartCardYAxis,
-  HistoryPoint,
   minmax_type,
   YAxisBound,
   ActionHandlerDetail,
@@ -157,11 +156,11 @@ import {
   NO_VALUE,
   TIMESERIES_TYPES,
 } from './card/const';
-import { TinyColor } from '@ctrl/tinycolor';
 import { actionHandler, hideHoldIndicator, showHoldIndicator } from './card/action-handler-directive';
 import { getEntitySuggestion } from './editor/entity-suggestion';
 import { fireEvent } from './card/fire-event';
-import { extremaLabelOffsets, extremaOnLowSide, extremaPlot, ExtremaPlot } from './series/extremas';
+import { extremaPlot } from './series/extremas';
+import { extremaAnnotations, nowAnnotation } from './series/annotations';
 import {
   DrawnAxis,
   drawnAxes,
@@ -2525,112 +2524,31 @@ class ChartsCard extends LitElement {
     // Free space between the top of the chart and its plot area: the plot area's offset in the SVG
     const inner = this.shadowRoot?.querySelector<SVGGraphicsElement>('#graph .apexcharts-inner');
     const spaceAbove = inner?.transform.baseVal.consolidate()?.matrix.f;
-    const minMaxPoints = this._config?.series_in_graph.flatMap((serie, index) => {
-      const extremas = serie.show.extremas;
-      if (!extremas) return [];
-      const plot = extremaPlot(axes, index, plotHeight, spaceAbove);
-      const { min, max } = this._graphs?.[serie.index]?.minMaxWithTimestamp(
-        ...this._seriesWindow(serie.index, start, end),
-        -(this._seriesTimeDelta[serie.index] || 0),
-      ) || { min: [0, null], max: [0, null] };
-      const bgColor = computeColor(this._colors[index], this);
-      const txtColor = computeTextColor(bgColor);
-      return (
-        [
-          ['min', min],
-          ['max', max],
-        ] as const
-      ).flatMap(([which, point]) =>
-        point[0] && [which, `${which}+time`, true, 'time'].includes(extremas)
-          ? this._getPointAnnotationStyle(
-              point,
-              this._drawnAt(serie.index, true, false),
-              bgColor,
-              txtColor,
-              serie,
-              index,
-              sameDay,
-              extremas === 'time' || extremas === `${which}+time`,
-              which,
-              plot,
-            )
-          : [],
-      );
-    });
-    return { points: [...(minMaxPoints || []), ...(this._config?.apex_config?.annotations?.points || [])] };
-  }
-
-  private _getPointAnnotationStyle(
-    value: HistoryPoint,
-    drawnAt: (ts: number) => number | undefined,
-    bgColor: string,
-    txtColor: string,
-    serie: ChartCardSeriesConfig,
-    index: number,
-    sameDay: boolean,
-    withTime: boolean,
-    which: 'min' | 'max',
-    plot?: ExtremaPlot,
-  ): ApexCharts.PointAnnotations[] {
-    const x = drawnAt(value[0]);
-    // A 29 February the chart doesn't show (see offsetPointTime)
-    if (x === undefined) return [];
-    const position = {
-      x,
-      y: serie.invert && value[1] ? -value[1] : value[1],
-      seriesIndex: index,
-      yAxisIndex: this._yAxisIndex(index),
-    };
-    const onLowSide = extremaOnLowSide(which, serie, position.y);
-    const labelOffsets = extremaLabelOffsets(position.y, onLowSide, withTime, plot);
-    const points: ApexCharts.PointAnnotations[] = [
-      {
-        ...position,
-        marker: {
-          strokeColor: bgColor,
-          fillColor: 'var(--card-background-color)',
-        },
-        label: {
-          text: myFormatNumber(value[1], this._hass?.locale, serie.float_precision) ?? undefined,
-          borderColor: 'var(--card-background-color)',
-          offsetY: labelOffsets.value,
-          borderWidth: 2,
-          style: {
-            background: bgColor,
-            color: txtColor,
-          },
-        },
-      },
-    ];
-    if (withTime) {
-      let bgColorTime = new TinyColor(computeColor('var(--card-background-color)', this));
-      bgColorTime =
-        bgColorTime.isValid && bgColorTime.getLuminance() > 0.5 ? bgColorTime.darken(20) : bgColorTime.lighten(20);
-      const options: Intl.DateTimeFormatOptions = {
+    const formatTime = (ts: number) =>
+      new Intl.DateTimeFormat(getLang(this._config, this._hass), {
         timeStyle: 'medium',
         ...(sameDay ? {} : { dateStyle: 'medium' }),
         ...(is12Hour(this._config, this._hass) ? { hour12: true } : { hourCycle: 'h23' }),
-      };
-      points.push({
-        ...position,
-        marker: {
-          size: 0,
-        },
-        label: {
-          text: Intl.DateTimeFormat(getLang(this._config, this._hass), options).format(this._chartTime(value[0])),
-          borderColor: 'var(--card-background-color)',
-          offsetY: labelOffsets.time,
-          borderWidth: 0,
-          style: {
-            background: bgColorTime.toHexString(),
-            color: computeTextColor(bgColorTime.toHexString()),
-            fontSize: '8px',
-            fontWeight: 200,
-          },
-        },
+      }).format(this._chartTime(ts));
+    const points = this._config?.series_in_graph.flatMap((serie, index) => {
+      if (!serie.show.extremas) return [];
+      const minMax = this._graphs?.[serie.index]?.minMaxWithTimestamp(
+        ...this._seriesWindow(serie.index, start, end),
+        -(this._seriesTimeDelta[serie.index] || 0),
+      );
+      if (!minMax) return [];
+      return extremaAnnotations(serie, minMax, {
+        seriesIndex: index,
+        yAxisIndex: this._yAxisIndex(index),
+        color: computeColor(this._colors[index], this),
+        cardBackground: computeColor('var(--card-background-color)', this),
+        plot: extremaPlot(axes, index, plotHeight, spaceAbove),
+        drawnAt: this._drawnAt(serie.index, true, false),
+        formatValue: (value) => myFormatNumber(value, this._hass?.locale, serie.float_precision) ?? undefined,
+        formatTime,
       });
-    }
-    return points;
+    });
+    return { points: [...(points || []), ...(this._config?.apex_config?.annotations?.points || [])] };
   }
 
   private _computeNowAnnotation(now: Date) {
@@ -2639,23 +2557,9 @@ class ChartsCard extends LitElement {
       // The functions get the real time: `now` is in the chart's time zone
       const real = new Date();
       const color = computeColor(evalText(nowColor, this._evalHass.hass, 'now', real) || 'var(--primary-color)', this);
-      const textColor = computeTextColor(color);
       return {
         xaxis: [
-          {
-            x: now.getTime(),
-            strokeDashArray: 3,
-            label: {
-              text: evalText(label, this._evalHass.hass, 'now', real),
-              borderColor: 'var(--card-background-color)',
-              borderWidth: 2,
-              style: {
-                color: textColor,
-                background: color,
-              },
-            },
-            borderColor: color,
-          },
+          nowAnnotation(now.getTime(), evalText(label, this._evalHass.hass, 'now', real), color),
           ...(this._config?.apex_config?.annotations?.xaxis || []),
         ],
       };
