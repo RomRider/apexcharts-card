@@ -46,15 +46,33 @@ export function periodSpan(start: number, end: number, timezone?: string): strin
   return msSpan(end - start);
 }
 
-/** The series `offset` of each of the `count` previous periods of a chart of that graph_span, nearest first */
-export function compareOffsets(graphSpan: string, count: number): string[] {
+/** `times` graph_spans as a series `offset`, in the graph_span's unit: `-2w` for -2 times `1w` */
+function spanOffset(graphSpan: string, times: number): string {
   const match = /^\s*(\d+)\s*([a-zA-Z]+)\s*$/.exec(graphSpan);
   // In ms (the calendar's and the energy picker's periods): in hours or minutes instead
   const unit = match && match[2].toLowerCase() !== 'ms' ? match : undefined;
-  const ms = validateInterval(graphSpan, 'graph_span');
-  return Array.from({ length: count }, (_, i) =>
-    unit ? `-${Number(unit[1]) * (i + 1)}${unit[2]}` : `-${msSpan(ms * (i + 1))}`,
-  );
+  const sign = times < 0 ? '-' : '+';
+  const count = Math.abs(times);
+  return unit
+    ? `${sign}${Number(unit[1]) * count}${unit[2]}`
+    : `${sign}${msSpan(validateInterval(graphSpan, 'graph_span') * count)}`;
+}
+
+/** The series `offset` of each of the `count` previous periods of a chart of that graph_span, nearest first */
+export function compareOffsets(graphSpan: string, count: number): string[] {
+  return Array.from({ length: count }, (_, i) => spanOffset(graphSpan, -(i + 1)));
+}
+
+/** The series, their `offset` in graph_spans (`-1span`) turned into a duration: the same list when none has one */
+export function spanOffsets(config: ChartCardExternalConfig): ChartCardSeriesExternalConfig[] {
+  const times = (offset?: string) => /^\s*([+-])\s*(\d+)\s*span\s*$/i.exec(offset ?? '');
+  if (!config.series.some((serie) => times(serie.offset))) return config.series;
+  return config.series.map((serie) => {
+    const match = times(serie.offset);
+    if (!match) return serie;
+    const count = Number(match[2]) * (match[1] === '-' ? -1 : 1);
+    return { ...serie, offset: spanOffset(config.graph_span || DEFAULT_GRAPH_SPAN, count) };
+  });
 }
 
 export function compareConfigError(config: ChartCardExternalConfig): string | undefined {

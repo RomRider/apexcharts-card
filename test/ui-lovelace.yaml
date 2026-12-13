@@ -53,3 +53,4 @@ views:
   - !include views/templates.yaml
   - !include views/template-changes.yaml
   - !include views/series-commands.yaml
+  - !include views/span-offset.yaml
