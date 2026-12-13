@@ -52,6 +52,8 @@ export interface ChartCardExternalConfig extends ChartCardOptionsExternalConfig 
   series: ChartCardSeriesExternalConfig[];
   range_selector?: ChartCardRangeSelectorExtConfig;
   sync?: ChartCardSyncExtConfig;
+  // Names the chart for the buttons of other cards that hide or show its series. Charts can share it
+  chart_id?: string;
   // Follows the period of Home Assistant's energy date picker
   energy_date_selection?: boolean | { collection_key?: string };
   // Support to define style (card-mod/card-mod-v3.0 or picture-entity)
@@ -140,11 +142,12 @@ export interface ChartCardRangePresetExtConfig {
 }
 
 export interface ChartCardRangePresetConfig extends ChartCardOptionsExternalConfig {
-  // Changes to the card's series, each picked by `index` or by `entity` (and `attribute`)
+  // Changes to the card's series, each picked by `id`, by `entity` (and `attribute`) or by `index`
   series?: ChartCardRangePresetSeriesConfig[];
 }
 
 export interface ChartCardRangePresetSeriesConfig extends ChartCardAllSeriesExternalConfig {
+  id?: string;
   index?: number;
 }
 
@@ -273,6 +276,8 @@ export interface ChartCardSeriesShowConfigExt {
 export interface ChartCardSeriesExternalConfig extends ChartCardAllSeriesExternalConfig {
   // Optional only for a rangeArea series whose range has both edges' entities (see rangeAreaConfigError)
   entity?: string;
+  // Names the series for range_selector presets and buttons, unique in the card
+  id?: string;
 }
 
 export type ChartCardPrettyTime = 'millisecond' | 'second' | 'minute' | 'hour' | 'day' | 'week' | 'month' | 'year';

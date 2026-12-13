@@ -349,9 +349,12 @@ function presetChanges(card: ChartCardExternalConfig, preset: RangePreset, adapt
   }
   changes?.forEach((change, index) => {
     const prefix = `range_selector.presets['${preset.name}'].config.series[${index}]`;
-    const { index: seriesIndex, entity, attribute, ...values } = change;
+    const { id, index: seriesIndex, entity, attribute, ...values } = change;
     let target: ChartCardSeriesExternalConfig | undefined;
-    if (seriesIndex !== undefined) {
+    if (id !== undefined) {
+      target = config.series.find((serie) => serie.id === id);
+      if (!target) throw new Error(`${prefix}: no series has id '${id}'`);
+    } else if (seriesIndex !== undefined) {
       target = config.series[seriesIndex];
       if (!target) throw new Error(`${prefix}: no series at index ${seriesIndex}`);
     } else if (entity !== undefined) {
@@ -361,11 +364,11 @@ function presetChanges(card: ChartCardExternalConfig, preset: RangePreset, adapt
       const what = `entity '${entity}'${attribute !== undefined ? ` and attribute '${attribute}'` : ''}`;
       if (matches.length === 0) throw new Error(`${prefix}: no series has ${what}`);
       if (matches.length > 1) {
-        throw new Error(`${prefix}: ${matches.length} series have ${what}, pick one with \`index\` (0 is the first)`);
+        throw new Error(`${prefix}: ${matches.length} series have ${what}, pick one with \`id\` or \`index\` (0 is the first)`);
       }
       target = matches[0];
     } else {
-      throw new Error(`${prefix}: set \`index\` or \`entity\` to say which series to change`);
+      throw new Error(`${prefix}: set \`id\`, \`entity\` or \`index\` to say which series to change`);
     }
     mergeDeep(target, values);
   });

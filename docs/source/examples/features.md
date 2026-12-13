@@ -51,6 +51,77 @@ series:
       hidden_by_default: true
 ```
 
+## Hide or show series from buttons
+
+Buttons of other cards can [hide or show series](../config/actions.md#hide-or-show-series-from-another-card) in the charts with a `chart_id`. Here each room button shows only that room, a second tap shows them all again, and _All_ shows every room.
+
+![Series from buttons](../images/examples/series-buttons.png)
+
+<!-- example: series-buttons -->
+```yaml
+type: vertical-stack
+cards:
+  - type: grid
+    columns: 4
+    square: false
+    cards:
+      - type: button
+        name: Living room
+        icon: mdi:sofa
+        tap_action:
+          action: fire-dom-event
+          apexcharts_card:
+            action: isolate-series
+            chart_id: temperatures
+            series:
+              entity: sensor.living_room_temperature
+      - type: button
+        name: Bedroom
+        icon: mdi:bed
+        tap_action:
+          action: fire-dom-event
+          apexcharts_card:
+            action: isolate-series
+            chart_id: temperatures
+            series:
+              entity: sensor.bedroom_temperature
+      - type: button
+        name: Office
+        icon: mdi:desk
+        tap_action:
+          action: fire-dom-event
+          apexcharts_card:
+            action: isolate-series
+            chart_id: temperatures
+            series:
+              entity: sensor.office_temperature
+      - type: button
+        name: All
+        icon: mdi:home
+        tap_action:
+          action: fire-dom-event
+          apexcharts_card:
+            action: show-series
+            chart_id: temperatures
+  - type: custom:apexcharts-card
+    chart_id: temperatures
+    graph_span: 2d
+    header:
+      title: Temperatures
+    all_series_config:
+      curve: monotoneCubic
+      group_by:
+        func: avg
+        duration: 30min
+    series:
+      - entity: sensor.living_room_temperature
+        name: Living room
+      - entity: sensor.bedroom_temperature
+        name: Bedroom
+      - entity: sensor.office_temperature
+        name: Office
+```
+
 ## Colors by value
 
 [`color_threshold`](../config/color-threshold.md) colors a series by its values: here blue when the room is cold, green around the target and red when it's warm, blending in between.

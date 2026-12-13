@@ -46,8 +46,21 @@ export function configError(config: ChartCardExternalConfig): string | undefined
     rangeAreaConfigError(config) ||
     candlestickConfigError(config) ||
     statsConfigError(config) ||
-    zoomConfigError(config)
+    zoomConfigError(config) ||
+    seriesIdError(config)
   );
+}
+
+// The compared periods of a series copy its id: they are left out
+function seriesIdError(config: ChartCardExternalConfig): string | undefined {
+  const seen = new Map<string, number>();
+  for (const [index, serie] of config.series.entries()) {
+    if (serie.id === undefined || (serie as { compare_of?: number }).compare_of !== undefined) continue;
+    const first = seen.get(serie.id);
+    if (first !== undefined) return `series[${index}].id: '${serie.id}' is already the id of series[${first}]`;
+    seen.set(serie.id, index);
+  }
+  return undefined;
 }
 
 /** Fills in what a series of the card's config leaves out, in the series itself */

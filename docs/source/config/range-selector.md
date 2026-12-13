@@ -97,7 +97,7 @@ A preset is the name of a built-in preset, or an object:
 To change the series:
 
 * `all_series_config` in a preset applies to every series, **over** the series' own options (unlike the card's `all_series_config`, which only gives defaults).
-* `series` changes one series: each item picks a series with `entity` (and `attribute` if two series have the same entity) or with `index` (`0` is the first series), and takes the [series options](series.md) to change. A preset can't add or remove series: hide one with `show: { in_chart: false }`.
+* `series` changes one series: each item picks a series with its [`id`](series.md), with `entity` (and `attribute` if two series have the same entity) or with `index` (`0` is the first series), and takes the [series options](series.md) to change. Unlike `index`, `id` keeps working when you reorder the series. A preset can't add or remove series: hide one with `show: { in_chart: false }`.
 
 The series' options apply in this order, each over the one before: the series' own options, the card's `all_series_config`, the bucket size of a built-in preset (`adapt_period`), the preset's `all_series_config`, the preset's `series`.
 
