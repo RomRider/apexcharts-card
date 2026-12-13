@@ -1782,6 +1782,8 @@ class ChartsCard extends LitElement {
       .adapt=${!!this._rangeSelector?.adapt_period}
       .timezone=${this._timezone()}
       .lang=${this._lang()}
+      .locale=${this._hass?.locale}
+      .hours12=${is12Hour(this._config, this._hass)}
       @calendar-pick=${({ detail }: CustomEvent<CalendarPick>) =>
         this._pickRange(detail.range?.name ?? calendar.name, detail.period, detail.sampling)}
     ></apexcharts-card-calendar>`;

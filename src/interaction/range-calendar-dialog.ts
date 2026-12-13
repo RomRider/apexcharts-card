@@ -1,9 +1,12 @@
 import { LitElement, css, html, TemplateResult } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
+import { live } from 'lit/directives/live.js';
+import { HomeAssistant } from 'custom-card-helpers';
 import { CardKey, localize } from '../i18n/localize';
 import { isRangeBar } from '../series/range-bar';
 import { ChartCardExternalConfig, StatisticsPeriod } from '../types/types-config';
 import { log } from '../utils/utils';
+import { dateStyle, formatDateField, formatTimeField, isDateField, isTimeField, parseDateField, parseTimeField } from './calendar-inputs';
 import { calendarChoice, CalendarDraft, calendarFields, CalendarFields, CalendarPick, presetWindow } from './range-calendar';
 import { presetConfig, RangePreset } from './range-selector';
 
@@ -23,6 +26,11 @@ export class ApexChartsCardCalendar extends LitElement {
   @property({ attribute: false }) public timezone?: string;
 
   @property({ attribute: false }) public lang = 'en';
+
+  // The user's formats in Home Assistant
+  @property({ attribute: false }) public locale?: HomeAssistant['locale'];
+
+  @property({ attribute: false }) public hours12 = false;
 
   // Only while the pop-up is open
   @state() private _draft?: CalendarDraft;
@@ -99,16 +107,26 @@ export class ApexChartsCardCalendar extends LitElement {
     .calendar-inputs {
       display: flex;
     }
-    .calendar-inputs > input:first-child {
+    .calendar-input {
+      position: relative;
+      flex: 0 0 110px;
+    }
+    .calendar-input.date {
       flex: 1 1 auto;
       min-width: 0px;
       margin-right: 8px;
     }
-    .calendar-inputs > input:last-child {
-      flex: 0 0 110px;
+    .calendar-input > ha-icon {
+      display: flex;
+      position: absolute;
+      top: 10px;
+      right: 8px;
+      pointer-events: none;
+      --mdc-icon-size: 18px;
     }
     #calendar input,
     #calendar select {
+      width: 100%;
       height: 38px;
       box-sizing: border-box;
       padding: 0px 8px;
@@ -119,8 +137,43 @@ export class ApexChartsCardCalendar extends LitElement {
       font-family: inherit;
       font-size: 14px;
     }
-    #calendar select {
+    #calendar input[aria-invalid='true'] {
+      border-color: var(--error-color, #db4437);
+    }
+    /* Invisible over the icon: a click opens the browser's picker */
+    #calendar .picker {
+      position: absolute;
+      top: 0px;
+      right: 0px;
+      width: 36px;
+      padding: 0px;
+      opacity: 0;
+      cursor: pointer;
+    }
+    #calendar .picker::-webkit-calendar-picker-indicator {
+      position: absolute;
+      top: 0px;
+      left: 0px;
       width: 100%;
+      height: 100%;
+      margin: 0px;
+      padding: 0px;
+      cursor: pointer;
+    }
+    .calendar-input.time > ha-icon,
+    .calendar-input.time > .picker {
+      display: none;
+    }
+    @media (pointer: coarse) {
+      #calendar .picker {
+        width: 100%;
+      }
+      .calendar-input.time > ha-icon {
+        display: flex;
+      }
+      .calendar-input.time > .picker {
+        display: block;
+      }
     }
     .calendar-hint,
     .calendar-error {
@@ -202,12 +255,40 @@ export class ApexChartsCardCalendar extends LitElement {
   }
 
   // Editing a field leaves the range picked in the list: Apply then shows those dates
-  private _edit(key: keyof CalendarFields) {
-    return (ev: Event) => {
-      if (!this._draft) return;
-      const fields = { ...this._draft.fields, [key]: (ev.target as HTMLInputElement).value };
-      this._draft = { ...this._draft, range: undefined, fields };
-    };
+  private _edit(key: keyof CalendarFields, value: string) {
+    if (!this._draft) return;
+    this._draft = { ...this._draft, range: undefined, fields: { ...this._draft.fields, [key]: value } };
+  }
+
+  // A text field in the user's format, and the browser's own field, which only shows its picker: invisible over the icon,
+  // or over the whole field on a touch screen. Not for hours with a mouse: its picker has the browser's format
+  private _renderField(key: keyof CalendarFields, type: 'date' | 'time', label: string): TemplateResult {
+    const value = this._draft?.fields[key] ?? '';
+    const style = dateStyle(this.locale, this.lang);
+    const [valid, shown, parse] =
+      type === 'date'
+        ? [isDateField(value), formatDateField(value, style), (text: string) => parseDateField(text, style)]
+        : [isTimeField(value), formatTimeField(value, this.hours12), parseTimeField];
+    return html`<div class="calendar-input ${type}">
+      <input
+        type="text"
+        autocomplete="off"
+        aria-label=${label}
+        aria-invalid=${value && !valid ? 'true' : 'false'}
+        placeholder=${type === 'time' ? '--:--' : ''}
+        .value=${live(shown)}
+        @change=${(ev: Event) => this._edit(key, parse((ev.target as HTMLInputElement).value))}
+      />
+      <ha-icon icon=${type === 'date' ? 'mdi:calendar' : 'mdi:clock-outline'}></ha-icon>
+      <input
+        type=${type}
+        class="picker"
+        tabindex="-1"
+        aria-hidden="true"
+        .value=${valid ? value : ''}
+        @change=${(ev: Event) => this._edit(key, (ev.target as HTMLInputElement).value)}
+      />
+    </div>`;
   }
 
   private _pickRange(range: RangePreset) {
@@ -244,7 +325,9 @@ export class ApexChartsCardCalendar extends LitElement {
       this.timezone,
     );
     const picked = !!range || !!period;
-    const f = draft.fields;
+    const { from, fromTime, to, toTime } = draft.fields;
+    // A mistyped field is marked itself
+    const wrongOrder = !picked && isDateField(from) && isDateField(to) && [fromTime, toTime].every((time) => !time || isTimeField(time));
     return html`
       <div id="calendar-title" class="calendar-title">${t('calendar.title')}</div>
       <div class="calendar-body">
@@ -267,15 +350,15 @@ export class ApexChartsCardCalendar extends LitElement {
           <div>
             <span class="calendar-label">${t('calendar.from')}</span>
             <div class="calendar-inputs">
-              <input type="date" aria-label=${t('calendar.from_date')} .value=${f.from} @change=${this._edit('from')} />
-              <input type="time" aria-label=${t('calendar.from_time')} .value=${f.fromTime ?? ''} @change=${this._edit('fromTime')} />
+              ${this._renderField('from', 'date', t('calendar.from_date'))}
+              ${this._renderField('fromTime', 'time', t('calendar.from_time'))}
             </div>
           </div>
           <div>
             <span class="calendar-label">${t('calendar.to')}</span>
             <div class="calendar-inputs">
-              <input type="date" aria-label=${t('calendar.to_date')} .value=${f.to} @change=${this._edit('to')} />
-              <input type="time" aria-label=${t('calendar.to_time')} .value=${f.toTime ?? ''} @change=${this._edit('toTime')} />
+              ${this._renderField('to', 'date', t('calendar.to_date'))}
+              ${this._renderField('toTime', 'time', t('calendar.to_time'))}
             </div>
           </div>
           <p class="calendar-hint">${t('calendar.hint')}</p>
@@ -301,7 +384,7 @@ export class ApexChartsCardCalendar extends LitElement {
                 </select>
               </label>`
             : ''}
-          ${!picked && f.from && f.to ? html`<p class="calendar-error" role="alert">${t('calendar.error')}</p>` : ''}
+          ${wrongOrder ? html`<p class="calendar-error" role="alert">${t('calendar.error')}</p>` : ''}
         </div>
       </div>
       <div class="calendar-actions">
