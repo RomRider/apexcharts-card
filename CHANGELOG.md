@@ -1,3 +1,17 @@
+## [3.0.0-dev.14](https://github.com/RomRider/apexcharts-card/compare/v3.0.0-dev.13...v3.0.0-dev.14) (2026-12-13)
+
+### Features
+
+* charts that start before the history show the hourly statistics of the entity ([#1297](https://github.com/RomRider/apexcharts-card/issues/1297)) ([b103d72](https://github.com/RomRider/apexcharts-card/commit/b103d7293ce86f31400965ba02a3dd3f569cae41)), closes [#1186](https://github.com/RomRider/apexcharts-card/issues/1186)
+
+  Charts are no longer empty further back than Home Assistant's history (10 days by default): they show the hourly statistics there, like the History page of Home Assistant. It works with long `graph_span`s, the arrows of the range selector, `offset` and `compare`, without any option to set.
+
+
+### Bug Fixes
+
+* **range_selector:** going back further than the history shows hourly statistics instead of an empty chart ([#1298](https://github.com/RomRider/apexcharts-card/issues/1298)) ([fab5b8b](https://github.com/RomRider/apexcharts-card/commit/fab5b8bf968c0a410aea39f92e13ded5613b746d))
+* **range_selector:** the calendar's dates and hours follow the formats of the Home Assistant profile ([#1295](https://github.com/RomRider/apexcharts-card/issues/1295)) ([660040e](https://github.com/RomRider/apexcharts-card/commit/660040ec06d0d594ae0e0b58d8517c0927d36efa))
+
 ## [3.0.0-dev.13](https://github.com/RomRider/apexcharts-card/compare/v3.0.0-dev.12...v3.0.0-dev.13) (2026-12-13)
 
 ### Features
