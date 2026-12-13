@@ -377,3 +377,29 @@ export function updateYAxisRanges(
     }
   });
 }
+
+/** The card's `yaxis` (see generateYAxes), checked and with its bounds read (see parseYAxisBound) */
+export function parseYAxes(
+  config: ChartCardConfig,
+  hass: HomeAssistant,
+): { axes: ChartCardYAxis[]; apexYAxes: ApexCharts.ApexYAxis[] } {
+  if (config.yaxis && config.yaxis.length > 1) {
+    if (config.series_in_graph.some((serie) => !serie.yaxis_id)) {
+      throw new Error(`Multiple yaxis detected: Some series are missing the 'yaxis_id' configuration.`);
+    }
+    if (config.yaxis.some((yaxis) => !yaxis.id)) {
+      throw new Error(`Multiple yaxis detected: Some yaxis are missing an 'id'.`);
+    }
+  }
+  const { axes, apexYAxes } = generateYAxes(config) ?? { axes: [], apexYAxes: [] };
+  axes.forEach((yaxis, index) => {
+    const min = parseYAxisBound(yaxis.min, hass);
+    const max = parseYAxisBound(yaxis.max, hass);
+    [yaxis.min, yaxis.min_type, yaxis.min_bound] = [min.value, min.type, min];
+    [yaxis.max, yaxis.max_type, yaxis.max_bound] = [max.value, max.type, max];
+    // A fixed bound from `EVAL:` was a string for `generateYAxes`
+    if (min.type === minmax_type.FIXED) apexYAxes[index].min = min.value;
+    if (max.type === minmax_type.FIXED) apexYAxes[index].max = max.value;
+  });
+  return { axes, apexYAxes };
+}

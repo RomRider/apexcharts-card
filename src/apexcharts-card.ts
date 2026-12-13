@@ -26,7 +26,6 @@ import {
   is12Hour,
   log,
   mergeConfigTemplates,
-  mergeDeepConfig,
   myFormatNumber,
   offsetData,
   prettyPrintTime,
@@ -35,7 +34,6 @@ import {
   getLovelace,
   isUsingServerTimezone,
   serverTimeToChartTime,
-  seriesShowWithDefaults,
 } from './utils/utils';
 import ApexCharts from 'apexcharts';
 import { stylesApex } from './card/styles';
@@ -67,20 +65,19 @@ import {
   isolateSeriesAt,
   toggleSeriesAt,
 } from './series/series-toggle';
-import { CHANGE_STATS, headerStats, statColor, statLines, statName, statsConfigError, statSymbol } from './header/header-stats';
+import { CHANGE_STATS, headerStats, statColor, statLines, statName, statSymbol } from './header/header-stats';
 import { stateOnRight, statesAlignClass, statesPosition, tableStatColumns } from './header/header-states';
 import { applyZIndex } from './card/z-index';
 import { clearHighlight, highlightPoints, HighlightW, overPlot, placeTooltip, pointerTime, timeClientX, tooltipGap } from './interaction/time-tooltip';
 import { joinSync, syncSend, SyncMember, SyncWindow } from './interaction/sync';
 import { headerIsLegend } from './layouts/modern';
-import { withCardDefaults } from './card/card-defaults';
+import { applyAllSeriesConfig, configError, fillSeries, withCardDefaults } from './card/card-defaults';
 import { onlyHeaderChanged } from './card/header-change';
 import { holdHeight } from './card/hold-height';
 import {
-  generateYAxes,
+  parseYAxes,
   seriesYAxisIndex,
   hiddenSeries,
-  parseYAxisBound,
   stackedPoints,
   updateYAxisRanges,
   withSeriesNames,
@@ -125,19 +122,15 @@ import {
   ActionsConfig,
   ChartCardExternalConfig,
   ChartCardSeriesExternalConfig,
-  ChartCardSeriesShowConfigExt,
   HeaderStat,
   StatisticsPeriod,
 } from './types/types-config';
 import exportedTypeSuite from './types/types-config-ti';
-import { entityNameFormatterChanged, withSeriesName } from './series/entity-name';
-import { rangeAreaConfigError } from './series/range-area';
-import { candlestickConfigError } from './series/candlestick';
+import { entityNameFormatterChanged } from './series/entity-name';
 import {
   stateLabel,
   StateColors,
   timelineAxisRange,
-  timelineConfigError,
   timelineRowEnd,
   timelineSeries,
   TimelineRow,
@@ -145,12 +138,7 @@ import {
 } from './series/timeline';
 import {
   DEFAULT_COLORS,
-  DEFAULT_DURATION,
-  DEFAULT_FILL_RAW,
-  DEFAULT_FUNC,
-  DEFAULT_GROUP_BY_FILL,
   DEFAULT_GRAPH_SPAN,
-  DEFAULT_SERIE_TYPE,
   DEFAULT_UPDATE_DELAY,
   HOUR_24,
   NO_VALUE,
@@ -174,7 +162,7 @@ import {
   usesStepColors,
 } from './series/color-threshold';
 import { touchGesture } from './interaction/touch-gesture';
-import { zoomConfigError, zoomOn } from './interaction/zoom';
+import { zoomOn } from './interaction/zoom';
 
 /* eslint no-console: 0 */
 console.info(
@@ -1067,29 +1055,13 @@ class ChartsCard extends LitElement {
 
   // Reads a config whose templates are merged: throws on a mistake
   private _applyConfig(configDup: ChartCardExternalConfig) {
-    if (configDup.all_series_config) {
-      configDup.series.forEach((serie, index) => {
-        const allDup = JSON.parse(JSON.stringify(configDup.all_series_config));
-        configDup.series[index] = withSeriesName(
-          mergeDeepConfig(allDup, serie) as ChartCardSeriesExternalConfig,
-          serie,
-        );
-      });
-    }
+    applyAllSeriesConfig(configDup);
     const compareError = compareConfigError(configDup);
     if (compareError) throw new Error(compareError);
     // A new object: the series of the card's own config stay without the copies
     configDup = { ...configDup, series: compareSeries(configDup) };
-    const timelineError = timelineConfigError(configDup);
-    if (timelineError) throw new Error(timelineError);
-    const rangeAreaError = rangeAreaConfigError(configDup);
-    if (rangeAreaError) throw new Error(rangeAreaError);
-    const candlestickError = candlestickConfigError(configDup);
-    if (candlestickError) throw new Error(candlestickError);
-    const statsError = statsConfigError(configDup);
-    if (statsError) throw new Error(statsError);
-    const zoomError = zoomConfigError(configDup);
-    if (zoomError) throw new Error(zoomError);
+    const error = configError(configDup);
+    if (error) throw new Error(error);
     // setConfig can be called again on a card that is already displayed (dashboard editor,
     // card wrappers updating a template): start from the defaults so that nothing set by the
     // previous config survives in the new one.
@@ -1133,39 +1105,11 @@ class ChartsCard extends LitElement {
     this._config = config;
 
     const defColors = config.color_list || DEFAULT_COLORS;
-    const pieLike = ['donut', 'pie', 'radialBar'].includes(config.chart_type ?? '');
     // disable caching for editor
     const caching = getLovelace()?.editMode === true ? false : config.cache;
     this._graphs = config.series.map((serie, index) => {
-      serie.index = index;
-      serie.ignore_history =
-        pieLike &&
-        (!serie.group_by || serie.group_by.func === 'raw') &&
-        !serie.data_generator &&
-        !serie.statistics &&
-        !serie.offset;
+      fillSeries(serie, index, config.chart_type);
       this._headerColors[index] = serie.color || defColors[index % defColors.length];
-      serie.fill_raw = serie.fill_raw || DEFAULT_FILL_RAW;
-      serie.timeline = config.chart_type === 'timeline';
-      // A timeline shows the current state until now, like Home Assistant's history graph
-      serie.extend_to = serie.extend_to !== undefined ? serie.extend_to : serie.timeline ? 'now' : 'end';
-      serie.type = config.chart_type ? undefined : serie.type || DEFAULT_SERIE_TYPE;
-      serie.group_by = {
-        ...serie.group_by,
-        duration: serie.group_by?.duration || DEFAULT_DURATION,
-        // The close of a candle is the last value of its bucket
-        func: serie.group_by?.func || (serie.type === 'candlestick' && serie.group_by?.duration ? 'last' : DEFAULT_FUNC),
-        fill: serie.group_by?.fill || DEFAULT_GROUP_BY_FILL,
-      };
-      if (!serie.entity && serie.range?.low?.entity) {
-        // No value of its own: the low edge's entity gives its name, unit and actions
-        serie.entity = serie.range.low.entity;
-        serie.band_only = true;
-      }
-      serie.show = seriesShowWithDefaults(
-        serie.band_only ? { in_header: false, legend_value: false, ...(serie.show as ChartCardSeriesShowConfigExt) } : serie.show,
-      );
-      validateInterval(serie.group_by.duration, `series[${index}].group_by.duration`);
       if (!serie.entity) return undefined;
       const graphEntry = new GraphEntry(index, this._graphSpan, caching, serie, config.span);
       if (this._hass) graphEntry.hass = this._hass;
@@ -1175,33 +1119,13 @@ class ChartsCard extends LitElement {
     config.series_in_brush = config.series.filter((serie) => serie.show.in_brush);
     this._colors = config.series_in_graph.map((serie) => this._headerColors[serie.index]);
     this._brushColors = config.series_in_brush.map((serie) => this._headerColors[serie.index]);
-    if (config.yaxis && config.yaxis.length > 1) {
-      if (config.series_in_graph.some((serie) => !serie.yaxis_id)) {
-        throw new Error(`Multiple yaxis detected: Some series are missing the 'yaxis_id' configuration.`);
-      }
-      if (config.yaxis.some((yaxis) => !yaxis.id)) {
-        throw new Error(`Multiple yaxis detected: Some yaxis are missing an 'id'.`);
-      }
-    }
     // The code of `EVAL:` reads the card's hass of the moment it runs, even if the card has none yet.
     const evalHass = liveHass(() => this._hass);
     this._evalHass = evalHass;
     this._yAxisConfig = undefined;
-    if (config.yaxis) {
-      const yAxes = generateYAxes(config);
-      this._yAxisConfig = yAxes?.axes;
-      const yAxisConfig = yAxes?.apexYAxes;
-      config.apex_config = { ...config.apex_config, yaxis: yAxisConfig };
-      this._yAxisConfig?.forEach((yaxis, index) => {
-        const min = parseYAxisBound(yaxis.min, evalHass.hass);
-        const max = parseYAxisBound(yaxis.max, evalHass.hass);
-        [yaxis.min, yaxis.min_type, yaxis.min_bound] = [min.value, min.type, min];
-        [yaxis.max, yaxis.max_type, yaxis.max_bound] = [max.value, max.type, max];
-        // A fixed bound from `EVAL:` was a string for `generateYAxes`
-        if (yAxisConfig?.[index] && min.type === minmax_type.FIXED) yAxisConfig[index].min = min.value;
-        if (yAxisConfig?.[index] && max.type === minmax_type.FIXED) yAxisConfig[index].max = max.value;
-      });
-    }
+    const yAxes = config.yaxis && parseYAxes(config, evalHass.hass);
+    this._yAxisConfig = yAxes?.axes;
+    if (yAxes) config.apex_config = { ...config.apex_config, yaxis: yAxes.apexYAxes };
     // Thresholds get their values on each update of the data (see _resolveThresholds)
     this._thresholds = config.series.map((serie, index) =>
       serie.color_threshold?.length ? parseThresholds(serie.color_threshold, evalHass.hass, `series[${index}]`) : undefined,

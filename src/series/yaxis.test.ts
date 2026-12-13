@@ -11,6 +11,7 @@ import {
   legendClusterGroupedSeries,
   applyYAxisBound,
   niceMinMax,
+  parseYAxes,
   parseYAxisBound,
   stackedMinMax,
   stackedPoints,
@@ -703,5 +704,26 @@ describe('updateYAxisRanges', () => {
     values[0] = [0, 10];
     update();
     expect(JSON.stringify(axes)).toBe(before);
+  });
+});
+
+describe('parseYAxes', () => {
+  const hass = {} as HomeAssistant;
+
+  it('reads the bounds of each axis', () => {
+    const { axes, apexYAxes } = parseYAxes(makeConfig([{}], { yaxis: [{ min: '~0', max: 20 }] } as Partial<ChartCardConfig>), hass);
+    expect(axes[0]).toMatchObject({ min: 0, min_type: minmax_type.SOFT, max: 20, max_type: minmax_type.FIXED });
+    expect([apexYAxes[0].min, apexYAxes[0].max]).toEqual([undefined, 20]);
+  });
+
+  it('gives ApexCharts a fixed bound from EVAL:', () => {
+    const { apexYAxes } = parseYAxes(makeConfig([{}], { yaxis: [{ min: 'EVAL:2 + 3' }] } as Partial<ChartCardConfig>), hass);
+    expect(apexYAxes[0].min).toBe(5);
+  });
+
+  it('needs ids with several axes', () => {
+    expect(() => parseYAxes(makeConfig([{}], TWO_AXES as Partial<ChartCardConfig>), hass)).toThrow("missing the 'yaxis_id'");
+    const noId = makeConfig([{ yaxis_id: 'left' }], { yaxis: [{ id: 'left' }, {}] } as Partial<ChartCardConfig>);
+    expect(() => parseYAxes(noId, hass)).toThrow("missing an 'id'");
   });
 });
