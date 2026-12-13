@@ -750,6 +750,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#older-than-the-history" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Older than the history
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#statistics-without-an-entity" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1755,6 +1766,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#older-than-the-history" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Older than the history
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#statistics-without-an-entity" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1835,6 +1857,16 @@
 </tr>
 </tbody>
 </table>
+<h2 id="older-than-the-history">Older than the history<a class="headerlink" href="#older-than-the-history" title="Permanent link">&para;</a></h2>
+<p>You don't need <code>statistics</code> to go far back. Home Assistant deletes the history of your entities after 10 days by default (<a href="https://www.home-assistant.io/integrations/recorder/#purge_keep_days"><code>purge_keep_days</code></a>), but keeps their hourly statistics forever. When a chart starts before the history does, the card shows the hourly statistics up to there, like Home Assistant's History page: with a <code>graph_span</code> of 30 days, with an <code>offset</code>, with <code>compare</code>, or when you go back with the arrows of the <a href="../range-selector/">range selector</a>.</p>
+<p>That part of the chart shows one value per hour: the average of the hour, or the reading of a meter. With a <a href="../group-by/"><code>group_by</code></a>, <code>min</code>, <code>max</code> and <code>delta</code> use the lowest and the highest value of each hour.</p>
+<p>It stays empty for what has no statistics:</p>
+<ul>
+<li>the entities without a <code>state_class</code>, like most binary sensors, and the <a href="../../charts/timeline/">timeline</a> charts</li>
+<li>the series with an <code>attribute</code></li>
+<li>a <code>group_by</code> with <code>delta</code>, <code>diff</code> or <code>increase</code> over less than an hour, and with <code>func: sum</code>, which adds up every state: it shows <code>0</code> there</li>
+<li>the series with <code>statistics</code> and <code>period: 5minute</code>: these are deleted along with the history. When the <a href="../range-selector/">range selector</a> picked that period, the whole chart switches to hourly statistics instead</li>
+</ul>
 <h2 id="statistics-without-an-entity">Statistics without an entity<a class="headerlink" href="#statistics-without-an-entity" title="Permanent link">&para;</a></h2>
 <p>Some integrations import their data straight into Home Assistant's long-term statistics, without an entity: utility providers that publish yesterday's consumption (Opower, Gazpar, MyElectricalData, ...) are the usual case. Their statistics have ids with a colon in them, like <code>opower:elec_consumption</code>. Since v2.4.0, put that id in <code>entity</code>:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:apexcharts-card</span>
