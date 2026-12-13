@@ -6,11 +6,8 @@ import {
   ChartCardConfig,
   ChartCardSeriesConfig,
   ChartCardYAxis,
-  EntityCachePoints,
   HistoryPoint,
   minmax_type,
-  RangePoint,
-  CandlePoint,
   YAxisBound,
   ActionHandlerDetail,
 } from './types/types';
@@ -33,8 +30,6 @@ import {
   mergeDeepConfig,
   myFormatNumber,
   offsetData,
-  objectPoints,
-  invertData,
   prettyPrintTime,
   validateInterval,
   validateOffset,
@@ -91,8 +86,9 @@ import {
   updateYAxisRanges,
   withSeriesNames,
 } from './series/yaxis';
-import { chartBuckets, columnBucketDuration, padColumnBuckets } from './data/column-buckets';
-import { alignBuckets, groupedChartEnd } from './data/bucket-align';
+import { chartBuckets } from './data/column-buckets';
+import { groupedChartEnd } from './data/bucket-align';
+import { ChartPoints, chartPoints } from './data/chart-points';
 import { addDuration, Duration, offsetPointTime, offsetWindow, parseDuration, parseOffset } from './data/duration';
 import { spanDates } from './data/span';
 import { sectionGridOptions, sectionMode } from './card/section-mode';
@@ -136,8 +132,8 @@ import {
 } from './types/types-config';
 import exportedTypeSuite from './types/types-config-ti';
 import { entityNameFormatterChanged, withSeriesName } from './series/entity-name';
-import { invertRange, rangeAreaConfigError } from './series/range-area';
-import { candlestickConfigError, invertCandles } from './series/candlestick';
+import { rangeAreaConfigError } from './series/range-area';
+import { candlestickConfigError } from './series/candlestick';
 import {
   stateLabel,
   StateColors,
@@ -208,9 +204,6 @@ declare global {
 Object.assign(globalThis, { ApexCharts });
 
 // A series as the card sends it to the chart
-// The points of a time series: a value per timestamp, or a band for a rangeArea series
-type ChartPoints = [number, number | null | RangePoint[1] | CandlePoint[1]][];
-
 type SeriesUpdate = { data: ChartPoints; name?: string };
 
 type TimelineSeries = ReturnType<typeof timelineSeries>;
@@ -2280,6 +2273,7 @@ class ChartsCard extends LitElement {
         const chartStart = this._chartTime(start.getTime());
         const chartEnd = this._chartTime(end.getTime());
         const chartNow = this._chartTime(now.getTime());
+        const lastBucket = this._findEndOfChart(new Date(chartEnd), false, false);
         this._graphs.forEach((graph, index) => {
           const serie = this._config?.series[index];
           if (!graph || !serie) return;
@@ -2288,44 +2282,14 @@ class ChartsCard extends LitElement {
           if (headerState !== undefined) this._headerState[index] = headerState;
           this._legendNow[index] = historyState(serie.show.legend_value, graph, seriesNow);
           if (!serie.show.in_chart && !serie.show.in_brush) return;
-          const range = serie.type === 'rangeArea';
-          const candle = serie.type === 'candlestick';
-          // rangeArea and candlestick series draw their band or candles, their history is the value shown in the header and legend
-          const points: ChartPoints = range ? graph.range : candle ? graph.candles : graph.history;
-          let data: ChartPoints = [];
-          if (points.length > 0) {
-            data = offsetData<ChartPoints[number][1]>(points, this._drawnAt(index));
-            const lastPoint = data[data.length - 1];
-            if (serie.type === 'column') {
-              const bucket = columnBucketDuration(serie);
-              if (bucket) {
-                // Statistics are cut in Home Assistant's calendar, which isn't the browser's unless the card moved them there
-                const timezone = serie.statistics && !isUsingServerTimezone(this._hass) ? this._hass?.config.time_zone : undefined;
-                data = padColumnBuckets(
-                  data as EntityCachePoints,
-                  bucket,
-                  chartStart,
-                  this._findEndOfChart(new Date(chartEnd), false, false),
-                  timezone,
-                );
-              }
-            } else if (!candle) {
-              // Not for candles: a copy of the last candle would be a candle that never was
-              const extendTo = serie.extend_to === 'end' ? chartEnd : serie.extend_to === 'now' ? chartNow : undefined;
-              if (extendTo !== undefined && lastPoint[0] < extendTo) data.push([extendTo, lastPoint[1]]);
-            }
-            const groupBy = serie.group_by;
-            if (groupBy.func !== 'raw' && groupBy.align && groupBy.align !== 'start') {
-              const bucket = parseDuration(groupBy.duration, `series[${index}].group_by.duration`);
-              data = alignBuckets(data, bucket, groupBy.align);
-            }
-            if (serie.invert) {
-              if (range) data = invertRange(data as RangePoint[]);
-              else if (candle) data = invertCandles(data as CandlePoint[]);
-              else data = invertData(data as EntityCachePoints);
-            }
-            if (serie.data_generator) data = objectPoints(data) as ChartPoints;
-          }
+          const data = chartPoints(serie, graph, {
+            start: chartStart,
+            end: chartEnd,
+            now: chartNow,
+            lastBucket,
+            drawnAt: this._drawnAt(index),
+            statisticsTimezone: isUsingServerTimezone(this._hass) ? undefined : this._hass?.config.time_zone,
+          });
           if (serie.show.in_chart) graphSeries.push({ data });
           if (serie.show.in_brush) brushSeries.push({ data });
         });
