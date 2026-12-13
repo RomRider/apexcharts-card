@@ -265,11 +265,18 @@ describe('a series older than the history', () => {
   });
 });
 
-describe('5-minute statistics picked by the range selector', () => {
+describe('5-minute statistics purged by Home Assistant', () => {
   const PURGED = T0 + 10 * HOUR + 35 * MIN;
 
-  // 5-minute statistics since PURGED, hourly ones since `since`. The change is 1 every 5 minutes
-  async function load(start: number, end: number, extra: Record<string, unknown> = {}, since = 0) {
+  // 5-minute statistics since PURGED, hourly ones since `since` and where `kept`. The change is 1 every 5 minutes, the
+  // mean 1 in 5 minutes and 2 in an hour
+  async function load(
+    start: number,
+    end: number,
+    extra: Record<string, unknown> = {},
+    since = 0,
+    kept: (t: number) => boolean = () => true,
+  ) {
     const asked: string[] = [];
     const entry = new GraphEntry(
       0,
@@ -294,13 +301,20 @@ describe('5-minute statistics picked by the range selector', () => {
         const [length, first] = msg.period === 'hour' ? [HOUR, since] : [5 * MIN, PURGED];
         const rows: StatisticValue[] = [];
         for (let t = Math.ceil(Date.parse(msg.start_time) / length) * length; t < Date.parse(msg.end_time); t += length)
-          if (t >= first) rows.push({ ...row(0, { change: length / (5 * MIN) }), start: t, end: t + length });
+          if (t >= first && kept(t))
+            rows.push({ ...row(0, { change: length / (5 * MIN), mean: length === HOUR ? 2 : 1 }), start: t, end: t + length });
         return rows.length ? { [ENTITY]: rows } : {};
       },
     } as any;
     await entry._updateHistory(new Date(start), new Date(end));
     return { entry, asked, values: [...new Set(entry.history.map(([, y]) => y))] };
   }
+  const mean = (extra: Record<string, unknown> = {}) => ({
+    statistics: { type: 'mean', period: '5minute', ...extra },
+    period_picked: undefined,
+  });
+  const hours = (entry: GraphEntry) => entry.history.filter(([, y]) => y === 2).map(([x]) => (x - T0) / HOUR);
+  const fiveMinutes = (entry: GraphEntry) => entry.history.filter(([, y]) => y === 1).map(([x]) => x);
 
   it('stay when Home Assistant has them all', async () => {
     const { entry, asked, values } = await load(PURGED + 2 * MIN, PURGED + 6 * HOUR);
@@ -368,9 +382,59 @@ describe('5-minute statistics picked by the range selector', () => {
     expect(entry.statisticsPeriod).toBe('5minute');
   });
 
-  it('stay when the config asks for them', async () => {
+  it('stay as columns when the config asks for them', async () => {
     const { entry, asked } = await load(T0 + 8 * HOUR, T0 + 14 * HOUR, { period_picked: undefined });
     expect(asked).toEqual(['5minute']);
     expect(entry.history[0][0]).toBe(PURGED + 2.5 * MIN);
+  });
+
+  it.each([
+    ['asked by the config', {}],
+    ['picked by the range selector', { period_picked: true }],
+  ])('%s, a line is hourly before them and every 5 minutes after', async (_, picked) => {
+    const { entry } = await load(T0 + 8 * HOUR, T0 + 14 * HOUR, { ...mean(), ...picked });
+    expect(entry.statisticsPeriod).toBe('5minute');
+    // The hour they start in too: drawn at 10:30, before the first 5 minutes at 10:37:30
+    expect(hours(entry)).toEqual([7.5, 8.5, 9.5, 10.5]);
+    const five = fiveMinutes(entry);
+    expect(five[0]).toBe(PURGED + 2.5 * MIN);
+    expect(five[1] - five[0]).toBe(5 * MIN);
+    expect(entry.history).toHaveLength(4 + five.length);
+    expect(entry.history.every(([, y]) => y !== null)).toBe(true);
+  });
+
+  it('keeps the hours drawn before the first 5 minutes, whatever the align', async () => {
+    const { entry } = await load(T0 + 8 * HOUR, T0 + 14 * HOUR, mean({ align: 'end' }));
+    // The hour from 10:00 is drawn at 11:00, after the first 5 minutes at 10:40
+    expect(hours(entry)).toEqual([8, 9, 10]);
+    expect(fiveMinutes(entry)[0]).toBe(PURGED + 5 * MIN);
+    expect(entry.history.every(([, y]) => y !== null)).toBe(true);
+  });
+
+  it('marks a missing hour before them with a single gap', async () => {
+    const { entry } = await load(T0 + 6 * HOUR, T0 + 14 * HOUR, mean(), 0, (t) => t !== T0 + 8 * HOUR);
+    expect(entry.history.slice(0, 6).map(([x, y]) => [(x - T0) / HOUR, y])).toEqual([
+      [5.5, 2],
+      [6.5, 2],
+      [7.5, 2],
+      [8.5, null],
+      [9.5, 2],
+      [10.5, 2],
+    ]);
+  });
+
+  it('a line is all hourly when the window has none of them', async () => {
+    const { entry, values } = await load(T0, T0 + 6 * HOUR, mean());
+    expect(values).toEqual([2]);
+    expect(entry.statisticsPeriod).toBe('hour');
+  });
+
+  it.each([
+    ['columns', { type: 'column', group_by: { func: 'raw', duration: '1h', fill: 'last' } }],
+    ['changes', { statistics: { type: 'change', period: '5minute' } }],
+  ])('%s are all hourly when picked: hours and 5 minutes do not mix there', async (_, extra) => {
+    const { entry } = await load(T0 + 8 * HOUR, T0 + 14 * HOUR, { ...mean(), period_picked: true, ...extra });
+    expect(entry.statisticsPeriod).toBe('hour');
+    expect(fiveMinutes(entry)).toEqual([]);
   });
 });

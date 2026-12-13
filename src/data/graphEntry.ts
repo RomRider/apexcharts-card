@@ -44,6 +44,13 @@ interface StateEntryCache {
 type Transform = (x: unknown, hass: HomeAssistant | undefined, entity: HassHistoryEntry | StatisticValue | HassEntityState) => number | null;
 
 // Where a statistic is drawn with `align: middle` (the default): the middle of its period, in ms
+/** Where a row of statistics is drawn, after its `align` */
+function drawnAt(row: StatisticValue, period: StatisticsPeriod | undefined, align?: string): number {
+  if (align === 'start') return row.start;
+  if (align === 'end') return row.end;
+  return row.start + (STATISTICS_MIDDLE[period || 'hour'] ?? STATISTICS_MIDDLE_MONTH);
+}
+
 const STATISTICS_MIDDLE: Partial<Record<StatisticsPeriod, number>> = {
   '5minute': 150000, // 2min30s
   hour: 1800000, // 30min
@@ -160,6 +167,8 @@ export default class GraphEntry {
 
   // The period of the statistics loaded: hourly ones may replace the 5-minute ones (see _fetchPeriod)
   private _loadedPeriod?: StatisticsPeriod;
+  // The rows starting before it are hourly, in front of the 5-minute ones (see _fetchPeriod)
+  private _hourlyBefore = -Infinity;
 
   private _graphSpan: number;
 
@@ -570,12 +579,14 @@ export default class GraphEntry {
           const period = this.statisticsPeriod;
           // HA writes no row for a period without a valid state: an empty row for each marks the gap, as unavailable
           // does in the history. Periods follow HA's calendar (months, DST), in its time zone.
-          const step = statisticsPeriodDuration(period);
+          const rowPeriod = (row: StatisticValue) => (row.start < this._hourlyBefore ? 'hour' : period);
           const rows = newHistory.flatMap((item, i) => {
             if (i === 0) return [item];
             const empties: StatisticValue[] = [];
             let start = newHistory[i - 1].end;
-            while (start < item.start) {
+            // Where hours meet 5 minutes, the two don't leave a gap
+            const step = statisticsPeriodDuration(rowPeriod(item));
+            while (rowPeriod(newHistory[i - 1]) === rowPeriod(item) && start < item.start) {
               const end = Math.min(addDuration(start, step, this._hass?.config.time_zone), item.start);
               empties.push({
                 ...item,
@@ -599,13 +610,7 @@ export default class GraphEntry {
               item,
               lastNonNull,
             );
-            let displayDate: number;
-            if (!align || align === 'middle') {
-              const middle = STATISTICS_MIDDLE[period || 'hour'] ?? STATISTICS_MIDDLE_MONTH;
-              displayDate = new Date(item.start).getTime() + middle;
-            } else {
-              displayDate = new Date(align === 'start' ? item.start : item.end).getTime();
-            }
+            const displayDate = drawnAt(item, rowPeriod(item), align);
             if (lowData && highData) {
               let low: number | null = null;
               let high: number | null = null;
@@ -907,8 +912,9 @@ export default class GraphEntry {
     }
   }
 
-  // The statistics of the series. Home Assistant purges the 5-minute ones along with the history: when the range selector
-  // picked them and the hourly ones go further back, the whole window is hourly, as columns and changes of both can't mix
+  // The statistics of the series. Home Assistant purges the 5-minute ones along with the history: where the hourly ones go
+  // further back, a line shows them before the 5-minute ones. Columns and changes of both can't mix: when the range
+  // selector picked 5 minutes, their whole window is hourly
   // `leadIn`: two periods earlier and later too, which always hold the last one drawn before the start and the first
   // one after the end, whatever the align
   private async _fetchPeriod(start: Date, end: Date, leadIn = false): Promise<StatisticValue[] | undefined> {
@@ -916,19 +922,27 @@ export default class GraphEntry {
       leadIn ? new Date(subtractDuration(date.getTime(), statisticsPeriodDuration(period), times, this._timezone)) : date;
     const from = (period: StatisticsPeriod | undefined) => moved(start, period, 2);
     const to = (period: StatisticsPeriod | undefined) => moved(end, period, -2);
-    const period = this._config.statistics?.period;
+    const { period, type, align } = this._config.statistics || {};
     const rows = await this._fetchStatistics(from(period), to(period), period);
     const first = rows?.find((row) => row.end > start.getTime())?.start ?? Infinity;
-    if (this._config.period_picked && first - start.getTime() >= 5 * 60 * 1000) {
+    const line = ['line', 'area', 'rangeArea'].includes(this._config.type || 'line') && type !== 'change';
+    this._hourlyBefore = -Infinity;
+    this._loadedPeriod = period;
+    if (period === '5minute' && (line || this._config.period_picked) && first - start.getTime() >= 5 * 60 * 1000) {
       const hourly = await this._fetchStatistics(from('hour'), to('hour'), 'hour');
       // The hourly ones in the window go further back: those before it only lead the line in
       const firstHourly = hourly?.find((row) => row.start >= start.getTime());
-      if (firstHourly && firstHourly.end <= first) {
-        this._loadedPeriod = 'hour';
-        return hourly;
+      if (hourly && firstHourly && firstHourly.end <= first) {
+        if (!line || !rows?.length) {
+          this._loadedPeriod = 'hour';
+          return hourly;
+        }
+        // Like the history filled from them (see olderPoints): the hours drawn before the first 5 minutes
+        const seam = drawnAt(rows[0], period, align);
+        this._hourlyBefore = rows[0].start;
+        return [...hourly.filter((row) => drawnAt(row, 'hour', align) < seam), ...rows];
       }
     }
-    this._loadedPeriod = period;
     return rows;
   }
 
