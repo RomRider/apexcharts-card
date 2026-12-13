@@ -1,0 +1,51 @@
+title: Span offset
+path: span-offset
+cards:
+  - type: vertical-stack
+    cards:
+      # offset: -1span follows the preset: yesterday on today, last week on this_week, last month on this_month
+      - type: custom:apexcharts-card
+        header: { show: true, title: Previous period (statistics), show_states: true }
+        series:
+          - entity: sensor.energy_consumption
+            name: Consumption
+            type: column
+            statistics: { type: change, period: day }
+          - entity: sensor.energy_consumption
+            name: Before
+            type: column
+            offset: -1span
+            statistics: { type: change, period: day }
+        range_selector:
+          navigation: true
+          presets: [today, this_week, this_month, last_30d]
+      # A generated line with a daily shape: -1span lies on top of the series on last_24h / last_7d
+      - type: custom:apexcharts-card
+        header: { show: true, title: Previous period (line), show_states: true }
+        all_series_config: &generated
+          unit: °C
+          data_generator: |
+            const points = [];
+            for (let t = start.getTime(); t < Math.min(end.getTime(), Date.now()); t += 1800 * 1000) {
+              points.push([t, 20 + 3 * Math.sin(t / 3600000 / 24 * 2 * Math.PI) + (t / 86400000 / 7) % 1]);
+            }
+            return points;
+        series:
+          - entity: sensor.temperature
+            name: Now
+          - entity: sensor.temperature
+            name: Before
+            offset: -1span
+        range_selector:
+          presets: [last_6h, last_24h, last_7d]
+      # No range selector: -2span with graph_span 12h is -24h
+      - type: custom:apexcharts-card
+        header: { show: true, title: '-2span, graph_span 12h' }
+        graph_span: 12h
+        all_series_config: *generated
+        series:
+          - entity: sensor.temperature
+            name: Now
+          - entity: sensor.temperature
+            name: Two spans ago
+            offset: -2span
