@@ -418,9 +418,16 @@ describe('presetConfig', () => {
   it('refuses a series change that matches no series, or several', () => {
     const run = (series: object[]) => () => presetConfig(card(), preset({ name: 'x', config: { series } }), true);
     expect(run([{ entity: 'sensor.z' }])).toThrow(/range_selector.presets\['x'\].config.series\[0\]: no series/);
-    expect(run([{ entity: 'sensor.c' }])).toThrow(/series\[0\]: 2 series have entity 'sensor.c'.*index/);
+    expect(run([{ entity: 'sensor.c' }])).toThrow(/series\[0\]: 2 series have entity 'sensor.c'.*`id`/);
+    expect(run([{ id: 'z' }])).toThrow(/series\[0\]: no series has id 'z'/);
     expect(run([{ index: 4 }])).toThrow(/series\[0\]: no series at index 4/);
-    expect(run([{ color: 'red' }])).toThrow(/series\[0\]: set `index` or `entity`/);
+    expect(run([{ color: 'red' }])).toThrow(/series\[0\]: set `id`, `entity` or `index`/);
+  });
+
+  it('picks the series to change by id', () => {
+    const series = [{ entity: 'sensor.c', id: 'low' }, { entity: 'sensor.c', id: 'high' }];
+    const cfg = presetConfig(card({ series }), preset({ config: { series: [{ id: 'high', color: 'pink' }] } }), true);
+    expect(cfg.series).toEqual([{ entity: 'sensor.c', id: 'low' }, { entity: 'sensor.c', id: 'high', color: 'pink' }]);
   });
 
   it("replaces the card's span and arrays, and merges objects", () => {

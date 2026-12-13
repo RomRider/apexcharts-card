@@ -52,6 +52,13 @@ describe('configError', () => {
     expect(configError(card({ zoom: true, series: [{ entity: 'sensor.a', show: { in_brush: true } }] }))).toMatch(/^zoom:/);
     expect(configError(card({ chart_type: 'timeline', series: [{ entity: 'sensor.a', show: { in_brush: true } }] }))).toMatch(/timeline/);
   });
+
+  it('refuses two series with the same id, not the compared periods that copy it', () => {
+    const series = [{ entity: 'sensor.a', id: 'a' }, { entity: 'sensor.b', id: 'b' }, { entity: 'sensor.c', id: 'a' }];
+    expect(configError(card({ series }))).toMatch(/series\[2\].id: 'a' is already the id of series\[0\]/);
+    const copy = { entity: 'sensor.a', id: 'a', compare_of: 0 };
+    expect(configError(card({ series: [series[0], series[1], copy] }))).toBeUndefined();
+  });
 });
 
 describe('fillSeries', () => {

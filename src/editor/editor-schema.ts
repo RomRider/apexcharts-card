@@ -204,7 +204,12 @@ export const configForm = {
       required: true,
       selector: list(
         // A field without a label that shows nothing in the dialog, for the second line of the entry in the list
-        [{ name: 'summary', selector: { constant: { value: '', label: '' } }, display: seriesSummary }, ...seriesFields],
+        [
+          { name: 'summary', selector: { constant: { value: '', label: '' } }, display: seriesSummary },
+          ...seriesFields,
+          // Not in all_series_config: every series would get the same
+          { name: 'id', selector: text },
+        ],
         'entity',
         'summary',
       ),

@@ -13,8 +13,8 @@ describe('readCommand, what a button asks in its fire-dom-event', () => {
   it('takes one series or a list', () => {
     const one = command({ action: 'toggle-series', chart_id: 'climate', series: { entity: 'sensor.a' } });
     expect(one).toEqual({ action: 'toggle-series', chart_id: 'climate', series: [{ entity: 'sensor.a' }] });
-    const list = command({ action: 'hide-series', series: [{ entity: 'sensor.a', attribute: 'x' }, { index: 0 }] });
-    expect(list?.series).toEqual([{ entity: 'sensor.a', attribute: 'x' }, { index: 0 }]);
+    const series = [{ entity: 'sensor.a', attribute: 'x' }, { index: 0 }, { id: 'low' }];
+    expect(command({ action: 'hide-series', series })?.series).toEqual(series);
   });
 
   it('needs series, except to show them all', () => {
@@ -29,7 +29,7 @@ describe('readCommand, what a button asks in its fire-dom-event', () => {
     expect(() => readCommand({ apexcharts_card: 'toggle-series' })).toThrow(/action/);
     expect(() => command({ action: 'toggle' })).toThrow(/action/);
     expect(() => command({ action: 'show-series', chart_id: 1 })).toThrow(/chart_id/);
-    for (const series of ['sensor.a', [null], {}, { index: '1' }, { entity: 'sensor.a', index: 1 }]) {
+    for (const series of ['sensor.a', [null], {}, { index: '1' }, { entity: 'sensor.a', index: 1 }, { id: 1 }, { id: 'a', index: 1 }]) {
       expect(() => command({ action: 'toggle-series', series })).toThrow(/series/);
     }
   });
@@ -89,6 +89,11 @@ describe('runCommand: the charts and series it reaches', () => {
   it('counts `index` in the config: series out of the chart count too', () => {
     const chart = fakeChart([{ entity: 'a', index: 1 }, { entity: 'b', index: 2 }]);
     expect(run({ ...hide, series: { index: 2 } }, chart)).toEqual([[1]]);
+  });
+
+  it('reaches the series with that id, and its compared periods', () => {
+    const chart = fakeChart(['a', { entity: 'a', id: 'max' }, { entity: 'a', id: 'max', index: 2, compare_of: 1 }]);
+    expect(run({ ...hide, series: { id: 'max' } }, chart)).toEqual([[1, 2]]);
   });
 
   it('takes the compared periods of the series along', () => {

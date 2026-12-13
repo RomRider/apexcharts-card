@@ -15,11 +15,12 @@ import { ChartCardSeriesConfig } from '../types/types';
 // One chart of the page. `series`: those in the chart, in its order
 export interface SeriesChart {
   chartId?: string;
-  series: Pick<ChartCardSeriesConfig, 'entity' | 'attribute' | 'index' | 'compare_of'>[];
+  series: Pick<ChartCardSeriesConfig, 'id' | 'entity' | 'attribute' | 'index' | 'compare_of'>[];
   chart: ApexSeriesInternals;
 }
 
 interface SeriesPick {
+  id?: string;
   entity?: string;
   attribute?: string;
   index?: number;
@@ -35,7 +36,8 @@ const ACTIONS = [TOGGLE_SERIES, ISOLATE_SERIES, SHOW_SERIES, HIDE_SERIES];
 
 function validPick(pick: SeriesPick | null): boolean {
   if (typeof pick !== 'object' || pick === null) return false;
-  const { entity, attribute, index } = pick;
+  const { id, entity, attribute, index } = pick;
+  if (id !== undefined) return typeof id === 'string' && entity === undefined && attribute === undefined && index === undefined;
   if (index !== undefined) return typeof index === 'number' && entity === undefined && attribute === undefined;
   return typeof entity === 'string' && (attribute === undefined || typeof attribute === 'string');
 }
@@ -53,7 +55,7 @@ export function readCommand(detail: unknown): SeriesCommand | undefined {
   if (command.series === undefined && action === SHOW_SERIES) return { action, chart_id };
   const series = [command.series].flat() as SeriesPick[];
   if (series.length === 0 || !series.every(validPick)) {
-    throw new Error('apexcharts_card.series must be one or several of `entity` (and `attribute`), or `index`');
+    throw new Error('apexcharts_card.series must be one or several of `id`, `entity` (and `attribute`), or `index`');
   }
   return { action, chart_id, series };
 }
@@ -62,8 +64,10 @@ export function readCommand(detail: unknown): SeriesCommand | undefined {
 function positions(series: SeriesChart['series'], picks: SeriesPick[] | undefined): number[] {
   const picked = (serie: SeriesChart['series'][number]) =>
     !picks ||
-    picks.some(({ entity, attribute, index }) =>
-      index !== undefined
+    picks.some(({ id, entity, attribute, index }) =>
+      id !== undefined
+        ? serie.id === id
+        : index !== undefined
         ? (serie.compare_of ?? serie.index) === index
         : serie.entity === entity && (attribute === undefined || serie.attribute === attribute),
     );

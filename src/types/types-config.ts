@@ -142,11 +142,12 @@ export interface ChartCardRangePresetExtConfig {
 }
 
 export interface ChartCardRangePresetConfig extends ChartCardOptionsExternalConfig {
-  // Changes to the card's series, each picked by `index` or by `entity` (and `attribute`)
+  // Changes to the card's series, each picked by `id`, by `entity` (and `attribute`) or by `index`
   series?: ChartCardRangePresetSeriesConfig[];
 }
 
 export interface ChartCardRangePresetSeriesConfig extends ChartCardAllSeriesExternalConfig {
+  id?: string;
   index?: number;
 }
 
@@ -275,6 +276,8 @@ export interface ChartCardSeriesShowConfigExt {
 export interface ChartCardSeriesExternalConfig extends ChartCardAllSeriesExternalConfig {
   // Optional only for a rangeArea series whose range has both edges' entities (see rangeAreaConfigError)
   entity?: string;
+  // Names the series for range_selector presets and buttons, unique in the card
+  id?: string;
 }
 
 export type ChartCardPrettyTime = 'millisecond' | 'second' | 'minute' | 'hour' | 'day' | 'week' | 'month' | 'year';

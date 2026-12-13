@@ -81,7 +81,7 @@ tap_action:
 | ---- | :--: | :-----: | ----------- |
 | `action` | string | | `toggle-series`, `isolate-series`, `show-series` or `hide-series`, see below |
 | `chart_id` | string | | The charts with that [`chart_id`](main.md). Without it, every chart on the page |
-| `series` | object or list | | The series: each one picked with `entity` (and `attribute`), or with `index` (`0` is the first series of the chart). `entity` picks every series of that entity. Not needed by `show-series`, which then shows every series |
+| `series` | object or list | | The series: each one picked with its [`id`](series.md), with `entity` (and `attribute`), or with `index` (`0` is the first series of the chart). `entity` picks every series of that entity, `id` picks one, which keeps working when you reorder the series. Not needed by `show-series`, which then shows every series |
 
 A chart acts on the series it has and leaves out the others, so one button can drive series spread over several charts. The charts end up the same, whatever each one showed before:
 

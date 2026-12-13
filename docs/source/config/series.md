@@ -29,6 +29,7 @@
 | `max` | number | `100` | Only used when `chart_type = radialBar`, see [chart_type](../charts/chart-type.md). Used to convert the value into a percentage. Maximum value of the sensor |
 | `color_threshold` | object | | See [color_threshold](color-threshold.md). Since v2.4.0, a `value` can be a percentage of the series range, an entity or `[[[ ]]]` code, see [color_threshold](color-threshold.md) |
 | `state_map` | object | | With `chart_type: timeline`, the color and text of each state. See [timeline](../charts/timeline.md) |
+| `id` | string | | Names the series, for [range selector presets](range-selector.md) and [buttons of other cards](actions.md#hide-or-show-series-from-another-card). Two series of the card can't have the same `id`. Not in `all_series_config` |
 | `yaxis_id` | string | | The identification name of the y-axis to which this series should be associated. See [yaxis](yaxis.md) |
 | `show` | object | | See [serie's show options](#series-show-options) |
 | `header_actions` | object | | See [header_actions](header.md#header_actions-or-title_actions-options) |
