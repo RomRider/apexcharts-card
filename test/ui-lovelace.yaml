@@ -51,3 +51,4 @@ views:
   - !include views/energy-date.yaml
   - !include views/compare.yaml
   - !include views/templates.yaml
+  - !include views/template-changes.yaml

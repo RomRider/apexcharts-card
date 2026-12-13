@@ -1,4 +1,4 @@
-import { LitElement, html, TemplateResult, PropertyValues, CSSResultGroup } from 'lit';
+import { LitElement, html, noChange, TemplateResult, PropertyValues, CSSResultGroup } from 'lit';
 import { property, customElement } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { ClassInfo, classMap } from 'lit/directives/class-map.js';
@@ -49,6 +49,7 @@ import { HassEntityState } from 'home-assistant-js-websocket';
 import { runApexConfig, getBrushLayoutConfig, getLayoutConfig, timeTooltipOn } from './layouts/apex-layouts';
 import { historyState, legendStates, rawState } from './series/series-state';
 import { deepEqual } from './utils/deep-equal';
+import { missedUpdates, sameWindow } from './data/kept-data';
 import { nextUpdate } from './data/next-update';
 import { CardKey, formatOffset, localize } from './i18n/localize';
 import { evalString, evalText, isCode, liveHass, TrackedHass, trackedEntityChanged, usesEval } from './data/eval-hass';
@@ -79,6 +80,8 @@ import { clearHighlight, highlightPoints, HighlightW, overPlot, placeTooltip, po
 import { joinSync, syncSend, SyncMember, SyncWindow } from './interaction/sync';
 import { headerIsLegend } from './layouts/modern';
 import { withCardDefaults } from './card/card-defaults';
+import { onlyHeaderChanged } from './card/header-change';
+import { holdHeight } from './card/hold-height';
 import {
   axisSeries,
   generateYAxes,
@@ -308,6 +311,16 @@ class ChartsCard extends LitElement {
   private _interval?: number;
 
   private _intervalTimeout?: ReturnType<typeof setTimeout>;
+  private _intervalLength?: number;
+
+  // The update waiting for update_delay: it goes on when the chart is built again
+  private _delayTimeout?: ReturnType<typeof setTimeout>;
+
+  // The chart was replaced while its data loaded: the new one takes that data once it is there
+  private _loadRuns = false;
+
+  // The states when the data was last loaded
+  private _loadedStates?: HomeAssistant['states'];
 
   private _colors: string[] = [];
 
@@ -334,6 +347,23 @@ class ChartsCard extends LitElement {
   @property({ attribute: false }) private _headerText: ({ label: string; color: string } | null)[] = [];
 
   private _dataLoaded = false;
+
+  // The chart being built is first drawn with the data the series already have
+  private _drawLoaded = false;
+
+  // Whether the chart was drawn with data
+  private _drawn = false;
+
+  // Set while the data of a new config loads: the card stays as it was until then (see _swapOnceLoaded)
+  // `config`: the one the card still shows. `picked`: something picked in the range_selector, which shows it at once
+  private _swap?: { config?: ChartCardConfig; picked: boolean; ownSpinner?: Element };
+
+  // The last look-up of the statistics without an entity
+  private _statisticLookup?: Promise<void>;
+
+  // Takes the listeners of the chart being replaced off its element, which stays
+  // shortcut: Chrome < 90 ignores the `signal` of a listener, they pile up there as they did before
+  private _chartListeners?: AbortController;
 
   // Series `offset`s from the config, and how far each one moves the current span, in ms (set by _getSpanDates)
   private _seriesOffsetDuration: (Duration | undefined)[] = [];
@@ -388,6 +418,8 @@ class ChartsCard extends LitElement {
 
   // `sync`: what the other cards of the group tell this one (see sync.ts)
   private _leaveSync?: () => void;
+  // `sync.follow`: what the group gave last, applied again to a new config
+  private _followed?: { group: string; value: Parameters<SyncMember['range']>[0] };
 
   // energy_date_selection: the collection followed, and the period it shows
   private _energyKey?: string;
@@ -402,8 +434,9 @@ class ChartsCard extends LitElement {
       }
       const { preset, shift, window } = value;
       if (preset !== undefined && this._rangeChanged(preset, window)) {
+        const shown = this._shownData();
         if (!this._showRange(preset, syncedPeriod(window), window?.sampling)) return;
-        this._rebuildKeepingHeight();
+        this._showPicked(shown);
       }
       if (this._rangeSelector?.navigation && shift !== this._rangeShift) this._moveRange(shift - this._rangeShift);
     },
@@ -450,11 +483,13 @@ class ChartsCard extends LitElement {
 
   @property({ type: Boolean }) private _warning = false;
   // `[[[ ]]]` code in the config (see code-config.ts): a config waiting for hass to run it, the entities it read,
-  // the config it gave, and its mistake, shown in the card
+  // and its mistake, shown in the card
   private _waitingConfig?: ChartCardExternalConfig;
   private _codeRead = new Set<string>();
-  private _codeResolved?: string;
   @property() private _codeError?: string;
+
+  // The config last applied, its code run but before the card filled it in, as JSON
+  private _appliedConfig?: string;
 
   // The config as setConfig got it, templates merged: a `range_selector` preset is applied to it
   private _rawConfig?: ChartCardExternalConfig;
@@ -528,20 +563,32 @@ class ChartsCard extends LitElement {
     }
   }
 
-  private _restartInterval(): void {
-    this._stopInterval();
+  // `keep`: leaves the timer running when it is still the right one
+  private _restartInterval(keep = false): void {
     const hasStatisticEntity = !!this._config?.series.some((serie) => this._statisticEntities[serie.entity]);
     const interval = refreshInterval(this._config?.update_interval ? this._interval : undefined, hasStatisticEntity);
+    if (keep && this._intervalTimeout && interval === this._intervalLength) return;
+    this._stopInterval();
+    this._intervalLength = interval;
     if (interval) {
       this._intervalTimeout = setInterval(() => this._updateOnInterval(), interval);
     }
   }
 
   private _updateOnInterval(): void {
-    if (!this._updating && this._hass && !this._rangeEnded()) {
+    if (this._swap || this._drawLoaded) {
+      // Once the chart being built is drawn
+      this._stateChanged = true;
+    } else if (!this._updating && this._hass && !this._rangeEnded()) {
       this._updating = true;
       this._updateData();
     }
+  }
+
+  // During a swap, the header and the chart stay those of the previous config. Not while the calendar's pop-up is open:
+  // it would be empty
+  protected shouldUpdate(): boolean {
+    return !this._swap || this._swap.picked || !!this._calendarDraft;
   }
 
   protected updated(changedProperties: PropertyValues) {
@@ -553,10 +600,12 @@ class ChartsCard extends LitElement {
 
   private _firstDataLoad() {
     if (this._updating || this._dataLoaded || !this._apexChart || !this._config || !this._hass) return;
-    this._dataLoaded = true;
+    const data = this._drawLoaded ? 'loaded' : 'load';
+    // A state may have changed while the chart was built
+    if (this._drawLoaded && this._missed().changed) this._stateChanged = true;
     this._updating = true;
     // `hidden_by_default` series are already hidden: the layout sets their `hidden`
-    this._updateData();
+    this._updateData(data);
   }
 
   public set hass(hass: HomeAssistant) {
@@ -576,13 +625,15 @@ class ChartsCard extends LitElement {
       try {
         const resolved = resolveCode(this._prepareConfig(this._givenConfig), () => this._hass);
         this._codeRead = resolved.read;
-        changed = JSON.stringify(resolved.config) !== this._codeResolved;
+        changed = JSON.stringify(resolved.config) !== this._appliedConfig;
       } catch {
         // setConfig shows the mistake
       }
       if (changed) {
+        const graphs = this._graphs;
         this._setConfigWithCode(this._givenConfig);
-        return;
+        // Only the header changed when the series are still the same ones: the chart takes this hass as usual
+        if (this._waitingConfig || this._graphs !== graphs) return;
       }
     }
     // The presets' labels follow the language, known once hass is (it isn't yet at setConfig)
@@ -630,7 +681,8 @@ class ChartsCard extends LitElement {
       return;
     } else if (this._warning) {
       this._warning = false;
-      this._reset();
+      // The swap builds the chart
+      if (!this._swap) this._reset();
     }
     if (updated) {
       this._entities = [...this._entities];
@@ -646,9 +698,10 @@ class ChartsCard extends LitElement {
       }
     }
     const changed = (tracked?: TrackedHass) => !!tracked && trackedEntityChanged(tracked.entities, previousStates, hass.states);
+    if (this._swap) return;
     if (this._apexChart && trackedEntityChanged(this._apexRead, previousStates, hass.states)) {
       // The `apex_config` code read an entity that changed: it runs again, in a new chart
-      this._rebuildKeepingHeight();
+      this._rebuild(this._allLoaded() ? { zoom: this._zoom, ...this._missed() } : undefined);
     } else if (changed(this._evalHass) || this._apexTracked.some(changed)) {
       // A bound that is a function or reads an entity changes with the states
       const dynamic = (bound?: YAxisBound) => bound?.type === minmax_type.FUNCTION || !!bound?.read;
@@ -681,6 +734,8 @@ class ChartsCard extends LitElement {
   }
 
   private _destroyCharts() {
+    this._endSwap();
+    this._drawn = false;
     this._leaveSync?.();
     this._leaveSync = undefined;
     this._zoom = undefined;
@@ -689,6 +744,9 @@ class ChartsCard extends LitElement {
     this._stateChanged = false;
     // Also without a chart: a range bar loads again to join its sync group again
     this._loaded = false;
+    this._drawLoaded = false;
+    this._chartListeners?.abort();
+    this._chartListeners = undefined;
     if (this._apexChart) {
       this._apexChart.destroy();
       this._apexChart = undefined;
@@ -709,7 +767,7 @@ class ChartsCard extends LitElement {
     );
     if (ids.length === 0) return;
     ids.forEach((id) => this._statisticLookups.add(id));
-    lookUpStatistics(hass, ids).then((found) => {
+    this._statisticLookup = lookUpStatistics(hass, ids).then((found) => {
       ids.forEach((id) => this._statisticLookups.delete(id));
       this._statisticEntities = { ...this._statisticEntities, ...found };
       if (this.isConnected) this._restartInterval();
@@ -765,8 +823,11 @@ class ChartsCard extends LitElement {
     this._waitingConfig = undefined;
     this._codeError = undefined;
     this._codeRead = new Set();
-    this._codeResolved = undefined;
+    const before = this._appliedConfig;
+    this._appliedConfig = undefined;
     const code = hasCode(configDup);
+    const shown = this._shownData();
+    let keepData = false;
     // Its `[[[ ]]]` code may read the states: the config waits for them
     if (code && !this._hass) {
       this._waitingConfig = config;
@@ -777,13 +838,23 @@ class ChartsCard extends LitElement {
         const resolved = resolveCode(configDup, () => this._hass);
         configDup = resolved.config;
         this._codeRead = resolved.read;
-        this._codeResolved = JSON.stringify(configDup);
       }
+      const resolvedConfig = JSON.stringify(configDup);
+      // Copies: the card fills in configDup
+      const resolved: ChartCardExternalConfig = JSON.parse(resolvedConfig);
+      const previous: ChartCardExternalConfig | undefined = before && JSON.parse(before);
       // A range bar may leave `series` out: it has none
       if (configDup.series === undefined && configDup.range_selector) configDup.series = [];
       const { ChartCardExternalConfig } = createCheckers(exportedTypeSuite);
       if (!configDup.experimental?.disable_config_validation) {
         ChartCardExternalConfig.strictCheck(configDup);
+      }
+      if (previous && this._config && onlyHeaderChanged(previous, resolved)) {
+        this._rawConfig = { ...(this._rawConfig as ChartCardExternalConfig), header: configDup.header };
+        this._config = { ...this._config, header: withCardDefaults(configDup).header };
+        this._givenConfig = config;
+        this._appliedConfig = resolvedConfig;
+        return;
       }
       checkRangeBar(configDup);
       checkEnergyDate(configDup);
@@ -831,13 +902,164 @@ class ChartsCard extends LitElement {
         this._rangePeriod = energy?.period;
       }
       this._givenConfig = config;
+      this._appliedConfig = resolvedConfig;
+      // What the main card of the group shows, which joinSync would give again only once the chart is built
+      const followed = this._followed;
+      if (followed && configDup.sync?.follow && configDup.sync.group === followed.group) this._applyFollowed(followed.value);
+      // Stays where the arrows moved it, unless their steps changed
+      const next = { period: this._rangePeriod, preset: this._rangePreset, shift: shown.shift };
+      if (
+        sameWindow(
+          { ...shown, range_selector: previous?.range_selector },
+          { ...next, range_selector: resolved.range_selector },
+        )
+      ) {
+        this._rangeShift = shown.shift;
+        keepData = this._keepLoaded(shown);
+      }
     } catch (e) {
+      // Shows the mistake, not the card as it was
+      if (this._swap) this._updating = false;
+      this._endSwap();
       throw new Error(`apexcharts-card v${pjson.version}: ${e instanceof Error ? e.message : e}`);
     }
-    // Statistics without an entity are looked up again: one may have been imported since
-    this._statisticEntities = {};
-    this._statisticLookups.clear();
-    this._rebuild();
+    // Statistics without an entity are looked up again: one may have been imported since. Not when they have data: the
+    // card is empty during the look-up
+    if (!keepData) {
+      this._statisticEntities = {};
+      this._statisticLookups.clear();
+    }
+    this._showNew(shown, keepData, false);
+  }
+
+  // Another preset, period or comparison, picked here or in the sync group, or the energy dates
+  private _showPicked(shown: ReturnType<ChartsCard['_shownData']>) {
+    const next = { period: this._rangePeriod, preset: this._rangePreset, shift: this._rangeShift };
+    this._showNew(shown, sameWindow(shown, next) && this._keepLoaded(shown), true);
+  }
+
+  // Shows the new config: at once when the data is there, else the old chart stays until it is
+  private _showNew(shown: ReturnType<ChartsCard['_shownData']>, keepData: boolean, picked: boolean) {
+    // The chart left the page when a mistake or a warning is shown instead
+    const inPage = this.isConnected && !!this.shadowRoot?.querySelector('#graph .apexcharts-svg');
+    if (keepData) this._rebuild({ zoom: this._zoom, ...this._missed() });
+    else if (this._drawn && !this._warning && inPage) this._swapOnceLoaded(shown.config, picked);
+    else this._rebuild();
+  }
+
+  // A new config that needs other data, on a card that shows a chart: that chart and its header stay until the data
+  // is there, then everything changes at once. _updating holds back the updates of the chart meanwhile.
+  private async _swapOnceLoaded(config: ChartCardConfig | undefined, picked: boolean) {
+    this._endSwap();
+    const swap: NonNullable<typeof this._swap> = { config, picked };
+    this._swap = swap;
+    const spinner = this.shadowRoot?.querySelector('#spinner');
+    // After a pick, the card renders it
+    if (!picked && this._config?.show?.loading && spinner && !spinner.classList.contains('lds-ring')) {
+      spinner.classList.add('lds-ring');
+      swap.ownSpinner = spinner;
+    }
+    // For the series that already have their data
+    const missed = this._graphs?.some((graph) => graph?.loaded) ? this._missed() : undefined;
+    this._updating = true;
+    // Read the entities of the new config now instead of waiting for the next state change
+    if (this._sourceHass) this.hass = this._sourceHass;
+    this._stateChanged = !!missed?.changed;
+    this._rerunUpdate = !!missed?.moved;
+    try {
+      if (this._statisticLookups.size > 0) await this._statisticLookup;
+      // The sync group may move the arrows right after the preset: one load for both
+      await Promise.resolve();
+      let moved: boolean;
+      do {
+        // Moved by the arrows, the series that have their data need the one of the new window too
+        moved = this._rerunUpdate;
+        this._rerunUpdate = false;
+        const { start, end } = this._getSpanDates();
+        await this._loadSeries(start, end, Date.now(), !moved);
+      } while (this._swap === swap && this._rerunUpdate);
+    } catch {
+      // Loaded again below, in the new chart
+      this._rerunUpdate = true;
+    }
+    if (this._swap !== swap) return;
+    const loaded = { moved: this._rerunUpdate, loadRuns: !!missed?.loadRuns, changed: this._stateChanged };
+    this._rebuild(this._allLoaded() ? loaded : undefined);
+  }
+
+  // What the data already loaded misses, see missedUpdates
+  private _missed(): ReturnType<typeof missedUpdates> {
+    const entities = new Set(
+      (this._config?.series ?? []).flatMap((serie) =>
+        [serie.entity, serie.range?.low?.entity, serie.range?.high?.entity].filter((id): id is string => !!id),
+      ),
+    );
+    return missedUpdates({
+      moved: this._rerunUpdate,
+      loadRuns: this._loadRuns,
+      updating: this._updating,
+      updateDue: !!this._delayTimeout,
+      stateChanged: this._stateChanged,
+      onInterval: !!this._config?.update_interval,
+      entityChanged: trackedEntityChanged(entities, this._loadedStates, this._sourceHass?.states),
+    });
+  }
+
+  private _endSwap() {
+    if (!this._swap) return;
+    this._swap.ownSpinner?.classList.remove('lds-ring');
+    this._swap = undefined;
+    this.requestUpdate();
+  }
+
+  // `once`: only the series that have no data yet
+  private _loadSeries(start: Date, end: Date, now: number, once = false) {
+    this._loadedStates = this._sourceHass?.states;
+    // The cache only keeps the history up to now: not for a window the arrows moved
+    const caching = getLovelace()?.editMode === true || this._viewNow(now) !== now ? false : !!this._config?.cache;
+    return Promise.all(
+      (this._graphs ?? []).map((graph, index) => {
+        if (!graph) return undefined;
+        graph.cache = caching;
+        const [from, to] = this._seriesWindow(index, start, end).map((ts) => new Date(ts));
+        return once ? graph.loadOnce(from, to) : graph._updateHistory(from, to);
+      }),
+    );
+  }
+
+  // What setConfig resets and puts back when the new config shows the same data
+  private _shownData() {
+    return {
+      // During a swap, the one before
+      config: this._swap ? this._swap.config : this._config,
+      graphs: this._graphs,
+      preset: this._rangePreset,
+      period: this._rangePeriod,
+      shift: this._rangeShift,
+      headerState: this._headerState,
+      headerText: this._headerText,
+      legendNow: this._legendNow,
+      legendState: this._legendState,
+    };
+  }
+
+  // After a new config that shows the same window: the series whose data options are the same as before keep their
+  // data. Whether they all have it: the chart can be drawn at once.
+  private _keepLoaded(shown: ReturnType<ChartsCard['_shownData']>): boolean {
+    this._graphs = this._graphs?.map((graph, index) => {
+      const previous = shown.graphs?.[index];
+      return graph && previous?.dataKey === graph.dataKey ? previous : graph;
+    });
+    if (!this._allLoaded()) return false;
+    this._headerState = shown.headerState;
+    this._headerText = shown.headerText;
+    this._legendNow = shown.legendNow;
+    this._legendState = shown.legendState;
+    return true;
+  }
+
+  private _allLoaded(): boolean {
+    return !!this._graphs?.length && this._graphs.every((graph) => !graph || graph.loaded);
   }
 
   // Applies a preset of the range_selector to the config
@@ -1039,10 +1261,23 @@ class ChartsCard extends LitElement {
     }
   }
 
-  // Rebuilds the chart and reloads the data, after a new config
-  private _rebuild() {
+  // Builds the chart again after a new config, and loads its data. With `loaded`, the series already have it: the new
+  // chart is drawn with it at once, at that zoom, then updated with what it misses (see _missed).
+  private _rebuild(
+    loaded?: { zoom?: { min: number; max: number } } & ReturnType<ChartsCard['_missed']>,
+  ) {
+    // Keeps the card's height meanwhile, else the cards below jump, and a scrolled pop-up or page goes back to the top
+    const card = this.shadowRoot?.querySelector<HTMLElement>('ha-card');
+    if (card) card.style.minHeight = getComputedStyle(card).height;
     this._reset();
-    if (this.isConnected) this._restartInterval();
+    this._drawLoaded = !!loaded;
+    this._loadRuns = !!loaded?.loadRuns;
+    if (loaded) {
+      if (this._config && zoomOn(this._config)) this._zoom = loaded.zoom;
+      this._rerunUpdate = loaded.moved;
+      this._stateChanged = loaded.changed;
+    }
+    if (this.isConnected) this._restartInterval(!!loaded);
     // Read the entities of the new config now instead of waiting for the next state change
     if (this._sourceHass) this.hass = this._sourceHass;
   }
@@ -1064,10 +1299,11 @@ class ChartsCard extends LitElement {
 
   // Shows a preset or range, or the calendar with a `period`: for this card and the others of its sync group
   private _pickRange(name: string, period?: CalendarPeriod, sampling?: StatisticsPeriod) {
+    const shown = this._shownData();
     if (!this._showRange(name, period, sampling)) return;
     const range = this._syncRange();
     if (range) this._syncSend('range', range);
-    this._rebuildKeepingHeight();
+    this._showPicked(shown);
   }
 
   // Applies a preset or range, or the calendar preset with the `period` picked in its pop-up, with the sampling
@@ -1094,6 +1330,7 @@ class ChartsCard extends LitElement {
     const preset = findPreset(this._rangeSelector, this._rangePreset);
     if (!preset || count === this._rangeCompare) return;
     const previous = this._rangeCompare;
+    const shown = this._shownData();
     this._rangeCompare = count;
     try {
       this._applyPreset(preset.calendar && this._rangePeriod ? calendarPreset(preset, this._rangePeriod) : preset, this._rangeSampling);
@@ -1104,7 +1341,7 @@ class ChartsCard extends LitElement {
     }
     const range = this._syncRange();
     if (range) this._syncSend('range', range);
-    this._rebuildKeepingHeight();
+    this._showPicked(shown);
   }
 
   // energy_date_selection: follows the collection of Home Assistant's energy date picker, once it exists
@@ -1130,6 +1367,7 @@ class ChartsCard extends LitElement {
     }
     this._energyWindow = window;
     if (!this._rawConfig) return;
+    const shownData = this._shownData();
     try {
       this._applyConfig(energyConfig(this._rawConfig, window, this._timezone()));
     } catch (e) {
@@ -1138,7 +1376,7 @@ class ChartsCard extends LitElement {
     }
     this._rangePeriod = window.period;
     this._rangeShift = 0;
-    this._rebuildKeepingHeight();
+    this._showPicked(shownData);
   }
 
   // The language of the card's texts (see localize)
@@ -1179,13 +1417,6 @@ class ChartsCard extends LitElement {
     );
   }
 
-  // The chart is rebuilt: keep the card's height meanwhile, else a scrolled pop-up or page jumps back to the top
-  private _rebuildKeepingHeight() {
-    const card = this.shadowRoot?.querySelector<HTMLElement>('ha-card');
-    if (card) card.style.minHeight = `${card.offsetHeight}px`;
-    this._rebuild();
-  }
-
   // The range_selector preset shown and its arrows, for the `sync` group, with the window a follower needs
   private _syncRange(): Parameters<SyncMember['range']>[0] | undefined {
     const preset = findPreset(this._rangeSelector, this._rangePreset);
@@ -1207,8 +1438,18 @@ class ChartsCard extends LitElement {
   }
 
   // `sync.follow`: the main card's preset and arrows. Its own preset of that name, else the main card's window
-  private _followRange({ preset, shift, window }: Parameters<SyncMember['range']>[0]) {
-    if (!this._rawConfig || preset === undefined) return;
+  private _followRange(value: Parameters<SyncMember['range']>[0]) {
+    const group = this._config?.sync?.group;
+    if (group) this._followed = { group, value };
+    const shown = this._shownData();
+    const changed = this._applyFollowed(value);
+    if (changed) this._showPicked(shown);
+    else if (shown.shift !== this._rangeShift) this._reloadWindow();
+  }
+
+  // Whether it changed the config: another preset or period
+  private _applyFollowed({ preset, shift, window }: Parameters<SyncMember['range']>[0]): boolean {
+    if (!this._rawConfig || preset === undefined) return false;
     const own = findPreset(this._rangeSelector, preset);
     const period = syncedPeriod(window);
     const changed = this._rangeChanged(preset, window);
@@ -1225,12 +1466,12 @@ class ChartsCard extends LitElement {
           );
         } else {
           this._rangeCompare = previousCompare;
-          return;
+          return false;
         }
       } catch (e) {
         log(e);
         this._rangeCompare = previousCompare;
-        return;
+        return false;
       }
       this._rangePreset = preset;
       this._rangePeriod = period;
@@ -1239,10 +1480,8 @@ class ChartsCard extends LitElement {
     // The arrows move it by the main card's steps
     if (window?.step) this._rangeStep = window.step;
     if (window) this._setRangeSkip(window.skip);
-    const moved = shift !== this._rangeShift;
     this._rangeShift = shift;
-    if (changed) this._rebuildKeepingHeight();
-    else if (moved) this._reloadWindow();
+    return changed;
   }
 
   // How many steps the arrows of the preset shown can go past now
@@ -1322,38 +1561,43 @@ class ChartsCard extends LitElement {
       </ha-card>`;
     }
     if (!this._config || !this._hass) return html``;
-    // Until the recorder says whether the statistics without an entity exist
-    if (this._statisticLookups.size > 0) return html``;
-    if (this._warning || this._config.series.some((_, index) => this._entities[index] === undefined)) {
-      return this._renderWarnings();
+    // After a pick, until its data is loaded: only the range_selector shows the new config, `noChange` leaves the rest
+    // as it is
+    const frozen = !!this._swap?.picked;
+    const config = this._swap?.config ?? this._config;
+    if (!this._swap) {
+      // Until the recorder says whether the statistics without an entity exist
+      if (this._statisticLookups.size > 0) return html``;
+      if (this._warning || this._config.series.some((_, index) => this._entities[index] === undefined)) {
+        return this._renderWarnings();
+      }
     }
 
-    const spinnerClass: ClassInfo = { 'lds-ring': !!this._config.show?.loading && this._updating };
+    const spinnerClass: ClassInfo = { 'lds-ring': !!config.show?.loading && this._updating };
     const haCardClasses: ClassInfo = {
-      section: !!this._config.section_mode,
-      modern: this._config.layout === 'modern',
-      'time-tooltip': timeTooltipOn(this._config),
-      'no-background': this._config.show?.background === false,
+      section: !!config.section_mode,
+      modern: config.layout === 'modern',
+      'time-tooltip': timeTooltipOn(config),
+      'no-background': config.show?.background === false,
       'range-bar': !!this._rawConfig && isRangeBar(this._rawConfig),
     };
 
-    const standardHeaderTitle = this._config.header?.standard_format ? this._config.header?.title : undefined;
-    const headerShown =
-      !!this._config.header?.show && (!!this._config.header.show_states || !this._config.header.standard_format);
+    const standardHeaderTitle = config.header?.standard_format ? config.header?.title : undefined;
+    const headerShown = !!config.header?.show && (!!config.header.show_states || !config.header.standard_format);
     // In the header, next to the title: above the chart when there is no header
-    const range = rangeControls(this._rangeSelector, !!this._config.sync?.follow) && this._rangeSelector;
+    const range = rangeControls(this._rangeSelector, !!config.sync?.follow) && this._rangeSelector;
     // A range bar: its title (if any) and its range_selector, no states nor chart
     const rangeBar = !!this._rawConfig && isRangeBar(this._rawConfig);
     const rangeInHeader = range && range.position === 'header' && headerShown;
     // header.position: the states leave the header for their own place around the chart
-    const statesAt = this._config.header?.show && this._config.header.show_states ? statesPosition(this._config.header) : 'top';
+    const statesAt = config.header?.show && config.header.show_states ? statesPosition(config.header) : 'top';
     const wrapperClasses: ClassInfo = {
       wrapper: true,
       'with-header': true,
       'range-bottom': !!range && range.position === 'bottom',
       [`states-${statesAt}`]: statesAt !== 'top',
-      [`header-${this._config.header?.size}`]: !!this._config.header?.size,
-      'header-table': this._config.header?.mode === 'table',
+      [`header-${config.header?.size}`]: !!config.header?.size,
+      'header-table': config.header?.mode === 'table',
     };
 
     return html`
@@ -1373,9 +1617,9 @@ class ChartsCard extends LitElement {
             ? html``
             : html`<div id="graph-wrapper">
                   <div id="graph-box"><div id="graph"></div></div>
-                  ${this._config.series_in_brush.length ? html`<div id="brush"></div>` : ``}
+                  ${config.series_in_brush.length ? html`<div id="brush"></div>` : ``}
                 </div>
-                ${statesAt !== 'top' ? html`<div id="states-box">${this._renderStates()}</div>` : html``}`}
+                ${statesAt !== 'top' ? html`<div id="states-box">${frozen ? noChange : this._renderStates()}</div>` : html``}`}
         </div>
         ${this._renderLastUpdated()} ${this._renderVersion()} ${this._renderCalendar()}
       </ha-card>
@@ -1398,18 +1642,19 @@ class ChartsCard extends LitElement {
   }
 
   private _renderHeader(withRange = false, withStates = true): TemplateResult {
+    const frozen = !!this._swap?.picked;
+    const header = (this._swap?.config ?? this._config)?.header;
     const classes: ClassInfo = {
-      floating: this._config?.header?.floating || false,
+      floating: header?.floating || false,
     };
-    const hasTitle =
-      !this._config?.header?.standard_format && !!(this._config?.header?.title || this._config?.header?.icon);
+    const hasTitle = !header?.standard_format && !!(header?.title || header?.icon);
     // The states went elsewhere (header.position): no empty header left above the chart
     if (!withStates && !hasTitle && !withRange) return html``;
-    const title = hasTitle ? this._renderTitle() : html``;
+    const title = !hasTitle ? html`` : frozen ? noChange : this._renderTitle();
     return html`
       <div id="header" class=${classMap(classes)}>
         ${withRange ? html`<div id="header__top">${title}${this._renderRangeSelector()}</div>` : title}
-        ${withStates && this._config?.header?.show_states ? this._renderStates() : html``}
+        ${!withStates || !header?.show_states ? html`` : frozen ? noChange : this._renderStates()}
       </div>
     `;
   }
@@ -1693,7 +1938,7 @@ class ChartsCard extends LitElement {
   // A sideways sweep shows the tooltip, without the page scrolling under it. With zoom, ApexCharts would start its
   // selection on any touch: its zoom stays off for a touch until it is held still. The selection then starts where
   // the finger went down, as ApexCharts noted it.
-  private _touchGestures(graph: Element, zoom: boolean) {
+  private _touchGestures(graph: Element, zoom: boolean, signal: AbortSignal) {
     // ApexCharts' `w`, not typed by it
     const setZoom = (enabled: boolean) => {
       const interact = (this._apexChart as unknown as { w?: { interact: { zoomEnabled: boolean } } })?.w?.interact;
@@ -1715,7 +1960,7 @@ class ChartsCard extends LitElement {
       navigator.vibrate?.(50);
     });
     // Capture: before ApexCharts' own listeners, on the chart's svg
-    graph.addEventListener('mousedown', () => setZoom(true), { capture: true });
+    graph.addEventListener('mousedown', () => setZoom(true), { capture: true, signal });
     graph.addEventListener(
       'touchstart',
       (ev) => {
@@ -1724,7 +1969,7 @@ class ChartsCard extends LitElement {
         if (touches.length === 1) gesture.start(touches[0].clientX, touches[0].clientY);
         else gesture.end();
       },
-      { capture: true, passive: true },
+      { capture: true, passive: true, signal },
     );
     graph.addEventListener(
       'touchmove',
@@ -1739,7 +1984,7 @@ class ChartsCard extends LitElement {
           hideHover();
         }
       },
-      { capture: true, passive: false },
+      { capture: true, passive: false, signal },
     );
     ['touchend', 'touchcancel'].forEach((type) =>
       graph.addEventListener(
@@ -1754,14 +1999,18 @@ class ChartsCard extends LitElement {
           gesture.end();
           hideHover();
         },
-        { capture: true },
+        { capture: true, signal },
       ),
     );
     // Android's long-press menu
     if (zoom) {
-      graph.addEventListener('contextmenu', (ev) => {
-        if ((ev as PointerEvent).pointerType === 'touch') ev.preventDefault();
-      });
+      graph.addEventListener(
+        'contextmenu',
+        (ev) => {
+          if ((ev as PointerEvent).pointerType === 'touch') ev.preventDefault();
+        },
+        { signal },
+      );
     }
   }
 
@@ -1980,11 +2229,13 @@ class ChartsCard extends LitElement {
         });
       };
       // First: a scroll's moves don't reach the tooltip
-      this._touchGestures(graph, zoomOn(this._config));
-      graph.addEventListener('pointermove', pointer, { capture: true });
-      graph.addEventListener('pointerdown', pointer, { capture: true });
+      this._chartListeners?.abort();
+      const { signal } = (this._chartListeners = new AbortController());
+      this._touchGestures(graph, zoomOn(this._config), signal);
+      graph.addEventListener('pointermove', pointer, { capture: true, signal });
+      graph.addEventListener('pointerdown', pointer, { capture: true, signal });
       // On a phone, pointer events stop once the page scrolls with the finger; touch events go on, like ApexCharts' tooltip
-      graph.addEventListener('touchmove', pointer, { capture: true, passive: true });
+      graph.addEventListener('touchmove', pointer, { capture: true, passive: true, signal });
       // ApexCharts hides its tooltip at any mouseout, even from a column to the plot under it: at each column's edge
       // the tooltip went and came back at the next move. Only a mouseout out of the chart reaches it then
       graph.addEventListener(
@@ -1994,13 +2245,17 @@ class ChartsCard extends LitElement {
           const to = (ev as MouseEvent).relatedTarget as Node | null;
           if (this._config && timeTooltipOn(this._config) && svg && to && svg.contains(to)) ev.stopPropagation();
         },
-        { capture: true },
+        { capture: true, signal },
       );
-      graph.addEventListener('pointerleave', (ev) => {
-        cancelAnimationFrame(frame);
-        clearHighlight(graph.querySelector('.apexcharts-graphical'));
-        if (ev.isTrusted) this._syncSend('hover', undefined);
-      });
+      graph.addEventListener(
+        'pointerleave',
+        (ev) => {
+          cancelAnimationFrame(frame);
+          clearHighlight(graph.querySelector('.apexcharts-graphical'));
+          if (ev.isTrusted) this._syncSend('hover', undefined);
+        },
+        { signal },
+      );
       if (this._yAxisConfig && Array.isArray(layout.yaxis)) {
         layout.yaxis = withSeriesNames(layout.yaxis, this._yAxisConfig, this._seriesNames());
       } else if (Array.isArray(layout.yaxis)) {
@@ -2039,6 +2294,8 @@ class ChartsCard extends LitElement {
       }
       const apexChart = new ApexCharts(graph as HTMLElement, layout);
       drawColumnsInOrder(apexChart, ownPositions(this._config.series_in_graph));
+      const card = this.shadowRoot?.querySelector<HTMLElement>('ha-card');
+      if (card) holdHeight(apexChart, card);
       this._apexChart = apexChart;
       // Hiding or showing a series from the legend changes the automatic range of its y-axis
       apexChart.addEventListener('updated', () => {
@@ -2050,11 +2307,12 @@ class ChartsCard extends LitElement {
       if (this._config.series_in_brush.length && brush) {
         this._apexBrush = new ApexCharts(brush as HTMLElement, getBrushLayoutConfig(this._config, this._hass, chartId));
         drawColumnsInOrder(this._apexBrush, ownPositions(this._config.series_in_brush));
+        if (card) holdHeight(this._apexBrush, card);
         this._apexBrush.addEventListener('updated', () => this._applyZIndex(brush, this._config?.series_in_brush));
         promises.push(this._apexBrush.render());
       }
       await Promise.all(promises);
-      this.shadowRoot?.querySelector<HTMLElement>('ha-card')?.style.removeProperty('min-height');
+      card?.style.removeProperty('min-height');
       // Once drawn: the group may give it another range at once, which rebuilds it
       const sync = this._config?.sync;
       if (sync && this._apexChart === apexChart) {
@@ -2074,7 +2332,7 @@ class ChartsCard extends LitElement {
   // The y-axes' automatic range only counts the visible series: compute it again when they changed.
   // The update this sends fires `updated` too, with nothing changed this time.
   private _onChartUpdated(chart: ApexCharts) {
-    if (chart !== this._apexChart || !this._config) return;
+    if (chart !== this._apexChart || !this._config || this._swap) return;
     const names = this._seriesNames();
     const hidden = this._chartHiddenSeries(names);
     // The header dims the hidden series
@@ -2094,16 +2352,23 @@ class ChartsCard extends LitElement {
     });
   }
 
-  private async _updateData() {
+  // Loads the data then draws it; `running`: once the load that runs is over; `loaded`: the data the series already have
+  private async _updateData(data: 'load' | 'running' | 'loaded' = 'load') {
     // Callers set _updating before calling: it must be cleared on every exit path,
     // otherwise no later update (update_interval, state change) will ever run again.
     if (!this._config || !this._apexChart || !this._graphs) {
       this._updating = false;
       return;
     }
+    // The chart shown isn't the one of this config any more
+    if (this._swap) return;
+    // Any update of a new chart is its first one: the arrows or the sync group may ask for one before _firstDataLoad
+    this._dataLoaded = true;
+    this._drawLoaded = false;
     // If the chart is destroyed or replaced while this update runs, whoever did it has
     // already reset _updating, and a new load may own it now: leave it alone then.
     const chart = this._apexChart;
+    const current = () => this._apexChart === chart && !this._swap;
     // Set on every update, so that a change of the user's time zone setting is picked up.
     this._toChartTime = isUsingServerTimezone(this._hass)
       ? serverTimeToChartTime(this._hass?.config.time_zone)
@@ -2115,18 +2380,11 @@ class ChartsCard extends LitElement {
       // Moved by the arrows of the range_selector, like the window: for the values "at now" of the header and legend
       const viewNow = this._viewNow(now.getTime());
       this._lastUpdated = now;
-      const editMode = getLovelace()?.editMode;
-      // The cache only keeps the history up to now: not for a window the arrows moved
-      const caching = editMode === true || viewNow !== now.getTime() ? false : this._config.cache;
-      const promise = this._graphs.map((graph, index) => {
-        if (graph) graph.cache = caching;
-        const [from, to] = this._seriesWindow(index, start, end);
-        return graph?._updateHistory(new Date(from), new Date(to));
-      });
-      await Promise.all(promise);
+      if (data === 'load') await this._loadSeries(start, end, now.getTime());
+      else if (data === 'running') await Promise.all(this._graphs.map((graph) => graph?.settled()));
       // The chart was destroyed (card disconnected) while history loaded, and maybe already
       // rebuilt by a reconnect: don't draw this stale data into it.
-      if (this._apexChart !== chart) return;
+      if (!current()) return;
       const graphData: ChartUpdate = { series: [] };
       const brushData: ChartUpdate = { series: [] };
       // Names come from the entities' friendly names, which may have changed since the chart was built.
@@ -2280,31 +2538,39 @@ class ChartsCard extends LitElement {
       const legendState = legendStates(this._config.series, this._legendNow, this._hass?.states || {});
       const legendChanged = legendState.some((v) => v !== undefined) && !deepEqual(legendState, this._legendState);
       this._legendState = legendState;
-      const animate = !TIMESERIES_TYPES.includes(this._config.chart_type) && this._config.chart_type !== 'timeline';
+      const animate = data !== 'loaded' && !TIMESERIES_TYPES.includes(this._config.chart_type) && this._config.chart_type !== 'timeline';
       await Promise.all([
         chart.updateOptions(graphData, false, animate),
         this._apexBrush?.updateOptions(brushData, false, false),
       ]);
+      if (!current()) return;
+      this._drawn = true;
       // The legend only changes with the chart's options: draw it again when its values don't come from them (#828)
-      if (legendChanged && this._apexChart === chart) await redrawChart(chart);
-      if (this._zoom && this._apexChart === chart) chart.zoomX(this._zoom.min, this._zoom.max);
-      if (this._apexChart === chart) await this._redrawThresholdFills(graphData, brushData);
-      if (this._apexChart === chart && annotationsNow) await this._redrawExtremaLabels(graphData, start, end, annotationsNow);
+      if (legendChanged) await redrawChart(chart);
+      if (this._zoom && current()) chart.zoomX(this._zoom.min, this._zoom.max);
+      if (current()) await this._redrawThresholdFills(graphData, brushData);
+      if (current() && annotationsNow) await this._redrawExtremaLabels(graphData, start, end, annotationsNow);
     } catch (err) {
       log(err);
     } finally {
-      if (this._apexChart === chart) {
+      if (current()) {
         this._updating = false;
         const next = nextUpdate({
           moved: this._rerunUpdate,
+          loadRuns: this._loadRuns,
           stateChanged: this._stateChanged,
           rangeEnded: this._stateChanged && this._rangeEnded(),
           evalPending: this._evalPending,
         });
         if (next === 'now') {
           this._rerunUpdate = false;
+          this._loadRuns = false;
           this._updating = true;
           this._updateData();
+        } else if (next === 'running') {
+          this._loadRuns = false;
+          this._updating = true;
+          this._updateData('running');
         } else if (next === 'delayed') {
           this._stateChanged = false;
           // That update refreshes the data for the `EVAL:` code too: only the redraw is left
@@ -2321,7 +2587,21 @@ class ChartsCard extends LitElement {
   // An entity changed state: update the data once Home Assistant's recorder has written it in the history
   private _updateAfterDelay() {
     this._updating = true;
-    setTimeout(() => this._updateData(), this._updateDelay);
+    if (this._delayTimeout) {
+      // Too soon for this change: another update after that one
+      this._stateChanged = true;
+      return;
+    }
+    this._delayTimeout = setTimeout(() => {
+      this._delayTimeout = undefined;
+      if (this._swap || this._drawLoaded) {
+        // Once the chart being built is drawn
+        this._stateChanged = true;
+        return;
+      }
+      this._updating = true;
+      this._updateData();
+    }, this._updateDelay);
   }
 
   private _chartTime(ts: number): number {
