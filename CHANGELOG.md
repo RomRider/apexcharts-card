@@ -1,3 +1,9 @@
+## [3.0.0-dev.17](https://github.com/RomRider/apexcharts-card/compare/v3.0.0-dev.16...v3.0.0-dev.17) (2026-12-13)
+
+### Features
+
+* **statistics:** lines with 5-minute statistics show the hourly ones where Home Assistant deleted them ([#1307](https://github.com/RomRider/apexcharts-card/issues/1307)) ([03d0d32](https://github.com/RomRider/apexcharts-card/commit/03d0d32778c1bc110ec597205e0bfaf9bd142923)), closes [#1186](https://github.com/RomRider/apexcharts-card/issues/1186)
+
 ## [3.0.0-dev.16](https://github.com/RomRider/apexcharts-card/compare/v3.0.0-dev.15...v3.0.0-dev.16) (2026-12-13)
 
 ### Features
