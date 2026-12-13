@@ -54,3 +54,4 @@ views:
   - !include views/template-changes.yaml
   - !include views/series-commands.yaml
   - !include views/span-offset.yaml
+  - !include views/five-minute-hourly.yaml

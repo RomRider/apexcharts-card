@@ -1,0 +1,43 @@
+title: 5 minutes + hours
+path: five-minute-hourly
+cards:
+  - type: vertical-stack
+    cards:
+      # sensor.outside_temperature: hourly statistics imported from 2026-12-01, 5-minute ones only from 2026-12-12 21:50,
+      # like after a purge. Lines: hourly before, every 5 minutes after, no gap where they meet
+      - type: custom:apexcharts-card
+        header: { show: true, title: "Line, period 5minute" }
+        graph_span: 2d
+        series:
+          - entity: sensor.outside_temperature
+            statistics: { type: mean, period: 5minute }
+      - type: custom:apexcharts-card
+        header: { show: true, title: "Line, align end" }
+        graph_span: 2d
+        series:
+          - entity: sensor.outside_temperature
+            statistics: { type: mean, period: 5minute, align: end }
+      - type: custom:apexcharts-card
+        header: { show: true, title: "Range area min/max" }
+        graph_span: 2d
+        series:
+          - entity: sensor.outside_temperature
+            type: rangeArea
+            statistics: { type: mean, period: 5minute }
+      # Columns stay 5-minute: empty before 21:50
+      - type: custom:apexcharts-card
+        header: { show: true, title: "Columns, period 5minute" }
+        graph_span: 2d
+        series:
+          - entity: sensor.outside_temperature
+            type: column
+            statistics: { type: mean, period: 5minute }
+      # Picked by the range selector: go back with the arrows past 2026-12-12 21:50
+      - type: custom:apexcharts-card
+        header: { show: true, title: "Range selector, last_6h" }
+        series:
+          - entity: sensor.outside_temperature
+            statistics: { type: mean }
+        range_selector:
+          navigation: true
+          presets: [last_6h]
