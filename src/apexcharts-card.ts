@@ -105,6 +105,8 @@ import {
   rangeControls,
   presetConfig,
   compareChoices,
+  comparePicked,
+  tickCompare,
   RangePreset,
   rangeLabel,
   rangeNow,
@@ -462,7 +464,8 @@ class ChartsCard extends LitElement {
   private _rangePeriod?: CalendarPeriod;
   private _rangeSampling?: StatisticsPeriod;
   // How many previous periods the range_selector's compare control compares the series with
-  @property({ attribute: false }) private _rangeCompare?: number;
+  // The periods the compare control has ticked, as series `compare` offsets
+  @property({ attribute: false }) private _rangeCompare?: string[];
 
   // The chart must load its data again after the update that runs: the arrows moved it meanwhile
   private _rerunUpdate = false;
@@ -809,8 +812,8 @@ class ChartsCard extends LitElement {
       // The compare picked stays when the config comes again, if it still can be picked
       const compare = selector?.compare;
       this._rangeCompare = !compare
-        ? 0
-        : this._rangeCompare !== undefined && this._rangeCompare <= compare.max
+        ? []
+        : this._rangeCompare !== undefined && this._rangeCompare.every((choice) => compare.choices.includes(choice))
         ? this._rangeCompare
         : compare.default;
       if (selector) {
@@ -1202,14 +1205,14 @@ class ChartsCard extends LitElement {
     return true;
   }
 
-  // The compare control picked a number of previous periods: for this card and the others of its sync group. The
-  // window shown stays, arrows included
-  private _pickCompare(count: number) {
+  // The compare control ticked these periods: for this card and the others of its sync group. The window shown stays,
+  // arrows included
+  private _pickCompare(picked: string[]) {
     const preset = findPreset(this._rangeSelector, this._rangePreset);
-    if (!preset || count === this._rangeCompare) return;
+    if (!preset || picked.join() === (this._rangeCompare ?? []).join()) return;
     const previous = this._rangeCompare;
     const shown = this._shownData();
-    this._rangeCompare = count;
+    this._rangeCompare = picked;
     try {
       this._applyPreset(preset.calendar && this._rangePeriod ? calendarPreset(preset, this._rangePeriod) : preset, this._rangeSampling);
     } catch (e) {
@@ -1289,7 +1292,7 @@ class ChartsCard extends LitElement {
       preset !== this._rangePreset ||
       window?.end !== this._rangePeriod?.end ||
       window?.sampling !== this._rangeSampling ||
-      (window?.compare ?? 0) !== (this._rangeCompare ?? 0)
+      (window?.compare ?? []).join() !== (this._rangeCompare ?? []).join()
     );
   }
 
@@ -1332,7 +1335,7 @@ class ChartsCard extends LitElement {
     if (changed) {
       const previousCompare = this._rangeCompare;
       // The main card's compare, read by _applyPreset
-      this._rangeCompare = window?.compare ?? 0;
+      this._rangeCompare = window?.compare ?? [];
       try {
         if (own && (!own.calendar || period)) {
           this._applyPreset(own.calendar && period ? calendarPreset(own, period) : own, window?.sampling);
@@ -1618,46 +1621,74 @@ class ChartsCard extends LitElement {
     `;
   }
 
-  // range_selector.compare: a toggle for one previous period, a dropdown for more
+  // range_selector.compare: a toggle for a single choice, else a button that opens a menu where periods are ticked. Both
+  // show the period compared beside their icon
   private _renderCompare(): TemplateResult {
     const compare = this._rangeSelector?.compare;
     if (!compare || !this._config) return html``;
-    const choices = compareChoices(compare.max, this._config.graph_span, this._lang());
-    const count = this._rangeCompare ?? 0;
-    if (compare.max === 1) {
-      const active = count === 1;
-      const title = `${this._t('range.compare')}: ${choices[1].label}`;
+    const lang = this._lang();
+    const picked = this._rangeCompare ?? [];
+    const summary = comparePicked(picked, this._config.graph_span, lang);
+    const title = `${this._t('range.compare')}: ${summary.label}`;
+    const active = picked.length > 0;
+    if (compare.choices.length === 1) {
+      const toggleTitle = `${this._t('range.compare')}: ${compareChoices(compare.choices, this._config.graph_span, lang)[0].label}`;
       return html`<div class="range-presets range-compare">
         <button
           class=${classMap({ 'range-preset': true, active })}
           aria-pressed=${active ? 'true' : 'false'}
-          aria-label=${title}
-          title=${title}
-          @click=${() => this._pickCompare(active ? 0 : 1)}
+          aria-label=${toggleTitle}
+          title=${toggleTitle}
+          @click=${() => this._pickCompare(active ? [] : compare.choices)}
         >
-          <ha-icon icon="mdi:compare-horizontal"></ha-icon>
+          <ha-icon icon="mdi:compare-horizontal"></ha-icon>${summary.badge ? html`<span class="range-compare-count">${summary.badge}</span>` : ''}
         </button>
       </div>`;
     }
-    // Looks like the toggle (icon and count); a transparent native select over it opens the full choices. Chrome
-    // keeps a select :focus-visible after a mouse pick: its ring only shows once a key was pressed
-    const pointerFocus = (pointer: boolean) => (ev: Event) =>
-      (ev.currentTarget as HTMLElement).parentElement?.classList.toggle('pointer', pointer);
-    const label = `${this._t('range.compare')}: ${choices[count].label}`;
+    const choices = compareChoices(compare.choices, this._config.graph_span, lang);
     return html`<div class="range-presets range-compare">
-      <select
-        aria-label=${label}
-        title=${label}
-        @change=${(ev: Event) => this._pickCompare(Number((ev.target as HTMLSelectElement).value))}
-        @pointerdown=${pointerFocus(true)}
-        @keydown=${pointerFocus(false)}
+      <button
+        class=${classMap({ 'range-preset': true, active })}
+        aria-haspopup="dialog"
+        aria-label=${title}
+        title=${title}
+        @click=${this._openCompareMenu}
       >
-        ${choices.map((choice) => html`<option value=${choice.count} .selected=${choice.count === count}>${choice.label}</option>`)}
-      </select>
-      <span class=${classMap({ 'range-preset': true, active: count > 0 })} aria-hidden="true">
-        <ha-icon icon="mdi:compare-horizontal"></ha-icon>${count ? html`<span class="range-compare-count">${count}</span>` : ''}
-      </span>
+        <ha-icon icon="mdi:compare-horizontal"></ha-icon>${summary.badge ? html`<span class="range-compare-count">${summary.badge}</span>` : ''}
+      </button>
+      <dialog
+        id="compare-menu"
+        aria-label=${this._t('range.compare')}
+        @click=${(ev: Event) => ev.target === ev.currentTarget && (ev.currentTarget as HTMLDialogElement).close()}
+      >
+        <div class="compare-menu">
+          ${choices.map(
+            (choice) => html`<label>
+              <input
+                type="checkbox"
+                .checked=${picked.includes(choice.value)}
+                @change=${(ev: Event) =>
+                  this._pickCompare(tickCompare(compare.choices, this._rangeCompare ?? [], choice.value, (ev.target as HTMLInputElement).checked))}
+              />${choice.label}
+            </label>`,
+          )}
+        </div>
+      </dialog>
     </div>`;
+  }
+
+  // The compare menu, under its button (above it when there's no room below), kept inside the window. A modal dialog:
+  // above everything, closed by Escape or a click outside
+  private _openCompareMenu(ev: Event) {
+    const button = ev.currentTarget as HTMLElement;
+    const menu = button.parentElement?.querySelector('dialog');
+    if (!menu || menu.open) return;
+    menu.showModal();
+    const box = button.getBoundingClientRect();
+    const { offsetWidth: width, offsetHeight: height } = menu;
+    const below = box.bottom + 4 + height <= window.innerHeight;
+    menu.style.left = `${Math.max(8, Math.min(box.right - width, window.innerWidth - width - 8))}px`;
+    menu.style.top = `${below ? box.bottom + 4 : Math.max(8, box.top - 4 - height)}px`;
   }
 
   private _renderCalendar(): TemplateResult {

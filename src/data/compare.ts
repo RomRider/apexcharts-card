@@ -2,6 +2,7 @@ import { DEFAULT_COLORS, DEFAULT_GRAPH_SPAN, DEFAULT_SERIE_TYPE, moment } from '
 import { defaultLineWidth } from '../layouts/modern';
 import { ChartCardExternalConfig, ChartCardSeriesExternalConfig } from '../types/types-config';
 import { validateInterval } from '../utils/utils';
+import { parseOffset } from './duration';
 
 // The fill of a compared copy: its series', this much for the previous period, fading for each period further back
 const COMPARE_OPACITY = 0.35;
@@ -63,32 +64,51 @@ export function compareOffsets(graphSpan: string, count: number): string[] {
   return Array.from({ length: count }, (_, i) => spanOffset(graphSpan, -(i + 1)));
 }
 
+const spanTimes = (offset?: string) => /^\s*([+-])\s*(\d+)\s*span\s*$/i.exec(offset ?? '');
+
+/** An offset in graph_spans (`-1span`) as a duration in the graph_span's unit; any other offset as it is */
+export function resolveSpanOffset(offset: string, graphSpan: string): string {
+  const match = spanTimes(offset);
+  return match ? spanOffset(graphSpan, Number(match[2]) * (match[1] === '-' ? -1 : 1)) : offset;
+}
+
 /** The series, their `offset` in graph_spans (`-1span`) turned into a duration: the same list when none has one */
 export function spanOffsets(config: ChartCardExternalConfig): ChartCardSeriesExternalConfig[] {
-  const times = (offset?: string) => /^\s*([+-])\s*(\d+)\s*span\s*$/i.exec(offset ?? '');
-  if (!config.series.some((serie) => times(serie.offset))) return config.series;
-  return config.series.map((serie) => {
-    const match = times(serie.offset);
-    if (!match) return serie;
-    const count = Number(match[2]) * (match[1] === '-' ? -1 : 1);
-    return { ...serie, offset: spanOffset(config.graph_span || DEFAULT_GRAPH_SPAN, count) };
-  });
+  if (!config.series.some((serie) => spanTimes(serie.offset))) return config.series;
+  return config.series.map((serie) =>
+    spanTimes(serie.offset)
+      ? { ...serie, offset: resolveSpanOffset(serie.offset as string, config.graph_span || DEFAULT_GRAPH_SPAN) }
+      : serie,
+  );
+}
+
+/** Whether `offset` is one a series can compare with: a duration with a sign, or a number of graph_spans */
+export function isCompareOffset(offset: unknown): boolean {
+  if (typeof offset !== 'string') return false;
+  try {
+    parseOffset(resolveSpanOffset(offset, DEFAULT_GRAPH_SPAN), 'compare');
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function compareConfigError(config: ChartCardExternalConfig): string | undefined {
   for (const [index, serie] of (config.series || []).entries()) {
     const compare = serie.compare;
-    if (compare === undefined || typeof compare === 'boolean') continue;
-    if (!Number.isInteger(compare) || compare < 1) {
-      return `series[${index}].compare: ${compare} should be true or a number of periods (1, 2...)`;
+    if (compare === undefined || typeof compare === 'boolean' || (Number.isInteger(compare) && (compare as number) >= 1)) continue;
+    const offsets = Array.isArray(compare) ? compare : [compare];
+    if (!offsets.length || !offsets.every(isCompareOffset)) {
+      return `series[${index}].compare: ${JSON.stringify(compare)} should be true, a number of periods (1, 2...), or offsets (-1y, -1span)`;
     }
   }
   return undefined;
 }
 
 /**
- * The series, then those that `compare` drawn again over each of their previous periods, nearest period first. After
- * all the series: these keep their index, whether they are compared or not. A period goes back by `span`, the graph_span unless given another.
+ * The series, then those that `compare` drawn again over each of their previous periods, nearest period first, or at
+ * each of their `compare` offsets in order. After all the series: these keep their index, whether they are compared
+ * or not. A period goes back by `span`, the graph_span unless given another; so does an offset in graph_spans.
  * A copy has its series' colour, faded (a lighter fill, or a dashed
  * line) more for each period back, and stays out of the header; `compare_of` is its series' index. The series given back have no `compare` any
  * more: a second pass adds nothing. Not for series with an `offset` of their own,
@@ -98,16 +118,19 @@ export function compareSeries(
   config: ChartCardExternalConfig,
   span: string = config.graph_span || DEFAULT_GRAPH_SPAN,
 ): ChartCardSeriesExternalConfig[] {
-  const compared = (serie: ChartCardSeriesExternalConfig) =>
-    serie.offset || serie.show?.in_chart === false ? 0 : serie.compare === true ? 1 : serie.compare || 0;
-  const most = Math.max(0, ...config.series.map(compared));
-  if (!most || config.chart_type) return config.series;
+  // The offsets a series is drawn again at, nearest first
+  const offsets = (serie: ChartCardSeriesExternalConfig): string[] => {
+    const compare = serie.compare;
+    if (serie.offset || serie.show?.in_chart === false || !compare) return [];
+    if (typeof compare === 'number' || compare === true) return compareOffsets(span, compare === true ? 1 : compare);
+    return (Array.isArray(compare) ? compare : [compare]).map((offset) => resolveSpanOffset(offset, span));
+  };
+  if (config.chart_type || !config.series.some((serie) => offsets(serie).length)) return config.series;
   const colors = config.color_list || DEFAULT_COLORS;
-  const offsets = compareOffsets(span, most);
   const copies: ChartCardSeriesExternalConfig[] = [];
   const series = config.series.map((serie, index) => {
     const color = serie.color || colors[index % colors.length];
-    offsets.slice(0, compared(serie)).forEach((offset, period) => {
+    offsets(serie).forEach((offset, period) => {
       const copy: ChartCardSeriesExternalConfig & { compare_of: number } = {
         ...JSON.parse(JSON.stringify(serie)),
         offset,

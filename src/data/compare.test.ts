@@ -70,9 +70,19 @@ describe('compareConfigError', () => {
     expect(compareConfigError(card(undefined))).toBeUndefined();
   });
 
+  it('takes an offset, or a list of them: in graph_spans too', () => {
+    expect(compareConfigError(card('-1y'))).toBeUndefined();
+    expect(compareConfigError(card(['-1span', '-1y']))).toBeUndefined();
+    expect(compareConfigError(card('-52w'))).toBeUndefined();
+  });
+
   it('refuses anything else', () => {
     expect(compareConfigError(card(0))).toMatch(/series\[1\]\.compare/);
     expect(compareConfigError(card(1.5))).toMatch(/series\[1\]\.compare/);
+    expect(compareConfigError(card('1y'))).toMatch(/series\[1\]\.compare/);
+    expect(compareConfigError(card('last year'))).toMatch(/series\[1\]\.compare/);
+    expect(compareConfigError(card([]))).toMatch(/series\[1\]\.compare/);
+    expect(compareConfigError(card(['-1y', 2]))).toMatch(/series\[1\]\.compare/);
   });
 });
 
@@ -175,6 +185,28 @@ describe('compareSeries, series drawn again over their previous periods', () => 
 
   it('goes back by another span than the graph_span when given one', () => {
     expect(compareSeries(card, '1y').map((s) => s.offset)).toEqual([undefined, undefined, undefined, '-1y', '-2y', '-1y']);
+  });
+
+  it('goes back by the offsets given instead: the same period last year', () => {
+    const series = [
+      { entity: 'sensor.a', type: 'column' as const, compare: '-1y' },
+      { entity: 'sensor.b', compare: ['-1span', '-1y'] },
+    ];
+    const copies = compareSeries({ ...card, series }).slice(2);
+    expect(copies.map((s) => [s.entity, s.offset, compareOf(s)])).toEqual([
+      ['sensor.a', '-1y', 0],
+      ['sensor.b', '-1w', 1],
+      ['sensor.b', '-1y', 1],
+    ]);
+    // Faded by their place in the list
+    expect(copies[0].opacity).toBe(0.35);
+    expect(copies[1].stroke_dash).toEqual([6, 4]);
+    expect(copies[2].stroke_dash).toEqual([2, 3]);
+  });
+
+  it('counts the graph_spans of an offset in the span given', () => {
+    const series = [{ entity: 'sensor.a', compare: ['-1span', '-2span'] }];
+    expect(compareSeries({ ...card, series }, '1month').map((s) => s.offset)).toEqual([undefined, '-1month', '-2month']);
   });
 
   it('gives back the series without `compare`: a second pass adds nothing', () => {

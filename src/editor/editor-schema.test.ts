@@ -217,8 +217,24 @@ describe('configToForm and configFromForm', () => {
   it('shows range_selector.compare true or a number as a dialog, and gives them back', () => {
     const config = (compare: unknown) => ({ type: 'custom:apexcharts-card', range_selector: { compare, presets: ['today'] } });
     expect(configToForm(config(true)).range_selector).toEqual({ compare: {}, presets: [{ name: 'today' }] });
-    expect(configToForm(config(3)).range_selector).toEqual({ compare: { max: 3 }, presets: [{ name: 'today' }] });
-    [true, 3, { max: 2, default: 1 }].forEach((compare) => expect(configFromForm(configToForm(config(compare)))).toEqual(config(compare)));
+    // A number N is the choices 1 to N
+    expect(configToForm(config(3)).range_selector).toEqual({ compare: { choices: ['1', '2', '3'] }, presets: [{ name: 'today' }] });
+    expect(configFromForm(configToForm(config(3)))).toEqual(config([1, 2, 3]));
+    [true, { default: 1 }].forEach((compare) => expect(configFromForm(configToForm(config(compare)))).toEqual(config(compare)));
+  });
+
+  it('shows the choices of range_selector.compare as a list of texts, numbers given back as numbers', () => {
+    const config = (compare: unknown) => ({ type: 'custom:apexcharts-card', range_selector: { compare, presets: ['today'] } });
+    expect(configToForm(config([1, '-1y'])).range_selector).toEqual({ compare: { choices: ['1', '-1y'] }, presets: [{ name: 'today' }] });
+    [[1, '-1y'], { choices: ['-1y'], default: '-1y' }, { choices: [2], default: 2 }].forEach((compare) =>
+      expect(configFromForm(configToForm(config(compare)))).toEqual(config(compare)),
+    );
+  });
+
+  it('shows a series compare as a list of texts: a number, an offset or several', () => {
+    const config = (compare: unknown) => ({ type: 'custom:apexcharts-card', series: [{ entity: 'sensor.a', compare }] });
+    expect(configToForm(config('-1y')).series).toEqual([expect.objectContaining({ compare: ['-1y'] })]);
+    [2, '-1y', ['-1span', '-1y']].forEach((compare) => expect(configFromForm(configToForm(config(compare)))).toEqual(config(compare)));
   });
 
   it('keeps navigation: false, which the form shows as not set', () => {

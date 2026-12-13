@@ -42,7 +42,7 @@ The `calendar` preset of the [range selector](../config/range-selector.md#calend
 
 ### Compare with previous periods
 
-[`compare`](../config/series.md#comparing-with-previous-periods) draws a series again over the previous day, week or year. The range selector can add a [compare control](../config/range-selector.md#comparing), so you pick what to compare with from the dashboard.
+[`compare`](../config/series.md#comparing-with-previous-periods) draws a series again over the previous day, week or year, or over the same period last year (`compare: -1y`). The range selector can add a [compare control](../config/range-selector.md#comparing), so you tick what to compare with from the dashboard: last week, last year, or both.
 
 ![Compare with previous periods](../images/range_compare.png)
 

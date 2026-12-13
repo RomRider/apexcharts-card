@@ -3,7 +3,7 @@ import { HomeAssistant } from 'custom-card-helpers';
 import { moment } from '../card/const';
 import { Duration, parseDuration, subtractDuration } from '../data/duration';
 import { evalString, isCode } from '../data/eval-hass';
-import { compareOffsets } from '../data/compare';
+import { isCompareOffset, resolveSpanOffset } from '../data/compare';
 import {
   ChartCardExternalConfig,
   ChartCardRangePresetConfig,
@@ -53,8 +53,8 @@ export interface RangeSelector {
   default: string;
   adapt_period: boolean;
   navigation?: RangeNavigation;
-  // The compare control: how many previous periods it offers, and how many it starts with
-  compare?: { max: number; default: number };
+  // The compare control: the periods it offers, as series `compare` offsets (-1span, -1y), and those it starts with
+  compare?: { choices: string[]; default: string[] };
   presets: RangePreset[];
 }
 
@@ -227,27 +227,46 @@ function parseNavigation(conf: ChartCardRangeSelectorExtConfig['navigation']): R
 
 function parseCompare(conf: ChartCardRangeSelectorExtConfig['compare']): RangeSelector['compare'] {
   if (conf === undefined || conf === false) return undefined;
-  const options = conf === true ? {} : typeof conf === 'number' ? { max: conf } : conf;
-  const prefix = typeof conf === 'number' ? 'range_selector.compare' : 'range_selector.compare.max';
-  const max = options.max ?? 1;
-  if (!Number.isInteger(max) || max < 1) throw new Error(`${prefix}: '${max}' must be a number of periods, 1 or more`);
-  const first = options.default ?? 0;
-  if (!Number.isInteger(first) || first < 0 || first > max) {
-    throw new Error(`range_selector.compare.default: '${first}' must be a number of periods from 0 to ${max}`);
+  const count = (n: unknown) => Number.isInteger(n) && (n as number) >= 1;
+  if (typeof conf === 'number' && !count(conf)) {
+    throw new Error(`range_selector.compare: '${conf}' must be a number of periods, 1 or more`);
   }
-  return { max, default: first };
+  const options =
+    conf === true ? {} : typeof conf === 'number' ? { choices: Array.from({ length: conf }, (_, i) => i + 1) } : Array.isArray(conf) ? { choices: conf } : conf;
+  const given = options.choices ?? [1];
+  if (!given.length || !given.every((c) => count(c) || isCompareOffset(c))) {
+    const prefix = Array.isArray(conf) ? 'range_selector.compare' : 'range_selector.compare.choices';
+    throw new Error(`${prefix}: '${JSON.stringify(given)}' must be previous periods (1, 2...) or offsets (-1y, -1span)`);
+  }
+  // A number N is the Nth previous period
+  const offset = (choice: number | string) => (typeof choice === 'number' ? `-${choice}span` : choice);
+  const choices = given.map(offset);
+  const first = options.default ?? [];
+  const ticked = (Array.isArray(first) ? first : first === 0 ? [] : [first]).map(offset);
+  if (!ticked.every((choice) => choices.includes(choice))) {
+    throw new Error(`range_selector.compare.default: '${JSON.stringify(first)}' must be among the choices: ${given.join(', ')}`);
+  }
+  return { choices, default: choices.filter((choice) => ticked.includes(choice)) };
 }
 
-/** The choices of the compare control: none, then each number of previous periods of that graph_span up to `max` */
-export function compareChoices(max: number, graphSpan: string, lang?: string): { count: number; label: string }[] {
-  const offsets = compareOffsets(graphSpan, max).map((offset) => formatOffset(offset, lang));
-  return [
-    { count: 0, label: localize(lang, 'range.compare_off') },
-    ...offsets.map((_, index) => ({
-      count: index + 1,
-      label: localize(lang, 'compare.vs', { offset: offsets.slice(0, index + 1).join(', ') }),
-    })),
-  ];
+/** The choices of the compare control, each named by its offset, graph_spans counted in that graph_span */
+export function compareChoices(choices: string[], graphSpan: string, lang?: string): { value: string; label: string; short: string }[] {
+  return choices.map((value) => {
+    const short = formatOffset(resolveSpanOffset(value, graphSpan), lang);
+    return { value, label: localize(lang, 'compare.vs', { offset: short }), short };
+  });
+}
+
+/** The choices ticked once `value` is ticked or unticked, in the order of the choices */
+export function tickCompare(choices: string[], picked: string[], value: string, on: boolean): string[] {
+  return choices.filter((choice) => (choice === value ? on : picked.includes(choice)));
+}
+
+/** What the compare control says of the periods ticked; beside its icon, the one ticked or how many */
+export function comparePicked(picked: string[], graphSpan: string, lang?: string): { label: string; badge: string } {
+  if (!picked.length) return { label: localize(lang, 'range.compare_off'), badge: '' };
+  const shorts = compareChoices(picked, graphSpan, lang).map((choice) => choice.short);
+  return { label: localize(lang, 'compare.vs', { offset: shorts.join(', ') }), badge: shorts.length === 1 ? shorts[0] : String(shorts.length) };
 }
 
 function parseStep(value: string, prefix: string): Duration {
@@ -303,7 +322,7 @@ export function bucketSize(windowMs: number): { statistics: StatisticsPeriod; gr
  * card's `all_series_config` (a default, merged into them here), the bucket size of a built-in preset (with
  * `adaptPeriod`, only for series that group their data), the preset's `all_series_config`, then the preset's
  * changes to that series, then the `sampling` picked in the calendar's pop-up. The series without a `compare` of their
- * own then compare `compare` previous periods (the range_selector's compare control). The preset's options are merged into
+ * own then compare the `compare` offsets ticked (the range_selector's compare control). The preset's options are merged into
  * the card's, except `span` and arrays, which replace them. Throws when a change to a series doesn't pick exactly
  * one series.
  */
@@ -312,11 +331,11 @@ export function presetConfig(
   preset: RangePreset,
   adaptPeriod: boolean,
   sampling?: StatisticsPeriod,
-  compare = 0,
+  compare: string[] = [],
 ): ChartCardExternalConfig {
   const config = presetChanges(card, preset, adaptPeriod);
   if (sampling) setBucket(config.series, sampling);
-  if (compare) config.series.forEach((serie) => (serie.compare ??= compare));
+  if (compare.length) config.series.forEach((serie) => (serie.compare ??= [...compare]));
   return config;
 }
 

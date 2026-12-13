@@ -50,6 +50,19 @@ const list = (fields: FormField[], label_field: string, description_field?: stri
 });
 const single = (fields: FormField[]) => ({ object: { fields: byName(fields) } });
 const section = (name: string, schema: FormField[]): FormField => ({ name, type: 'expandable', schema });
+// A list of texts, each a number or an offset (`compare`): one value given back as it is, numbers as numbers. `options`:
+// a select that offers them, other values can still be written
+const numberOrText = (value: unknown) => (typeof value === 'string' && NUMBER.test(value.trim()) ? Number(value) : value);
+const compareList = (single: boolean, options?: string[]): Omit<FormField, 'name'> => ({
+  selector: options ? { select: { multiple: true, custom_value: true, options } } : { text: { multiple: true } },
+  toForm: (value) =>
+    value === undefined ? value : (Array.isArray(value) ? value : [value === true ? 1 : value]).map(String),
+  fromForm: (value) => {
+    if (!Array.isArray(value)) return value;
+    const values = value.filter((v) => v !== '').map(numberOrText);
+    return !values.length ? undefined : single && values.length === 1 ? values[0] : values;
+  },
+});
 
 // What draws a series, under its entity in the list of series: `column · avg 1h`, `statistics: max day`
 export function seriesSummary(series: Record<string, unknown>): string {
@@ -151,7 +164,7 @@ const seriesFields: FormField[] = [
   { name: 'min', selector: number },
   { name: 'max', selector: number },
   { name: 'offset', selector: text },
-  { name: 'compare', selector: { number: { min: 1, step: 1, mode: 'box' } } },
+  { name: 'compare', ...compareList(true, ['-1span', '-2span', '-1y']) },
   { name: 'time_delta', selector: text },
   { name: 'fill_raw', selector: select('null', 'last', 'zero') },
   { name: 'group_by', selector: single([...groupBy, { name: 'align', selector: select('start', 'middle', 'end') }]) },
@@ -250,16 +263,23 @@ export const configForm = {
       {
         name: 'compare',
         selector: single([
-          { name: 'max', selector: { number: { min: 1, step: 1, mode: 'box' } } },
-          { name: 'default', selector: { number: { min: 0, step: 1, mode: 'box' } } },
+          { name: 'choices', ...compareList(false, ['1', '2', '3', '-1y']) },
+          { name: 'default', ...compareList(true, ['1', '2', '3', '-1y']) },
         ]),
-        // `true` is one period, a number that many: the form shows them as max
-        toForm: (value) => (value === true ? {} : typeof value === 'number' ? { max: value } : value),
+        // `true` is the previous period, a number N each of the N previous periods, a list the choices
+        toForm: (value) =>
+          value === true
+            ? {}
+            : typeof value === 'number'
+            ? { choices: Array.from({ length: value }, (_, i) => i + 1) }
+            : Array.isArray(value)
+            ? { choices: value }
+            : value,
         fromForm: (value) => {
           if (!isObject(value)) return value;
           const keys = Object.keys(value);
           if (!keys.length) return true;
-          return keys.length === 1 && keys[0] === 'max' ? (value as { max: number }).max : value;
+          return keys.length === 1 && keys[0] === 'choices' ? value.choices : value;
         },
       },
       {

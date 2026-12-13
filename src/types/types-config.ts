@@ -105,17 +105,18 @@ export interface ChartCardRangeSelectorExtConfig {
   // The built-in presets set the bucket size of the series that group their data
   adapt_period?: boolean;
   navigation?: boolean | ChartCardRangeNavigationExtConfig;
-  // A control to compare the series with their previous periods: true for one, a number for up to that many
-  compare?: boolean | number | ChartCardRangeCompareExtConfig;
+  // A control to compare the series with their previous periods, several at once: true for the previous one, a number
+  // N for each of the N previous ones, or a list of choices (a number N for the Nth previous period, an offset like -1y)
+  compare?: boolean | number | (number | string)[] | ChartCardRangeCompareExtConfig;
   // A string is a built-in preset
   presets: (string | ChartCardRangePresetExtConfig)[];
 }
 
 export interface ChartCardRangeCompareExtConfig {
-  // How many previous periods can be picked
-  max?: number;
-  // How many the card compares first
-  default?: number;
+  // The periods that can be ticked: a number N for the Nth previous period, or an offset like -1y. Default: the previous period
+  choices?: (number | string)[];
+  // The choices the card starts with ticked: one, or a list. 0 or none: nothing compared
+  default?: number | string | (number | string)[];
 }
 
 export interface ChartCardRangeNavigationExtConfig {
@@ -196,8 +197,9 @@ export interface ChartCardAllSeriesExternalConfig {
   min?: number;
   max?: number;
   offset?: string;
-  // The series drawn again over the previous period, or that many previous periods
-  compare?: boolean | number;
+  // The series drawn again over the previous period, that many previous periods, or the periods at these offsets
+  // (-1y, -1span)
+  compare?: boolean | number | string | string[];
   time_delta?: string;
   fill_raw?: GroupByFill;
   show?: ChartCardSeriesShowConfigExt;

@@ -23,7 +23,7 @@
 | `data_generator` | string | | See [data_generator](../advanced/data-generator.md) |
 | `statistics` | object | | Use HA statistical data (long-term). See [statistics](statistics.md) |
 | `offset` | string | | This is different from the main `offset` parameter. This is at the series level. It is only useful if you want to display data from for eg. yesterday on top of the data from today for the same sensor and compare the data. The time displayed in the tooltip will be wrong as will the x-axis information, unless you also set `time_delta` to the same value. Valid values are any time string starting with `-` or `+`, eg: `-1h`, `-12min`, `-1d`, `-1h25`, `-10sec`, `-1month`, `-1y`, `+15min`, ... Combined with `group_by`, it also shifts where this series' buckets start, see [group_by](group-by.md).<br/>`-1span`, `+2span`... is a number of `graph_span`s: with `graph_span: 1w`, `-1span` is `-1w`. It follows the `graph_span` shown, so with a [range selector](range-selector.md) the series always shows the period before the one on screen.<br/>With a whole number of days, weeks, months or years, each point keeps its date: with `-1y`, last year's 1 March is drawn on this year's 1 March, and with `-1month` the 15th of last month on the 15th of this one. A date the graph doesn't have is left out (since v2.5.0): 29 February drawn in a year without one, or 29 to 31 January drawn in February. Monthly and yearly `group_by` buckets always start on the 1st, so they are never left out: 29 February counts in last year's February. |
-| `compare` | boolean or number | | `true`: the series is drawn again over the previous period, one `graph_span` back. A number: over that many previous periods. See [Comparing with previous periods](#comparing-with-previous-periods) |
+| `compare` | boolean, number, string or list | | `true`: the series is drawn again over the previous period, one `graph_span` back. A number: over that many previous periods. An offset, or a list of them (`-1y`, `[-1span, -1y]`): over the period that far back, like a series `offset`. See [Comparing with previous periods](#comparing-with-previous-periods) |
 | `time_delta` | string | | This applies a time delta to all the data points of your chart **after** fetching them. You can cumulate it with `offset`. Valid values are any time strings starting with `+` or `-`, eg: `-30min`, `+2h`, `-2d`, ... |
 | `min` | number | `0` | Only used when `chart_type = radialBar`, see [chart_type](../charts/chart-type.md). Used to convert the value into a percentage. Minimum value of the sensor |
 | `max` | number | `100` | Only used when `chart_type = radialBar`, see [chart_type](../charts/chart-type.md). Used to convert the value into a percentage. Maximum value of the sensor |
@@ -59,6 +59,27 @@ series:
 * In the tooltip, the previous periods are listed under their series, with how far back they are and a sample of their line or column: `-1w  29.2 kWh`. When the series itself has no value at that time, they keep their full name.
 * With a [`range_selector`](range-selector.md), the periods follow the preset shown: the days before on `today`, the weeks before on `this_week`.
 * A series with an `offset` of its own isn't compared, and charts without a time axis (`chart_type`) aren't either.
+
+### Same period last year
+
+Give `compare` an offset instead of a number of periods, and the series is drawn again that far back: `-1y` is the same period last year, whatever the `graph_span` or [range selector](range-selector.md) preset shown. A list draws several, in its order: the header's change is against the first one.
+
+![compare_yoy](../images/compare_yoy.png)
+
+```yaml
+series:
+  - entity: sensor.energy_consumption
+    type: column
+    # the previous period, and the same period last year
+    compare: [-1span, -1y]
+    statistics:
+      type: change
+      period: day
+```
+
+* Offsets are written like a series `offset`: `-1y`, `-2y`, `-6month`... `-1span` is one `graph_span` back, so `compare: [-1span, -2span]` is the same as `compare: 2`.
+* `-1y` keeps the dates: on a chart of a week, last year's week starts on another day. `-52w` keeps the days of the week instead.
+* Home Assistant purges the history after 10 days (`purge_keep_days`). Older periods are drawn from its hourly long-term statistics, for entities that have a `state_class`. Without one, there's nothing to draw a year back.
 
 ### With `apex_config`
 

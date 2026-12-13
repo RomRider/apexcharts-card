@@ -373,26 +373,45 @@ export const stylesApex: CSSResultGroup = css`
   .range-preset:hover:not(.active) {
     background: rgba(127, 127, 127, 0.15);
   }
-  /* range_selector.compare with several periods: the select is invisible over the icon and count */
-  .range-compare {
-    position: relative;
-  }
-  .range-compare select {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    opacity: 0;
-    cursor: pointer;
-    font-size: 16px;
-    z-index: 1;
-  }
+  /* range_selector.compare with several periods: a menu of checkboxes under its button */
   .range-compare-count {
     margin-left: 4px;
   }
-  .range-compare:not(.pointer) select:focus-visible + .range-preset {
-    box-shadow: inset 0 0 0 2px var(--primary-color);
+  #compare-menu {
+    position: fixed;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: 12px;
+    background: var(--card-background-color, white);
+    color: var(--primary-text-color);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  }
+  #compare-menu::backdrop {
+    background: transparent;
+  }
+  .compare-menu {
+    display: flex;
+    flex-direction: column;
+    padding: 6px 0;
+  }
+  .compare-menu label {
+    display: flex;
+    align-items: center;
+    padding: 6px 16px 6px 12px;
+    cursor: pointer;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .compare-menu label:hover {
+    background: rgba(127, 127, 127, 0.15);
+  }
+  .compare-menu input {
+    margin: 0 10px 0 0;
+    width: 18px;
+    height: 18px;
+    accent-color: var(--primary-color);
+    cursor: pointer;
   }
   .range-select {
     height: 32px;
