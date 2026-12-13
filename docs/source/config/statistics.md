@@ -17,7 +17,7 @@ It stays empty for what has no statistics:
 * the entities without a `state_class`, like most binary sensors, and the [timeline](../charts/timeline.md) charts
 * the series with an `attribute`
 * a `group_by` with `delta`, `diff` or `increase` over less than an hour, and with `func: sum`, which adds up every state: it shows `0` there
-* the series with `statistics` and `period: 5minute`: these are deleted along with the history
+* the series with `statistics` and `period: 5minute`: these are deleted along with the history. When the [range selector](range-selector.md) picked that period, the whole chart switches to hourly statistics instead
 
 ## Statistics without an entity
 

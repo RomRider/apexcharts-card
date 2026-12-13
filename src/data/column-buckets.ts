@@ -20,14 +20,17 @@ export function statisticsPeriodDuration(period: StatisticsPeriod | undefined): 
 }
 
 /**
- * How long one bucket of a series lasts: its `group_by` duration, or else its statistics period.
- * Undefined for raw data.
+ * How long one bucket of a series lasts: its `group_by` duration, or else its statistics period (`loaded`: the one its
+ * data came with). Undefined for raw data.
  */
-export function columnBucketDuration(serie: ChartCardSeriesConfig): Duration | undefined {
+export function columnBucketDuration(
+  serie: ChartCardSeriesConfig,
+  loaded: StatisticsPeriod | undefined = serie.statistics?.period,
+): Duration | undefined {
   if (serie.group_by && serie.group_by.func !== 'raw') {
     return parseDuration(serie.group_by.duration, `series[${serie.index}].group_by.duration`);
   }
-  if (serie.statistics) return statisticsPeriodDuration(serie.statistics.period);
+  if (serie.statistics) return statisticsPeriodDuration(loaded);
   return undefined;
 }
 
@@ -39,13 +42,14 @@ export function columnBucketDuration(serie: ChartCardSeriesConfig): Duration | u
 export function chartBuckets(
   series: ChartCardSeriesConfig[],
   aligned: boolean,
+  loaded = (serie: ChartCardSeriesConfig) => serie.statistics?.period,
 ): { duration: Duration; align?: GroupByAlign }[] | undefined {
   if (series.length === 0) return undefined;
   if (!series.every((serie) => serie.group_by.func !== 'raw' || serie.statistics)) return undefined;
   return series.map((serie) =>
     serie.group_by.func !== 'raw'
       ? { duration: parseDuration(serie.group_by.duration, 'group_by.duration'), align: aligned ? serie.group_by.align : undefined }
-      : { duration: statisticsPeriodDuration(serie.statistics?.period), align: serie.statistics?.align || 'middle' },
+      : { duration: statisticsPeriodDuration(loaded(serie)), align: serie.statistics?.align || 'middle' },
   );
 }
 

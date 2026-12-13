@@ -42,6 +42,12 @@ describe('columnBucketDuration', () => {
     expect(columnBucketDuration(serie({ statistics: { period: 'week' } }))?.ms).toBe(7 * DAY);
   });
 
+  it('is the period the statistics were loaded with, when it is another one', () => {
+    const picked = serie({ statistics: { period: '5minute' } });
+    expect(columnBucketDuration(picked, 'hour')?.ms).toBe(HOUR);
+    expect(chartBuckets([picked], true, () => 'hour')?.map((b) => b.duration.ms)).toEqual([HOUR]);
+  });
+
   it('is one calendar month for monthly statistics', () => {
     expect(columnBucketDuration(serie({ statistics: { period: 'month' } }))?.calendar).toEqual({
       count: 1,

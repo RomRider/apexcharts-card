@@ -29,6 +29,8 @@ export interface ChartCardSeriesConfig extends ChartCardSeriesExternalConfig {
   band_only?: boolean;
   // A copy `compare` draws over a previous period: the index of its series
   compare_of?: number;
+  // Its 5-minute statistics were picked by the range selector: hourly ones can replace them (see _fetchPeriod)
+  period_picked?: true;
   index: number;
   group_by: {
     duration: string;
