@@ -32,7 +32,7 @@ import { legendClusterGroupedSeries } from '../series/yaxis';
 import { evalString, isCode, liveHass, TrackedHass } from '../data/eval-hass';
 import { formatOffset, localize } from '../i18n/localize';
 import { TIMELINE_AXIS_HEIGHT, TIMELINE_ROW_HEIGHT, TimelinePoint, timelineTooltip } from '../series/timeline';
-import { changePct } from '../header/header-stats';
+import { changePct, statColor } from '../header/header-stats';
 import { zoomOn } from '../interaction/zoom';
 import { dataReducer } from '../data/downsample';
 
@@ -419,6 +419,9 @@ function getTimeTooltip(
     const of = config.series_in_graph.findIndex((s) => s.index === serie.compare_of);
     if (of < 0 || !serie.offset) return undefined;
     const line = serie.stroke_dash !== undefined;
+    // The change of its series' value against it, written and coloured like the header's
+    const base = config.series_in_graph[of];
+    const colored = base.show.header_stats_color;
     return {
       of,
       label: formatOffset(serie.offset, getLang(config, getHass())),
@@ -426,6 +429,10 @@ function getTimeTooltip(
       dash: serie.stroke_dash,
       width: serie.stroke_width,
       opacity: line ? undefined : serie.opacity,
+      change: (pct: number) => ({
+        text: `${pct > 0 ? '+' : ''}${myFormatNumber(pct, getHass()?.locale, base.float_precision)}%`,
+        color: colored ? statColor('diff_pct', pct, colored === 'inverted') : undefined,
+      }),
     };
   });
   // ApexCharts' `w`, not typed by it

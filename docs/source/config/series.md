@@ -56,9 +56,11 @@ series:
 
 * Each previous period is in the series' colour, fainter the further back it is: a lighter column, or a thinner line, dashed, then dotted, then dash-dot. A line fades only with a hex colour (`#ff9800`, the default colours are), a named or CSS colour keeps its strength. Its name says how far back it is: `Consumption (-1w)`. It isn't in the header.
 * Beside the series' value, the header shows the change against the same moment of the previous period: `-64.7%` (hovering it says what it is against: _vs -1w_). In a `table` header (`header.mode: table`), it's a `vs -1w` column. [`show.header_stats_color`](#series-show-options) colours it.
-* In the tooltip, the previous periods are listed under their series, with how far back they are and a sample of their line or column: `-1w  29.2 kWh`. When the series itself has no value at that time, they keep their full name.
+* In the tooltip, the previous periods are listed under their series, with how far back they are, the change of the series' value against them, and a sample of their line or column: `-1w +12.4%  29.2 kWh`. [`show.header_stats_color`](#series-show-options) colours the change too. When the series itself has no value at that time, they keep their full name.
 * With a [`range_selector`](range-selector.md), the periods follow the preset shown: the days before on `today`, the weeks before on `this_week`.
 * A series with an `offset` of its own isn't compared, and charts without a time axis (`chart_type`) aren't either.
+
+![compare_tooltip](../images/compare_tooltip.png)
 
 ### Same period last year
 

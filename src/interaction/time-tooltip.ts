@@ -2,6 +2,8 @@
 // they have points at the same times; otherwise only the series with the point nearest the pointer (in x and y), so
 // over a column it could show an area drawn in front of it instead. Its `tooltip.custom` calls this.
 
+import { compareChange } from '../data/compare';
+
 // What the tooltip reads of ApexCharts' `w`
 export interface TimeTooltipW {
   globals: { seriesNames: string[]; colors: unknown[]; collapsedSeriesIndices: number[]; minX?: number; maxX?: number };
@@ -108,7 +110,8 @@ export interface TooltipContext {
 }
 
 // A series drawn over a previous period of another (series `compare`): that series' index, the offset, and how it's
-// drawn: a line with its `dash` and `width`, else a column of that `opacity`
+// drawn: a line with its `dash` and `width`, else a column of that `opacity`. `change`: how the change of the series'
+// value against this period's shows, in percent (like the header's diff_pct)
 export interface ComparedSeries {
   of: number;
   label: string;
@@ -116,6 +119,7 @@ export interface ComparedSeries {
   dash?: number | number[];
   width?: number;
   opacity?: number;
+  change?: (pct: number) => { text: string; color?: string };
 }
 
 // A sample of how a compared period is drawn, 12px like the dots: a bit of its line, or a square of its column
@@ -178,15 +182,22 @@ export function timeTooltip(
     }
   }
   const listed = new Set(rows.map(({ seriesIndex }) => seriesIndex));
-  const html = rows.map(({ seriesIndex, html, text }) => {
+  const html = rows.map(({ seriesIndex, html, text, value }) => {
     const sub = compared?.[seriesIndex];
     if (!sub || !listed.has(sub.of)) return html;
+    // Beside its offset, the change of its series' value against it
+    const own = rows.find((row) => row.seriesIndex === sub.of)?.value;
+    const pct = sub.change && typeof own === 'number' && typeof value === 'number' ? compareChange(own, value) : null;
+    const shown = pct !== null && sub.change ? sub.change(pct) : undefined;
+    const change = shown
+      ? `<span class="compare-change"${shown.color ? ` style="color: ${escape(shown.color)}"` : ''}>${escape(shown.text)}</span>`
+      : '';
     // Under its series: its offset and its value, a sample of how it's drawn in place of the dot
     return (
       `<div class="apexcharts-tooltip-series-group apexcharts-active compare-row" style="display: flex;">` +
       `<span class="apexcharts-tooltip-marker compare-swatch">${swatch(sub)}</span>` +
       `<div class="apexcharts-tooltip-text"><div class="apexcharts-tooltip-y-group">` +
-      `<span class="apexcharts-tooltip-text-y-label">${escape(sub.label)}</span>` +
+      `<span class="apexcharts-tooltip-text-y-label">${escape(sub.label)}${change}</span>` +
       `<span class="apexcharts-tooltip-text-y-value">${text}</span></div></div></div>`
     );
   });

@@ -543,6 +543,11 @@ export const stylesApex: CSSResultGroup = css`
     font-size: 0.9em;
     opacity: 0.7;
   }
+  /* Beside its offset: the change of its series' value against it */
+  ha-card.time-tooltip .compare-change {
+    margin-left: 6px;
+    font-weight: 500;
+  }
   /* The name on the left of its row, the value on the right: the values of all the rows aligned */
   ha-card.time-tooltip .apexcharts-tooltip-text {
     flex: 1;
