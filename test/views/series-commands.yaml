@@ -1,4 +1,5 @@
-# Series hidden or shown from buttons of other cards (fire-dom-event + apexcharts_card), chart_id and series id
+# Series hidden or shown from buttons of other cards (fire-dom-event + apexcharts_card), chart_id and series id.
+# The series generate their data (a function of time), so the compared periods differ and nothing depends on history
 title: Series commands
 path: series-commands
 panel: true
@@ -54,16 +55,63 @@ cards:
             header: { show: true, title: 'A1 (chart_id a): avg + compare, max (id max), temp', show_states: true }
             graph_span: 6h
             series:
-              - { entity: sensor.random0_100, name: Avg, group_by: { func: avg, duration: 15min }, compare: true }
-              - { entity: sensor.random0_100, name: Max, id: max, group_by: { func: max, duration: 15min } }
-              - { entity: sensor.temperature, name: Temp }
+              - entity: sensor.random0_100
+                name: Avg
+                compare: true
+                data_generator: |
+                  const step = 15 * 60 * 1000;
+                  const points = [];
+                  for (let t = Math.ceil(start / step) * step; t <= Math.min(end, Date.now()); t += step) {
+                    const h = t / 3.6e6;
+                    points.push([t, 50 + 20 * Math.sin(h / 2) + 20 / 3 * Math.sin(h * 1.7)]);
+                  }
+                  return points;
+              - entity: sensor.random0_100
+                name: Max
+                id: max
+                data_generator: |
+                  const step = 15 * 60 * 1000;
+                  const points = [];
+                  for (let t = Math.ceil(start / step) * step; t <= Math.min(end, Date.now()); t += step) {
+                    const h = t / 3.6e6;
+                    points.push([t, 75 + 15 * Math.sin(h / 2) + 15 / 3 * Math.sin(h * 1.7)]);
+                  }
+                  return points;
+              - entity: sensor.temperature
+                name: Temp
+                data_generator: |
+                  const step = 15 * 60 * 1000;
+                  const points = [];
+                  for (let t = Math.ceil(start / step) * step; t <= Math.min(end, Date.now()); t += step) {
+                    const h = t / 3.6e6;
+                    points.push([t, 20 + 3 * Math.sin(h / 4) + 3 / 3 * Math.sin(h * 1.7)]);
+                  }
+                  return points;
           - type: custom:apexcharts-card
             chart_id: a
             header: { show: true, title: 'A2 (chart_id a): 1000, temp', show_states: true }
             graph_span: 6h
             series:
-              - { entity: sensor.random_0_1000, name: '1000', group_by: { func: avg, duration: 15min } }
-              - { entity: sensor.temperature, name: Temp }
+              - entity: sensor.random_0_1000
+                name: '1000'
+                data_generator: |
+                  const step = 15 * 60 * 1000;
+                  const points = [];
+                  for (let t = Math.ceil(start / step) * step; t <= Math.min(end, Date.now()); t += step) {
+                    const h = t / 3.6e6;
+                    points.push([t, 500 + 250 * Math.sin(h / 3) + 250 / 3 * Math.sin(h * 1.7)]);
+                  }
+                  return points;
+              - entity: sensor.temperature
+                name: Temp
+                data_generator: |
+                  const step = 15 * 60 * 1000;
+                  const points = [];
+                  for (let t = Math.ceil(start / step) * step; t <= Math.min(end, Date.now()); t += step) {
+                    const h = t / 3.6e6;
+                    points.push([t, 20 + 3 * Math.sin(h / 4) + 3 / 3 * Math.sin(h * 1.7)]);
+                  }
+                  return points;
           - type: custom:apexcharts-card
             chart_id: b
             header: { show: true, title: 'B (chart_id b): random (hide/show in header), temp', show_states: true }
@@ -71,12 +119,58 @@ cards:
             series:
               - entity: sensor.random0_100
                 name: Random
+                data_generator: |
+                  const step = 15 * 60 * 1000;
+                  const points = [];
+                  for (let t = Math.ceil(start / step) * step; t <= Math.min(end, Date.now()); t += step) {
+                    const h = t / 3.6e6;
+                    points.push([t, 50 + 20 * Math.sin(h / 2) + 20 / 3 * Math.sin(h * 1.7)]);
+                  }
+                  return points;
                 header_actions: { tap_action: { action: hide-series }, hold_action: { action: show-series } }
-              - { entity: sensor.temperature, name: Temp }
+              - entity: sensor.temperature
+                name: Temp
+                data_generator: |
+                  const step = 15 * 60 * 1000;
+                  const points = [];
+                  for (let t = Math.ceil(start / step) * step; t <= Math.min(end, Date.now()); t += step) {
+                    const h = t / 3.6e6;
+                    points.push([t, 20 + 3 * Math.sin(h / 4) + 3 / 3 * Math.sin(h * 1.7)]);
+                  }
+                  return points;
           - type: custom:apexcharts-card
-            header: { show: true, title: 'None (no chart_id): random, max (id max), temp', show_states: true }
+            header: { show: true, title: 'None (no chart_id): random + 2 compared, max (id max), temp', show_states: true }
             graph_span: 6h
             series:
-              - { entity: sensor.random0_100, name: Random, group_by: { func: avg, duration: 15min } }
-              - { entity: sensor.random0_100, name: Max, id: max, group_by: { func: max, duration: 15min } }
-              - { entity: sensor.temperature, name: Temp }
+              - entity: sensor.random0_100
+                name: Random
+                compare: 2
+                data_generator: |
+                  const step = 15 * 60 * 1000;
+                  const points = [];
+                  for (let t = Math.ceil(start / step) * step; t <= Math.min(end, Date.now()); t += step) {
+                    const h = t / 3.6e6;
+                    points.push([t, 50 + 20 * Math.sin(h / 2) + 20 / 3 * Math.sin(h * 1.7)]);
+                  }
+                  return points;
+              - entity: sensor.random0_100
+                name: Max
+                id: max
+                data_generator: |
+                  const step = 15 * 60 * 1000;
+                  const points = [];
+                  for (let t = Math.ceil(start / step) * step; t <= Math.min(end, Date.now()); t += step) {
+                    const h = t / 3.6e6;
+                    points.push([t, 75 + 15 * Math.sin(h / 2) + 15 / 3 * Math.sin(h * 1.7)]);
+                  }
+                  return points;
+              - entity: sensor.temperature
+                name: Temp
+                data_generator: |
+                  const step = 15 * 60 * 1000;
+                  const points = [];
+                  for (let t = Math.ceil(start / step) * step; t <= Math.min(end, Date.now()); t += step) {
+                    const h = t / 3.6e6;
+                    points.push([t, 20 + 3 * Math.sin(h / 4) + 3 / 3 * Math.sin(h * 1.7)]);
+                  }
+                  return points;
