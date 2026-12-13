@@ -1,3 +1,9 @@
+## [3.0.0-dev.13](https://github.com/RomRider/apexcharts-card/compare/v3.0.0-dev.12...v3.0.0-dev.13) (2026-12-13)
+
+### Features
+
+* the card keeps its chart when JavaScript code changes its options ([#1294](https://github.com/RomRider/apexcharts-card/issues/1294)) ([bc881e8](https://github.com/RomRider/apexcharts-card/commit/bc881e8e9bee460655cbff308ba69feb23a71fbc))
+
 ## [3.0.0-dev.12](https://github.com/RomRider/apexcharts-card/compare/v3.0.0-dev.11...v3.0.0-dev.12) (2026-12-12)
 
 ### Bug Fixes
