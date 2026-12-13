@@ -264,3 +264,77 @@ describe('a series older than the history', () => {
     expect(entry.data[0][0]).toBeGreaterThanOrEqual(PURGED);
   });
 });
+
+describe('5-minute statistics picked by the range selector', () => {
+  const PURGED = T0 + 10 * HOUR + 35 * MIN;
+
+  // 5-minute statistics since PURGED, hourly ones since `since`. The change is 1 every 5 minutes
+  async function load(start: number, end: number, extra: Record<string, unknown> = {}, since = 0) {
+    const asked: string[] = [];
+    const entry = new GraphEntry(
+      0,
+      6 * HOUR,
+      false,
+      {
+        entity: ENTITY,
+        fill_raw: 'null',
+        statistics: { type: 'change', period: '5minute' },
+        period_picked: true,
+        group_by: { func: 'raw', duration: '1h', fill: 'last' },
+        ...extra,
+      } as any,
+      undefined,
+    );
+    entry.hass = {
+      config: { time_zone: 'UTC' },
+      locale: {},
+      states: { [ENTITY]: {} },
+      callWS: async (msg: any) => {
+        asked.push(msg.period);
+        const [length, first] = msg.period === 'hour' ? [HOUR, since] : [5 * MIN, PURGED];
+        const rows: StatisticValue[] = [];
+        for (let t = Math.ceil(Date.parse(msg.start_time) / length) * length; t < Date.parse(msg.end_time); t += length)
+          if (t >= first) rows.push({ ...row(0, { change: length / (5 * MIN) }), start: t, end: t + length });
+        return rows.length ? { [ENTITY]: rows } : {};
+      },
+    } as any;
+    await entry._updateHistory(new Date(start), new Date(end));
+    return { entry, asked, values: [...new Set(entry.history.map(([, y]) => y))] };
+  }
+
+  it('stay when Home Assistant has them all', async () => {
+    const { entry, asked, values } = await load(PURGED + 2 * MIN, PURGED + 6 * HOUR);
+    expect(asked).toEqual(['5minute']);
+    expect(values).toEqual([1]);
+    expect(entry.statisticsPeriod).toBe('5minute');
+  });
+
+  it.each([
+    ['all', T0],
+    ['some', T0 + 8 * HOUR],
+  ])('are all hourly where %s of them are purged, drawn in the middle of the hours', async (_, start) => {
+    const { entry, values } = await load(start, start + 6 * HOUR);
+    expect(values).toEqual([12]);
+    expect(entry.history.map(([x]) => x)).toEqual([0, 1, 2, 3, 4, 5].map((h) => start + (h + 0.5) * HOUR));
+    expect(entry.statisticsPeriod).toBe('hour');
+  });
+
+  it('go back to 5 minutes with the window', async () => {
+    const { entry } = await load(T0, T0 + 6 * HOUR);
+    await entry._updateHistory(new Date(PURGED + DAY), new Date(PURGED + DAY + HOUR));
+    expect(entry.statisticsPeriod).toBe('5minute');
+    expect(entry.history).toHaveLength(12);
+  });
+
+  it('stay when the hourly ones do not go further back: the entity is new, or was unavailable', async () => {
+    const { entry, values } = await load(T0 + 8 * HOUR, T0 + 14 * HOUR, {}, T0 + 10 * HOUR);
+    expect(values).toEqual([1]);
+    expect(entry.statisticsPeriod).toBe('5minute');
+  });
+
+  it('stay when the config asks for them', async () => {
+    const { entry, asked } = await load(T0 + 8 * HOUR, T0 + 14 * HOUR, { period_picked: undefined });
+    expect(asked).toEqual(['5minute']);
+    expect(entry.history[0][0]).toBe(PURGED + 2.5 * MIN);
+  });
+});

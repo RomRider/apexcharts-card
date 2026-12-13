@@ -2607,7 +2607,8 @@ class ChartsCard extends LitElement {
   private _findEndOfChart(end: Date, brush: boolean, aligned = true): number {
     const series = (brush ? this._config?.series_in_brush : this._config?.series_in_graph) || [];
     // `end` is in chart time, which the browser's time zone shows: calendar durations are counted there.
-    return groupedChartEnd(end.getTime(), chartBuckets(series, aligned));
+    const loaded = (serie: ChartCardSeriesConfig) => this._graphs?.[serie.index]?.statisticsPeriod;
+    return groupedChartEnd(end.getTime(), chartBuckets(series, aligned, loaded));
   }
 
   private _chartHiddenSeries(names: string[]): number[] {

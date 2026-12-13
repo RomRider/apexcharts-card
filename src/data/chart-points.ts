@@ -1,6 +1,7 @@
 import { CandlePoint, ChartCardSeriesConfig, EntityCachePoints, RangePoint } from '../types/types';
 import { invertCandles } from '../series/candlestick';
 import { invertRange } from '../series/range-area';
+import { StatisticsPeriod } from '../types/types-config';
 import { invertData, objectPoints, offsetData } from '../utils/utils';
 import { alignBuckets } from './bucket-align';
 import { columnBucketDuration, padColumnBuckets } from './column-buckets';
@@ -12,7 +13,7 @@ export type ChartPoints = [number, number | null | RangePoint[1] | CandlePoint[1
 /** The points of a time series as the chart draws them. The times are those of the chart (see serverTimeToChartTime) */
 export function chartPoints(
   serie: ChartCardSeriesConfig,
-  graph: { history: EntityCachePoints; range: RangePoint[]; candles: CandlePoint[] },
+  graph: { history: EntityCachePoints; range: RangePoint[]; candles: CandlePoint[]; statisticsPeriod?: StatisticsPeriod },
   o: {
     start: number;
     end: number;
@@ -34,7 +35,7 @@ export function chartPoints(
     data = offsetData<ChartPoints[number][1]>(points, o.drawnAt);
     const lastPoint: ChartPoints[number] | undefined = data[data.length - 1];
     if (serie.type === 'column') {
-      const bucket = columnBucketDuration(serie);
+      const bucket = columnBucketDuration(serie, graph.statisticsPeriod);
       if (bucket) {
         // Statistics are cut in Home Assistant's calendar, which isn't the browser's unless the card moved them there
         const timezone = serie.statistics ? o.statisticsTimezone : undefined;

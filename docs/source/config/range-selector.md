@@ -73,7 +73,7 @@ With `adapt_period: true` (the default), the built-in presets also set the bucke
 
 A preset's own `config` can set another bucket size (see below), or set `adapt_period: false` to keep the series' own everywhere.
 
-Going back further than Home Assistant's history, the series show their hourly statistics, see [Older than the history](statistics.md#older-than-the-history).
+Going back further than Home Assistant's history, the series show their hourly statistics, also where the table above says `5minute`, see [Older than the history](statistics.md#older-than-the-history).
 
 ## Presets
 

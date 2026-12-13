@@ -137,6 +137,9 @@ export default class GraphEntry {
   // The hourly statistics last read for the part of the chart before the history, and the hours they cover
   private _older?: { from: number; to: number; rows: StatisticValue[] };
 
+  // The period of the statistics loaded: hourly ones may replace the 5-minute ones (see _fetchPeriod)
+  private _loadedPeriod?: StatisticsPeriod;
+
   private _graphSpan: number;
 
   private _config: ChartCardSeriesConfig;
@@ -229,6 +232,11 @@ export default class GraphEntry {
     return this._computedOpen && this._computedHigh && this._computedLow
       ? candlePoints(this._computedOpen, this._computedHigh, this._computedLow, this.history)
       : [];
+  }
+
+  /** The period of its statistics, as loaded */
+  get statisticsPeriod(): StatisticsPeriod | undefined {
+    return this._loadedPeriod ?? this._config.statistics?.period;
   }
 
   get lastState(): number | null {
@@ -449,10 +457,11 @@ export default class GraphEntry {
       let lastNonNull: number | null = lastCachedPoint?.[1] ?? null;
 
       if (this._config.statistics) {
-        const newHistory = await this._fetchStatistics(fetchStart, fetchEnd, this._config.statistics.period);
+        const newHistory = await this._fetchPeriod(fetchStart, fetchEnd);
         if (newHistory && newHistory.length > 0) {
           updateGraphHistory = true;
-          const { period, align } = this._config.statistics;
+          const { align } = this._config.statistics;
+          const period = this.statisticsPeriod;
           // HA writes no row for a period without a valid state: an empty row for each marks the gap, as unavailable
           // does in the history. Periods follow HA's calendar (months, DST), in its time zone.
           const step = statisticsPeriodDuration(period);
@@ -767,6 +776,23 @@ export default class GraphEntry {
       log(err);
       return undefined;
     }
+  }
+
+  // The statistics of the series. Home Assistant purges the 5-minute ones along with the history: when the range selector
+  // picked them and the hourly ones go further back, the whole window is hourly, as columns and changes of both can't mix
+  private async _fetchPeriod(start: Date, end: Date): Promise<StatisticValue[] | undefined> {
+    const period = this._config.statistics?.period;
+    const rows = await this._fetchStatistics(start, end, period);
+    const first = rows?.[0]?.start ?? Infinity;
+    if (this._config.period_picked && first - start.getTime() >= 5 * 60 * 1000) {
+      const hourly = await this._fetchStatistics(start, end, 'hour');
+      if (hourly?.length && hourly[0].end <= first) {
+        this._loadedPeriod = 'hour';
+        return hourly;
+      }
+    }
+    this._loadedPeriod = period;
+    return rows;
   }
 
   private async _fetchStatistics(

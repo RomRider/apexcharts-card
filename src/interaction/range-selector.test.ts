@@ -328,6 +328,21 @@ describe('presetConfig', () => {
     expect(custom.series[0].statistics?.period).toBe('hour');
   });
 
+  it('marks the 5-minute statistics it picks, which give way to the hourly ones where they are purged', () => {
+    const own = { series: [{ entity: 'sensor.a', statistics: { type: 'change' as const, period: '5minute' as const } }] };
+    const marked = (...args: [Parameters<typeof presetConfig>[1], boolean?, Parameters<typeof presetConfig>[3]?]) =>
+      (presetConfig(own as ChartCardExternalConfig, args[0], args[1] ?? true, args[2]).series[0] as { period_picked?: true })
+        .period_picked;
+    expect(marked(builtIn('last_6h'))).toBe(true);
+    expect(marked(builtIn('today'))).toBeUndefined();
+    // Their own
+    expect(marked(builtIn('last_6h'), false)).toBeUndefined();
+    expect(marked(builtIn('last_30d', { config: { all_series_config: { statistics: { period: '5minute' } } } }))).toBeUndefined();
+    // The sampling of the calendar's pop-up, over the preset's
+    expect(marked(builtIn('today'), true, '5minute')).toBe(true);
+    expect(marked(builtIn('last_6h'), true, 'hour')).toBeUndefined();
+  });
+
   it('sets the sampling picked in the pop-up on the series that group their data, over everything else', () => {
     const cfg = presetConfig(
       card(),

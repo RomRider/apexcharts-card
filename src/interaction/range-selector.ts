@@ -13,6 +13,7 @@ import {
   ChartCardSpanExtConfig,
   StatisticsPeriod,
 } from '../types/types-config';
+import { ChartCardSeriesConfig } from '../types/types';
 import { mergeDeep, mergeDeepConfig } from '../utils/utils';
 
 /** The window of a built-in preset, and the label of its button */
@@ -277,9 +278,12 @@ export const SAMPLINGS: Record<StatisticsPeriod, string> = {
 
 // Sets the bucket size of the series that group their data: statistics, or a group_by function other than raw
 function setBucket(series: ChartCardSeriesExternalConfig[], period: StatisticsPeriod) {
-  series.forEach((serie) => {
-    if (serie.statistics) serie.statistics = { ...serie.statistics, period };
-    else if (serie.group_by?.func && serie.group_by.func !== 'raw') {
+  series.forEach((serie: ChartCardSeriesExternalConfig & Pick<ChartCardSeriesConfig, 'period_picked'>) => {
+    if (serie.statistics) {
+      serie.statistics = { ...serie.statistics, period };
+      if (period === '5minute') serie.period_picked = true;
+      else delete serie.period_picked;
+    } else if (serie.group_by?.func && serie.group_by.func !== 'raw') {
       serie.group_by = { ...serie.group_by, duration: SAMPLINGS[period] };
     }
   });
