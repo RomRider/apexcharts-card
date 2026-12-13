@@ -6,6 +6,19 @@
 | `period` | string | `hour` | Period of statistics to pull. Can be one of `5minute`, `hour`, `day`, `week` or `month` |
 | `align` | string | `middle` | Align the data points to the `start`, `end` or `middle` of the period of the statistics |
 
+## Older than the history
+
+You don't need `statistics` to go far back. Home Assistant deletes the history of your entities after 10 days by default ([`purge_keep_days`](https://www.home-assistant.io/integrations/recorder/#purge_keep_days)), but keeps their hourly statistics forever. When a chart starts before the history does, the card shows the hourly statistics up to there, like Home Assistant's History page: with a `graph_span` of 30 days, with an `offset`, with `compare`, or when you go back with the arrows of the [range selector](range-selector.md).
+
+That part of the chart shows one value per hour: the average of the hour, or the reading of a meter. With a [`group_by`](group-by.md), `min`, `max` and `delta` use the lowest and the highest value of each hour.
+
+It stays empty for what has no statistics:
+
+* the entities without a `state_class`, like most binary sensors, and the [timeline](../charts/timeline.md) charts
+* the series with an `attribute`
+* a `group_by` with `delta`, `diff` or `increase` over less than an hour, and with `func: sum`, which adds up every state: it shows `0` there
+* the series with `statistics` and `period: 5minute`: these are deleted along with the history
+
 ## Statistics without an entity
 
 Some integrations import their data straight into Home Assistant's long-term statistics, without an entity: utility providers that publish yesterday's consumption (Opower, Gazpar, MyElectricalData, ...) are the usual case. Their statistics have ids with a colon in them, like `opower:elec_consumption`. Since v2.4.0, put that id in `entity`:
