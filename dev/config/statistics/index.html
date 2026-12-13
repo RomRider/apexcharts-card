@@ -1960,8 +1960,9 @@
 <li>the entities without a <code>state_class</code>, like most binary sensors, and the <a href="../../charts/timeline/">timeline</a> charts</li>
 <li>the series with an <code>attribute</code></li>
 <li>a <code>group_by</code> with <code>delta</code>, <code>diff</code> or <code>increase</code> over less than an hour, and with <code>func: sum</code>, which adds up every state: it shows <code>0</code> there</li>
-<li>the series with <code>statistics</code> and <code>period: 5minute</code>: these are deleted along with the history. When the <a href="../range-selector/">range selector</a> picked that period, the whole chart switches to hourly statistics instead</li>
+<li>the columns and the <code>type: change</code> series with <code>statistics</code> and <code>period: 5minute</code>, which can't mix hours and 5 minutes. When the <a href="../range-selector/">range selector</a> picked that period, their whole chart switches to hourly statistics instead</li>
 </ul>
+<p>The 5-minute statistics are deleted along with the history. A line, an area or a range area with <code>period: 5minute</code> shows the hourly statistics up to where they start, and the 5-minute ones after that. You keep the detail of the recent days without loading the whole history of a sensor that changes every few seconds.</p>
 <h2 id="statistics-without-an-entity">Statistics without an entity<a class="headerlink" href="#statistics-without-an-entity" title="Permanent link">&para;</a></h2>
 <p>Some integrations import their data straight into Home Assistant's long-term statistics, without an entity: utility providers that publish yesterday's consumption (Opower, Gazpar, MyElectricalData, ...) are the usual case. Their statistics have ids with a colon in them, like <code>opower:elec_consumption</code>. Since v2.4.0, put that id in <code>entity</code>:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:apexcharts-card</span>
