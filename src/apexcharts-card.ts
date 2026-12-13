@@ -10,7 +10,7 @@ import {
   YAxisBound,
   ActionHandlerDetail,
 } from './types/types';
-import { forwardHaptic, HomeAssistant } from 'custom-card-helpers';
+import { HomeAssistant } from 'custom-card-helpers';
 import { historyCache } from './data/history-cache';
 import * as pjson from '../package.json';
 import { computeColor, computeColors } from './series/color';
@@ -68,7 +68,7 @@ import {
 import { CHANGE_STATS, headerStats, statColor, statLines, statName, statSymbol } from './header/header-stats';
 import { stateOnRight, statesAlignClass, statesPosition, tableStatColumns } from './header/header-states';
 import { applyZIndex } from './card/z-index';
-import { clearHighlight, highlightPoints, HighlightW, overPlot, placeTooltip, pointerTime, timeClientX, tooltipGap } from './interaction/time-tooltip';
+import { hoverAt, listenPointer, listenTouch } from './interaction/chart-listeners';
 import { joinSync, syncSend, SyncMember, SyncWindow } from './interaction/sync';
 import { headerIsLegend } from './layouts/modern';
 import { applyAllSeriesConfig, configError, fillSeries, withCardDefaults } from './card/card-defaults';
@@ -144,7 +144,7 @@ import {
   NO_VALUE,
   TIMESERIES_TYPES,
 } from './card/const';
-import { actionHandler, hideHoldIndicator, showHoldIndicator } from './card/action-handler-directive';
+import { actionHandler } from './card/action-handler-directive';
 import { getEntitySuggestion } from './editor/entity-suggestion';
 import { fireEvent } from './card/fire-event';
 import { extremaPlot } from './series/extremas';
@@ -161,7 +161,6 @@ import {
   thresholdStrokeColors,
   usesStepColors,
 } from './series/color-threshold';
-import { touchGesture } from './interaction/touch-gesture';
 import { zoomOn } from './interaction/zoom';
 
 /* eslint no-console: 0 */
@@ -372,21 +371,6 @@ class ChartsCard extends LitElement {
   // The series hidden in the chart when the lines of chart_stats were last computed: theirs are left out
   private _statLinesHidden: number[] = [];
 
-  // Places the tooltip by time, `gap` px from the pointer and inside the card (see placeTooltip). ApexCharts puts it on the
-  // right of the pointer in the left half of the chart, however wide it is, and the card cut off what ran past it.
-  // Its own position stays on the element but doesn't apply: the card's, in CSS variables, comes first (styles.ts)
-  private _placeTooltip(graph: Element, pointer: { x: number; y: number }, gap: number): void {
-    const tooltip = graph.querySelector<HTMLElement>('.apexcharts-tooltip.apexcharts-active');
-    const card = this.shadowRoot?.querySelector('ha-card')?.getBoundingClientRect();
-    const parent = tooltip?.offsetParent?.getBoundingClientRect();
-    if (!tooltip || !card || !parent) return;
-    const size = { width: tooltip.offsetWidth, height: tooltip.offsetHeight };
-    const place = placeTooltip(size, card, pointer, gap);
-    tooltip.style.setProperty('--card-tooltip-left', `${place.left - parent.left}px`);
-    tooltip.style.setProperty('--card-tooltip-top', `${place.top - parent.top}px`);
-    tooltip.dataset.cardPlaced = '';
-  }
-
   // The window the user zoomed or panned to. ApexCharts drops it whenever the series are updated: put back after each
   private _zoom?: { min: number; max: number };
 
@@ -422,29 +406,9 @@ class ChartsCard extends LitElement {
     if (group) syncSend(group, this._syncMember, kind, value);
   }
 
-  // The time hovered on another card of the group: a move of the pointer over it, made up, so this card shows it the
-  // way it shows its own (tooltip and highlight). With `tooltip: false`, the highlight only
+  // The time hovered on another card of the `sync` group
   private _syncHover(time: number | undefined) {
-    const graph = this.shadowRoot?.querySelector('#graph');
-    const w = (this._apexChart as unknown as { w?: HighlightW } | undefined)?.w;
-    const svg = w?.dom?.Paper?.node;
-    const box = svg?.getBoundingClientRect();
-    const x =
-      w?.layout && box && time !== undefined
-        ? timeClientX(time, box.left + w.layout.translateX, w.layout.gridWidth, w.globals.minX, w.globals.maxX)
-        : undefined;
-    if (!graph || !w || !svg || !box || x === undefined) {
-      if (svg) svg.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: null }));
-      if (graph) clearHighlight(graph.querySelector('.apexcharts-graphical'));
-      return;
-    }
-    if (this._config?.sync?.tooltip === false) {
-      highlightPoints(w, time as number);
-      return;
-    }
-    const y = box.top + (w.layout?.translateY ?? 0) + (w.layout?.gridHeight ?? 0) / 2;
-    svg.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: x, clientY: y }));
-    svg.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: x, clientY: y }));
+    hoverAt(this.shadowRoot?.querySelector('#graph'), this._apexChart, time, this._config?.sync?.tooltip !== false);
   }
 
   // The positions in `series_in_graph` of the series hidden in the chart, from the legend or the header
@@ -1729,85 +1693,6 @@ class ChartsCard extends LitElement {
     }
   }
 
-  // A sideways sweep shows the tooltip, without the page scrolling under it. With zoom, ApexCharts would start its
-  // selection on any touch: its zoom stays off for a touch until it is held still. The selection then starts where
-  // the finger went down, as ApexCharts noted it.
-  private _touchGestures(graph: Element, zoom: boolean, signal: AbortSignal) {
-    // ApexCharts' `w`, not typed by it
-    const setZoom = (enabled: boolean) => {
-      const interact = (this._apexChart as unknown as { w?: { interact: { zoomEnabled: boolean } } })?.w?.interact;
-      if (zoom && interact) interact.zoomEnabled = enabled;
-    };
-    // No tooltip, crosshair or highlight, here and on the cards of the `sync` group. On the next frame: after the
-    // tooltip's own, which a last move asked for
-    const hideHover = () =>
-      requestAnimationFrame(() => {
-        this._syncHover(undefined);
-        this._syncSend('hover', undefined);
-      });
-    const gesture = touchGesture((x, y) => {
-      if (!zoom) return;
-      setZoom(true);
-      showHoldIndicator(x, y);
-      // The companion apps vibrate on HA's haptic event, Android browsers on vibrate (Safari has neither)
-      forwardHaptic('selection');
-      navigator.vibrate?.(50);
-    });
-    // Capture: before ApexCharts' own listeners, on the chart's svg
-    graph.addEventListener('mousedown', () => setZoom(true), { capture: true, signal });
-    graph.addEventListener(
-      'touchstart',
-      (ev) => {
-        setZoom(false);
-        const { touches } = ev as TouchEvent;
-        if (touches.length === 1) gesture.start(touches[0].clientX, touches[0].clientY);
-        else gesture.end();
-      },
-      { capture: true, passive: true, signal },
-    );
-    graph.addEventListener(
-      'touchmove',
-      (ev) => {
-        const touch = (ev as TouchEvent).touches[0];
-        gesture.move(touch.clientX, touch.clientY);
-        // The selection is drawn from here, the circle would hide it
-        if (gesture.held) hideHoldIndicator();
-        if (gesture.locked && ev.cancelable) ev.preventDefault();
-        if (gesture.scrolling) {
-          ev.stopImmediatePropagation();
-          hideHover();
-        }
-      },
-      { capture: true, passive: false, signal },
-    );
-    ['touchend', 'touchcancel'].forEach((type) =>
-      graph.addEventListener(
-        type,
-        () => {
-          if (gesture.held) {
-            hideHoldIndicator();
-            // ApexCharts focuses the zoomed chart for its Escape key, which a phone has no use for, and which a browser
-            // can ring like a keyboard focus (right after a page load): let it go once the zoom is done
-            requestAnimationFrame(() => (graph.querySelector('.apexcharts-svg') as SVGElement | null)?.blur());
-          }
-          gesture.end();
-          hideHover();
-        },
-        { capture: true, signal },
-      ),
-    );
-    // Android's long-press menu
-    if (zoom) {
-      graph.addEventListener(
-        'contextmenu',
-        (ev) => {
-          if ((ev as PointerEvent).pointerType === 'touch') ev.preventDefault();
-        },
-        { signal },
-      );
-    }
-  }
-
   private _renderTitle(): TemplateResult {
     const header = this._config?.header;
     const actions = header?.title_actions;
@@ -1999,57 +1884,28 @@ class ChartsCard extends LitElement {
         (index) => this._legendState[index],
         () => this._pointerX,
       );
-      // The tooltip shows the series at the time under the pointer: before ApexCharts handles the move.
-      // The highlight of those points is drawn after it, on the next frame, so ApexCharts' crosshair doesn't undo it
-      let frame = 0;
-      const pointer = (ev: Event) => {
-        const { clientX: x, clientY: y } = (ev as TouchEvent).touches?.[0] ?? (ev as PointerEvent);
-        this._pointerX = x;
-        // Made up by _syncHover: the time came from another card of the group, which told the others already
-        const fromUser = ev.isTrusted;
-        const gap = tooltipGap(ev);
-        if (!this._config || (!timeTooltipOn(this._config) && !this._config.sync)) return;
-        cancelAnimationFrame(frame);
-        frame = requestAnimationFrame(() => {
-          // ApexCharts' `w`, not typed by it
-          const w = (this._apexChart as unknown as { w?: HighlightW } | undefined)?.w;
-          // Over the legend or an axis, ApexCharts shows no tooltip: no highlight either
-          const time = w && overPlot(w, x, y) ? pointerTime(w, x) : undefined;
-          if (fromUser) this._syncSend('hover', time);
-          if (!this._config || !timeTooltipOn(this._config)) return;
-          if (w && time !== undefined) highlightPoints(w, time);
-          else clearHighlight(graph.querySelector('.apexcharts-graphical'));
-          this._placeTooltip(graph, { x, y }, gap);
-        });
-      };
       // First: a scroll's moves don't reach the tooltip
       this._chartListeners?.abort();
       const { signal } = (this._chartListeners = new AbortController());
-      this._touchGestures(graph, zoomOn(this._config), signal);
-      graph.addEventListener('pointermove', pointer, { capture: true, signal });
-      graph.addEventListener('pointerdown', pointer, { capture: true, signal });
-      // On a phone, pointer events stop once the page scrolls with the finger; touch events go on, like ApexCharts' tooltip
-      graph.addEventListener('touchmove', pointer, { capture: true, passive: true, signal });
-      // ApexCharts hides its tooltip at any mouseout, even from a column to the plot under it: at each column's edge
-      // the tooltip went and came back at the next move. Only a mouseout out of the chart reaches it then
-      graph.addEventListener(
-        'mouseout',
-        (ev) => {
-          const svg = graph.querySelector('.apexcharts-svg');
-          const to = (ev as MouseEvent).relatedTarget as Node | null;
-          if (this._config && timeTooltipOn(this._config) && svg && to && svg.contains(to)) ev.stopPropagation();
+      const chart = () => this._apexChart;
+      listenTouch(graph, {
+        zoom: zoomOn(this._config),
+        chart,
+        // No tooltip, crosshair or highlight, here and on the cards of the `sync` group
+        hideHover: () => {
+          this._syncHover(undefined);
+          this._syncSend('hover', undefined);
         },
-        { capture: true, signal },
-      );
-      graph.addEventListener(
-        'pointerleave',
-        (ev) => {
-          cancelAnimationFrame(frame);
-          clearHighlight(graph.querySelector('.apexcharts-graphical'));
-          if (ev.isTrusted) this._syncSend('hover', undefined);
-        },
-        { signal },
-      );
+        signal,
+      });
+      listenPointer(graph, {
+        config: () => this._config,
+        chart,
+        card: () => this.shadowRoot?.querySelector('ha-card'),
+        moved: (x) => (this._pointerX = x),
+        hover: (time) => this._syncSend('hover', time),
+        signal,
+      });
       if (this._yAxisConfig && Array.isArray(layout.yaxis)) {
         layout.yaxis = withSeriesNames(layout.yaxis, this._yAxisConfig, this._seriesNames());
       } else if (Array.isArray(layout.yaxis)) {
@@ -2373,7 +2229,6 @@ class ChartsCard extends LitElement {
     return this._toChartTime ? this._toChartTime(ts) : ts;
   }
 
-  // The time range series `index` shows over the chart's `start`..`end`: moved by its offset (see offsetWindow)
   // The stats of a series over the points the chart shows (see headerStats)
   private _seriesStats(serie: ChartCardSeriesConfig, stats: string[] | undefined, start: Date, end: Date) {
     const graph = this._graphs?.[serie.index];
@@ -2382,6 +2237,7 @@ class ChartsCard extends LitElement {
     return headerStats(graph.history, from, to, stats, serie.group_by.func === 'raw', graph.candles);
   }
 
+  // The time range series `index` shows over the chart's `start`..`end`: moved by its offset (see offsetWindow)
   private _seriesWindow(index: number, start: Date, end: Date): [number, number] {
     const shift = this._seriesOffset[index] || 0;
     return [start.getTime() + shift, this._seriesOffsetEnd[index] ?? end.getTime() + shift];
