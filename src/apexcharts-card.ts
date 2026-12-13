@@ -83,17 +83,13 @@ import { withCardDefaults } from './card/card-defaults';
 import { onlyHeaderChanged } from './card/header-change';
 import { holdHeight } from './card/hold-height';
 import {
-  axisSeries,
   generateYAxes,
   seriesYAxisIndex,
-  applyYAxisBound,
   hiddenSeries,
-  niceMinMax,
   parseYAxisBound,
-  stackedMinMax,
   stackedPoints,
+  updateYAxisRanges,
   withSeriesNames,
-  yAxisBound,
 } from './series/yaxis';
 import { chartBuckets, columnBucketDuration, padColumnBuckets } from './data/column-buckets';
 import { alignBuckets, groupedChartEnd } from './data/bucket-align';
@@ -2710,91 +2706,15 @@ class ChartsCard extends LitElement {
     // One per card `yaxis`, generated in setConfig when `yaxis` is set, which is when this runs
     const apexYAxes = this._config.apex_config?.yaxis;
     if (!Array.isArray(apexYAxes)) return apexYAxes;
-    // With several axes, ApexCharts draws all of them with the ticks of the first one that has visible series.
-    // `undefined`: that axis wasn't reached yet, `null`: its ticks are left to ApexCharts.
-    const multiple = apexYAxes.length > 1;
-    let sharedTicks: number | null | undefined;
-    this._yAxisConfig?.forEach((yaxis, yaxisIndex) => {
-      const series = this._config ? axisSeries(this._config, yaxis, hidden) : [];
-      const userTicks = (yaxis.apex_config as { tickAmount?: unknown } | undefined)?.tickAmount;
-      const ownTicks = typeof userTicks === 'number' ? userTicks : undefined;
-      const first = multiple && sharedTicks === undefined && series.length > 0;
-      // An earlier update may have set the ticks of this axis
-      if (multiple) apexYAxes[yaxisIndex].tickAmount = userTicks as number | undefined;
-      if (first) sharedTicks = ownTicks ?? null;
-      if (yaxis.min_type !== minmax_type.FIXED || yaxis.max_type !== minmax_type.FIXED) {
-        let min: number | null = null;
-        let max: number | null = null;
-        series.forEach(({ index: id }) => {
-          const range = this._graphs?.[id]?.minMaxWithTimestampForYAxis(...this._seriesWindow(id, start, end));
-          if (!range) return;
-          // Inverted series are drawn upside down
-          const negate = (value: number | null) => (value === null ? null : -value);
-          const invert = this._config?.series[id].invert;
-          const low = invert ? negate(range.max[1]) : range.min[1];
-          const high = invert ? negate(range.min[1]) : range.max[1];
-          if (low !== null && (min === null || low < min)) min = low;
-          if (high !== null && (max === null || high > max)) max = high;
-        });
-        if (this._config?.stacked) {
-          // Stacked series are drawn on top of each other: make room for the whole stack
-          const stacked = stackedMinMax(
-            series.flatMap((serie) => {
-              const history = this._graphs?.[serie.index]?.history;
-              if (!history) return [];
-              const [from, to] = this._seriesWindow(serie.index, start, end);
-              return stackedPoints(serie, history, from, to, 0, this._drawnAt(serie.index, false));
-            }),
-          );
-          if (stacked) {
-            min = min === null ? stacked.min : Math.min(min, stacked.min);
-            max = max === null ? stacked.max : Math.max(max, stacked.max);
-          }
-        }
-        if (yaxis.align_to !== undefined) {
-          if (min !== null && yaxis.min_type !== minmax_type.FIXED) {
-            if (min % yaxis.align_to !== 0) {
-              min = min >= 0 ? min - (min % yaxis.align_to) : -(yaxis.align_to + (min % yaxis.align_to) - min);
-            }
-          }
-          if (max !== null && yaxis.max_type !== minmax_type.FIXED) {
-            if (max % yaxis.align_to !== 0) {
-              max = max >= 0 ? yaxis.align_to - (max % yaxis.align_to) + max : max - (max % yaxis.align_to);
-            }
-          }
-        }
-        let autoMin = false;
-        let autoMax = false;
-        if (min !== null && yaxis.min_type !== minmax_type.FIXED) {
-          apexYAxes[yaxisIndex].min = applyYAxisBound(true, min, yAxisBound(yaxis, true));
-          // The state of an entity is kept as it is, like a number
-          autoMin = yaxis.min_type !== minmax_type.ENTITY;
-        }
-        if (max !== null && yaxis.max_type !== minmax_type.FIXED) {
-          apexYAxes[yaxisIndex].max = applyYAxisBound(false, max, yAxisBound(yaxis, false));
-          autoMax = yaxis.max_type !== minmax_type.ENTITY;
-        }
-        // `forceNiceScale` can't round the `min`/`max` the card gives ApexCharts: round the automatic ones here
-        const axisMin = apexYAxes[yaxisIndex].min;
-        const axisMax = apexYAxes[yaxisIndex].max;
-        if (apexYAxes[yaxisIndex].forceNiceScale && typeof axisMin === 'number' && typeof axisMax === 'number') {
-          const ticks = ownTicks ?? (first ? undefined : sharedTicks ?? undefined);
-          const nice = niceMinMax(axisMin, axisMax, {
-            keepMin: !autoMin,
-            keepMax: !autoMax,
-            ticks,
-            exactTicks: ticks !== undefined,
-          });
-          apexYAxes[yaxisIndex].min = nice.min;
-          apexYAxes[yaxisIndex].max = nice.max;
-          if (multiple && nice.ticks !== undefined) {
-            apexYAxes[yaxisIndex].tickAmount = nice.ticks;
-            if (first) sharedTicks = nice.ticks;
-          }
-        }
-      }
+    const axes = this._yAxisConfig || [];
+    updateYAxisRanges(this._config, apexYAxes, axes, hidden, {
+      minMax: (index) => this._graphs?.[index]?.minMaxWithTimestampForYAxis(...this._seriesWindow(index, start, end)),
+      stacked: (serie) => {
+        const history = this._graphs?.[serie.index]?.history;
+        return history && stackedPoints(serie, history, ...this._seriesWindow(serie.index, start, end), 0, this._drawnAt(serie.index, false));
+      },
     });
-    return withSeriesNames(apexYAxes, this._yAxisConfig || [], names);
+    return withSeriesNames(apexYAxes, axes, names);
   }
 
   private _computeChartColors(brush: boolean): (string | (({ value }) => string))[] {

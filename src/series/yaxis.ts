@@ -5,6 +5,7 @@ import {
   ChartCardSeriesConfig,
   ChartCardYAxis,
   EntityCachePoints,
+  HistoryPoint,
   minmax_type,
   YAxisBound,
 } from '../types/types';
@@ -281,4 +282,98 @@ export function seriesYAxisIndex(
 ): number {
   if (axes) return Math.max(0, axes.findIndex((yaxis) => yaxis.series_id?.includes(index)));
   return Array.isArray(apexYAxis) && apexYAxis.length > 1 ? index : 0;
+}
+
+/**
+ * Sets the `min`, `max` and `tickAmount` of the ApexCharts axes from what their series show, leaving out those
+ * `hidden` in the chart. `apexYAxes` and `axes` come from generateYAxes; `data` gives the extremes of a series (by its
+ * position in `series`) and its points as they are stacked, undefined without data.
+ */
+export function updateYAxisRanges(
+  config: ChartCardConfig,
+  apexYAxes: ApexCharts.ApexYAxis[],
+  axes: ChartCardYAxis[],
+  hidden: number[],
+  data: {
+    minMax: (index: number) => { min: HistoryPoint; max: HistoryPoint } | undefined;
+    stacked: (serie: ChartCardSeriesConfig) => ReturnType<typeof stackedPoints> | undefined;
+  },
+): void {
+  // With several axes, ApexCharts draws all of them with the ticks of the first one that has visible series.
+  // `undefined`: that axis wasn't reached yet, `null`: its ticks are left to ApexCharts.
+  const multiple = apexYAxes.length > 1;
+  let sharedTicks: number | null | undefined;
+  axes.forEach((yaxis, yaxisIndex) => {
+    const series = axisSeries(config, yaxis, hidden);
+    const userTicks = (yaxis.apex_config as { tickAmount?: unknown } | undefined)?.tickAmount;
+    const ownTicks = typeof userTicks === 'number' ? userTicks : undefined;
+    const first = multiple && sharedTicks === undefined && series.length > 0;
+    // An earlier update may have set the ticks of this axis
+    if (multiple) apexYAxes[yaxisIndex].tickAmount = userTicks as number | undefined;
+    if (first) sharedTicks = ownTicks ?? null;
+    if (yaxis.min_type !== minmax_type.FIXED || yaxis.max_type !== minmax_type.FIXED) {
+      let min: number | null = null;
+      let max: number | null = null;
+      series.forEach(({ index: id }) => {
+        const range = data.minMax(id);
+        if (!range) return;
+        // Inverted series are drawn upside down
+        const negate = (value: number | null) => (value === null ? null : -value);
+        const invert = config.series[id].invert;
+        const low = invert ? negate(range.max[1]) : range.min[1];
+        const high = invert ? negate(range.min[1]) : range.max[1];
+        if (low !== null && (min === null || low < min)) min = low;
+        if (high !== null && (max === null || high > max)) max = high;
+      });
+      if (config.stacked) {
+        // Stacked series are drawn on top of each other: make room for the whole stack
+        const stacked = stackedMinMax(series.flatMap((serie) => data.stacked(serie) ?? []));
+        if (stacked) {
+          min = min === null ? stacked.min : Math.min(min, stacked.min);
+          max = max === null ? stacked.max : Math.max(max, stacked.max);
+        }
+      }
+      if (yaxis.align_to !== undefined) {
+        if (min !== null && yaxis.min_type !== minmax_type.FIXED) {
+          if (min % yaxis.align_to !== 0) {
+            min = min >= 0 ? min - (min % yaxis.align_to) : -(yaxis.align_to + (min % yaxis.align_to) - min);
+          }
+        }
+        if (max !== null && yaxis.max_type !== minmax_type.FIXED) {
+          if (max % yaxis.align_to !== 0) {
+            max = max >= 0 ? yaxis.align_to - (max % yaxis.align_to) + max : max - (max % yaxis.align_to);
+          }
+        }
+      }
+      let autoMin = false;
+      let autoMax = false;
+      if (min !== null && yaxis.min_type !== minmax_type.FIXED) {
+        apexYAxes[yaxisIndex].min = applyYAxisBound(true, min, yAxisBound(yaxis, true));
+        // The state of an entity is kept as it is, like a number
+        autoMin = yaxis.min_type !== minmax_type.ENTITY;
+      }
+      if (max !== null && yaxis.max_type !== minmax_type.FIXED) {
+        apexYAxes[yaxisIndex].max = applyYAxisBound(false, max, yAxisBound(yaxis, false));
+        autoMax = yaxis.max_type !== minmax_type.ENTITY;
+      }
+      // `forceNiceScale` can't round the `min`/`max` the card gives ApexCharts: round the automatic ones here
+      const axisMin = apexYAxes[yaxisIndex].min;
+      const axisMax = apexYAxes[yaxisIndex].max;
+      if (apexYAxes[yaxisIndex].forceNiceScale && typeof axisMin === 'number' && typeof axisMax === 'number') {
+        const ticks = ownTicks ?? (first ? undefined : sharedTicks ?? undefined);
+        const nice = niceMinMax(axisMin, axisMax, {
+          keepMin: !autoMin,
+          keepMax: !autoMax,
+          ticks,
+          exactTicks: ticks !== undefined,
+        });
+        apexYAxes[yaxisIndex].min = nice.min;
+        apexYAxes[yaxisIndex].max = nice.max;
+        if (multiple && nice.ticks !== undefined) {
+          apexYAxes[yaxisIndex].tickAmount = nice.ticks;
+          if (first) sharedTicks = nice.ticks;
+        }
+      }
+    }
+  });
 }

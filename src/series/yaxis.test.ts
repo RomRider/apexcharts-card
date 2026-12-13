@@ -14,6 +14,7 @@ import {
   parseYAxisBound,
   stackedMinMax,
   stackedPoints,
+  updateYAxisRanges,
   withSeriesNames,
 } from './yaxis';
 
@@ -604,5 +605,103 @@ describe('an entity in a soft or relative y-axis bound', () => {
     expect(() => parseYAxisBound('~sensor', tracked.hass)).toThrow('Bad yaxis min/max format: ~sensor');
     expect(() => parseYAxisBound('|+sensor.a', tracked.hass)).toThrow('Bad yaxis min/max format: |+sensor.a');
     expect(() => parseYAxisBound('~-+sensor.a', tracked.hass)).toThrow('Bad yaxis min/max format: ~-+sensor.a');
+  });
+});
+
+describe('updateYAxisRanges', () => {
+  type Values = (number | null)[];
+  // The axes after an update, for the values of each series. Like setConfig: the bounds are parsed once
+  const axesAfter = (
+    yaxis: Record<string, unknown>[],
+    values: Values[],
+    { series = [], stacked = false, hidden = [] }: { series?: SerieOptions[]; stacked?: boolean; hidden?: number[] } = {},
+  ) => {
+    const config = makeConfig(
+      values.map((_, index) => ({ yaxis_id: yaxis.length > 1 ? (yaxis[index] ?? yaxis[0]).id : undefined, ...series[index] }) as SerieOptions),
+      { yaxis, stacked } as unknown as Partial<ChartCardConfig>,
+    );
+    const { axes, apexYAxes } = generateYAxes(config) as NonNullable<ReturnType<typeof generateYAxes>>;
+    axes.forEach((axis) => {
+      [axis.min_bound, axis.max_bound] = [parseYAxisBound(axis.min, {} as HomeAssistant), parseYAxisBound(axis.max, {} as HomeAssistant)];
+      [axis.min_type, axis.max_type] = [axis.min_bound.type, axis.max_bound.type];
+    });
+    const points = (index: number) => values[index].map((value, ts) => [ts, value] as [number, number | null]);
+    const update = () =>
+      updateYAxisRanges(config, apexYAxes, axes, hidden, {
+        minMax: (index) => {
+          const numbers = values[index].filter((v): v is number => v !== null);
+          if (!values[index].length) return undefined;
+          return numbers.length
+            ? { min: [0, Math.min(...numbers)], max: [0, Math.max(...numbers)] }
+            : { min: [0, null], max: [0, null] };
+        },
+        stacked: (serie) => stackedPoints(serie, points(serie.index), 0, 100),
+      });
+    update();
+    return { axes: apexYAxes, update, values };
+  };
+  const range = (...args: Parameters<typeof axesAfter>) => axesAfter(...args).axes.map(({ min, max }) => [min, max]);
+
+  it('covers the values of the series of each axis', () => {
+    expect(range([{}], [[3, 8], [1, 5]])).toEqual([[1, 8]]);
+    expect(range([{ id: 'a' }, { id: 'b' }], [[3, 8], [100, 250]])).toEqual([[3, 8], [100, 250]]);
+  });
+
+  it('leaves out the hidden series, and series without values', () => {
+    expect(range([{}], [[3, 8], [1, 50]], { hidden: [1] })).toEqual([[3, 8]]);
+    expect(range([{}], [[3, 8], []])).toEqual([[3, 8]]);
+    expect(range([{}], [[null, null]])).toEqual([[undefined, undefined]]);
+  });
+
+  it('turns the range of an inverted series upside down', () => {
+    expect(range([{}], [[3, 8]], { series: [{ invert: true }] })).toEqual([[-8, -3]]);
+    expect(range([{}], [[3, 8], [1, 2]], { series: [{ invert: true }] })).toEqual([[-8, 2]]);
+  });
+
+  it('makes room for the whole stack', () => {
+    expect(range([{}], [[3, 8], [1, 5]], { stacked: true })).toEqual([[0, 13]]);
+    expect(range([{}], [[3, 8], [1, 5]], { stacked: true, series: [{}, { invert: true }] })).toEqual([[-5, 8]]);
+  });
+
+  it('keeps fixed bounds, and applies the others to the bounds of the data', () => {
+    expect(range([{ min: 2, max: 20 }], [[3, 8]])).toEqual([[2, 20]]);
+    expect(range([{ min: '~0', max: '|+2|' }], [[3, 8]])).toEqual([[0, 10]]);
+    expect(range([{ min: 5 }], [[3, 8]])).toEqual([[5, 8]]);
+  });
+
+  it('rounds the bounds of the data out to a multiple of align_to', () => {
+    expect(range([{ align_to: 5 }], [[3, 8]])).toEqual([[0, 10]]);
+    expect(range([{ align_to: 5 }], [[-3, 12]])).toEqual([[-5, 15]]);
+    expect(range([{ align_to: 5 }], [[5, 10]])).toEqual([[5, 10]]);
+    expect(range([{ align_to: 5, min: 1 }], [[3, 8]])).toEqual([[1, 10]]);
+  });
+
+  it('rounds the bounds it found with forceNiceScale, not those of the config', () => {
+    const nice = { apex_config: { forceNiceScale: true } };
+    expect(range([nice], [[3, 97]])).toEqual([[0, 100]]);
+    expect(range([{ ...nice, min: 3 }], [[3, 97]])[0][0]).toBe(3);
+  });
+
+  it('gives every axis the ticks of the first one with visible series', () => {
+    const axis = (id: string, tickAmount?: number) => ({ id, apex_config: { forceNiceScale: true, tickAmount } });
+    const own = axesAfter([axis('a', 4), axis('b')], [[0, 10], [0, 37]]);
+    expect(own.axes.map((a) => a.tickAmount)).toEqual([4, 4]);
+    const found = axesAfter([axis('a'), axis('b')], [[0, 10], [0, 37]]);
+    expect(found.axes[0].tickAmount).toBeGreaterThan(0);
+    expect(found.axes[1].tickAmount).toBe(found.axes[0].tickAmount);
+    const firstHidden = axesAfter([axis('a', 7), axis('b', 3)], [[0, 10], [0, 37]], { hidden: [0] });
+    expect(firstHidden.axes[1].tickAmount).toBe(3);
+  });
+
+  it('starts again from the config on each update', () => {
+    const axis = (id: string) => ({ id, apex_config: { forceNiceScale: true } });
+    const { axes, update, values } = axesAfter([axis('a'), axis('b')], [[0, 10], [0, 37]]);
+    const before = JSON.stringify(axes);
+    values[0] = [0, 900];
+    update();
+    expect(axes[0].max).toBeGreaterThanOrEqual(900);
+    values[0] = [0, 10];
+    update();
+    expect(JSON.stringify(axes)).toBe(before);
   });
 });
