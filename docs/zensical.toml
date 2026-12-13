@@ -11,7 +11,10 @@ extra_css = ["stylesheets/extra.css"]
 nav = [
   { "Home" = "index.md" },
   { "Installation" = "installation.md" },
-  { "Migrating from v2" = "migration.md" },
+  { "Version 3.0" = [
+    { "What's new" = "v3/index.md" },
+    { "Migrating from v2" = "v3/migration.md" },
+  ] },
   { "Configuration" = [
     { "Main options" = "config/main.md" },
     { "Series" = "config/series.md" },

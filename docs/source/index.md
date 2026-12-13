@@ -26,7 +26,7 @@ It is based on [ApexCharts.js](https://apexcharts.com) and offers most of the fe
 
 3. Pick the options you need in [Configuration](config/main.md), or start from one of the [examples](examples/basics.md) or [recipes](examples/recipes.md).
 
-Coming from v2? See [Migrating from v2](migration.md) for what changes and how to keep the v2 look.
+New in 3.0: see [What's new](v3/index.md). Coming from v2? See [Migrating from v2](v3/migration.md) for what changes and how to keep the v2 look.
 
 ## Need help?
 
