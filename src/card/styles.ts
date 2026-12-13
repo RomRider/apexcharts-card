@@ -125,6 +125,9 @@ export const stylesApex: CSSResultGroup = css`
     /* The chart's width must not count in the width of a column sized by its content (sidebar view): ApexCharts
        empties the chart at every redraw, so that column would shrink and grow back at every update (#1213) */
     contain: inline-size;
+    /* ...but such a column must still take all the room it's given, or an empty sidebar takes part of it (#1309).
+       min-width: 0 keeps the min-content at 0, so this never overflows */
+    contain-intrinsic-inline-size: 100000px;
   }
   ha-card.section #graph-wrapper {
     min-height: 0;

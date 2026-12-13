@@ -21,3 +21,13 @@ cards:
         group_by:
           duration: 20s
           func: avg
+  # https://github.com/RomRider/apexcharts-card/issues/1309
+  # With an empty sidebar, the main column must still take the whole width
+  - type: grid
+    columns: 4
+    square: false
+    cards:
+      - { type: button, entity: sensor.counter }
+      - { type: button, entity: sensor.counter }
+      - { type: button, entity: sensor.counter }
+      - { type: button, entity: sensor.counter }
