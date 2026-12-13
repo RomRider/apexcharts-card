@@ -44,7 +44,7 @@ cards:
     graph_span: 1w
     span: { start: isoWeek }
     range_selector:
-      compare: { max: 2, default: 2 }
+      compare: { choices: [1, 2], default: 2 }
       presets: [this_week]
     all_series_config:
       type: column

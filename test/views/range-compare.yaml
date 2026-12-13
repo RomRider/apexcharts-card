@@ -3,10 +3,10 @@ path: range-compare
 cards:
   - type: vertical-stack
     cards:
-      # Dropdown: No comparison / vs -1d / vs -1d, -2d / vs -1d, -2d, -3d, kept when switching presets or
-      # moving with the arrows. The second series has compare: false and never gets copies.
+      # Menu of checkboxes: vs -1d, vs -2d, vs -3d, any of them at once, kept when switching presets or moving with
+      # the arrows. The second series has compare: false and never gets copies.
       - type: custom:apexcharts-card
-        header: { show: true, title: Dropdown (max 3), show_states: true }
+        header: { show: true, title: Menu (compare 3), show_states: true }
         series:
           - entity: sensor.temperature
             name: Temperature
@@ -29,7 +29,7 @@ cards:
           navigation: true
           compare: 3
           presets: [today, this_week, last_24h]
-      # Toggle (max 1), dropdown presets, starts compared
+      # Toggle (one choice), dropdown presets, starts compared
       - type: custom:apexcharts-card
         header: { show: true, title: Toggle (compare true), show_states: true }
         series:
@@ -40,8 +40,31 @@ cards:
         range_selector:
           type: dropdown
           navigation: true
-          compare: { max: 1, default: 1 }
+          compare: { default: 1 }
           presets: [this_week, this_month]
+      # Choices with an offset: vs -1w and vs -1y, starts with last year ticked. The button shows -1y, or 2 with both
+      - type: custom:apexcharts-card
+        header: { show: true, title: "Choices (1, -1y)", show_states: true }
+        series:
+          - entity: sensor.energy_consumption
+            name: Consumption
+            type: column
+            statistics: { type: change, period: day }
+        range_selector:
+          navigation: true
+          compare: { choices: [1, -1y], default: -1y }
+          presets: [this_week, this_month]
+      # Series compare as a list: the previous period, then last year (dashed, then dotted)
+      - type: custom:apexcharts-card
+        header: { show: true, title: "Series compare [-1span, -1y]", show_states: true }
+        graph_span: 1w
+        span: { start: isoWeek }
+        series:
+          - entity: sensor.energy_consumption
+            name: Consumption
+            curve: monotoneCubic
+            compare: [-1span, -1y]
+            statistics: { type: change, period: day }
       # A range bar with a compare control drives the chart below (sync.follow)
       - type: custom:apexcharts-card
         sync: { group: compare-bar }
