@@ -120,16 +120,14 @@ import {
   rangeStep,
 } from './interaction/range-selector';
 import {
-  autoSampling,
-  CalendarFields,
   calendarFields,
   CalendarPeriod,
-  calendarPeriod,
+  CalendarPick,
   calendarPreset,
-  presetWindow,
-  samplingOptions,
   syncedPeriod,
 } from './interaction/range-calendar';
+import './interaction/range-calendar-dialog';
+import type { ApexChartsCardCalendar } from './interaction/range-calendar-dialog';
 import { createCheckers } from 'ts-interface-checker';
 import {
   ActionConfig,
@@ -519,12 +517,6 @@ class ChartsCard extends LitElement {
   private _rangeSampling?: StatisticsPeriod;
   // How many previous periods the range_selector's compare control compares the series with
   @property({ attribute: false }) private _rangeCompare?: number;
-  // The calendar's pop-up while it is open: its fields, the range picked in its list, and the sampling picked
-  @property({ attribute: false }) private _calendarDraft?: {
-    fields: CalendarFields;
-    range?: string;
-    sampling?: StatisticsPeriod;
-  };
 
   // The chart must load its data again after the update that runs: the arrows moved it meanwhile
   private _rerunUpdate = false;
@@ -585,10 +577,9 @@ class ChartsCard extends LitElement {
     }
   }
 
-  // During a swap, the header and the chart stay those of the previous config. Not while the calendar's pop-up is open:
-  // it would be empty
+  // During a swap, the header and the chart stay those of the previous config
   protected shouldUpdate(): boolean {
-    return !this._swap || this._swap.picked || !!this._calendarDraft;
+    return !this._swap || this._swap.picked;
   }
 
   protected updated(changedProperties: PropertyValues) {
@@ -1393,18 +1384,16 @@ class ChartsCard extends LitElement {
   }
 
   // The calendar's pop-up, on what the chart shows: the range shown if it's one of its list, else its dates
-  private async _openCalendar() {
+  private _openCalendar() {
     const calendar = this._rangeSelector?.presets.find((p) => p.calendar)?.calendar;
     if (!calendar) return;
     const { start, end } = this._getSpanDates();
     const inList = calendar.ranges.some((r) => r.name === this._rangePreset);
-    this._calendarDraft = {
+    this.shadowRoot?.querySelector<ApexChartsCardCalendar>('apexcharts-card-calendar')?.open({
       fields: calendarFields({ start: start.getTime(), end: end.getTime() }, this._timezone()),
       range: inList && this._rangeShift === 0 ? this._rangePreset : undefined,
       sampling: inList || this._rangePeriod ? this._rangeSampling : undefined,
-    };
-    await this.updateComplete;
-    this.shadowRoot?.querySelector<HTMLDialogElement>('#calendar')?.showModal();
+    });
   }
 
   // Whether the group's range differs from the one shown
@@ -1784,127 +1773,18 @@ class ChartsCard extends LitElement {
     </div>`;
   }
 
-  // The calendar's pop-up: a period, or a range of its list, with the sampling. Apply shows what it holds
   private _renderCalendar(): TemplateResult {
     const calendar = this._rangeSelector?.presets.find((p) => p.calendar);
-    if (!calendar?.calendar || !this._rawConfig || !this._rangeSelector) return html``;
-    const draft = this._calendarDraft;
-    const close = () => this.shadowRoot?.querySelector<HTMLDialogElement>('#calendar')?.close();
-    return html`<dialog id="calendar" aria-labelledby="calendar-title" @close=${() => (this._calendarDraft = undefined)}>
-      ${draft ? this._renderCalendarForm(calendar, draft, close) : ''}
-    </dialog>`;
-  }
-
-  private _renderCalendarForm(
-    calendar: RangePreset,
-    draft: NonNullable<typeof this._calendarDraft>,
-    close: () => void,
-  ): TemplateResult {
-    const raw = this._rawConfig as ChartCardExternalConfig;
-    const adapt = !!this._rangeSelector?.adapt_period;
-    const timezone = this._timezone();
-    const ranges = calendar.calendar?.ranges ?? [];
-    const range = ranges.find((r) => r.name === draft.range);
-    const period = range ? undefined : calendarPeriod(draft.fields, timezone);
-    const picked = range ?? (period ? calendarPreset(calendar, period) : undefined);
-    let config: ChartCardExternalConfig | undefined;
-    try {
-      config = picked && presetConfig(raw, picked, adapt);
-    } catch (e) {
-      log(e);
-    }
-    const window = range && config ? presetWindow(config, Date.now(), timezone) : period;
-    // Sampling only shows when a series groups its data, it would change nothing else; on a range bar, always: it
-    // is for the series of the cards it drives
-    const auto = config && autoSampling(config);
-    const rangeBar = isRangeBar(raw);
-    const options = window ? samplingOptions(window.end - window.start) : [];
-    const sampling = options.some((o) => o.id === draft.sampling && !o.tooMany) ? draft.sampling : undefined;
-    // Editing a field leaves the range picked in the list: Apply then shows those dates
-    const edit = (key: keyof CalendarFields) => (ev: Event) =>
-      (this._calendarDraft = {
-        ...draft,
-        range: undefined,
-        fields: { ...draft.fields, [key]: (ev.target as HTMLInputElement).value },
-      });
-    const pickRange = (r: RangePreset) => {
-      try {
-        const window = presetWindow(presetConfig(raw, r, adapt), Date.now(), timezone);
-        this._calendarDraft = { ...draft, range: r.name, fields: calendarFields(window, timezone) };
-      } catch (e) {
-        log(e);
-      }
-    };
-    const apply = () => {
-      if (!picked) return;
-      close();
-      this._pickRange(range ? range.name : calendar.name, period, sampling);
-    };
-    const f = draft.fields;
-    return html`
-      <div id="calendar-title" class="calendar-title">${this._t('calendar.title')}</div>
-      <div class="calendar-body">
-        ${ranges.length
-          ? html`<div class="calendar-ranges" role="group" aria-label=${this._t('calendar.ranges')}>
-              ${ranges.map(
-                (r) =>
-                  html`<button
-                    type="button"
-                    class="calendar-range"
-                    aria-pressed=${r.name === draft.range ? 'true' : 'false'}
-                    @click=${() => pickRange(r)}
-                  >
-                    ${r.label}
-                  </button>`,
-              )}
-            </div>`
-          : ''}
-        <div class="calendar-fields">
-          <div>
-            <span class="calendar-label">${this._t('calendar.from')}</span>
-            <div class="calendar-inputs">
-              <input type="date" aria-label=${this._t('calendar.from_date')} .value=${f.from} @change=${edit('from')} />
-              <input type="time" aria-label=${this._t('calendar.from_time')} .value=${f.fromTime ?? ''} @change=${edit('fromTime')} />
-            </div>
-          </div>
-          <div>
-            <span class="calendar-label">${this._t('calendar.to')}</span>
-            <div class="calendar-inputs">
-              <input type="date" aria-label=${this._t('calendar.to_date')} .value=${f.to} @change=${edit('to')} />
-              <input type="time" aria-label=${this._t('calendar.to_time')} .value=${f.toTime ?? ''} @change=${edit('toTime')} />
-            </div>
-          </div>
-          <p class="calendar-hint">${this._t('calendar.hint')}</p>
-          ${calendar.calendar?.sampling && (auto || rangeBar)
-            ? html`<label>
-                <span class="calendar-label">${this._t('calendar.sampling')}</span>
-                <select
-                  @change=${(ev: Event) =>
-                    (this._calendarDraft = {
-                      ...draft,
-                      sampling: ((ev.target as HTMLSelectElement).value || undefined) as StatisticsPeriod | undefined,
-                    })}
-                >
-                  <option value="" ?selected=${!sampling}>${auto
-                      ? this._t('calendar.auto_with', { sampling: auto })
-                      : this._t('calendar.auto')}</option>
-                  ${options.map(
-                    (o) =>
-                      html`<option value=${o.id} ?disabled=${o.tooMany} ?selected=${o.id === sampling}>
-                        ${this._t(`sampling.${o.id}` as CardKey)}
-                      </option>`,
-                  )}
-                </select>
-              </label>`
-            : ''}
-          ${!picked && f.from && f.to ? html`<p class="calendar-error" role="alert">${this._t('calendar.error')}</p>` : ''}
-        </div>
-      </div>
-      <div class="calendar-actions">
-        <button type="button" @click=${close}>${this._t('calendar.cancel')}</button>
-        <button type="button" class="apply" ?disabled=${!picked} @click=${apply}>${this._t('calendar.apply')}</button>
-      </div>
-    `;
+    if (!calendar || !this._rawConfig) return html``;
+    return html`<apexcharts-card-calendar
+      .calendar=${calendar}
+      .config=${this._rawConfig}
+      .adapt=${!!this._rangeSelector?.adapt_period}
+      .timezone=${this._timezone()}
+      .lang=${this._lang()}
+      @calendar-pick=${({ detail }: CustomEvent<CalendarPick>) =>
+        this._pickRange(detail.range?.name ?? calendar.name, detail.period, detail.sampling)}
+    ></apexcharts-card-calendar>`;
   }
 
   // The text between the arrows: the window the chart shows
