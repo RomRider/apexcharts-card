@@ -1823,7 +1823,7 @@ class ChartsCard extends LitElement {
               .actionHandler=${entry.handler}
             >
               <td>${this._renderStateName(serie)}</td>
-              <td>${this._renderStateValue(serie)}</td>
+              <td>${this._renderStateValue(serie, false)}</td>
               ${columns.map((stat) => {
                 const i = stats.indexOf(stat);
                 return html`<td>${i < 0 ? '' : this._renderStatValue(serie, stat, this._headerStats[serie.index]?.[i])}</td>`;
@@ -1871,7 +1871,8 @@ class ChartsCard extends LitElement {
     };
   }
 
-  private _renderStateValue(serie: ChartCardSeriesConfig): TemplateResult {
+  // `withCompare`: false in a table header, whose own column shows the compared period
+  private _renderStateValue(serie: ChartCardSeriesConfig, withCompare = true): TemplateResult {
     const index = serie.index;
     if (this._config?.chart_type === 'timeline') {
       const text = this._headerText[index];
@@ -1894,7 +1895,7 @@ class ChartsCard extends LitElement {
       >
       ${!serie.show.as_duration && serie.show.unit === true
         ? html`<span id="uom">${computeUom(index, this._config?.series, this._entities)}</span>`
-        : ''}${this._renderCompareChange(serie)}
+        : ''}${withCompare ? this._renderCompareChange(serie) : ''}
     </div>`;
   }
 
