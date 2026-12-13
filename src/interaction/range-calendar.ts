@@ -1,8 +1,9 @@
 import { DEFAULT_GRAPH_SPAN, moment } from '../card/const';
 import { parseDuration, parseOffset } from '../data/duration';
 import { spanDates } from '../data/span';
-import { RangePreset, SAMPLINGS } from './range-selector';
+import { presetConfig, RangePreset, SAMPLINGS } from './range-selector';
 import { ChartCardExternalConfig, StatisticsPeriod } from '../types/types-config';
+import { log } from '../utils/utils';
 
 // The fields of the calendar's pop-up: dates as YYYY-MM-DD, hours as HH:mm, empty for whole days
 export interface CalendarFields {
@@ -16,6 +17,20 @@ export interface CalendarPeriod {
   start: number;
   // Not part of the period
   end: number;
+}
+
+// What the pop-up holds while it is open: its fields, the range picked in its list, and the sampling picked
+export interface CalendarDraft {
+  fields: CalendarFields;
+  range?: string;
+  sampling?: StatisticsPeriod;
+}
+
+// What Apply shows: a range of the list, or the period typed, with the sampling picked
+export interface CalendarPick {
+  range?: RangePreset;
+  period?: CalendarPeriod;
+  sampling?: StatisticsPeriod;
 }
 
 // The most buckets a sampling may draw over the period picked
@@ -99,4 +114,36 @@ export function autoSampling(config: ChartCardExternalConfig): string | undefine
     if (serie.group_by?.func && serie.group_by.func !== 'raw') return serie.group_by.duration;
   }
   return undefined;
+}
+
+/**
+ * What Apply would show for the pop-up's draft (neither range nor period: nothing to show), and the sampling choices
+ * for it. `auto` is undefined when no series groups its data.
+ */
+export function calendarChoice(
+  draft: CalendarDraft,
+  calendar: RangePreset,
+  raw: ChartCardExternalConfig,
+  adapt: boolean,
+  now: number,
+  timezone?: string,
+): CalendarPick & { auto?: string; options: ReturnType<typeof samplingOptions> } {
+  const range = calendar.calendar?.ranges.find((r) => r.name === draft.range);
+  const period = range ? undefined : calendarPeriod(draft.fields, timezone);
+  const picked = range ?? (period ? calendarPreset(calendar, period) : undefined);
+  let config: ChartCardExternalConfig | undefined;
+  try {
+    config = picked && presetConfig(raw, picked, adapt);
+  } catch (e) {
+    log(e);
+  }
+  const window = range && config ? presetWindow(config, now, timezone) : period;
+  const options = window ? samplingOptions(window.end - window.start) : [];
+  return {
+    range,
+    period,
+    sampling: options.some((o) => o.id === draft.sampling && !o.tooMany) ? draft.sampling : undefined,
+    auto: config && autoSampling(config),
+    options,
+  };
 }

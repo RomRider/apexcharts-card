@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   autoSampling,
+  calendarChoice,
   calendarFields,
   calendarPeriod,
   calendarPreset,
@@ -9,7 +10,7 @@ import {
   syncedPeriod,
 } from './range-calendar';
 import { moment } from '../card/const';
-import { RangePreset } from './range-selector';
+import { parseRangeSelector, presetConfig, RangePreset } from './range-selector';
 import { ChartCardExternalConfig } from '../types/types-config';
 
 const TZ = 'Europe/Paris';
@@ -159,5 +160,49 @@ describe('autoSampling', () => {
   it('is nothing when no series groups its data', () => {
     expect(autoSampling(card([{ entity: 'a' }, { entity: 'b', group_by: { duration: '1h' } }]))).toBeUndefined();
     expect(autoSampling(card([{ entity: 'a', group_by: { func: 'raw', duration: '1h' } }]))).toBeUndefined();
+  });
+});
+
+describe('calendarChoice', () => {
+  const now = paris('2026-12-11 10:00');
+  const conf = {
+    type: 'custom:apexcharts-card',
+    series: [{ entity: 'sensor.a', group_by: { func: 'avg', duration: '10min' } }],
+  } as unknown as ChartCardExternalConfig;
+  const preset = (ranges: unknown[]): RangePreset =>
+    parseRangeSelector({ presets: ['today', { name: 'calendar', ranges }] } as never, 'en').presets[1];
+  const calendar = preset(['last_7d']);
+  const typed = { from: '2026-12-07', to: '2026-12-08' };
+  const choice = (draft: Parameters<typeof calendarChoice>[0], cal = calendar) =>
+    calendarChoice(draft, cal, conf, true, now, TZ);
+
+  it('shows the dates typed, with the sampling Auto would use', () => {
+    const { range, period, auto } = choice({ fields: typed });
+    expect(range).toBeUndefined();
+    expect(period).toEqual({ start: paris('2026-12-07'), end: paris('2026-12-09') });
+    expect(auto).toBe(autoSampling(presetConfig(conf, calendarPreset(calendar, period as never), true)));
+    expect(auto).toBeDefined();
+  });
+
+  it('shows the range picked in the list, not the dates in the fields', () => {
+    const { range, period, options } = choice({ fields: typed, range: 'last_7d' });
+    expect(range?.name).toBe('last_7d');
+    expect(period).toBeUndefined();
+    expect(options).toEqual(samplingOptions(7 * DAY));
+  });
+
+  it('has nothing to show while the dates are missing or the wrong way round', () => {
+    for (const fields of [
+      { from: '', to: '' },
+      { from: '2026-12-08', to: '2026-12-07' },
+    ]) {
+      const { range, period, auto, options } = choice({ fields });
+      expect([range, period, auto, options]).toEqual([undefined, undefined, undefined, []]);
+    }
+  });
+
+  it('keeps the sampling picked, unless it would draw too many buckets', () => {
+    expect(choice({ fields: typed, sampling: '5minute' }).sampling).toBe('5minute');
+    expect(choice({ fields: { from: '2026-01-01', to: '2026-12-08' }, sampling: '5minute' }).sampling).toBeUndefined();
   });
 });
