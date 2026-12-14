@@ -454,6 +454,9 @@ class ChartsCard extends LitElement {
   private _waitingConfig?: ChartCardExternalConfig;
   private _codeRead = new Set<string>();
   @property() private _codeError?: string;
+  // Whether it has any, and while setConfig runs it again for a new window: the window shown before
+  private _hasCode = false;
+  private _picked?: { shown: ReturnType<ChartsCard['_shownData']>; moved: boolean };
 
   // The config last applied, its code run but before the card filled it in, as JSON
   private _appliedConfig?: string;
@@ -831,7 +834,10 @@ class ChartsCard extends LitElement {
     const before = this._appliedConfig;
     this._appliedConfig = undefined;
     const code = hasCode(configDup);
-    const shown = this._shownData();
+    this._hasCode = code;
+    const picked = this._picked;
+    const shown = picked?.shown ?? this._shownData();
+    const pickedShift = this._rangeShift;
     let keepData = false;
     // Its `[[[ ]]]` code may read the states: the config waits for them
     if (code && !this._hass) {
@@ -854,7 +860,7 @@ class ChartsCard extends LitElement {
       if (!configDup.experimental?.disable_config_validation) {
         ChartCardExternalConfig.strictCheck(configDup);
       }
-      if (previous && this._config && onlyHeaderChanged(previous, resolved)) {
+      if (!picked && previous && this._config && onlyHeaderChanged(previous, resolved)) {
         this._rawConfig = { ...(this._rawConfig as ChartCardExternalConfig), header: configDup.header };
         this._config = { ...this._config, header: withCardDefaults(configDup).header };
         this._givenConfig = config;
@@ -912,14 +918,16 @@ class ChartsCard extends LitElement {
       const followed = this._followed;
       if (followed && configDup.sync?.follow && configDup.sync.group === followed.group) this._applyFollowed(followed.value);
       // Stays where the arrows moved it, unless their steps changed
-      const next = { period: this._rangePeriod, preset: this._rangePreset, shift: shown.shift };
+      const next = { period: this._rangePeriod, preset: this._rangePreset, shift: picked ? pickedShift : shown.shift };
+      if (picked) this._rangeShift = pickedShift;
       if (
+        !picked?.moved &&
         sameWindow(
           { ...shown, range_selector: previous?.range_selector },
           { ...next, range_selector: resolved.range_selector },
         )
       ) {
-        this._rangeShift = shown.shift;
+        this._rangeShift = next.shift;
         keepData = this._keepLoaded(shown);
       }
     } catch (e) {
@@ -934,11 +942,24 @@ class ChartsCard extends LitElement {
       this._statisticEntities = {};
       this._statisticLookups.clear();
     }
-    this._showNew(shown, keepData, false);
+    this._showNew(shown, keepData, !!picked);
+  }
+
+  // `[[[ ]]]` code runs again for each new window shown: setConfig, with the window shown before. False without code
+  private _reconfigure(shown: ReturnType<ChartsCard['_shownData']>, moved = false): boolean {
+    if (!this._hasCode || !this._givenConfig) return false;
+    this._picked = { shown, moved };
+    try {
+      this._setConfigWithCode(this._givenConfig);
+    } finally {
+      this._picked = undefined;
+    }
+    return true;
   }
 
   // Another preset, period or comparison, picked here or in the sync group, or the energy dates
   private _showPicked(shown: ReturnType<ChartsCard['_shownData']>) {
+    if (this._reconfigure(shown)) return;
     const next = { period: this._rangePeriod, preset: this._rangePreset, shift: this._rangeShift };
     this._showNew(shown, sameWindow(shown, next) && this._keepLoaded(shown), true);
   }
@@ -1456,6 +1477,7 @@ class ChartsCard extends LitElement {
     this._zoom = undefined;
     // The brush selection starts again at the end of the new window
     this._brushInit = false;
+    if (this._reconfigure(this._shownData(), true)) return;
     if (this._updating) {
       this._rerunUpdate = true;
     } else if (this._apexChart) {
