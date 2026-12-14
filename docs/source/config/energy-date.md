@@ -21,8 +21,17 @@ cards:
 | Name | Type | Default | Description |
 | ---- | :--: | :-----: | ----------- |
 | `collection_key` | string | | Only when the picker has a `collection_key` of its own (`energy_…`): the same one. `energy_date_selection: { collection_key: energy_garage }` |
+| `today` | string | `period` | `graph_span`: when the picker shows today, the chart shows the card's own `graph_span` up to now, the last 24 hours with `graph_span: 24h`, in place of the whole day. Any other period stays the picker's. `period`: the whole day, from midnight. |
 
 * The chart shows the whole period, from its start, in place of its `graph_span` and `span`.
+* With `today: graph_span`, today is the exception: the chart ends now, as without the picker, and is as long as the card's `graph_span`, still without its `span`; the buckets below are those of that length (hours for 24h). Yesterday, this week or this month show their whole period.
+
+  ```yaml
+  graph_span: 24h
+  energy_date_selection:
+    today: graph_span
+  ```
+
 * The series that group their data and don't set their bucket themselves (`statistics` without `period`, `group_by` without `duration`) take the buckets of Home Assistant's energy cards: hours up to 2 days, days beyond, months for whole months over 35 days. Those that set it keep theirs.
 * When the picker **compares**, with the previous period or with the same period a year before, the series are drawn again over it, as with [`compare: true`](series.md#comparing-with-previous-periods) on each of them, but as far back as the picker's compared period: `Consumption (-1y)`. A series with a bigger `compare` keeps its own number of periods, each that far back.
 * A period that ends later than now: the last value is drawn up to its end, as with any span that ends in the future. `extend_to: now` on the series stops it at now.

@@ -100,7 +100,15 @@ import { chartBottomSpace, contentMinRows, sectionGridOptions, sectionMode, wrap
 import { checkRangeBar, isRangeBar } from './series/range-bar';
 import { compareConfigError, compareSeries, spanOffsets } from './data/compare';
 import { apexForCompared, comparedYAxes, drawColumnsInOrder, ownPositions } from './data/compare-apex';
-import { checkEnergyDate, energyCollectionKey, energyConfig, EnergyState, EnergyWindow, energyWindow } from './data/energy-date';
+import {
+  checkEnergyDate,
+  energyCollectionKey,
+  energyConfig,
+  EnergyState,
+  energyToday,
+  EnergyWindow,
+  energyWindow,
+} from './data/energy-date';
 import './editor/editor';
 import { stubConfig } from './card/stub-config';
 import {
@@ -910,7 +918,8 @@ class ChartsCard extends LitElement {
         // _applyConfig fills in the defaults: the raw config keeps the buckets left to the energy picker unset
         if (configDup.energy_date_selection) this._applyConfig(energyConfig(configDup, energy, this._timezone()));
         else this._applyConfig(configDup);
-        this._rangePeriod = energy?.period;
+        // On today with `today: graph_span`: no fixed period, the chart follows now
+        this._rangePeriod = energy && !energyToday(configDup, energy.period, this._timezone()) ? energy.period : undefined;
       }
       this._givenConfig = config;
       this._appliedConfig = resolvedConfig;
@@ -1345,7 +1354,7 @@ class ChartsCard extends LitElement {
       log(e);
       return;
     }
-    this._rangePeriod = window.period;
+    this._rangePeriod = energyToday(this._rawConfig, window.period, this._timezone()) ? undefined : window.period;
     this._rangeShift = 0;
     this._showPicked(shownData);
   }
