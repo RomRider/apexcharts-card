@@ -1,0 +1,54 @@
+name: Layout tests
+
+# The layout tests (e2e/) in Chromium, on demand: add the `layout tests` label to a pull request. They run again on
+# each push while the label is on. Or "Run workflow" in the Actions tab, on any branch. Not a required check.
+on:
+  pull_request:
+    types: [labeled, opened, synchronize, reopened]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push cancels the run of the previous one
+concurrency:
+  group: layout-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  layout:
+    # On a pull request: with the label, and when it is added, not when another one is
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (contains(github.event.pull_request.labels.*.name, 'layout tests') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'layout tests'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Use Node.js 24.x
+        uses: actions/setup-node@v6.2.0
+        with:
+          node-version: 24.x
+      - name: Cache Node.js modules
+        uses: actions/cache@v5.0.3
+        with:
+          path: ~/.npm
+          key: ${{ runner.OS }}-node-24.x-${{ hashFiles('**/package-lock.json') }}
+          restore-keys: |
+            ${{ runner.OS }}-node-24.x
+            ${{ runner.OS }}-
+      - name: Install dependencies
+        run: npm ci
+      - name: Build the card
+        run: npm run build:types-check && npm run rollup
+      - name: Install the browser
+        run: npx playwright install --with-deps chromium
+      - name: Run the layout tests
+        run: npm run test:layout
+      - name: Keep the report of failed tests
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: layout-report
+          path: playwright-report/
+          retention-days: 14
