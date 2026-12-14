@@ -202,3 +202,37 @@ series:
     show:
       in_brush: true
 ```
+
+## Start the brush selection at the current time
+
+Prices for today and tomorrow: with `selection_position: after_now`, the brush selects the next 12 hours from now. The selection moves with the time until you drag it.
+
+![Brush from now](../images/examples/brush_now.png)
+
+<!-- example: brush_now -->
+```yaml
+type: custom:apexcharts-card
+graph_span: 2d
+span:
+  start: day
+header:
+  title: Electricity price
+  icon: mdi:flash
+now:
+  show: true
+brush:
+  selection_span: 12h
+  selection_position: after_now
+yaxis:
+  - decimals: 2
+series:
+  - entity: sensor.nordpool
+    name: Price
+    curve: stepline
+    float_precision: 3
+    show:
+      in_brush: true
+    data_generator: |
+      return [...entity.attributes.raw_today, ...entity.attributes.raw_tomorrow]
+        .map((price) => [new Date(price.start).getTime(), price.value]);
+```
