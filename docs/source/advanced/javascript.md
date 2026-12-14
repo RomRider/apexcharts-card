@@ -16,7 +16,7 @@ series:
 ```
 
 * The code gives one value: a text, a number, `true` or `false`. An option whose code returns nothing is not set: the card's default applies.
-* The card runs the code before it reads its config, and again when an entity the code read changes. What happens then depends on the options that changed:
+* The card runs the code before it reads its config, and again when an entity the code read changes, or when the card shows another period: picked in the [range selector](../config/range-selector.md), moved with its arrows, followed from a [synced](../config/sync.md) card or from the [energy date picker](../config/energy-date.md). What happens then depends on the options that changed:
     * Only options of the [`header`](../config/header.md), like its `title`: the chart stays as it is.
     * Only the look of the chart, like a `color`, a `name` or `apex_config`: the chart is drawn anew, at once, with the data it already has. Your zoom and the place you moved to with the arrows stay.
     * An option that changes the data, like `entity`, `graph_span`, `group_by` or the `type` of a series: the card stays as it is while the new history loads, then the chart and the header change together. The chart stays on the period you moved to with the arrows, but a zoom is reset.
