@@ -72,3 +72,11 @@ sections:
         header: { title: 'Card title, range bar' }
         sync: { group: standard-title }
         range_selector: { presets: [today, this_week, this_month] }
+      - type: custom:apexcharts-card
+        header: { title: 'standard_format false, range bar', standard_format: false }
+        sync: { group: standard-title }
+        range_selector: { presets: [today, this_week, this_month] }
+      - type: custom:apexcharts-card
+        header: { standard_format: true }
+        sync: { group: standard-title }
+        range_selector: { presets: [today, this_week, this_month] }

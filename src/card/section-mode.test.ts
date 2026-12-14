@@ -30,4 +30,27 @@ describe('sectionGridOptions, the size the card asks for in a section', () => {
     expect(sectionGridOptions(undefined, true)).toEqual({ rows: 1, columns: 12, min_rows: 1, min_columns: 3 });
     expect(sectionGridOptions(false, true)).toEqual({});
   });
+
+  // A title, the card's own or Home Assistant's (header.standard_format), is too high to share a row with the bar
+  it('is two rows for a range bar with a title', () => {
+    const twoRows = { rows: 2, columns: 12, min_rows: 2, min_columns: 3 };
+    expect(sectionGridOptions(undefined, true, { title: 'Period', standard_format: true })).toEqual(twoRows);
+    expect(sectionGridOptions(undefined, true, { title: 'Period' })).toEqual(twoRows);
+    expect(sectionGridOptions(undefined, true, { title: 'Period', standard_format: false })).toEqual(twoRows);
+    expect(sectionGridOptions(undefined, true, { icon: 'mdi:calendar' })).toEqual(twoRows);
+    expect(sectionGridOptions(false, true, { title: 'Period' })).toEqual({});
+  });
+
+  it('is one row for a range bar that shows no title', () => {
+    const oneRow = { rows: 1, columns: 12, min_rows: 1, min_columns: 3 };
+    expect(sectionGridOptions(undefined, true, {})).toEqual(oneRow);
+    expect(sectionGridOptions(undefined, true, { standard_format: true })).toEqual(oneRow);
+    // HA's title has no icon
+    expect(sectionGridOptions(undefined, true, { icon: 'mdi:calendar', standard_format: true })).toEqual(oneRow);
+    expect(sectionGridOptions(undefined, true, { title: 'Period', show: false })).toEqual(oneRow);
+  });
+
+  it('keeps 6 rows for a chart under Home Assistant\'s own title', () => {
+    expect(sectionGridOptions(undefined, false, { title: 'Power', standard_format: true })).toEqual({ rows: 6, columns: 12, min_rows: 2, min_columns: 6 });
+  });
 });

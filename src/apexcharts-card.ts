@@ -2818,7 +2818,11 @@ class ChartsCard extends LitElement {
   }
 
   public getGridOptions() {
-    return sectionGridOptions(this._rawConfig?.section_mode, !!this._rawConfig && isRangeBar(this._rawConfig));
+    return sectionGridOptions(
+      this._rawConfig?.section_mode,
+      !!this._rawConfig && isRangeBar(this._rawConfig),
+      this._rawConfig?.header,
+    );
   }
 
   // Home Assistant's layout for the card: `grid` in a section, given after the config
