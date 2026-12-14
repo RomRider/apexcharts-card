@@ -116,7 +116,15 @@ cards:
               - entity: sensor.humidity
                 name: Humidity
                 type: area
-                data_generator: !include shared/humidity.yaml
+                # a point every 2h like the columns, or they stick out of the plot (apexcharts.js#5479),
+                # from one before the start to one after the end, so the line goes from edge to edge
+                data_generator: |
+                  const pts = [];
+                  for (let t = moment(start).startOf('hour').valueOf() - 2 * 3600000; t <= end.getTime() + 2 * 3600000; t += 2 * 3600000) {
+                    const h = new Date(t).getHours();
+                    pts.push([t, 65 - 15 * Math.sin(((h - 9) / 24) * 2 * Math.PI) + 4 * Math.sin(t / 1.9e6)]);
+                  }
+                  return pts;
               - entity: sensor.temperature
                 name: Power
                 type: column
