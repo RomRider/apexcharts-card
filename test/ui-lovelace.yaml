@@ -31,6 +31,7 @@ views:
   - !include views/series-names.yaml
   - !include views/sidebar.yaml
   - !include views/section-brush.yaml
+  - !include views/section-standard-title.yaml
   - !include views/modern.yaml
   - !include views/in-tooltip.yaml
   - !include views/stats.yaml

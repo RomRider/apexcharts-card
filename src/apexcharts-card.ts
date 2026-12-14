@@ -94,7 +94,7 @@ import { groupedChartEnd } from './data/bucket-align';
 import { ChartPoints, chartPoints } from './data/chart-points';
 import { addDuration, Duration, offsetPointTime, offsetWindow, parseDuration, parseOffset } from './data/duration';
 import { spanDates } from './data/span';
-import { sectionGridOptions, sectionMode } from './card/section-mode';
+import { sectionChartBottom, sectionGridOptions, sectionMode } from './card/section-mode';
 import { checkRangeBar, isRangeBar } from './series/range-bar';
 import { compareConfigError, compareSeries, spanOffsets } from './data/compare';
 import { apexForCompared, comparedYAxes, drawColumnsInOrder, ownPositions } from './data/compare-apex';
@@ -1089,7 +1089,7 @@ class ChartsCard extends LitElement {
       : DEFAULT_UPDATE_DELAY;
 
     const config = withCardDefaults(configDup);
-    config.section_mode = sectionMode(configDup.section_mode, this._layout);
+    config.section_mode = sectionMode(configDup.section_mode, this._layout, configDup.grid_options);
     this._config = config;
 
     const defColors = config.color_list || DEFAULT_COLORS;
@@ -1505,7 +1505,12 @@ class ChartsCard extends LitElement {
           ${rangeBar
             ? html``
             : html`<div id="graph-wrapper">
-                  <div id="graph-box"><div id="graph"></div></div>
+                  <div
+                    id="graph-box"
+                    style=${ifDefined(config.section_mode ? `margin-bottom: ${sectionChartBottom(config)}px` : undefined)}
+                  >
+                    <div id="graph"></div>
+                  </div>
                   ${config.series_in_brush.length ? html`<div id="brush"></div>` : ``}
                 </div>
                 ${statesAt !== 'top' ? html`<div id="states-box">${frozen ? noChange : this._renderStates()}</div>` : html``}`}
@@ -2818,7 +2823,11 @@ class ChartsCard extends LitElement {
   }
 
   public getGridOptions() {
-    return sectionGridOptions(this._rawConfig?.section_mode, !!this._rawConfig && isRangeBar(this._rawConfig));
+    return sectionGridOptions(
+      this._rawConfig?.section_mode,
+      !!this._rawConfig && isRangeBar(this._rawConfig),
+      this._rawConfig?.header,
+    );
   }
 
   // Home Assistant's layout for the card: `grid` in a section, given after the config

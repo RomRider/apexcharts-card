@@ -85,7 +85,7 @@ cards:
 * A range bar needs a `sync` `group`, and can't `follow` it.
 * Its presets only set the period: their `config` takes `graph_span` and `span`, nothing else. What a period looks like on each chart goes in that chart's own preset of the same `name`.
 * The sampling of its [calendar](range-selector.md#calendar) pop-up is always there: it applies to the series of the cards it drives.
-* It shows its `header` `title` if it has one, takes one row in a sections view, and [`show: { background: false }`](main.md#main-show-options) blends it into the dashboard.
+* It shows its `header` `title` if it has one, takes one row in a sections view (two with a title), and [`show: { background: false }`](main.md#main-show-options) blends it into the dashboard.
 
 Things to know:
 

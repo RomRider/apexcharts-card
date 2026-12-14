@@ -12,7 +12,7 @@ Any option, on this page and the others, can also be JavaScript code between `[[
 | ---- | :--: | :-----: | ----------- |
 | :white_check_mark: `type` | string | | `custom:apexcharts-card` |
 | :white_check_mark: `series` | array | | See [series](series.md) |
-| `section_mode` | boolean | `true` in a sections view, else `false` | The chart fills the height of its cell (sets CSS height to `100%`). Automatic in a sections view since v2.5.0. See [Sections Views](sections.md) |
+| `section_mode` | boolean | `true` in a sections view, else `false` | The chart fills the height of its cell (sets CSS height to `100%`). Automatic in a sections view since v2.5.0, unless `grid_options.rows` is `auto`. See [Sections Views](sections.md) |
 | `config_templates` | array | | Define a configuration once and reuse it multiple times. See [config_templates](../advanced/templates.md) |
 | `color_list` | array | | Define the array of colors applied to the series. Will be overridden by each series's color if defined. Useful for `config_templates` mainly. |
 | `all_series_config` | object | | If something is defined here it will apply this config to all the series. It accepts the same options as a series minus `entity`. It is useful to avoid repetition but the same thing can be achieved in each series individually. See [series](series.md) and [all_series_config](../advanced/templates.md#all_series_config-options) for an example |

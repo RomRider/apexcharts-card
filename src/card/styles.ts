@@ -6,8 +6,12 @@ export const stylesApex: CSSResultGroup = css`
     position: relative;
   }
 
+  /* A column: the content takes the room HA's own title (header.standard_format) leaves, not the whole card,
+     which pushed the bottom of the chart out of the card (#1314) */
   ha-card.section {
     height: 100%;
+    display: flex;
+    flex-direction: column;
   }
 
   /* A range bar: its range_selector alone, centred in its cell of a section */
@@ -111,7 +115,7 @@ export const stylesApex: CSSResultGroup = css`
   }
 
   ha-card.section .wrapper {
-    height: 100%;
+    flex: 1 1 0;
     min-width: 0;
     min-height: 0;
   }
@@ -162,6 +166,10 @@ export const stylesApex: CSSResultGroup = css`
   }
   ha-card.section #header {
     min-width: 0;
+  }
+  /* Under HA's own title, which already leaves room below it, like HA's cards (#1314) */
+  ha-card[header] #header {
+    padding-top: 0;
   }
   #header.floating {
     position: absolute;
@@ -267,6 +275,15 @@ export const stylesApex: CSSResultGroup = css`
   }
   #range > * {
     margin: 2px 4px;
+  }
+  /* At the bottom: room under the buttons, so that they don't touch the bottom of the card */
+  ha-card:not(.range-bar) .wrapper.range-bottom #range {
+    padding-bottom: 10px;
+  }
+  /* Right under the chart, the room ApexCharts leaves under it (chart.parentHeightOffset) is already above them */
+  ha-card:not(.range-bar) .wrapper.range-bottom:not(.states-bottom) #range {
+    padding-top: 0px;
+    margin-top: -8px;
   }
   #range.align-start {
     justify-content: flex-start;
@@ -640,6 +657,18 @@ export const stylesApex: CSSResultGroup = css`
     width: 100%;
     margin: 0px;
     border-collapse: collapse;
+  }
+  /* At the bottom, right under the chart: the same space above the states in every mode. The room ApexCharts leaves
+     under the chart is above them; a stacked state adds its padding and the leading of its large value (in em: it
+     follows header.size), a table has no negative margin */
+  .wrapper.states-bottom #states-box {
+    margin-top: -8px;
+  }
+  .wrapper.states-bottom #header__states.mode-stacked {
+    margin-top: calc(-9px - 0.57em);
+  }
+  .wrapper.states-bottom table#header__states {
+    margin-top: -0.2em;
   }
   table#header__states th,
   table#header__states td {
