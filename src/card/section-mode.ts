@@ -10,16 +10,52 @@ export function sectionMode(configured: boolean | undefined, layout: string | un
 // The size the card asks for in a section. Home Assistant asks before it gives the card its layout, and only a
 // grid asks: so it is the section's size unless `section_mode: false` keeps the card as high as its content.
 // A range bar is one row: it has no chart. Two with a title, which is too high to share a row with the bar.
+// With a brush, at least 6 rows: under that, a title, states and a range selector leave no room for the chart.
+// Otherwise as many as what it shows around the chart needs (contentMinRows).
 export function sectionGridOptions(
   configured: boolean | undefined,
   rangeBar = false,
   header?: ChartCardHeaderExternalConfig,
+  brush = false,
+  contentRows = 2,
 ) {
   if (configured === false) return {};
   const barRows = header && titleShown(header) ? 2 : 1;
   return rangeBar
     ? { rows: barRows, columns: 12, min_rows: barRows, min_columns: 3 }
-    : { rows: 6, columns: 12, min_rows: 2, min_columns: 6 };
+    : { rows: 6, columns: 12, min_rows: Math.max(brush ? 6 : 2, contentRows), min_columns: 6 };
+}
+
+// The rows a card needs to keep a plot at least PLOT_MIN high with what it shows around it. Heights in px with Home
+// Assistant's font (14px Roboto, line-height 1.6), measured in the layout tests (e2e/). A row is 56px, 8px apart.
+// shortcut: states that wrap on a narrow card, or fonts changed by a theme, are not counted; measure the card's
+// content instead if this falls short.
+const PLOT_MIN = 32;
+const AROUND_PLOT = 17 + 61; // the card's borders and padding; the axis labels and the space under the chart
+const HA_TITLE = 73;
+const TITLE_LINE = 39;
+const RANGE_LINE = 41;
+export function contentMinRows(
+  header: ChartCardHeaderExternalConfig = {},
+  statesCount: number,
+  range?: 'top' | 'header' | 'bottom',
+): number {
+  const scale = header.size === 'small' ? 0.8 : header.size === 'large' ? 1.25 : 1;
+  const haTitle = !!header.standard_format && !!header.title;
+  const headerShown = !!header.show && (!!header.show_states || !header.standard_format);
+  const ownTitle = headerShown && !header.standard_format && !!(header.title || header.icon);
+  const rangeInHeader = !!range && range === 'header' && headerShown;
+  const statesAround = headerShown && !!header.show_states && statesCount > 0 && !['left', 'right'].includes(header.position ?? '');
+  let height = haTitle ? HA_TITLE : 0;
+  // The card's title and a range selector in the header share a line
+  if (ownTitle || rangeInHeader) height += Math.max(ownTitle ? TITLE_LINE * scale : 0, rangeInHeader ? RANGE_LINE : 0) + (ownTitle && rangeInHeader ? 8 : 0);
+  if (statesAround) {
+    const mode = header.mode ?? 'stacked';
+    const states = mode === 'table' ? 8 + 26 * statesCount : mode === 'compact' ? 12 + 13 * statesCount : height ? 58 : 66;
+    height += states * scale;
+  }
+  if (range && !rangeInHeader) height += RANGE_LINE;
+  return Math.max(2, Math.ceil((height + AROUND_PLOT + PLOT_MIN + 8) / 64));
 }
 
 // Home Assistant's title (`standard_format`, a title only, whatever `show` says), or the card's own

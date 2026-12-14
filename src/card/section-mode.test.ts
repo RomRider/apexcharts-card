@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chartBottomSpace, sectionGridOptions, sectionMode, wrapperStyle } from './section-mode';
+import { chartBottomSpace, contentMinRows, sectionGridOptions, sectionMode, wrapperStyle } from './section-mode';
 
 describe('sectionMode', () => {
   it('is on in a sections view, where Home Assistant gives the card the grid layout', () => {
@@ -58,6 +58,18 @@ describe('sectionGridOptions, the size the card asks for in a section', () => {
     expect(sectionGridOptions(undefined, true, { title: 'Period', show: false })).toEqual(oneRow);
   });
 
+  // A title, states, a range selector, the chart and the brush: under 6 rows, no room is left for the chart
+  it('is at least 6 rows with a brush', () => {
+    expect(sectionGridOptions(undefined, false, {}, true)).toEqual({ rows: 6, columns: 12, min_rows: 6, min_columns: 6 });
+    expect(sectionGridOptions(false, false, {}, true)).toEqual({});
+  });
+
+  it('is at least the rows its content needs', () => {
+    expect(sectionGridOptions(undefined, false, {}, false, 5)).toEqual({ rows: 6, columns: 12, min_rows: 5, min_columns: 6 });
+    expect(sectionGridOptions(undefined, false, {}, true, 7)).toMatchObject({ min_rows: 7 });
+    expect(sectionGridOptions(undefined, false, {}, true, 3)).toMatchObject({ min_rows: 6 });
+  });
+
   it('keeps 6 rows for a chart under Home Assistant\'s own title', () => {
     expect(sectionGridOptions(undefined, false, { title: 'Power', standard_format: true })).toEqual({ rows: 6, columns: 12, min_rows: 2, min_columns: 6 });
   });
@@ -103,3 +115,50 @@ describe('wrapperStyle', () => {
   });
 });
 
+// What is shown around the chart, and the rows it takes with room left for the chart (heights with Home Assistant's
+// font, from the layout tests)
+describe('contentMinRows', () => {
+  const header = { show: true, show_states: true };
+
+  it('is 2 rows for a chart alone', () => {
+    expect(contentMinRows({ show: false }, 1)).toBe(2);
+  });
+
+  it('is 3 rows with a title or a line of states', () => {
+    expect(contentMinRows({ show: true, show_states: false, title: 'Power' }, 1)).toBe(3);
+    expect(contentMinRows({ ...header, mode: 'compact' }, 1)).toBe(3);
+  });
+
+  it('is 4 rows with Home Assistant\'s title and stacked states', () => {
+    expect(contentMinRows({ ...header, title: 'Power', standard_format: true }, 1)).toBe(4);
+  });
+
+  it('is 5 rows with Home Assistant\'s title, stacked states and a range selector, wherever it is', () => {
+    const std = { ...header, title: 'Power', standard_format: true };
+    expect(contentMinRows(std, 1, 'header')).toBe(5);
+    expect(contentMinRows(std, 1, 'top')).toBe(5);
+    expect(contentMinRows({ ...std, position: 'bottom' }, 1, 'bottom')).toBe(5);
+  });
+
+  it('counts a range selector in the header on the line of the card\'s title', () => {
+    expect(contentMinRows({ ...header, title: 'Power' }, 1, 'header')).toBe(contentMinRows({ ...header, title: 'Power' }, 1));
+  });
+
+  it('puts a range selector of the header above the chart when there is no header', () => {
+    expect(contentMinRows({ show: false }, 1, 'header')).toBe(contentMinRows({ show: false }, 1, 'top'));
+  });
+
+  it('counts a line per series in a table', () => {
+    expect(contentMinRows({ ...header, mode: 'table', title: 'Power' }, 1, 'bottom')).toBe(4);
+    expect(contentMinRows({ ...header, mode: 'table', title: 'Power' }, 6, 'bottom')).toBe(6);
+  });
+
+  it('counts nothing for states on a side: they scroll next to the chart', () => {
+    expect(contentMinRows({ ...header, position: 'right', mode: 'table' }, 6)).toBe(2);
+  });
+
+  it('grows with header.size', () => {
+    const big = { ...header, mode: 'table' as const, title: 'Power' };
+    expect(contentMinRows({ ...big, size: 'large' }, 4)).toBeGreaterThan(contentMinRows({ ...big, size: 'small' }, 4));
+  });
+});

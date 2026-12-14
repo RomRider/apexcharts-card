@@ -95,7 +95,7 @@ import { groupedChartEnd } from './data/bucket-align';
 import { ChartPoints, chartPoints } from './data/chart-points';
 import { addDuration, Duration, offsetPointTime, offsetWindow, parseDuration, parseOffset } from './data/duration';
 import { spanDates } from './data/span';
-import { chartBottomSpace, sectionGridOptions, sectionMode, wrapperStyle } from './card/section-mode';
+import { chartBottomSpace, contentMinRows, sectionGridOptions, sectionMode, wrapperStyle } from './card/section-mode';
 import { checkRangeBar, isRangeBar } from './series/range-bar';
 import { compareConfigError, compareSeries, spanOffsets } from './data/compare';
 import { apexForCompared, comparedYAxes, drawColumnsInOrder, ownPositions } from './data/compare-apex';
@@ -2876,6 +2876,13 @@ class ChartsCard extends LitElement {
       this._rawConfig?.section_mode,
       !!this._rawConfig && isRangeBar(this._rawConfig),
       this._rawConfig?.header,
+      !!this._rawConfig?.series?.some((serie) => serie.show?.in_brush),
+      this._rawConfig &&
+        contentMinRows(
+          withCardDefaults(this._rawConfig).header,
+          this._rawConfig.series?.filter((serie) => serie.show?.in_header !== false).length ?? 0,
+          rangeControls(this._rangeSelector, !!this._rawConfig.sync?.follow) ? this._rangeSelector?.position : undefined,
+        ),
     );
   }
 
