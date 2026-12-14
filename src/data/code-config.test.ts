@@ -84,6 +84,23 @@ describe('resolveCode', () => {
   });
 });
 
+describe('resolveCode with variables', () => {
+  it('leaves the variables as written, and gives them to the code', () => {
+    const config = { variables: { span: '[[[ return "1h"; ]]]' }, graph_span: '[[[ return variables.span; ]]]' };
+    const resolved = resolveCode(config, () => hassWith({}));
+    expect(resolved.config).toEqual({ variables: config.variables, graph_span: '1h' });
+  });
+
+  it('gives the card as `this`', () => {
+    const card = { name: 'the card' };
+    expect(resolveCode({ title: '[[[ return this.name; ]]]' }, () => hassWith({}), card).config).toEqual({ title: 'the card' });
+  });
+
+  it('has no code for the card to run in the variables', () => {
+    expect(hasCode({ variables: { a: '[[[ return 1; ]]]' } })).toBe(false);
+  });
+});
+
 describe('hasCode', () => {
   it('finds a [[[ ]]] value outside the options that run their code themselves', () => {
     expect(hasCode({ series: [{ entity: 'sensor.a', name: '[[[ return 1; ]]]' }] })).toBe(true);

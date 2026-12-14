@@ -365,6 +365,7 @@ export const configForm = {
       { name: 'version', selector: boolean },
     ]),
     { name: 'config_templates', selector: yaml },
+    { name: 'variables', selector: yaml },
     section('experimental', [{ name: 'disable_config_validation', selector: boolean }]),
     // Where code works as in the card's YAML
     { name: 'apex_config', selector: yaml },
@@ -380,7 +381,7 @@ export const GROUPS: { id: string; fields: string[] }[] = [
   { id: 'header', fields: ['header', 'range_selector', 'now', 'brush', 'zoom', 'sync', 'energy_date_selection'] },
   { id: 'appearance', fields: ['layout', 'color_list', 'show', 'locale', 'hours_12', 'modern_tooltip', 'section_mode'] },
   { id: 'updates', fields: ['update_interval', 'update_delay', 'cache'] },
-  { id: 'advanced', fields: ['chart_id', 'config_templates', 'experimental', 'apex_config'] },
+  { id: 'advanced', fields: ['chart_id', 'config_templates', 'variables', 'experimental', 'apex_config'] },
 ];
 
 export const NOT_IN_FORM = [

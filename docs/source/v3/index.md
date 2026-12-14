@@ -78,7 +78,7 @@ A chart that starts before Home Assistant keeps its history (10 days by default)
 
 ### JavaScript code in any option
 
-Write JavaScript code between `[[[` and `]]]` in any option, like in button-card. `hass`, `states` and `user` are always there. See [JavaScript code](../advanced/javascript.md). The old `EVAL:` still works but is deprecated: see [From `EVAL:` to `[[[ ]]]`](migration.md#from-eval-to).
+Write JavaScript code between `[[[` and `]]]` in any option, like in button-card. `hass`, `states`, `user`, your own `variables` and the card as `this` are always there. See [JavaScript code](../advanced/javascript.md). The old `EVAL:` still works but is deprecated: see [From `EVAL:` to `[[[ ]]]`](migration.md#from-eval-to).
 
 ### Show and hide series from buttons
 

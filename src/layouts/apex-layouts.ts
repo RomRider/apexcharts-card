@@ -29,7 +29,7 @@ import { defaultLineWidth, layoutModern, MODERN_AREA_OPACITY, modernBar } from '
 import { getLocales, getDefaultLocale, resolveLocaleName } from '../i18n/locales';
 import GraphEntry from '../data/graphEntry';
 import { legendClusterGroupedSeries } from '../series/yaxis';
-import { evalString, isCode, liveHass, TrackedHass } from '../data/eval-hass';
+import { CodeScope, evalString, isCode, liveHass, TrackedHass } from '../data/eval-hass';
 import { formatOffset, localize } from '../i18n/localize';
 import { TIMELINE_AXIS_HEIGHT, TIMELINE_ROW_HEIGHT, TimelinePoint, timelineTooltip } from '../series/timeline';
 import { changePct } from '../header/header-stats';
@@ -37,6 +37,7 @@ import { tooltipChange, tooltipCompareFunc } from '../header/header-compare';
 import { zoomOn } from '../interaction/zoom';
 import { dataReducer } from '../data/downsample';
 
+// `card` is `this` in the card's code.
 // `getHass` returns the card's current `hass`: formatters run long after the chart is built,
 // and must use today's names, units and number format, not those of when the chart was created.
 // `getLegendState` returns the value the card computed for a series' `legend_value: raw|before_now|after_now`
@@ -60,6 +61,7 @@ export function getLayoutConfig(
   graphs: (GraphEntry | undefined)[] | undefined,
   getLegendState?: (index: number) => number | null | undefined,
   getPointerX?: () => number | undefined,
+  card?: unknown,
 ): ApexOptions {
   const hass = getHass();
   if (config.chart_type === 'timeline') {
@@ -96,7 +98,7 @@ export function getLayoutConfig(
       y: {
         formatter: getYTooltipFormatter(config, getHass),
       },
-      custom: getTimeTooltip(config, getPointerX, getHass),
+      custom: getTimeTooltip(config, getPointerX, getHass, card),
       enabledOnSeries: getTooltipEnabledOnSeries(config),
       // Next to the nearest point, as ApexCharts places it, it can cover the points its highlight shows
       ...(getPointerX && timeTooltipOn(config) ? { followCursor: true } : {}),
@@ -397,11 +399,12 @@ function getTooltipEnabledOnSeries(config: ChartCardConfig): number[] | undefine
 export function tooltipTimeFormatter(
   config: ChartCardConfig,
   getHass: () => HomeAssistant | undefined,
+  card?: unknown,
 ): ((time: number) => string) | undefined {
   const format = config.modern_tooltip?.time_format;
   if (!format) return undefined;
   if (!isCode(format)) return (time) => moment(time).format(format);
-  const hass = liveHass(getHass) as unknown as HomeAssistant;
+  const hass = liveHass(getHass, { card, variables: config.variables }).hass;
   const fn = evalString(format, hass, 'time') as (time: Date, hass: HomeAssistant) => unknown;
   return (time) => String(fn(new Date(time), hass));
 }
@@ -410,10 +413,11 @@ function getTimeTooltip(
   config: ChartCardConfig,
   getPointerX: (() => number | undefined) | undefined,
   getHass: () => HomeAssistant | undefined,
+  card: unknown,
 ) {
   if (!getPointerX || !timeTooltipOn(config)) return undefined;
-  const timeFormatter = tooltipTimeFormatter(config, getHass);
-  const custom = tooltipCustom(config, getHass);
+  const timeFormatter = tooltipTimeFormatter(config, getHass, card);
+  const custom = tooltipCustom(config, getHass, card);
   // Series `compare`: the copies under their series, by their index in the chart
   const compared = config.series_in_graph.map((serie) => {
     if (serie.compare_of === undefined) return undefined;
@@ -472,10 +476,11 @@ function getTimeTooltip(
 function tooltipCustom(
   config: ChartCardConfig,
   getHass: () => HomeAssistant | undefined,
+  card: unknown,
 ): ((context: TooltipContext) => unknown) | undefined {
   const code = config.modern_tooltip?.custom;
   if (!code) return undefined;
-  const hass = liveHass(getHass) as unknown as HomeAssistant;
+  const hass = liveHass(getHass, { card, variables: config.variables }).hass;
   const fn = evalString(code, hass, '{ time, title, rows, points, w }') as (
     context: TooltipContext & { hass: HomeAssistant },
   ) => unknown;
@@ -754,8 +759,9 @@ function evalApexValue(apexConfig: unknown, hass: HomeAssistant): unknown {
 export function runApexConfig<T>(
   apexConfig: T,
   getHass: () => HomeAssistant | undefined,
+  scope?: CodeScope,
 ): { value: T; read: Set<string>; tracked: TrackedHass } {
-  const tracked = liveHass(getHass);
+  const tracked = liveHass(getHass, scope);
   const value = evalApexConfig(apexConfig, tracked.hass);
   return { value, read: new Set(tracked.entities), tracked };
 }

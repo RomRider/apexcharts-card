@@ -31,8 +31,33 @@ series:
 | `hass` | The `hass` object of Home Assistant, with the current states |
 | `states` | The states of all the entities, the same as `hass.states`: `states['sensor.power'].state` |
 | `user` | The user who looks at the dashboard, the same as `hass.user`: `user.name`, `user.is_admin` |
+| `variables` | The card's [`variables`](#variables): `variables.unit` |
+| `this` | The card itself, eg. `this.offsetWidth`. Its inner workings may change from one version to the next |
 
 The card follows the entities the code reads through `states['...']` or `hass.states['...']`: when one of them changes, it runs the code again, and updates the card when the result is different.
+
+## Variables
+
+`variables` holds values for the code to read, so that you write the code once, in a [config template](templates.md), and each card gives its own values. A variable can be code too: it runs each time the code reads it, and can read the other variables, in any order.
+
+```yaml
+apexcharts_card_templates:
+  power:
+    header:
+      show: true
+      title: "[[[ return `${variables.room}: ${variables.total} W`; ]]]"
+    series:
+      - entity: "[[[ return `sensor.${variables.room}_power`; ]]]"
+
+# The card
+type: custom:apexcharts-card
+config_templates: power
+variables:
+  room: kitchen
+  total: "[[[ return states[`sensor.${variables.room}_power`].state; ]]]"
+```
+
+A card's `variables` are merged with those of its templates: the card's win.
 
 ## Options that call their code
 
@@ -49,7 +74,7 @@ These options call their code each time they need it, and give it the values the
 | [`range_selector`](../config/range-selector.md) `range_label` | `start`, `end`: the period shown (two `Date`) | each time the period changes | the text between the arrows |
 | [`apex_config`](apex-config.md), any option | none | when the chart is drawn, and again when an entity the code read changes | the value of the option: a function for an option that takes one |
 
-Don't declare a variable of one of these names with `let` or `const` in your code: it already exists.
+Don't declare a variable of one of these names, or `hass`, `states`, `user` or `variables`, with `let` or `const` in your code: it already exists.
 
 ## In `apex_config`
 

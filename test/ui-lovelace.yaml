@@ -1,4 +1,20 @@
 apexcharts_card_templates:
+  # views/templates.yaml: code written once, values from each card
+  variables_test:
+    graph_span: 6h
+    variables:
+      unit: '%'
+    header:
+      show: true
+      title: "[[[ return `${variables.label}: ${variables.value} ${variables.unit} (${this.tagName.toLowerCase()})`; ]]]"
+    series:
+      - entity: "[[[ return variables.entity; ]]]"
+        color: "[[[ return states['input_boolean.test_boolean'].state === 'on' ? variables.on_color : 'grey'; ]]]"
+        group_by: { func: avg, duration: 10min }
+    apex_config:
+      yaxis:
+        labels:
+          formatter: "[[[ return (v) => `${v.toFixed(0)} ${variables.unit}`; ]]]"
   test2:
     color_list:
       - red
