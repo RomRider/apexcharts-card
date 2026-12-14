@@ -40,4 +40,12 @@ export default tseslint.config(
       '@typescript-eslint/no-explicit-any': 0,
     },
   },
+  {
+    // Layout tests: code run in the page reads the card's shadow DOM, which they just checked is there
+    files: ['e2e/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-explicit-any': 0,
+      '@typescript-eslint/no-non-null-assertion': 0,
+    },
+  },
 );

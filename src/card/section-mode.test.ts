@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sectionChartBottom, sectionGridOptions, sectionMode } from './section-mode';
+import { chartBottomSpace, contentMinRows, sectionGridOptions, sectionMode, wrapperStyle } from './section-mode';
 
 describe('sectionMode', () => {
   it('is on in a sections view, where Home Assistant gives the card the grid layout', () => {
@@ -58,6 +58,18 @@ describe('sectionGridOptions, the size the card asks for in a section', () => {
     expect(sectionGridOptions(undefined, true, { title: 'Period', show: false })).toEqual(oneRow);
   });
 
+  // A title, states, a range selector, the chart and the brush: under 6 rows, no room is left for the chart
+  it('is at least 6 rows with a brush', () => {
+    expect(sectionGridOptions(undefined, false, {}, true)).toEqual({ rows: 6, columns: 12, min_rows: 6, min_columns: 6 });
+    expect(sectionGridOptions(false, false, {}, true)).toEqual({});
+  });
+
+  it('is at least the rows its content needs', () => {
+    expect(sectionGridOptions(undefined, false, {}, false, 5)).toEqual({ rows: 6, columns: 12, min_rows: 5, min_columns: 6 });
+    expect(sectionGridOptions(undefined, false, {}, true, 7)).toMatchObject({ min_rows: 7 });
+    expect(sectionGridOptions(undefined, false, {}, true, 3)).toMatchObject({ min_rows: 6 });
+  });
+
   it('keeps 6 rows for a chart under Home Assistant\'s own title', () => {
     expect(sectionGridOptions(undefined, false, { title: 'Power', standard_format: true })).toEqual({ rows: 6, columns: 12, min_rows: 2, min_columns: 6 });
   });
@@ -65,24 +77,101 @@ describe('sectionGridOptions, the size the card asks for in a section', () => {
 
 // ApexCharts leaves chart.parentHeightOffset below a chart of a fixed height, not below one of 100% (a section):
 // the card leaves it there, so that the space under the chart is the same in and out of a section
-describe('sectionChartBottom, the space under the chart in a section', () => {
+describe('chartBottomSpace, the space under the chart in a section', () => {
   it("is ApexCharts' default of 15px", () => {
-    expect(sectionChartBottom({})).toBe(15);
-    expect(sectionChartBottom({ layout: 'modern' })).toBe(15);
-    expect(sectionChartBottom({ layout: 'classic' })).toBe(15);
+    expect(chartBottomSpace({})).toBe(15);
+    expect(chartBottomSpace({ layout: 'modern' })).toBe(15);
+    expect(chartBottomSpace({ layout: 'classic' })).toBe(15);
   });
 
   it('is none in the minimal layout, which sets it to 0', () => {
-    expect(sectionChartBottom({ layout: 'minimal' })).toBe(0);
+    expect(chartBottomSpace({ layout: 'minimal' })).toBe(0);
   });
 
   it("follows apex_config's chart.parentHeightOffset", () => {
-    expect(sectionChartBottom({ apex_config: { chart: { parentHeightOffset: 30 } } })).toBe(30);
-    expect(sectionChartBottom({ layout: 'minimal', apex_config: { chart: { parentHeightOffset: 8 } } })).toBe(8);
-    expect(sectionChartBottom({ apex_config: { chart: { parentHeightOffset: 0 } } })).toBe(0);
+    expect(chartBottomSpace({ apex_config: { chart: { parentHeightOffset: 30 } } })).toBe(30);
+    expect(chartBottomSpace({ layout: 'minimal', apex_config: { chart: { parentHeightOffset: 8 } } })).toBe(8);
+    expect(chartBottomSpace({ apex_config: { chart: { parentHeightOffset: 0 } } })).toBe(0);
   });
 
   it('ignores a value that is not a number', () => {
-    expect(sectionChartBottom({ apex_config: { chart: { parentHeightOffset: '[[[ return 4 ]]]' } } })).toBe(15);
+    expect(chartBottomSpace({ apex_config: { chart: { parentHeightOffset: '[[[ return 4 ]]]' } } })).toBe(15);
+  });
+});
+
+describe('wrapperStyle', () => {
+  it('moves what is right under the chart up into its space, at most 8px', () => {
+    expect(wrapperStyle(15)).toBe('--ac-chart-bottom: 15px; --ac-under-chart-pull: -8px; --ac-under-chart-room: 1');
+    expect(wrapperStyle(4)).toBe('--ac-chart-bottom: 4px; --ac-under-chart-pull: -4px; --ac-under-chart-room: 0.27');
+  });
+
+  it('gives the share of the usual space there is under the chart, at most all of it', () => {
+    expect(wrapperStyle(30)).toContain('--ac-under-chart-room: 1');
+    expect(wrapperStyle(7.5)).toContain('--ac-under-chart-room: 0.5');
+  });
+
+  it('moves nothing when there is no space under the chart: the minimal layout', () => {
+    expect(wrapperStyle(0)).toBe('--ac-chart-bottom: 0px; --ac-under-chart-pull: 0px; --ac-under-chart-room: 0');
+  });
+});
+
+// What is shown around the chart, and the rows it takes with room left for the chart (heights with Home Assistant's
+// font, from the layout tests)
+describe('contentMinRows', () => {
+  const header = { show: true, show_states: true };
+
+  it('is 2 rows for a chart alone', () => {
+    expect(contentMinRows({ show: false }, 1)).toBe(2);
+  });
+
+  it('is 3 rows with a title or a line of states', () => {
+    expect(contentMinRows({ show: true, show_states: false, title: 'Power' }, 1)).toBe(3);
+    expect(contentMinRows({ ...header, mode: 'compact' }, 1)).toBe(3);
+  });
+
+  it('is 4 rows with Home Assistant\'s title and stacked states', () => {
+    expect(contentMinRows({ ...header, title: 'Power', standard_format: true }, 1)).toBe(4);
+  });
+
+  it('is 5 rows with Home Assistant\'s title, stacked states and a range selector, wherever it is', () => {
+    const std = { ...header, title: 'Power', standard_format: true };
+    expect(contentMinRows(std, 1, 'header')).toBe(5);
+    expect(contentMinRows(std, 1, 'top')).toBe(5);
+    expect(contentMinRows({ ...std, position: 'bottom' }, 1, 'bottom')).toBe(5);
+  });
+
+  it('counts a range selector in the header on the line of the card\'s title', () => {
+    expect(contentMinRows({ ...header, title: 'Power' }, 1, 'header')).toBe(contentMinRows({ ...header, title: 'Power' }, 1));
+  });
+
+  it('puts a range selector of the header above the chart when there is no header', () => {
+    expect(contentMinRows({ show: false }, 1, 'header')).toBe(contentMinRows({ show: false }, 1, 'top'));
+  });
+
+  it('counts a line per series in a table', () => {
+    expect(contentMinRows({ ...header, mode: 'table', title: 'Power' }, 1, 'bottom')).toBe(4);
+    expect(contentMinRows({ ...header, mode: 'table', title: 'Power' }, 6, 'bottom')).toBe(6);
+  });
+
+  it('counts nothing for states on a side: they scroll next to the chart', () => {
+    expect(contentMinRows({ ...header, position: 'right', mode: 'table' }, 6)).toBe(2);
+  });
+
+  it('counts the line of stats under each state', () => {
+    const stacked = { ...header, title: 'Power' };
+    expect(contentMinRows(stacked, 3, 'bottom', { stats: true })).toBeGreaterThan(contentMinRows(stacked, 3, 'bottom'));
+    expect(contentMinRows({ ...header, title: 'Power', mode: 'table' }, 3, 'bottom', { stats: true })).toBe(5);
+    expect(contentMinRows({ ...header, title: 'Power', standard_format: true, mode: 'table' }, 3, 'bottom', { stats: true })).toBe(6);
+  });
+
+  it('on a narrow card (6 columns or less), counts states on a side on top, and stacked states on 2 per line', () => {
+    const side = { ...header, title: 'Power', position: 'left' as const };
+    expect(contentMinRows(side, 3, 'bottom', { narrow: true })).toBe(contentMinRows({ ...side, position: 'top' }, 3, 'bottom', { narrow: true }));
+    expect(contentMinRows(header, 3, undefined, { narrow: true })).toBeGreaterThan(contentMinRows(header, 3));
+  });
+
+  it('grows with header.size', () => {
+    const big = { ...header, mode: 'table' as const, title: 'Power' };
+    expect(contentMinRows({ ...big, size: 'large' }, 4)).toBeGreaterThan(contentMinRows({ ...big, size: 'small' }, 4));
   });
 });

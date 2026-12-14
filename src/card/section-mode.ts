@@ -10,16 +10,62 @@ export function sectionMode(configured: boolean | undefined, layout: string | un
 // The size the card asks for in a section. Home Assistant asks before it gives the card its layout, and only a
 // grid asks: so it is the section's size unless `section_mode: false` keeps the card as high as its content.
 // A range bar is one row: it has no chart. Two with a title, which is too high to share a row with the bar.
+// With a brush, at least 6 rows: under that, a title, states and a range selector leave no room for the chart.
+// Otherwise as many as what it shows around the chart needs (contentMinRows).
 export function sectionGridOptions(
   configured: boolean | undefined,
   rangeBar = false,
   header?: ChartCardHeaderExternalConfig,
+  brush = false,
+  contentRows = 2,
 ) {
   if (configured === false) return {};
   const barRows = header && titleShown(header) ? 2 : 1;
   return rangeBar
     ? { rows: barRows, columns: 12, min_rows: barRows, min_columns: 3 }
-    : { rows: 6, columns: 12, min_rows: 2, min_columns: 6 };
+    : { rows: 6, columns: 12, min_rows: Math.max(brush ? 6 : 2, contentRows), min_columns: 6 };
+}
+
+// The rows a card needs to keep a plot at least PLOT_MIN high with what it shows around it. Heights in px with Home
+// Assistant's font (14px Roboto, line-height 1.6), measured in the layout tests (e2e/). A row is 56px, 8px apart.
+// shortcut: states that wrap on a narrow card, or fonts changed by a theme, are not counted; measure the card's
+// content instead if this falls short.
+const PLOT_MIN = 32;
+const AROUND_PLOT = 17 + 61; // the card's borders and padding; the axis labels and the space under the chart
+const HA_TITLE = 73;
+const TITLE_LINE = 39;
+const RANGE_LINE = 41;
+export function contentMinRows(
+  header: ChartCardHeaderExternalConfig = {},
+  statesCount: number,
+  range?: 'top' | 'header' | 'bottom',
+  // stats: a series shows header_stats; narrow: 6 columns or less, where states on a side go on top
+  { stats = false, narrow = false } = {},
+): number {
+  const scale = header.size === 'small' ? 0.8 : header.size === 'large' ? 1.25 : 1;
+  const haTitle = !!header.standard_format && !!header.title;
+  const headerShown = !!header.show && (!!header.show_states || !header.standard_format);
+  const ownTitle = headerShown && !header.standard_format && !!(header.title || header.icon);
+  const rangeInHeader = !!range && range === 'header' && headerShown;
+  const statesAround =
+    headerShown && !!header.show_states && statesCount > 0 && (narrow || !['left', 'right'].includes(header.position ?? ''));
+  let height = haTitle ? HA_TITLE : 0;
+  // The card's title and a range selector in the header share a line
+  if (ownTitle || rangeInHeader) height += Math.max(ownTitle ? TITLE_LINE * scale : 0, rangeInHeader ? RANGE_LINE : 0) + (ownTitle && rangeInHeader ? 8 : 0);
+  if (statesAround) {
+    const mode = header.mode ?? 'stacked';
+    // A line of stats under each state, a row of their names over a table. Stacked: 2 states a line on a narrow card
+    const stacked = (height ? 58 : 66) + (stats ? 21 : 0);
+    const states =
+      mode === 'table'
+        ? (stats ? 39 : 8) + 26 * statesCount
+        : mode === 'compact'
+          ? (stats ? 3 + 26 * statesCount : 12 + 13 * statesCount)
+          : stacked * (narrow ? Math.ceil(statesCount / 2) : 1);
+    height += states * scale;
+  }
+  if (range && !rangeInHeader) height += RANGE_LINE;
+  return Math.max(2, Math.ceil((height + AROUND_PLOT + PLOT_MIN + 8) / 64));
 }
 
 // Home Assistant's title (`standard_format`, a title only, whatever `show` says), or the card's own
@@ -28,11 +74,19 @@ function titleShown(header: ChartCardHeaderExternalConfig): boolean {
   return header.show !== false && !!(header.title || header.icon);
 }
 
-// The space the card leaves under the chart in a section. Elsewhere ApexCharts leaves `chart.parentHeightOffset`
-// (15px, 0 in the minimal layout) under the chart, but not under a chart of 100% of its parent, as in a section.
-export function sectionChartBottom(config: { layout?: string; apex_config?: unknown }): number {
+// The space under the chart: `chart.parentHeightOffset` (15px, 0 in the minimal layout). ApexCharts leaves it under a
+// chart of a fixed height, not under one of 100% of its parent (a section), where the card leaves it. What is placed
+// right under the chart (range selector, states) moves up into it, never further.
+export function chartBottomSpace(config: { layout?: string; apex_config?: unknown }): number {
   const offset = (config.apex_config as { chart?: { parentHeightOffset?: unknown } } | undefined)?.chart
     ?.parentHeightOffset;
   if (typeof offset === 'number') return offset;
   return config.layout === 'minimal' ? 0 : 15;
+}
+
+// The space under the chart, and how far what is right under it moves up into it (in JS: CSS min() needs Chrome 79)
+export function wrapperStyle(chartBottom: number): string {
+  // The room, as a share of the usual 15px: what moves further up into it (stacked or table states) scales with it
+  const room = Math.round(Math.min(1, chartBottom / 15) * 100) / 100;
+  return `--ac-chart-bottom: ${chartBottom}px; --ac-under-chart-pull: ${-Math.min(8, chartBottom)}px; --ac-under-chart-room: ${room}`;
 }

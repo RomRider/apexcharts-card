@@ -42,6 +42,7 @@ views:
   - !include views/header-states.yaml
   - !include views/header-layout.yaml
   - !include views/header-layout-sections.yaml
+  - !include views/layout-minimal.yaml
   - !include views/docs-examples.yaml
   - !include views/downsample.yaml
   - !include views/show-background.yaml

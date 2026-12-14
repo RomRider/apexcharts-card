@@ -1,0 +1,14 @@
+import { defineConfig, devices } from '@playwright/test';
+
+// Browser tests of the built card (`npm run build` first): its layout in Home Assistant's containers
+export default defineConfig({
+  testDir: './e2e',
+  testMatch: '**/*.pw.ts',
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  // GitHub's runners have 4 cores; Playwright uses half by default
+  workers: process.env.CI ? 4 : undefined,
+  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
+  use: { viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 },
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+});

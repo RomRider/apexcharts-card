@@ -12,4 +12,6 @@ grid_options:
   columns: 6 # default is 12
 ```
 
+The card can't be made smaller than what it shows around the chart needs, so the chart keeps some height: 2 rows for a chart alone, 3 with a title or a line of states, 4 with Home Assistant's title (`standard_format`) and the states, 5 with a `range_selector` too. A table of states adds rows with the series, and a brush asks for at least 6 rows. A card set smaller in `grid_options.rows` gets that minimum.
+
 ![sections](../images/sections.png)

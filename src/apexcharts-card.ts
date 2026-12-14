@@ -73,6 +73,7 @@ import {
 import { CHANGE_STATS, headerStats, statColor, statLines, statName, statSymbol } from './header/header-stats';
 import { compareParts, compareStat, comparedMoment, headerCompareFunc } from './header/header-compare';
 import { stateOnRight, statesAlignClass, statesPosition, tableStatColumns } from './header/header-states';
+import { headerForStates, sideStatesFitAgain, sideStatesOverflow } from './header/side-states';
 import { applyZIndex } from './card/z-index';
 import { hoverAt, listenPointer, listenTouch } from './interaction/chart-listeners';
 import { joinCommands, SeriesChart } from './interaction/series-command';
@@ -94,7 +95,7 @@ import { groupedChartEnd } from './data/bucket-align';
 import { ChartPoints, chartPoints } from './data/chart-points';
 import { addDuration, Duration, offsetPointTime, offsetWindow, parseDuration, parseOffset } from './data/duration';
 import { spanDates } from './data/span';
-import { sectionChartBottom, sectionGridOptions, sectionMode } from './card/section-mode';
+import { chartBottomSpace, contentMinRows, sectionGridOptions, sectionMode, wrapperStyle } from './card/section-mode';
 import { checkRangeBar, isRangeBar } from './series/range-bar';
 import { compareConfigError, compareSeries, spanOffsets } from './data/compare';
 import { apexForCompared, comparedYAxes, drawColumnsInOrder, ownPositions } from './data/compare-apex';
@@ -430,6 +431,14 @@ class ChartsCard extends LitElement {
   // The positions in `series_in_graph` of the series hidden in the chart, from the legend or the header
   @property({ attribute: false }) private _hiddenInChart: number[] = [];
 
+  // header.position left/right: the states didn't fit beside the chart at a width of the card's content
+  // (_sideStatesTried) and are on top, until it is wider and gives them the width they needed (_sideStatesNeed)
+  @property({ attribute: false }) private _statesOnTop = false;
+  private _sideStatesNeed = 0;
+  private _sideStatesTried = 0;
+  private _resizeObserver?: ResizeObserver;
+  private _observedCard?: Element;
+
   // Set when the user shows times in the server's time zone: see serverTimeToChartTime.
   private _toChartTime?: (ts: number) => number;
 
@@ -494,6 +503,8 @@ class ChartsCard extends LitElement {
   }
 
   disconnectedCallback() {
+    this._resizeObserver?.disconnect();
+    this._observedCard = undefined;
     this._leaveCommands?.();
     this._stopInterval();
     this._energyUnsub?.();
@@ -546,6 +557,41 @@ class ChartsCard extends LitElement {
     if (this._config && this._hass && this.isConnected && !this._loaded) {
       this._initialLoad();
     }
+    this._observeSize();
+    this._fitSideStates();
+  }
+
+  // The card's size: states on a side may no longer fit, or fit again. The card element itself is inline.
+  private _observeSize() {
+    const card = this.renderRoot.querySelector('ha-card');
+    if (!card || card === this._observedCard || typeof ResizeObserver === 'undefined') return;
+    this._resizeObserver ??= new ResizeObserver(() => this._fitSideStates());
+    this._resizeObserver.disconnect();
+    this._resizeObserver.observe(card);
+    this._observedCard = card;
+  }
+
+  // States on a side that are wider than the room beside the chart go on top, until the card is wide enough
+  private _fitSideStates() {
+    const header = this._config?.header;
+    const position = header?.show && header.show_states ? statesPosition(header) : 'top';
+    if (position !== 'left' && position !== 'right') return;
+    const wrapper = this.renderRoot.querySelector('.wrapper');
+    if (!wrapper) return;
+    if (this._statesOnTop) {
+      const table = header?.mode === 'table';
+      if (sideStatesFitAgain(this._sideStatesNeed, this._sideStatesTried, wrapper.clientWidth, table)) {
+        this._statesOnTop = false;
+      }
+      return;
+    }
+    const box = this.renderRoot.querySelector('#states-box');
+    const states = box?.querySelector('#header__states');
+    if (!box || !states) return;
+    if (!sideStatesOverflow(box, { scrollWidth: states.scrollWidth, clientWidth: states.clientWidth, marginRight: parseFloat(getComputedStyle(states).marginRight) || 0 })) return;
+    this._sideStatesNeed = Math.max(this._sideStatesNeed, box.scrollWidth);
+    this._sideStatesTried = wrapper.clientWidth;
+    this._statesOnTop = true;
   }
 
   private _firstDataLoad() {
@@ -767,6 +813,9 @@ class ChartsCard extends LitElement {
   }
 
   public setConfig(config: ChartCardExternalConfig) {
+    this._statesOnTop = false;
+    this._sideStatesNeed = 0;
+    this._sideStatesTried = 0;
     let configDup = this._prepareConfig(config);
     if (!evalWarned && usesEval(configDup)) {
       evalWarned = true;
@@ -1466,6 +1515,7 @@ class ChartsCard extends LitElement {
     const haCardClasses: ClassInfo = {
       section: !!config.section_mode,
       modern: config.layout === 'modern',
+      minimal: config.layout === 'minimal',
       'time-tooltip': timeTooltipOn(config),
       'no-background': config.show?.background === false,
       'range-bar': !!this._rawConfig && isRangeBar(this._rawConfig),
@@ -1479,7 +1529,10 @@ class ChartsCard extends LitElement {
     const rangeBar = !!this._rawConfig && isRangeBar(this._rawConfig);
     const rangeInHeader = range && range.position === 'header' && headerShown;
     // header.position: the states leave the header for their own place around the chart
-    const statesAt = config.header?.show && config.header.show_states ? statesPosition(config.header) : 'top';
+    const statesAt =
+      config.header?.show && config.header.show_states
+        ? statesPosition(headerForStates(config.header, this._statesOnTop))
+        : 'top';
     const wrapperClasses: ClassInfo = {
       wrapper: true,
       'with-header': true,
@@ -1487,6 +1540,7 @@ class ChartsCard extends LitElement {
       [`states-${statesAt}`]: statesAt !== 'top',
       [`header-${config.header?.size}`]: !!config.header?.size,
       'header-table': config.header?.mode === 'table',
+      'header-stacked': (config.header?.mode || 'stacked') === 'stacked',
     };
 
     return html`
@@ -1499,18 +1553,13 @@ class ChartsCard extends LitElement {
             <div></div>
           </div>
         </div>
-        <div class=${classMap(wrapperClasses)}>
+        <div class=${classMap(wrapperClasses)} style=${wrapperStyle(chartBottomSpace(config))}>
           ${headerShown ? this._renderHeader(!!rangeInHeader, statesAt === 'top' && !rangeBar) : html``}
           ${range && !rangeInHeader ? this._renderRangeSelector() : html``}
           ${rangeBar
             ? html``
             : html`<div id="graph-wrapper">
-                  <div
-                    id="graph-box"
-                    style=${ifDefined(config.section_mode ? `margin-bottom: ${sectionChartBottom(config)}px` : undefined)}
-                  >
-                    <div id="graph"></div>
-                  </div>
+                  <div id="graph-box"><div id="graph"></div></div>
                   ${config.series_in_brush.length ? html`<div id="brush"></div>` : ``}
                 </div>
                 ${statesAt !== 'top' ? html`<div id="states-box">${frozen ? noChange : this._renderStates()}</div>` : html``}`}
@@ -1766,7 +1815,7 @@ class ChartsCard extends LitElement {
   }
 
   private _renderStates(): TemplateResult {
-    const header = this._config?.header;
+    const header = headerForStates(this._config?.header, this._statesOnTop);
     const series = (this._config?.series || []).filter((serie) => this._stateShown(serie));
     if (header?.mode === 'table') return this._renderStatesTable(series);
     return html`
@@ -1865,7 +1914,7 @@ class ChartsCard extends LitElement {
     const inChart = this._config?.series_in_graph.findIndex((graphSerie) => graphSerie.index === serie.index) ?? -1;
     const hidden = inChart >= 0 && this._hiddenInChart.includes(inChart);
     const disabled = !!this._config?.header?.disable_actions || noActions(actions);
-    const right = stateOnRight(this._config?.header, this._config?.yaxis, serie);
+    const right = stateOnRight(headerForStates(this._config?.header, this._statesOnTop), this._config?.yaxis, serie);
     return {
       disabled,
       classes: `${disabled ? 'disabled' : 'actions'}${hidden ? ' hidden' : ''}${right ? ' right' : ''}`,
@@ -2827,6 +2876,17 @@ class ChartsCard extends LitElement {
       this._rawConfig?.section_mode,
       !!this._rawConfig && isRangeBar(this._rawConfig),
       this._rawConfig?.header,
+      !!this._rawConfig?.series?.some((serie) => serie.show?.in_brush),
+      this._rawConfig &&
+        contentMinRows(
+          withCardDefaults(this._rawConfig).header,
+          this._rawConfig.series?.filter((serie) => serie.show?.in_header !== false).length ?? 0,
+          rangeControls(this._rangeSelector, !!this._rawConfig.sync?.follow) ? this._rangeSelector?.position : undefined,
+          {
+            stats: !!this._rawConfig.series?.some((serie) => serie.show?.in_header !== false && serie.show?.header_stats?.length),
+            narrow: ((this._rawConfig.grid_options as { columns?: unknown } | undefined)?.columns as number) <= 6,
+          },
+        ),
     );
   }
 

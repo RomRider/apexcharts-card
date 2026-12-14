@@ -79,6 +79,8 @@ Where the states of the series are, with `show_states: true`. The title stays on
 | `left` | On the left of the chart, one under the other. As wide as the states, up to 40% of the card; longer names are cut |
 | `right` | The same, on the right of the chart |
 
+On a card too narrow for states beside the chart, they go on top, and come back beside the chart when the card is wider again.
+
 ```yaml
 type: custom:apexcharts-card
 header:
