@@ -658,6 +658,18 @@ export const stylesApex: CSSResultGroup = css`
     margin: 0px;
     border-collapse: collapse;
   }
+  /* At the bottom, right under the chart: the same space above the states in every mode. The room ApexCharts leaves
+     under the chart is above them; a stacked state adds its padding and the leading of its large value (in em: it
+     follows header.size), a table has no negative margin */
+  .wrapper.states-bottom #states-box {
+    margin-top: -8px;
+  }
+  .wrapper.states-bottom #header__states.mode-stacked {
+    margin-top: calc(-9px - 0.57em);
+  }
+  .wrapper.states-bottom table#header__states {
+    margin-top: -0.2em;
+  }
   table#header__states th,
   table#header__states td {
     padding: 2px 6px;
