@@ -1,0 +1,74 @@
+# header.standard_format in a sections view: HA draws the title above the card's content, which must still fit its cell (#1314)
+title: Section standard title
+path: section-standard-title
+type: sections
+max_columns: 3
+sections:
+  - type: grid
+    cards:
+      - type: custom:apexcharts-card
+        header: { title: 'Standard title, 6 rows (default)', standard_format: true }
+        graph_span: 24h
+        series: &series
+          - entity: sensor.random0_100
+            group_by: { func: avg, duration: 1h }
+          - entity: sensor.random_0_1000
+            group_by: { func: avg, duration: 1h }
+      - type: custom:apexcharts-card
+        header: { title: 'Standard title, 4 rows, legend', standard_format: true }
+        grid_options: { rows: 4 }
+        apex_config: { legend: { show: true, position: bottom } }
+        graph_span: 24h
+        series: *series
+      - type: custom:apexcharts-card
+        header: { title: 'Standard title, no states', standard_format: true, show_states: false }
+        graph_span: 24h
+        series: *series
+  - type: grid
+    cards:
+      - type: custom:apexcharts-card
+        header: { title: 'Standard title, range selector', standard_format: true }
+        graph_span: 24h
+        range_selector: { presets: [today, last_24h, last_7d] }
+        series: *series
+      - type: custom:apexcharts-card
+        header: { title: 'Standard title, range selector at the bottom, no states', standard_format: true, show_states: false }
+        graph_span: 24h
+        range_selector: { position: bottom, presets: [today, last_24h, last_7d] }
+        series: *series
+      - type: custom:apexcharts-card
+        header: { title: 'Standard title, brush', standard_format: true }
+        grid_options: { rows: 8 }
+        graph_span: 6h
+        brush: { selection_span: 1h }
+        series:
+          - entity: sensor.random0_100
+            show: { in_brush: true }
+  - type: grid
+    cards:
+      - type: custom:apexcharts-card
+        header: { title: 'Standard title, states on the right', standard_format: true, position: right }
+        graph_span: 24h
+        series: *series
+      - type: custom:apexcharts-card
+        header: { title: 'Standard title, states at the bottom', standard_format: true, position: bottom }
+        graph_span: 24h
+        series: *series
+      - type: custom:apexcharts-card
+        header: { title: 'Standard title, timeline', standard_format: true }
+        chart_type: timeline
+        graph_span: 24h
+        series:
+          - entity: sun.sun
+      - type: custom:apexcharts-card
+        header: { title: 'Standard title, range bar', standard_format: true }
+        sync: { group: standard-title }
+        range_selector: { presets: [today, this_week, this_month] }
+      - type: custom:apexcharts-card
+        header: { title: 'Standard title, range bar follower', standard_format: true }
+        sync: { group: standard-title, follow: true }
+        series: *series
+      - type: custom:apexcharts-card
+        header: { title: 'Card title, range bar' }
+        sync: { group: standard-title }
+        range_selector: { presets: [today, this_week, this_month] }
