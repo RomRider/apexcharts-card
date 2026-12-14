@@ -223,8 +223,6 @@ now:
 brush:
   selection_span: 12h
   selection_position: after_now
-yaxis:
-  - decimals: 2
 series:
   - entity: sensor.nordpool
     name: Price

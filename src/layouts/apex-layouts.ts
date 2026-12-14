@@ -12,6 +12,7 @@ import {
 } from '../card/const';
 import { ChartCardConfig, ChartCardSeriesConfig } from '../types/types';
 import { defaultOpacity } from '../series/color-threshold';
+import { autoDecimalsFormatter } from '../series/yaxis-decimals';
 import {
   computeName,
   computeUom,
@@ -337,11 +338,9 @@ function getXAxis(config: ChartCardConfig, hass: HomeAssistant | undefined) {
 }
 
 function getYAxis(config: ChartCardConfig) {
-  return Array.isArray(config.apex_config?.yaxis) || config.yaxis
-    ? undefined
-    : {
-        decimalsInFloat: DEFAULT_FLOAT_PRECISION,
-      };
+  if (Array.isArray(config.apex_config?.yaxis) || config.yaxis) return undefined;
+  if (config.apex_config?.yaxis?.decimalsInFloat !== undefined) return { decimalsInFloat: DEFAULT_FLOAT_PRECISION };
+  return { decimalsInFloat: DEFAULT_FLOAT_PRECISION, labels: { formatter: autoDecimalsFormatter(0) } };
 }
 
 function getDateTimeFormatter(hours12: boolean | undefined): unknown {

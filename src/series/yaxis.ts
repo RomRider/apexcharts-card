@@ -12,6 +12,7 @@ import {
 import { evalString, isCode } from '../data/eval-hass';
 import { mergeDeep } from '../utils/utils';
 import { modernYAxis } from '../layouts/modern';
+import { autoDecimalsFormatter } from './yaxis-decimals';
 
 // The card's `yaxis` as sent to ApexCharts: one ApexCharts y-axis per card `yaxis`, in the same order.
 // `axes` is a copy of the card's `yaxis` where `series_id` lists the positions in `series_in_graph` of the series
@@ -40,6 +41,9 @@ export function generateYAxes(
     delete yAxisDup.apex_config;
     delete yAxisDup.decimals;
     yAxisDup.decimalsInFloat = yaxis.decimals === undefined ? DEFAULT_FLOAT_PRECISION : yaxis.decimals;
+    if (yaxis.decimals === undefined && (yaxis.apex_config as ApexCharts.ApexYAxis)?.decimalsInFloat === undefined) {
+      yAxisDup.labels = { ...(yAxisDup.labels as object), formatter: autoDecimalsFormatter(idx) };
+    }
     if (yaxis.apex_config) {
       yAxisDup = mergeDeep(yAxisDup, yaxis.apex_config) as Record<string, unknown>;
       delete yAxisDup.apex_config;

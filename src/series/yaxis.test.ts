@@ -63,7 +63,7 @@ describe('generateYAxes', () => {
 
   it("doesn't style the axes with the other layouts", () => {
     const axes = generateYAxes(makeConfig([{}], { yaxis: [{}] }))?.apexYAxes;
-    expect(axes?.[0].labels).toBeUndefined();
+    expect(axes?.[0].labels?.style).toBeUndefined();
   });
 
   it('is undefined without a card `yaxis`', () => {
@@ -131,8 +131,19 @@ describe('generateYAxes', () => {
     expect(axis).not.toHaveProperty('decimals');
   });
 
-  it('uses the default precision without `decimals`', () => {
-    expect(generateYAxes(makeConfig([{}], { yaxis: [{}] }))?.apexYAxes[0].decimalsInFloat).toBe(1);
+  it('picks the decimals from the ticks without `decimals`', () => {
+    const axis = generateYAxes(makeConfig([{}], { yaxis: [{}] }))?.apexYAxes[0];
+    expect(axis?.decimalsInFloat).toBe(1);
+    // ApexCharts passes the chart as a third argument, missing from its types
+    const format = axis?.labels?.formatter as unknown as (value: number, index: number, w: unknown) => string;
+    expect(format(0.25, 0, { globals: { yAxisScale: [{ result: [0, 0.25] }], yValueDecimal: 2 } })).toBe('0.25');
+  });
+
+  it('keeps the decimals set with `decimals` or in `apex_config`', () => {
+    expect(generateYAxes(makeConfig([{}], { yaxis: [{ decimals: 1 }] }))?.apexYAxes[0].labels?.formatter).toBeUndefined();
+    const fromApex = generateYAxes(makeConfig([{}], { yaxis: [{ apex_config: { decimalsInFloat: 3 } }] }))?.apexYAxes[0];
+    expect(fromApex?.labels?.formatter).toBeUndefined();
+    expect(fromApex?.decimalsInFloat).toBe(3);
   });
 });
 
