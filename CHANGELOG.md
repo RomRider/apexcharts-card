@@ -1,3 +1,23 @@
+## [3.1.0-dev.1](https://github.com/RomRider/apexcharts-card/compare/v3.0.1-dev.1...v3.1.0-dev.1) (2026-12-14)
+
+### Features
+
+* **brush:** `selection_position` to start the selection at the start of the brush or at the current time ([#1321](https://github.com/RomRider/apexcharts-card/issues/1321)) ([c3608d4](https://github.com/RomRider/apexcharts-card/commit/c3608d41805aa5171a71a4659d2dfa7d7e96358a)), closes [#1316](https://github.com/RomRider/apexcharts-card/issues/1316)
+* **energy:** `today: graph_span` to show the card's own graph_span when the energy picker is on today ([#1326](https://github.com/RomRider/apexcharts-card/issues/1326)) ([a5656f7](https://github.com/RomRider/apexcharts-card/commit/a5656f722c042c64fcfee4febb091d959b19accc)), closes [#1323](https://github.com/RomRider/apexcharts-card/issues/1323)
+* **templates:** `variables` and `this` in JavaScript code ([#1320](https://github.com/RomRider/apexcharts-card/issues/1320)) ([5721e92](https://github.com/RomRider/apexcharts-card/commit/5721e92f9f91ef0f9e95db03bc573e8342dc0a33)), closes [#1315](https://github.com/RomRider/apexcharts-card/issues/1315)
+
+  Write the code once in a config template, and give each card its own values
+  with `variables`. See the JavaScript code page of the docs.
+
+
+### Bug Fixes
+
+* **layout:** even spacing under the chart, side states that don't fit, rows for what the card shows ([#1319](https://github.com/RomRider/apexcharts-card/issues/1319)) ([3581c0c](https://github.com/RomRider/apexcharts-card/commit/3581c0c524ceea884be63581745a03e1b49dfd21))
+* **modern:** areas no longer disappear next to a color_threshold, and `fade: false` for flat areas ([#1324](https://github.com/RomRider/apexcharts-card/issues/1324)) ([ba1e2a8](https://github.com/RomRider/apexcharts-card/commit/ba1e2a898575ced932480fa1744e447654f1fc80))
+* **sections:** charts fit their cell, rows: auto in Safari, even spacing ([#1318](https://github.com/RomRider/apexcharts-card/issues/1318)) ([14b7080](https://github.com/RomRider/apexcharts-card/commit/14b7080fc4cdfab1c9d0492b8be1736edecdaaba)), closes [#1314](https://github.com/RomRider/apexcharts-card/issues/1314) [#1313](https://github.com/RomRider/apexcharts-card/issues/1313)
+* **templates:** code runs again when the card shows another period ([#1325](https://github.com/RomRider/apexcharts-card/issues/1325)) ([b1d89e9](https://github.com/RomRider/apexcharts-card/commit/b1d89e9fb9abd2f14dee95d26875ee58849ec7bb)), closes [#1317](https://github.com/RomRider/apexcharts-card/issues/1317)
+* **yaxis:** labels with the decimals they need, no more missing or repeated values ([#1322](https://github.com/RomRider/apexcharts-card/issues/1322)) ([5f7ef3d](https://github.com/RomRider/apexcharts-card/commit/5f7ef3d05a363352d7c401316486734c4e8f87c0))
+
 ## [3.0.1-dev.1](https://github.com/RomRider/apexcharts-card/compare/v3.0.0...v3.0.1-dev.1) (2026-12-13)
 
 ### Bug Fixes
