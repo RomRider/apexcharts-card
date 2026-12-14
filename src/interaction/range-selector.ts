@@ -15,6 +15,7 @@ import {
 } from '../types/types-config';
 import { ChartCardSeriesConfig } from '../types/types';
 import { mergeDeep, mergeDeepConfig } from '../utils/utils';
+import { parseRangeLayout, RangeLayout } from './range-layout';
 
 /** The window of a built-in preset, and the label of its button */
 export interface BuiltInRange {
@@ -42,14 +43,11 @@ export interface RangePreset {
 
 export interface RangeNavigation {
   show_range: boolean;
-  // The side of the presets the arrows are on
-  position: 'start' | 'end';
 }
 
 export interface RangeSelector {
   type: 'buttons' | 'dropdown';
-  position: 'top' | 'header' | 'bottom';
-  align: 'start' | 'center' | 'end';
+  layout: RangeLayout;
   default: string;
   adapt_period: boolean;
   navigation?: RangeNavigation;
@@ -112,8 +110,7 @@ export function parseRangeSelector(conf: ChartCardRangeSelectorExtConfig, lang?:
   }
   return {
     type: conf.type ?? 'buttons',
-    position: conf.position ?? 'top',
-    align: conf.align ?? 'end',
+    layout: parseRangeLayout(conf),
     default: conf.default ?? firstShown(presets),
     adapt_period: conf.adapt_period ?? true,
     navigation: parseNavigation(conf.navigation),
@@ -222,7 +219,7 @@ function firstShown(presets: RangePreset[]): string {
 function parseNavigation(conf: ChartCardRangeSelectorExtConfig['navigation']): RangeNavigation | undefined {
   if (!conf) return undefined;
   const options = conf === true ? {} : conf;
-  return { show_range: options.show_range ?? true, position: options.position ?? 'start' };
+  return { show_range: options.show_range ?? true };
 }
 
 function parseCompare(conf: ChartCardRangeSelectorExtConfig['compare']): RangeSelector['compare'] {

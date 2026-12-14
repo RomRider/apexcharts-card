@@ -135,22 +135,31 @@ describe('contentMinRows', () => {
 
   it('is 5 rows with Home Assistant\'s title, stacked states and a range selector, wherever it is', () => {
     const std = { ...header, title: 'Power', standard_format: true };
-    expect(contentMinRows(std, 1, 'header')).toBe(5);
-    expect(contentMinRows(std, 1, 'top')).toBe(5);
-    expect(contentMinRows({ ...std, position: 'bottom' }, 1, 'bottom')).toBe(5);
+    expect(contentMinRows(std, 1, ['title'])).toBe(5);
+    expect(contentMinRows(std, 1, ['top'])).toBe(5);
+    expect(contentMinRows({ ...std, position: 'bottom' }, 1, ['bottom'])).toBe(5);
   });
 
   it('counts a range selector in the header on the line of the card\'s title', () => {
-    expect(contentMinRows({ ...header, title: 'Power' }, 1, 'header')).toBe(contentMinRows({ ...header, title: 'Power' }, 1));
+    expect(contentMinRows({ ...header, title: 'Power' }, 1, ['title'])).toBe(contentMinRows({ ...header, title: 'Power' }, 1));
   });
 
   it('puts a range selector of the header above the chart when there is no header', () => {
-    expect(contentMinRows({ show: false }, 1, 'header')).toBe(contentMinRows({ show: false }, 1, 'top'));
+    expect(contentMinRows({ show: false }, 1, ['title'])).toBe(contentMinRows({ show: false }, 1, ['top']));
+  });
+
+  it('counts a line for each of the top and bottom places', () => {
+    const titled = { ...header, title: 'Power' };
+    expect(contentMinRows(titled, 1, ['top', 'bottom'])).toBe(contentMinRows(titled, 1, ['top']) + 1);
+  });
+
+  it('counts nothing for the header place: it shares the line of the states', () => {
+    expect(contentMinRows({ ...header, title: 'Power' }, 1, ['header'])).toBe(contentMinRows({ ...header, title: 'Power' }, 1));
   });
 
   it('counts a line per series in a table', () => {
-    expect(contentMinRows({ ...header, mode: 'table', title: 'Power' }, 1, 'bottom')).toBe(4);
-    expect(contentMinRows({ ...header, mode: 'table', title: 'Power' }, 6, 'bottom')).toBe(6);
+    expect(contentMinRows({ ...header, mode: 'table', title: 'Power' }, 1, ['bottom'])).toBe(4);
+    expect(contentMinRows({ ...header, mode: 'table', title: 'Power' }, 6, ['bottom'])).toBe(6);
   });
 
   it('counts nothing for states on a side: they scroll next to the chart', () => {
@@ -159,14 +168,14 @@ describe('contentMinRows', () => {
 
   it('counts the line of stats under each state', () => {
     const stacked = { ...header, title: 'Power' };
-    expect(contentMinRows(stacked, 3, 'bottom', { stats: true })).toBeGreaterThan(contentMinRows(stacked, 3, 'bottom'));
-    expect(contentMinRows({ ...header, title: 'Power', mode: 'table' }, 3, 'bottom', { stats: true })).toBe(5);
-    expect(contentMinRows({ ...header, title: 'Power', standard_format: true, mode: 'table' }, 3, 'bottom', { stats: true })).toBe(6);
+    expect(contentMinRows(stacked, 3, ['bottom'], { stats: true })).toBeGreaterThan(contentMinRows(stacked, 3, ['bottom']));
+    expect(contentMinRows({ ...header, title: 'Power', mode: 'table' }, 3, ['bottom'], { stats: true })).toBe(5);
+    expect(contentMinRows({ ...header, title: 'Power', standard_format: true, mode: 'table' }, 3, ['bottom'], { stats: true })).toBe(6);
   });
 
   it('on a narrow card (6 columns or less), counts states on a side on top, and stacked states on 2 per line', () => {
     const side = { ...header, title: 'Power', position: 'left' as const };
-    expect(contentMinRows(side, 3, 'bottom', { narrow: true })).toBe(contentMinRows({ ...side, position: 'top' }, 3, 'bottom', { narrow: true }));
+    expect(contentMinRows(side, 3, ['bottom'], { narrow: true })).toBe(contentMinRows({ ...side, position: 'top' }, 3, ['bottom'], { narrow: true }));
     expect(contentMinRows(header, 3, undefined, { narrow: true })).toBeGreaterThan(contentMinRows(header, 3));
   });
 

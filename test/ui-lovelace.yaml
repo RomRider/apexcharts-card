@@ -1,4 +1,24 @@
 apexcharts_card_templates:
+  # views/range-layout.yaml: the card of #1328, a total in the header, columns a day
+  range_layout:
+    graph_span: 1w
+    span: { start: isoWeek }
+    header: { show: true, mode: stacked, size: medium }
+    series:
+      - entity: sensor.random0_100
+        name: Energy
+        type: column
+        unit: kWh
+        float_precision: 1
+        group_by: { func: avg, duration: 1d }
+        show: { in_header: false }
+      - entity: sensor.random0_100
+        name: Total
+        unit: kWh
+        float_precision: 1
+        show: { in_chart: false }
+        data_generator: |
+          return [[start.getTime(), (end - start) / 3600000 * 0.42]];
   # views/templates.yaml: code written once, values from each card
   variables_test:
     graph_span: 6h
@@ -66,6 +86,8 @@ views:
   - !include views/range-calendar.yaml
   - !include views/range-bar.yaml
   - !include views/range-bar-sections.yaml
+  - !include views/range-layout.yaml
+  - !include views/range-layout-sections.yaml
   - !include views/energy-date.yaml
   - !include views/compare.yaml
   - !include views/compare-header.yaml

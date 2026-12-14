@@ -1,0 +1,78 @@
+title: Range layout (sections)
+path: range-layout-sections
+type: sections
+sections:
+  - type: grid
+    cards:
+      # #1328: arrows beside the total (header, end), presets and compare centred under the chart
+      - type: custom:apexcharts-card
+        config_templates: range_layout
+        range_selector:
+          navigation: true
+          compare: true
+          layout:
+            header: { end: [navigation] }
+            bottom: { center: [presets, compare] }
+          presets: [this_week, this_month, this_year]
+      # States on the left: arrows at the top of their column, compare at its bottom, presets above the chart
+      - type: custom:apexcharts-card
+        config_templates: range_layout
+        header: { show: true, title: Left states, position: left }
+        range_selector:
+          navigation: true
+          compare: true
+          layout:
+            header: { start: [navigation], end: [compare] }
+            top: { end: [presets] }
+          presets: [this_week, this_month, this_year]
+      # States under the chart: arrows after them
+      - type: custom:apexcharts-card
+        config_templates: range_layout
+        header: { show: true, title: Bottom states, position: bottom }
+        range_selector:
+          navigation: true
+          layout:
+            header: { end: [navigation] }
+            top: { center: [presets] }
+          presets: [this_week, this_month, this_year]
+      # Beside the title, a dropdown; the arrows centred under the chart
+      - type: custom:apexcharts-card
+        config_templates: range_layout
+        header: { show: true, title: Title place }
+        range_selector:
+          type: dropdown
+          navigation: true
+          layout:
+            title: { end: [presets] }
+            bottom: { center: [navigation] }
+          presets: [this_week, this_month, this_year]
+      # Every zone of one row: arrows left, presets centred, compare right
+      - type: custom:apexcharts-card
+        config_templates: range_layout
+        header: { show: true, title: Three zones }
+        range_selector:
+          navigation: true
+          compare: true
+          layout:
+            top: { start: [navigation], center: [presets], end: [compare] }
+          presets: [this_week, this_month, this_year]
+      # header without states: goes beside the title
+      - type: custom:apexcharts-card
+        config_templates: range_layout
+        header: { show: true, title: No states, show_states: false }
+        range_selector:
+          navigation: true
+          layout:
+            header: { end: [navigation] }
+            bottom: { center: [presets] }
+          presets: [this_week, this_month, this_year]
+      # Deprecated keys: as before (arrows after the presets, all on the left, at the bottom)
+      - type: custom:apexcharts-card
+        config_templates: range_layout
+        header: { show: true, title: Old keys }
+        range_selector:
+          position: bottom
+          align: start
+          navigation: { position: end }
+          compare: true
+          presets: [this_week, this_month, this_year]

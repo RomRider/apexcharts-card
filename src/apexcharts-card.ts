@@ -126,6 +126,7 @@ import {
   RangeSelector,
   rangeStep,
 } from './interaction/range-selector';
+import { placedLayout, RangeLayout, RangePiece, RangePlace, RangeZone } from './interaction/range-layout';
 import {
   calendarFields,
   CalendarPeriod,
@@ -1564,11 +1565,9 @@ class ChartsCard extends LitElement {
 
     const standardHeaderTitle = config.header?.standard_format ? config.header?.title : undefined;
     const headerShown = !!config.header?.show && (!!config.header.show_states || !config.header.standard_format);
-    // In the header, next to the title: above the chart when there is no header
-    const range = rangeControls(this._rangeSelector, !!config.sync?.follow) && this._rangeSelector;
     // A range bar: its title (if any) and its range_selector, no states nor chart
     const rangeBar = !!this._rawConfig && isRangeBar(this._rawConfig);
-    const rangeInHeader = range && range.position === 'header' && headerShown;
+    const range = this._placedRange(config.header, rangeBar, !!config.sync?.follow);
     // header.position: the states leave the header for their own place around the chart
     const statesAt =
       config.header?.show && config.header.show_states
@@ -1577,7 +1576,7 @@ class ChartsCard extends LitElement {
     const wrapperClasses: ClassInfo = {
       wrapper: true,
       'with-header': true,
-      'range-bottom': !!range && range.position === 'bottom',
+      'range-bottom': !!range.bottom,
       [`states-${statesAt}`]: statesAt !== 'top',
       [`header-${config.header?.size}`]: !!config.header?.size,
       'header-table': config.header?.mode === 'table',
@@ -1595,15 +1594,18 @@ class ChartsCard extends LitElement {
           </div>
         </div>
         <div class=${classMap(wrapperClasses)} style=${wrapperStyle(chartBottomSpace(config))}>
-          ${headerShown ? this._renderHeader(!!rangeInHeader, statesAt === 'top' && !rangeBar) : html``}
-          ${range && !rangeInHeader ? this._renderRangeSelector() : html``}
+          ${headerShown ? this._renderHeader(range, statesAt === 'top' && !rangeBar) : html``}
+          ${this._renderRange(range, 'top')}
           ${rangeBar
             ? html``
             : html`<div id="graph-wrapper">
                   <div id="graph-box"><div id="graph"></div></div>
                   ${config.series_in_brush.length ? html`<div id="brush"></div>` : ``}
                 </div>
-                ${statesAt !== 'top' ? html`<div id="states-box">${frozen ? noChange : this._renderStates()}</div>` : html``}`}
+                ${statesAt !== 'top'
+                  ? html`<div id="states-box" class=${range.header ? 'with-range' : ''}>${this._renderRange(range, 'header', frozen ? noChange : this._renderStates())}</div>`
+                  : html``}`}
+          ${this._renderRange(range, 'bottom')}
         </div>
         ${this._renderLastUpdated()} ${this._renderVersion()} ${this._renderCalendar()}
       </ha-card>
@@ -1625,7 +1627,18 @@ class ChartsCard extends LitElement {
     `;
   }
 
-  private _renderHeader(withRange = false, withStates = true): TemplateResult {
+  // The places of the range_selector the card shows, with the pieces it shows: `header` goes with the states
+  private _placedRange(header: ChartCardConfig['header'] | undefined, rangeBar: boolean, follow: boolean): RangeLayout {
+    const controls = rangeControls(this._rangeSelector, follow);
+    if (!controls || !this._rangeSelector) return {};
+    const headerShown = !!header?.show && (!!header.show_states || !header.standard_format);
+    return placedLayout(this._rangeSelector.layout, controls, {
+      header: headerShown,
+      states: headerShown && !!header?.show_states && !rangeBar,
+    });
+  }
+
+  private _renderHeader(range: RangeLayout, withStates = true): TemplateResult {
     const frozen = !!this._swap?.picked;
     const header = (this._swap?.config ?? this._config)?.header;
     const classes: ClassInfo = {
@@ -1633,97 +1646,107 @@ class ChartsCard extends LitElement {
     };
     const hasTitle = !header?.standard_format && !!(header?.title || header?.icon);
     // The states went elsewhere (header.position): no empty header left above the chart
-    if (!withStates && !hasTitle && !withRange) return html``;
+    if (!withStates && !hasTitle && !range.title) return html``;
     const title = !hasTitle ? html`` : frozen ? noChange : this._renderTitle();
     return html`
       <div id="header" class=${classMap(classes)}>
-        ${withRange ? html`<div id="header__top">${title}${this._renderRangeSelector()}</div>` : title}
-        ${!withStates || !header?.show_states ? html`` : frozen ? noChange : this._renderStates()}
+        ${range.title ? html`<div id="header__top">${title}${this._renderRange(range, 'title')}</div>` : title}
+        ${!withStates || !header?.show_states
+          ? html``
+          : this._renderRange(range, 'header', frozen ? noChange : this._renderStates())}
       </div>
     `;
   }
 
-  // The presets of the range_selector, as buttons or a dropdown, and its arrows
-  private _renderRangeSelector(): TemplateResult {
+  // A place of the range_selector: its pieces on its start, center and end. `header` holds the states between them
+  private _renderRange(range: RangeLayout, place: RangePlace, states?: unknown): unknown {
+    const zones = range[place];
+    if (!zones) return states ?? html``;
+    const zone = (name: RangeZone) =>
+      html`<div class="range-zone range-${name}">${(zones[name] ?? []).map((piece) => this._renderRangePiece(piece))}</div>`;
+    if (place === 'header') {
+      return html`<div id="range-header" class="range">
+        ${zones.start ? zone('start') : ''}${states}${zones.center ? zone('center') : ''}${zones.end ? zone('end') : ''}
+      </div>`;
+    }
+    return html`<div id="range-${place}" class="range">${zone('start')}${zone('center')}${zone('end')}</div>`;
+  }
+
+  // A piece of the range_selector: the presets as buttons or a dropdown, its arrows, or its compare control
+  private _renderRangePiece(piece: RangePiece): TemplateResult {
     const selector = this._rangeSelector;
-    const controls = rangeControls(selector, !!this._config?.sync?.follow);
-    if (!selector || !controls) return html``;
+    if (!selector) return html``;
+    if (piece === 'compare') return this._renderCompare();
     const navigation = selector.navigation;
-    // A period picked in the calendar goes back to the default preset, the others to now
-    const backToNow = () =>
-      this._rangePeriod ? this._selectRangePreset(selector.default) : this._moveRange(-this._rangeShift);
+    if (piece === 'navigation') {
+      // A period picked in the calendar goes back to the default preset, the others to now
+      const backToNow = () =>
+        this._rangePeriod ? this._selectRangePreset(selector.default) : this._moveRange(-this._rangeShift);
+      return !navigation
+        ? html``
+        : html`<div class="range-nav">
+            <button class="range-arrow" aria-label=${this._t('range.previous')} title=${this._t('range.previous')} @click=${() =>
+              this._moveRange(-1)}>
+              <ha-icon icon="mdi:chevron-left"></ha-icon>
+            </button>
+            ${navigation.show_range
+              ? html`<button
+                  class="range-label"
+                  title=${this._t('range.back_to_now')}
+                  ?disabled=${this._rangeShift === 0 && !this._rangePeriod}
+                  @click=${backToNow}
+                >
+                  ${this._rangeLabel()}
+                </button>`
+              : html``}
+            <button
+              class="range-arrow"
+              aria-label=${this._t('range.next')}
+              title=${this._t('range.next')}
+              ?disabled=${this._rangeShift >= this._rangeMax()}
+              @click=${() => this._moveRange(1)}
+            >
+              <ha-icon icon="mdi:chevron-right"></ha-icon>
+            </button>
+          </div>`;
+    }
     // The calendar is the one shown for its periods and its ranges
     const shown = (preset: RangePreset) =>
       preset.name === this._rangePreset || !!preset.calendar?.ranges.some((r) => r.name === this._rangePreset);
     const shownName = selector.presets.find(shown)?.name;
-    const classes: ClassInfo = { [`align-${selector.align}`]: true, 'nav-end': navigation?.position === 'end' };
-    return html`
-      <div id="range" class=${classMap(classes)}>
-        ${navigation
-          ? html`<div class="range-nav">
-              <button class="range-arrow" aria-label=${this._t('range.previous')} title=${this._t('range.previous')} @click=${() =>
-                this._moveRange(-1)}>
-                <ha-icon icon="mdi:chevron-left"></ha-icon>
-              </button>
-              ${navigation.show_range
-                ? html`<button
-                    class="range-label"
-                    title=${this._t('range.back_to_now')}
-                    ?disabled=${this._rangeShift === 0 && !this._rangePeriod}
-                    @click=${backToNow}
-                  >
-                    ${this._rangeLabel()}
-                  </button>`
-                : html``}
-              <button
-                class="range-arrow"
-                aria-label=${this._t('range.next')}
-                title=${this._t('range.next')}
-                ?disabled=${this._rangeShift >= this._rangeMax()}
-                @click=${() => this._moveRange(1)}
-              >
-                <ha-icon icon="mdi:chevron-right"></ha-icon>
-              </button>
-            </div>`
-          : html``}
-        ${!controls.presets
-          ? html``
-          : selector.type === 'dropdown'
-          ? html`<select
-              class="range-select"
-              aria-label=${this._t('range.chart_period')}
-              @change=${(ev: Event) => {
-                const select = ev.target as HTMLSelectElement;
-                const name = select.value;
-                // The calendar only opens its pop-up: what is shown stays selected until Apply
-                if (shownName) select.value = shownName;
-                this._selectRangePreset(name);
-              }}
+    return selector.type === 'dropdown'
+      ? html`<select
+          class="range-select"
+          aria-label=${this._t('range.chart_period')}
+          @change=${(ev: Event) => {
+            const select = ev.target as HTMLSelectElement;
+            const name = select.value;
+            // The calendar only opens its pop-up: what is shown stays selected until Apply
+            if (shownName) select.value = shownName;
+            this._selectRangePreset(name);
+          }}
+        >
+          ${selector.presets.map(
+            (preset) =>
+              html`<option value=${preset.name} .selected=${shown(preset)}>
+                ${preset.calendar ? `${preset.label}…` : preset.label}
+              </option>`,
+          )}
+        </select>`
+      : html`<div class="range-presets" role="group" aria-label=${this._t('range.chart_period')}>
+          ${selector.presets.map((preset) => {
+            const active = shown(preset);
+            return html`<button
+              class=${classMap({ 'range-preset': true, active })}
+              aria-pressed=${active ? 'true' : 'false'}
+              aria-label=${preset.label}
+              title=${preset.label}
+              @click=${() => this._selectRangePreset(preset.name)}
             >
-              ${selector.presets.map(
-                (preset) =>
-                  html`<option value=${preset.name} .selected=${shown(preset)}>
-                    ${preset.calendar ? `${preset.label}…` : preset.label}
-                  </option>`,
-              )}
-            </select>`
-          : html`<div class="range-presets" role="group" aria-label=${this._t('range.chart_period')}>
-              ${selector.presets.map((preset) => {
-                const active = shown(preset);
-                return html`<button
-                  class=${classMap({ 'range-preset': true, active })}
-                  aria-pressed=${active ? 'true' : 'false'}
-                  aria-label=${preset.label}
-                  title=${preset.label}
-                  @click=${() => this._selectRangePreset(preset.name)}
-                >
-                  ${preset.icon ? html`<ha-icon .icon=${preset.icon}></ha-icon>` : preset.label}
-                </button>`;
-              })}
-            </div>`}
-        ${controls.compare ? this._renderCompare() : html``}
-      </div>
-    `;
+              ${preset.icon ? html`<ha-icon .icon=${preset.icon}></ha-icon>` : preset.label}
+            </button>`;
+          })}
+        </div>`;
   }
 
   // range_selector.compare: a toggle for a single choice, else a button that opens a menu where periods are ticked. Both
@@ -2932,7 +2955,9 @@ class ChartsCard extends LitElement {
         contentMinRows(
           withCardDefaults(this._rawConfig).header,
           this._rawConfig.series?.filter((serie) => serie.show?.in_header !== false).length ?? 0,
-          rangeControls(this._rangeSelector, !!this._rawConfig.sync?.follow) ? this._rangeSelector?.position : undefined,
+          Object.keys(
+            this._placedRange(withCardDefaults(this._rawConfig).header, isRangeBar(this._rawConfig), !!this._rawConfig.sync?.follow),
+          ) as RangePlace[],
           {
             stats: !!this._rawConfig.series?.some((serie) => serie.show?.in_header !== false && serie.show?.header_stats?.length),
             narrow: ((this._rawConfig.grid_options as { columns?: unknown } | undefined)?.columns as number) <= 6,

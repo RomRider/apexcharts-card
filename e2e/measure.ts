@@ -138,7 +138,7 @@ export function measure(page: Page): Promise<CardLayout> {
       haTitle: haHeader ? union([haHeader]) : undefined,
       title: union(leaves(root.querySelector('#header__title'))),
       states: union(leaves(statesRoot)),
-      range: union([...(root.querySelector('#range')?.children ?? [])]),
+      range: union([...(root.querySelectorAll('.range-zone > *'))]),
       chart: chartOf('#graph', card._apexChart),
       brush: chartOf('#brush', card._apexBrush),
     };
