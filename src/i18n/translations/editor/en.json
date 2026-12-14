@@ -141,6 +141,7 @@
 
   "brush": { "label": "Brush" },
   "brush.selection_span": { "label": "Selected span", "helper": "The time the brush selects at first, eg. 10min" },
+  "brush.selection_position": { "label": "Selection position", "helper": "Where the selection starts and what it follows: start or end (the default) of the brush, before_now, around_now or after_now" },
   "brush.apex_config": { "label": "ApexCharts options", "helper": "Options of the brush chart" },
   "zoom": { "label": "Zoom", "helper": "Drag on the chart to zoom in, hold first on a phone. Default: on with the modern layout, without a brush" },
   "sync": { "label": "Synchronized cards" },

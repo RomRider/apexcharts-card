@@ -158,6 +158,7 @@ export type ChartCardChartType = 'line' | 'scatter' | 'pie' | 'donut' | 'radialB
 
 export interface ChartCardBrushExtConfig {
   selection_span?: string;
+  selection_position?: 'start' | 'end' | 'before_now' | 'around_now' | 'after_now';
   apex_config?: unknown;
 }
 

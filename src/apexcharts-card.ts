@@ -39,6 +39,7 @@ import {
 import ApexCharts from 'apexcharts';
 import { stylesApex } from './card/styles';
 import { HassEntityState } from 'home-assistant-js-websocket';
+import { brushSelection, Span } from './interaction/brush-selection';
 import { runApexConfig, getBrushLayoutConfig, getLayoutConfig, timeTooltipOn } from './layouts/apex-layouts';
 import { historyState, legendStates, rawState } from './series/series-state';
 import { deepEqual } from './utils/deep-equal';
@@ -363,6 +364,9 @@ class ChartsCard extends LitElement {
   private _brushInit = false;
 
   private _brushSelectionSpan = 0;
+
+  // The selection the card set last: while the chart still shows it, the user hasn't moved it
+  private _brushLastSelection?: Span;
 
   private _yAxisConfig?: ChartCardYAxis[];
 
@@ -2244,9 +2248,7 @@ class ChartsCard extends LitElement {
       }
       // `getState()`: the chart's current axes, from ApexCharts' public API
       const chartState = this._apexChart?.getState();
-      const brushIsAtEnd = this._apexBrush && this._brushInit && chartState?.maxX === this._apexBrush.getState().maxX;
-      const currentMin = chartState?.minX;
-      const currentMax = chartState?.maxX;
+      const brushState = this._apexBrush?.getState();
       this._headerStats = this._config.series.map((serie) => this._seriesStats(serie, serie.show.header_stats, start, end));
       this._comparedValues = this._comparedAt(Math.min(viewNow, now.getTime()), viewNow >= now.getTime());
       this._headerState = [...this._headerState];
@@ -2254,17 +2256,20 @@ class ChartsCard extends LitElement {
         const newMin = this._chartTime(start.getTime());
         const newMax = this._findEndOfChart(new Date(this._chartTime(end.getTime())), true);
         brushData.xaxis = { min: newMin, max: newMax };
-        // Keep the selection where the user left it, unless it was at the end of the brush: then follow the end.
-        const selectionXAxis =
-          brushIsAtEnd || !this._brushInit || currentMin === undefined || currentMax === undefined
+        const selectionXAxis = brushSelection(
+          this._config.brush?.selection_position,
+          { min: newMin, max: newMax },
+          this._chartTime(now.getTime()),
+          this._brushSelectionSpan || this._graphSpan / 4,
+          this._brushInit && chartState && brushState
             ? {
-                min: newMax - (this._brushSelectionSpan || this._graphSpan / 4),
-                max: newMax,
+                current: { min: chartState.minX, max: chartState.maxX },
+                last: this._brushLastSelection,
+                oldBrush: { min: brushState.minX, max: brushState.maxX },
               }
-            : {
-                min: currentMin < newMin ? newMin : currentMin,
-                max: currentMin < newMin ? newMin + (currentMax - currentMin) : currentMax,
-              };
+            : undefined,
+        );
+        this._brushLastSelection = selectionXAxis;
         const selectionColor = computeColor('var(--primary-text-color)', this);
         brushData.chart = {
           selection: {
