@@ -1,8 +1,9 @@
 import { compareSeries, periodSpan } from './compare';
-import { moment } from '../card/const';
+import { DEFAULT_GRAPH_SPAN, moment } from '../card/const';
 import { CalendarPeriod } from '../interaction/range-calendar';
 import { followedPreset, presetConfig, SAMPLINGS } from '../interaction/range-selector';
 import { ChartCardExternalConfig, StatisticsPeriod } from '../types/types-config';
+import { validateInterval } from '../utils/utils';
 
 type EnergyOption = ChartCardExternalConfig['energy_date_selection'];
 
@@ -65,6 +66,19 @@ export function energySampling(start: number, end: number, timezone?: string): S
   return days > 2 ? 'day' : 'hour';
 }
 
+/** With `today: graph_span`, whether the picker's period is the day that holds now: the card's graph_span shows it */
+export function energyToday(
+  card: ChartCardExternalConfig,
+  period: CalendarPeriod,
+  timezone?: string,
+  now: number = Date.now(),
+): boolean {
+  const option = card.energy_date_selection;
+  if (typeof option !== 'object' || option.today !== 'graph_span') return false;
+  const { start, end } = period;
+  return start <= now && now < end && periodSpan(start, end, timezone) === '1d';
+}
+
 /**
  * The config that shows the picker's period: its length from its start, the series that group their data without a
  * bucket of their own sampled like Home Assistant's energy cards, and the series compared when the picker compares. A copy of the card's before the picker gives a period.
@@ -73,11 +87,17 @@ export function energyConfig(
   card: ChartCardExternalConfig,
   window: EnergyWindow | undefined,
   timezone?: string,
+  now: number = Date.now(),
 ): ChartCardExternalConfig {
   if (!window) return JSON.parse(JSON.stringify(card));
   const { start, end } = window.period;
-  const config = presetConfig(card, followedPreset('energy', { graph_span: periodSpan(start, end, timezone) }), false);
-  const sampling = energySampling(start, end, timezone);
+  // On today: the card's graph_span up to now, its buckets those of that length
+  const today = energyToday(card, window.period, timezone, now);
+  const graphSpan = today ? card.graph_span || DEFAULT_GRAPH_SPAN : periodSpan(start, end, timezone);
+  const config = presetConfig(card, followedPreset('energy', { graph_span: graphSpan }), false);
+  const sampling = today
+    ? energySampling(now - validateInterval(graphSpan, 'graph_span'), now, timezone)
+    : energySampling(start, end, timezone);
   config.series.forEach((serie) => {
     if (serie.statistics && !serie.statistics.period) serie.statistics.period = sampling;
     else if (serie.group_by?.func && serie.group_by.func !== 'raw' && !serie.group_by.duration) {

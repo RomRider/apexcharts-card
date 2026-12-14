@@ -339,7 +339,10 @@ export const configForm = {
     },
     {
       name: 'energy_date_selection',
-      selector: single([{ name: 'collection_key', selector: text }]),
+      selector: single([
+        { name: 'collection_key', selector: text },
+        { name: 'today', selector: select('period', 'graph_span') },
+      ]),
       // `true` is the dashboard's own picker
       toForm: (value) => (value === true ? {} : value),
       fromForm: (value) => (isObject(value) && !Object.keys(value).length ? true : value),

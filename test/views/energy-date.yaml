@@ -29,6 +29,14 @@ cards:
       - entity: sensor.total_energy_kwh
         name: Total
   - type: custom:apexcharts-card
+    header: { show: true, title: 'today: graph_span (24h up to now on today)' }
+    graph_span: 24h
+    span: { end: day }
+    energy_date_selection: { today: graph_span }
+    series:
+      - entity: sensor.random0_100
+        group_by: { func: avg }
+  - type: custom:apexcharts-card
     header: { show: true, title: 'with range_selector → error' }
     energy_date_selection: true
     range_selector: { presets: [today] }

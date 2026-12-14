@@ -5,6 +5,7 @@ import {
   energyConfig,
   energyPeriod,
   energySampling,
+  energyToday,
 } from './energy-date';
 import { moment } from '../card/const';
 import { ChartCardExternalConfig } from '../types/types-config';
@@ -149,5 +150,57 @@ describe('energyConfig, the config that shows the picked period', () => {
     const series = [{ entity: 'sensor.a' }];
     const yoy = energyConfig({ ...card, series }, { period, compare: at('2025-12-01') }, TZ).series;
     expect(yoy.map((s) => s.offset)).toEqual([undefined, '-1y']);
+  });
+});
+
+describe('energy_date_selection.today: graph_span, the picker on today', () => {
+  const card: ChartCardExternalConfig = {
+    type: 'custom:apexcharts-card',
+    graph_span: '24h',
+    span: { end: 'hour' },
+    energy_date_selection: { today: 'graph_span' },
+    series: [
+      { entity: 'sensor.power', statistics: { type: 'mean' } },
+      { entity: 'sensor.grid', group_by: { func: 'avg' } },
+    ],
+  };
+  const now = at('2026-12-14 09:30');
+  const today = { start: at('2026-12-14'), end: at('2026-12-15') };
+
+  it('rolls only on the day that holds now', () => {
+    expect(energyToday(card, today, TZ, now)).toBe(true);
+    // Yesterday, the current week or month, and the default
+    expect(energyToday(card, { start: at('2026-12-13'), end: at('2026-12-14') }, TZ, now)).toBe(false);
+    expect(energyToday(card, { start: at('2026-12-14'), end: at('2026-12-21') }, TZ, now)).toBe(false);
+    expect(energyToday(card, { start: at('2026-12-01'), end: at('2027-01-01') }, TZ, now)).toBe(false);
+    expect(energyToday({ ...card, energy_date_selection: true }, today, TZ, now)).toBe(false);
+    expect(energyToday({ ...card, energy_date_selection: { today: 'period' } }, today, TZ, now)).toBe(false);
+  });
+
+  it("shows the card's graph_span up to now, its span left out, with the energy cards' buckets", () => {
+    const config = energyConfig(card, { period: today }, TZ, now);
+    expect(config.graph_span).toBe('24h');
+    expect(config.span).toBeUndefined();
+    expect(config.series[0].statistics?.period).toBe('hour');
+    expect(config.series[1].group_by?.duration).toBe('1h');
+  });
+
+  it('takes the default graph_span when the card has none', () => {
+    expect(energyConfig({ ...card, graph_span: undefined }, { period: today }, TZ, now).graph_span).toBe('24h');
+  });
+
+  it('buckets a longer graph_span like the energy cards do', () => {
+    const config = energyConfig({ ...card, graph_span: '7d' }, { period: today }, TZ, now);
+    expect(config.series[0].statistics?.period).toBe('day');
+  });
+
+  it("still compares as far back as the picker's compared period", () => {
+    const config = energyConfig(card, { period: today, compare: at('2026-12-13') }, TZ, now);
+    expect(config.series.map((s) => s.offset)).toEqual([undefined, undefined, '-1d', '-1d']);
+  });
+
+  it("shows any other period as the picker's", () => {
+    const config = energyConfig(card, { period: { start: at('2026-12-13'), end: at('2026-12-14') } }, TZ, now);
+    expect(config.graph_span).toBe('1d');
   });
 });

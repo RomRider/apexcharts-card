@@ -57,7 +57,7 @@ export interface ChartCardExternalConfig extends ChartCardOptionsExternalConfig 
   // Names the chart for the buttons of other cards that hide or show its series. Charts can share it
   chart_id?: string;
   // Follows the period of Home Assistant's energy date picker
-  energy_date_selection?: boolean | { collection_key?: string };
+  energy_date_selection?: boolean | { collection_key?: string; today?: 'period' | 'graph_span' };
   // Support to define style (card-mod/card-mod-v3.0 or picture-entity)
   style?: unknown;
   card_mod?: unknown;
