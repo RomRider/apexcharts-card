@@ -1952,13 +1952,19 @@
 <td><code>section_mode</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>true</code> in a sections view, else <code>false</code></td>
-<td>The chart fills the height of its cell (sets CSS height to <code>100%</code>). Automatic in a sections view since v2.5.0. See <a href="../sections/">Sections Views</a></td>
+<td>The chart fills the height of its cell (sets CSS height to <code>100%</code>). Automatic in a sections view since v2.5.0, unless <code>grid_options.rows</code> is <code>auto</code>. See <a href="../sections/">Sections Views</a></td>
 </tr>
 <tr>
 <td><code>config_templates</code></td>
 <td style="text-align: center;">array</td>
 <td style="text-align: center;"></td>
 <td>Define a configuration once and reuse it multiple times. See <a href="../../advanced/templates/">config_templates</a></td>
+</tr>
+<tr>
+<td><code>variables</code></td>
+<td style="text-align: center;">object</td>
+<td style="text-align: center;"></td>
+<td>Values that the card's JavaScript code reads as <code>variables.name</code>. A value can be code itself. See <a href="../../advanced/javascript/#variables">Variables</a></td>
 </tr>
 <tr>
 <td><code>color_list</code></td>

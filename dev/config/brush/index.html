@@ -957,6 +957,23 @@
         
       
       
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Brush
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
       <a href="././" class="md-nav__link md-nav__link--active">
         
   
@@ -972,6 +989,37 @@
   
 
       </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#where-the-selection-goes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where the selection goes
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
       
     </li>
   
@@ -1778,6 +1826,11 @@
                       
                     
                     
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
                   
                   <div class="md-sidebar__inner">
                     
@@ -1789,6 +1842,25 @@
   
     
   
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#where-the-selection-goes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where the selection goes
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
   
 </nav>
                   </div>
@@ -1843,7 +1915,13 @@
 <td><code>selection_span</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;">a quarter of <code>graph_span</code></td>
-<td>How long the period selected first is, eg. <code>1d</code> or <code>30min</code>. It ends at the end of the chart</td>
+<td>How long the period selected first is, eg. <code>1d</code> or <code>30min</code></td>
+</tr>
+<tr>
+<td><code>selection_position</code></td>
+<td style="text-align: center;">string</td>
+<td style="text-align: center;"><code>end</code></td>
+<td>Where the selection is first: <code>start</code> or <code>end</code> of the brush, <code>before_now</code> (it ends now), <code>around_now</code> (now in its middle) or <code>after_now</code> (it starts now). It stays inside the brush. See <a href="#where-the-selection-goes">below</a></td>
 </tr>
 <tr>
 <td><code>apex_config</code></td>
@@ -1854,13 +1932,16 @@
 </tbody>
 </table>
 <p>A series shows in the brush with <code>show.in_brush: true</code>, see <a href="../series/#series-show-options">series' <code>show</code> options</a>. Add <code>in_chart: false</code> for a series that shows only in the brush. All the options of a series work in the brush too.</p>
-<p>See the <a href="../../examples/features/#zoom-on-a-period-with-the-brush">feature example</a>.</p>
+<p>See the feature examples: <a href="../../examples/features/#zoom-on-a-period-with-the-brush">zoom on a period</a> and <a href="../../examples/features/#start-the-brush-selection-at-the-current-time">start at the current time</a>.</p>
 <p>Things to know:</p>
 <ul>
 <li>Columns in the main chart or in the brush may not line up well with the selection.</li>
 <li>The brush can be slow with a lot of history points: prefer a <code>group_by</code> for long spans.</li>
 <li>Keep the brush simple: a series or two is easier to read than the main chart's full content.</li>
 </ul>
+<h2 id="where-the-selection-goes">Where the selection goes<a class="headerlink" href="#where-the-selection-goes" title="Permanent link">&para;</a></h2>
+<p>When the chart refreshes, the selection follows its position: the end or the start of the brush, or the current time with <code>before_now</code>, <code>around_now</code> and <code>after_now</code>. Move or resize it and it stays where you left it, until the period shown changes (range selector, navigation). With <code>start</code> and <code>end</code>, drag it back to that edge of the brush and it follows it again.</p>
+<p><code>after_now</code> suits a forecast, which starts now: the selection starts at the left of the brush instead of the far end.</p>
 
 
 

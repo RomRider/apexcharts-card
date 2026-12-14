@@ -1858,10 +1858,23 @@
 <td style="text-align: center;"></td>
 <td>Only when the picker has a <code>collection_key</code> of its own (<code>energy_…</code>): the same one. <code>energy_date_selection: { collection_key: energy_garage }</code></td>
 </tr>
+<tr>
+<td><code>today</code></td>
+<td style="text-align: center;">string</td>
+<td style="text-align: center;"><code>period</code></td>
+<td><code>graph_span</code>: when the picker shows today, the chart shows the card's own <code>graph_span</code> up to now, the last 24 hours with <code>graph_span: 24h</code>, in place of the whole day. Any other period stays the picker's. <code>period</code>: the whole day, from midnight.</td>
+</tr>
 </tbody>
 </table>
 <ul>
 <li>The chart shows the whole period, from its start, in place of its <code>graph_span</code> and <code>span</code>.</li>
+<li>With <code>today: graph_span</code>, today is the exception: the chart ends now, as without the picker, and is as long as the card's <code>graph_span</code>, still without its <code>span</code>; the buckets below are those of that length (hours for 24h). Yesterday, this week or this month show their whole period.</li>
+</ul>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">graph_span</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">24h</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nt">energy_date_selection</span><span class="p">:</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span><span class="nt">today</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">graph_span</span>
+</span></code></pre></div>
+<ul>
 <li>The series that group their data and don't set their bucket themselves (<code>statistics</code> without <code>period</code>, <code>group_by</code> without <code>duration</code>) take the buckets of Home Assistant's energy cards: hours up to 2 days, days beyond, months for whole months over 35 days. Those that set it keep theirs.</li>
 <li>When the picker <strong>compares</strong>, with the previous period or with the same period a year before, the series are drawn again over it, as with <a href="../series/#comparing-with-previous-periods"><code>compare: true</code></a> on each of them, but as far back as the picker's compared period: <code>Consumption (-1y)</code>. A series with a bigger <code>compare</code> keeps its own number of periods, each that far back.</li>
 <li>A period that ends later than now: the last value is drawn up to its end, as with any span that ends in the future. <code>extend_to: now</code> on the series stops it at now.</li>

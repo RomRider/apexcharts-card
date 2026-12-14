@@ -1572,6 +1572,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#variables" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Variables
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#options-that-call-their-code" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1905,6 +1916,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#variables" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Variables
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#options-that-call-their-code" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2001,7 +2023,7 @@
 </span></code></pre></div>
 <ul>
 <li>The code gives one value: a text, a number, <code>true</code> or <code>false</code>. An option whose code returns nothing is not set: the card's default applies.</li>
-<li>The card runs the code before it reads its config, and again when an entity the code read changes. What happens then depends on the options that changed:<ul>
+<li>The card runs the code before it reads its config, and again when an entity the code read changes, or when the card shows another period: picked in the <a href="../../config/range-selector/">range selector</a>, moved with its arrows, followed from a <a href="../../config/sync/">synced</a> card or from the <a href="../../config/energy-date/">energy date picker</a>. What happens then depends on the options that changed:<ul>
 <li>Only options of the <a href="../../config/header/"><code>header</code></a>, like its <code>title</code>: the chart stays as it is.</li>
 <li>Only the look of the chart, like a <code>color</code>, a <code>name</code> or <code>apex_config</code>: the chart is drawn anew, at once, with the data it already has. Your zoom and the place you moved to with the arrows stay.</li>
 <li>An option that changes the data, like <code>entity</code>, <code>graph_span</code>, <code>group_by</code> or the <code>type</code> of a series: the card stays as it is while the new history loads, then the chart and the header change together. The chart stays on the period you moved to with the arrows, but a zoom is reset.</li>
@@ -2032,9 +2054,36 @@
 <td><code>user</code></td>
 <td>The user who looks at the dashboard, the same as <code>hass.user</code>: <code>user.name</code>, <code>user.is_admin</code></td>
 </tr>
+<tr>
+<td><code>variables</code></td>
+<td>The card's <a href="#variables"><code>variables</code></a>: <code>variables.unit</code></td>
+</tr>
+<tr>
+<td><code>this</code></td>
+<td>The card itself, eg. <code>this.offsetWidth</code>. Its inner workings may change from one version to the next</td>
+</tr>
 </tbody>
 </table>
 <p>The card follows the entities the code reads through <code>states['...']</code> or <code>hass.states['...']</code>: when one of them changes, it runs the code again, and updates the card when the result is different.</p>
+<h2 id="variables">Variables<a class="headerlink" href="#variables" title="Permanent link">&para;</a></h2>
+<p><code>variables</code> holds values for the code to read, so that you write the code once, in a <a href="../templates/">config template</a>, and each card gives its own values. A variable can be code too: it runs each time the code reads it, and can read the other variables, in any order.</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">apexcharts_card_templates</span><span class="p">:</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="nt">power</span><span class="p">:</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="nt">header</span><span class="p">:</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">      </span><span class="nt">show</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">      </span><span class="nt">title</span><span class="p">:</span><span class="w"> </span><span class="s">"[[[</span><span class="nv"> </span><span class="s">return</span><span class="nv"> </span><span class="s">`${variables.room}:</span><span class="nv"> </span><span class="s">${variables.total}</span><span class="nv"> </span><span class="s">W`;</span><span class="nv"> </span><span class="s">]]]"</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">    </span><span class="nt">series</span><span class="p">:</span>
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="s">"[[[</span><span class="nv"> </span><span class="s">return</span><span class="nv"> </span><span class="s">`sensor.${variables.room}_power`;</span><span class="nv"> </span><span class="s">]]]"</span>
+</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>
+</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="c1"># The card</span>
+</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:apexcharts-card</span>
+</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="nt">config_templates</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">power</span>
+</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="nt">variables</span><span class="p">:</span>
+</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">  </span><span class="nt">room</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">kitchen</span>
+</span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="w">  </span><span class="nt">total</span><span class="p">:</span><span class="w"> </span><span class="s">"[[[</span><span class="nv"> </span><span class="s">return</span><span class="nv"> </span><span class="s">states[`sensor.${variables.room}_power`].state;</span><span class="nv"> </span><span class="s">]]]"</span>
+</span></code></pre></div>
+<p>A card's <code>variables</code> are merged with those of its templates: the card's win.</p>
+<p><a href="../transform/"><code>transform</code></a> and <a href="../data-generator/"><code>data_generator</code></a> get <code>variables</code> too.</p>
 <h2 id="options-that-call-their-code">Options that call their code<a class="headerlink" href="#options-that-call-their-code" title="Permanent link">&para;</a></h2>
 <p>These options call their code each time they need it, and give it the values they work with, under these names. The chart isn't drawn anew: the option only takes the new result.</p>
 <table>
@@ -2097,16 +2146,16 @@
 </tr>
 </tbody>
 </table>
-<p>Don't declare a variable of one of these names with <code>let</code> or <code>const</code> in your code: it already exists.</p>
+<p>Don't declare a variable of one of these names, or <code>hass</code>, <code>states</code>, <code>user</code> or <code>variables</code>, with <code>let</code> or <code>const</code> in your code: it already exists.</p>
 <h2 id="in-apex_config">In <code>apex_config</code><a class="headerlink" href="#in-apex_config" title="Permanent link">&para;</a></h2>
 <p>The code gives the value of the option. It runs when the chart is drawn: when an entity it read changes, it runs again and the chart is drawn anew with the new value, eg. <code>title: { text: "[[[ return 'Price: ' + states['sensor.price'].state; ]]]" }</code>. For an option that takes a function, like a <code>formatter</code>, return a function: ApexCharts calls it with its own arguments, described in the <a href="https://apexcharts.com/docs/options/">ApexCharts docs</a>.</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">apex_config</span><span class="p">:</span>
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="nt">yaxis</span><span class="p">:</span>
-</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="nt">labels</span><span class="p">:</span>
-</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">      </span><span class="nt">formatter</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
-</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">        </span><span class="no">[[[</span>
-</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">          </span><span class="no">return (value) =&gt; `${value.toFixed(1)} ${states['sensor.power'].attributes.unit_of_measurement}`;</span>
-</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">        </span><span class="no">]]]</span>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">apex_config</span><span class="p">:</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span><span class="nt">yaxis</span><span class="p">:</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="nt">labels</span><span class="p">:</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">      </span><span class="nt">formatter</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">        </span><span class="no">[[[</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">          </span><span class="no">return (value) =&gt; `${value.toFixed(1)} ${states['sensor.power'].attributes.unit_of_measurement}`;</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">        </span><span class="no">]]]</span>
 </span></code></pre></div>
 <p>In the function you return, <code>states</code>, <code>hass</code> and <code>user</code> always hold the current values, each time ApexCharts calls it: when an entity it read changes, the chart is only drawn again, which is lighter than drawing it anew.</p>
 <h2 id="in-the-visual-editor">In the visual editor<a class="headerlink" href="#in-the-visual-editor" title="Permanent link">&para;</a></h2>
