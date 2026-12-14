@@ -2882,6 +2882,10 @@ class ChartsCard extends LitElement {
           withCardDefaults(this._rawConfig).header,
           this._rawConfig.series?.filter((serie) => serie.show?.in_header !== false).length ?? 0,
           rangeControls(this._rangeSelector, !!this._rawConfig.sync?.follow) ? this._rangeSelector?.position : undefined,
+          {
+            stats: !!this._rawConfig.series?.some((serie) => serie.show?.in_header !== false && serie.show?.header_stats?.length),
+            narrow: ((this._rawConfig.grid_options as { columns?: unknown } | undefined)?.columns as number) <= 6,
+          },
         ),
     );
   }

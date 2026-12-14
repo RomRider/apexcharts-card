@@ -157,6 +157,19 @@ describe('contentMinRows', () => {
     expect(contentMinRows({ ...header, position: 'right', mode: 'table' }, 6)).toBe(2);
   });
 
+  it('counts the line of stats under each state', () => {
+    const stacked = { ...header, title: 'Power' };
+    expect(contentMinRows(stacked, 3, 'bottom', { stats: true })).toBeGreaterThan(contentMinRows(stacked, 3, 'bottom'));
+    expect(contentMinRows({ ...header, title: 'Power', mode: 'table' }, 3, 'bottom', { stats: true })).toBe(5);
+    expect(contentMinRows({ ...header, title: 'Power', standard_format: true, mode: 'table' }, 3, 'bottom', { stats: true })).toBe(6);
+  });
+
+  it('on a narrow card (6 columns or less), counts states on a side on top, and stacked states on 2 per line', () => {
+    const side = { ...header, title: 'Power', position: 'left' as const };
+    expect(contentMinRows(side, 3, 'bottom', { narrow: true })).toBe(contentMinRows({ ...side, position: 'top' }, 3, 'bottom', { narrow: true }));
+    expect(contentMinRows(header, 3, undefined, { narrow: true })).toBeGreaterThan(contentMinRows(header, 3));
+  });
+
   it('grows with header.size', () => {
     const big = { ...header, mode: 'table' as const, title: 'Power' };
     expect(contentMinRows({ ...big, size: 'large' }, 4)).toBeGreaterThan(contentMinRows({ ...big, size: 'small' }, 4));

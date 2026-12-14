@@ -39,19 +39,29 @@ export function contentMinRows(
   header: ChartCardHeaderExternalConfig = {},
   statesCount: number,
   range?: 'top' | 'header' | 'bottom',
+  // stats: a series shows header_stats; narrow: 6 columns or less, where states on a side go on top
+  { stats = false, narrow = false } = {},
 ): number {
   const scale = header.size === 'small' ? 0.8 : header.size === 'large' ? 1.25 : 1;
   const haTitle = !!header.standard_format && !!header.title;
   const headerShown = !!header.show && (!!header.show_states || !header.standard_format);
   const ownTitle = headerShown && !header.standard_format && !!(header.title || header.icon);
   const rangeInHeader = !!range && range === 'header' && headerShown;
-  const statesAround = headerShown && !!header.show_states && statesCount > 0 && !['left', 'right'].includes(header.position ?? '');
+  const statesAround =
+    headerShown && !!header.show_states && statesCount > 0 && (narrow || !['left', 'right'].includes(header.position ?? ''));
   let height = haTitle ? HA_TITLE : 0;
   // The card's title and a range selector in the header share a line
   if (ownTitle || rangeInHeader) height += Math.max(ownTitle ? TITLE_LINE * scale : 0, rangeInHeader ? RANGE_LINE : 0) + (ownTitle && rangeInHeader ? 8 : 0);
   if (statesAround) {
     const mode = header.mode ?? 'stacked';
-    const states = mode === 'table' ? 8 + 26 * statesCount : mode === 'compact' ? 12 + 13 * statesCount : height ? 58 : 66;
+    // A line of stats under each state, a row of their names over a table. Stacked: 2 states a line on a narrow card
+    const stacked = (height ? 58 : 66) + (stats ? 21 : 0);
+    const states =
+      mode === 'table'
+        ? (stats ? 39 : 8) + 26 * statesCount
+        : mode === 'compact'
+          ? (stats ? 3 + 26 * statesCount : 12 + 13 * statesCount)
+          : stacked * (narrow ? Math.ceil(statesCount / 2) : 1);
     height += states * scale;
   }
   if (range && !rangeInHeader) height += RANGE_LINE;
