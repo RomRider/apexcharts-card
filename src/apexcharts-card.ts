@@ -1148,7 +1148,7 @@ class ChartsCard extends LitElement {
       fillSeries(serie, index, config.chart_type);
       this._headerColors[index] = serie.color || defColors[index % defColors.length];
       if (!serie.entity) return undefined;
-      const graphEntry = new GraphEntry(index, this._graphSpan, caching, serie, config.span);
+      const graphEntry = new GraphEntry(index, this._graphSpan, caching, serie, config.span, this._codeScope(config));
       if (this._hass) graphEntry.hass = this._hass;
       return graphEntry;
     });

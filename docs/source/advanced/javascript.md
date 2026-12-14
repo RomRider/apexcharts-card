@@ -59,6 +59,8 @@ variables:
 
 A card's `variables` are merged with those of its templates: the card's win.
 
+[`transform`](transform.md) and [`data_generator`](data-generator.md) get `variables` too.
+
 ## Options that call their code
 
 These options call their code each time they need it, and give it the values they work with, under these names. The chart isn't drawn anew: the option only takes the new result.

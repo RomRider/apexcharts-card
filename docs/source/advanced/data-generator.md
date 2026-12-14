@@ -19,6 +19,7 @@ Inside your javascript code, you'll have access to those variables:
 * `end` (Date object): the end Date object of the graph currently displayed
 * `hass`: the complete `hass` object
 * `moment`: the [Moment.JS](https://momentjs.com/) object to help you manipulate time and dates
+* `variables`: the card's [`variables`](javascript.md#variables)
 
 Let's take this example:
 

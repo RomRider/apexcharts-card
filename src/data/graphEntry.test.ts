@@ -474,6 +474,19 @@ describe('GraphEntry data_generator errors', () => {
       [T0 + 2 * HOUR, 3],
     ]);
   });
+
+  it('gets the variables, whose code runs when read', async () => {
+    const entry = new GraphEntry(
+      0,
+      24 * HOUR,
+      false,
+      { entity: 'sensor.test', group_by: { func: 'raw', duration: '1h', fill: 'last' }, data_generator: `return [[${T0}, variables.value]];` } as any,
+      undefined,
+      { variables: { value: '[[[ return variables.base * 2; ]]]', base: 21 } },
+    );
+    const { data } = await (entry as any)._generateData(new Date(T0), new Date(T0 + HOUR));
+    expect(data).toEqual([[T0, 42]]);
+  });
 });
 
 describe('GraphEntry data_generator object points', () => {
@@ -1023,8 +1036,15 @@ describe('GraphEntry transform', () => {
     last_updated: iso(T0 + i * HOUR),
   }));
 
-  function transformEntry(transform: string) {
-    const entry = makeEntry({ func: 'raw' }, { transform });
+  function transformEntry(transform: string, variables?: Record<string, unknown>) {
+    const entry: any = new GraphEntry(
+      0,
+      24 * HOUR,
+      false,
+      { entity: 'sensor.test', group_by: { func: 'raw', duration: '1h', fill: 'last' }, transform } as any,
+      undefined,
+      { variables },
+    );
     entry.hass = {
       states: { 'sensor.test': { state: '3', attributes: {}, last_updated: iso(T0), last_changed: iso(T0) } },
       config: { time_zone: 'UTC' },
@@ -1039,6 +1059,12 @@ describe('GraphEntry transform', () => {
     const entry = transformEntry('return x * entity.attributes.scale + hass.offset;');
     await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
     expect(entry.history.map((point: [number, number]) => point[1])).toEqual([11, 21, 31]);
+  });
+
+  it('gets the variables', async () => {
+    const entry = transformEntry('return x * variables.factor;', { factor: '[[[ return 5; ]]]' });
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    expect(entry.history.map((point: [number, number]) => point[1])).toEqual([5, 10, 15]);
   });
 
   it('is compiled once, not for every point', async () => {
