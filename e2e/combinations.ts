@@ -3,10 +3,10 @@ import { Container } from './harness';
 // The options that change the card's layout, each value with the name it has in the tests' names
 
 export const CONTAINERS: Record<string, Container> = {
-  'section 6 rows': { kind: 'section', rows: 6, width: 492 },
-  'section 4 rows': { kind: 'section', rows: 4, width: 492 },
-  'section rows auto': { kind: 'section', rows: 'auto', width: 492 },
-  'section half width': { kind: 'section', rows: 6, width: 242 },
+  'section 6 rows': { kind: 'section', rows: 6, columns: 12, width: 492 },
+  'section 4 rows': { kind: 'section', rows: 4, columns: 12, width: 492 },
+  'section rows auto': { kind: 'section', rows: 'auto', columns: 12, width: 492 },
+  'section half width': { kind: 'section', rows: 6, columns: 6, width: 242 },
   masonry: { kind: 'masonry', width: 492 },
 };
 
@@ -84,7 +84,7 @@ const wave = (base: number, amplitude: number, phase: number) =>
 const SERIES = [
   { entity: 'sensor.temperature', data_generator: wave(20, 5, 0) },
   { entity: 'sensor.humidity', data_generator: wave(55, 10, 1) },
-  { entity: 'sensor.temperature', name: 'Outside temperature', data_generator: wave(12, 6, 2) },
+  { entity: 'sensor.temperature', name: 'A series with a very long name indeed', data_generator: wave(12, 6, 2) },
 ];
 
 /** The card's configuration for a case */
@@ -98,6 +98,8 @@ export function caseConfig(c: Case): Record<string, unknown> {
     ...(range ? { range_selector: { ...range, presets: ['today', 'last_24h', 'last_7d'] } } : {}),
   };
   const series: Record<string, unknown>[] = SERIES.slice(0, c.series).map((s) => ({ ...s }));
+  // Several series: as in real dashboards, with their stats in the header (wider states, a table with more columns)
+  if (c.series > 1) series.forEach((s) => (s.show = { header_stats: ['min', 'avg', 'max'] }));
   switch (c.chart) {
     case 'column':
       series.forEach((s) => (s.type = 'column'));
@@ -113,7 +115,7 @@ export function caseConfig(c: Case): Record<string, unknown> {
       break;
   }
   if (c.brush === 'brush') {
-    series[0].show = { in_brush: true };
+    series[0].show = { ...(series[0].show as object), in_brush: true };
     config.brush = { selection_span: '6h' };
   }
   config.series = series;

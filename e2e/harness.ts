@@ -12,7 +12,9 @@ export const ROW_GAP = 8;
 export const cellHeight = (rows: number) => rows * ROW_HEIGHT + (rows - 1) * ROW_GAP;
 
 /** Where the card is: a cell of a sections view, of `rows` rows or as high as the card (`auto`), or a masonry column */
-export type Container = { kind: 'section'; rows: number | 'auto'; width: number } | { kind: 'masonry'; width: number };
+export type Container =
+  | { kind: 'section'; rows: number | 'auto'; columns: number; width: number }
+  | { kind: 'masonry'; width: number };
 
 // Just enough Home Assistant for the card: the theme variables it reads, an `ha-card` with the styles and the title
 // (`header` attribute) of HA's own (copied from HA 2026.12.1), and a `hass` with the entities of the tests.
@@ -168,12 +170,13 @@ export async function mountCard(page: Page, config: Record<string, unknown>, con
       // No animation: with the clock stopped, ApexCharts would never finish drawing the lines
       const apex = (config.apex_config ?? {}) as any;
       const apex_config = { ...apex, chart: { ...apex.chart, animations: { enabled: false } } };
-      card.setConfig({ type: 'custom:apexcharts-card', ...config, apex_config });
+      const columns = container.kind === 'section' ? { columns: container.columns } : {};
+      card.setConfig({ type: 'custom:apexcharts-card', ...config, apex_config, grid_options: columns });
       if (container.kind === 'section') {
         // Not fewer rows than the card asks for: Home Assistant's layout editor doesn't allow them
         const rows = container.rows === 'auto' ? 'auto' : Math.max(container.rows, card.getGridOptions().min_rows ?? 1);
         if (rows !== 'auto') cell.style.height = `${rows * 56 + (rows - 1) * 8}px`;
-        card.setConfig({ type: 'custom:apexcharts-card', ...config, apex_config, grid_options: { rows } });
+        card.setConfig({ type: 'custom:apexcharts-card', ...config, apex_config, grid_options: { ...columns, rows } });
       }
       card.hass = (window as any).testHass;
       if (container.kind === 'section') card.layout = 'grid';
@@ -221,10 +224,18 @@ export async function mountCard(page: Page, config: Record<string, unknown>, con
           const now = signature();
           same = now === last ? same + 1 : 0;
           last = now;
-          // ApexCharts follows its container's width 150ms after it changes: frames alone can miss it
-          const fitted = [...root.querySelectorAll('.apexcharts-canvas')].every(
-            (c) => Math.abs(c.getBoundingClientRect().width - c.parentElement!.getBoundingClientRect().width) < 0.5,
-          );
+          // ApexCharts follows its container's size 150ms after it changes: frames alone can miss it
+          // In a section, the chart is also as high as its box (#graph grows with the chart: not that one)
+          const graphBox = root.querySelector('ha-card.section #graph-box');
+          const fitted =
+            [...root.querySelectorAll('.apexcharts-canvas')].every(
+              (c) => Math.abs(c.getBoundingClientRect().width - c.parentElement!.getBoundingClientRect().width) < 0.5,
+            ) &&
+            (!graphBox ||
+              Math.abs(
+                (root.querySelector('#graph .apexcharts-canvas')?.getBoundingClientRect().height ?? 0) -
+                  graphBox.getBoundingClientRect().height,
+              ) < 0.5);
           if ((same >= 5 && fitted) || ++frames > 300) resolve();
           else requestAnimationFrame(tick);
         };

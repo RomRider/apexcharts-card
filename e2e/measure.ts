@@ -112,6 +112,14 @@ export function measure(page: Page): Promise<CardLayout> {
       const host = root.querySelector(sel);
       const plot = plotOf(apex);
       if (!host || !plot) return undefined;
+      // What is drawn, which may go past the plot area (the minimal layout moved it down). Not on a chart zoomed by
+      // its brush: it draws the whole period, clipped to the plot, above and below it too
+      const zoomed = sel === '#graph' && !!card._apexBrush;
+      const drawn = zoomed ? undefined : union([...host.querySelectorAll('.apexcharts-series path, .apexcharts-series rect')]);
+      if (drawn) {
+        plot.top = Math.min(plot.top, drawn.top);
+        plot.bottom = Math.max(plot.bottom, drawn.bottom);
+      }
       const labels = union([
         ...host.querySelectorAll('.apexcharts-xaxis-texts-g text, .apexcharts-yaxis-texts-g text'),
         ...host.querySelectorAll('.apexcharts-legend-series'),

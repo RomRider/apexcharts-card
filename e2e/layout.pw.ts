@@ -42,7 +42,7 @@ else {
 }
 // Charts with a layout of their own: not with everything, the header and range positions that differ most
 add(combine({ chart: chart.filter((c) => c !== 'line'), container, title, header: ['states top stacked', 'states bottom compact', 'states right table'], range: ['no range', 'range bottom'] }));
-add(combine({ series: series.filter((s) => s !== 1), container, title, header, range: ['no range', 'range bottom'] }));
+add(combine({ series: series.filter((s) => s !== 1), layout: ['modern', 'minimal'], container, title, header, range: ['no range', 'range bottom'] }));
 
 /** What every card must be: drawn, inside its card, nothing cut off, nothing over something else */
 function checkLayout(l: CardLayout) {
