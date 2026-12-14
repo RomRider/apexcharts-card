@@ -37,6 +37,16 @@ sections:
         range_selector: { position: bottom, presets: [today, last_24h, last_7d] }
         series: *series
       - type: custom:apexcharts-card
+        header: { title: 'Range selector at the bottom, states on the right', position: right }
+        graph_span: 24h
+        range_selector: { position: bottom, presets: [today, last_24h, last_7d] }
+        series: *series
+      - type: custom:apexcharts-card
+        header: { title: 'Range selector at the bottom, states at the bottom', position: bottom }
+        graph_span: 24h
+        range_selector: { position: bottom, presets: [today, last_24h, last_7d] }
+        series: *series
+      - type: custom:apexcharts-card
         header: { title: 'Standard title, brush', standard_format: true }
         grid_options: { rows: 8 }
         graph_span: 6h

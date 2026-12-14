@@ -276,6 +276,15 @@ export const stylesApex: CSSResultGroup = css`
   #range > * {
     margin: 2px 4px;
   }
+  /* At the bottom: room under the buttons, so that they don't touch the bottom of the card */
+  ha-card:not(.range-bar) .wrapper.range-bottom #range {
+    padding-bottom: 10px;
+  }
+  /* Right under the chart, the room ApexCharts leaves under it (chart.parentHeightOffset) is already above them */
+  ha-card:not(.range-bar) .wrapper.range-bottom:not(.states-bottom) #range {
+    padding-top: 0px;
+    margin-top: -8px;
+  }
   #range.align-start {
     justify-content: flex-start;
   }
