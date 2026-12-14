@@ -80,3 +80,26 @@ sections:
         header: { standard_format: true }
         sync: { group: standard-title }
         range_selector: { presets: [today, this_week, this_month] }
+  # grid_options.rows: auto: the card is as high as its content, as with section_mode: false (#1313)
+  - type: grid
+    cards:
+      - type: custom:apexcharts-card
+        graph_span: 24h
+        header: { show: false }
+        grid_options: { columns: full, rows: auto }
+        apex_config: { chart: { height: 190 } }
+        series: *series
+      - type: custom:apexcharts-card
+        header: { title: 'rows: auto, chart.height 170, columns', standard_format: true }
+        grid_options: { rows: auto }
+        apex_config: { chart: { height: 170 } }
+        graph_span: 24h
+        series:
+          - entity: sensor.random0_100
+            type: column
+            group_by: { func: avg, duration: 1h }
+      - type: custom:apexcharts-card
+        header: { title: 'rows: auto, no chart.height' }
+        grid_options: { rows: auto }
+        graph_span: 24h
+        series: *series

@@ -1089,7 +1089,7 @@ class ChartsCard extends LitElement {
       : DEFAULT_UPDATE_DELAY;
 
     const config = withCardDefaults(configDup);
-    config.section_mode = sectionMode(configDup.section_mode, this._layout);
+    config.section_mode = sectionMode(configDup.section_mode, this._layout, configDup.grid_options);
     this._config = config;
 
     const defColors = config.color_list || DEFAULT_COLORS;

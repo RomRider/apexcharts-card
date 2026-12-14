@@ -11,6 +11,14 @@ describe('sectionMode', () => {
     expect(sectionMode(undefined, 'panel')).toBe(false);
   });
 
+  // rows: auto asks for a card as high as its content, which is what section_mode: false gives (#1313)
+  it('is off when the card is as high as its content: grid_options.rows auto', () => {
+    expect(sectionMode(undefined, 'grid', { rows: 'auto' })).toBe(false);
+    expect(sectionMode(undefined, 'grid', { rows: 4, columns: 'full' })).toBe(true);
+    expect(sectionMode(undefined, 'grid', { columns: 'full' })).toBe(true);
+    expect(sectionMode(true, 'grid', { rows: 'auto' })).toBe(true);
+  });
+
   it('follows section_mode when it is set', () => {
     expect(sectionMode(false, 'grid')).toBe(false);
     expect(sectionMode(true, undefined)).toBe(true);

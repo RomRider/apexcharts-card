@@ -1,9 +1,10 @@
 import { ChartCardHeaderExternalConfig } from '../types/types-config';
 
 // Whether the card fills its cell of a sections view. Home Assistant gives the cards of a section the `grid`
-// layout; `section_mode` overrides it either way.
-export function sectionMode(configured: boolean | undefined, layout: string | undefined): boolean {
-  return configured ?? layout === 'grid';
+// layout; `section_mode` overrides it either way. `grid_options.rows: auto` has no cell height to fill: the card is
+// as high as its content, as with `section_mode: false` (a chart filling it got no height in Safari, #1313).
+export function sectionMode(configured: boolean | undefined, layout: string | undefined, gridOptions?: unknown): boolean {
+  return configured ?? (layout === 'grid' && (gridOptions as { rows?: unknown } | undefined)?.rows !== 'auto');
 }
 
 // The size the card asks for in a section. Home Assistant asks before it gives the card its layout, and only a
