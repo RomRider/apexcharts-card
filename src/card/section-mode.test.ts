@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sectionGridOptions, sectionMode } from './section-mode';
+import { sectionChartBottom, sectionGridOptions, sectionMode } from './section-mode';
 
 describe('sectionMode', () => {
   it('is on in a sections view, where Home Assistant gives the card the grid layout', () => {
@@ -60,5 +60,29 @@ describe('sectionGridOptions, the size the card asks for in a section', () => {
 
   it('keeps 6 rows for a chart under Home Assistant\'s own title', () => {
     expect(sectionGridOptions(undefined, false, { title: 'Power', standard_format: true })).toEqual({ rows: 6, columns: 12, min_rows: 2, min_columns: 6 });
+  });
+});
+
+// ApexCharts leaves chart.parentHeightOffset below a chart of a fixed height, not below one of 100% (a section):
+// the card leaves it there, so that the space under the chart is the same in and out of a section
+describe('sectionChartBottom, the space under the chart in a section', () => {
+  it("is ApexCharts' default of 15px", () => {
+    expect(sectionChartBottom({})).toBe(15);
+    expect(sectionChartBottom({ layout: 'modern' })).toBe(15);
+    expect(sectionChartBottom({ layout: 'classic' })).toBe(15);
+  });
+
+  it('is none in the minimal layout, which sets it to 0', () => {
+    expect(sectionChartBottom({ layout: 'minimal' })).toBe(0);
+  });
+
+  it("follows apex_config's chart.parentHeightOffset", () => {
+    expect(sectionChartBottom({ apex_config: { chart: { parentHeightOffset: 30 } } })).toBe(30);
+    expect(sectionChartBottom({ layout: 'minimal', apex_config: { chart: { parentHeightOffset: 8 } } })).toBe(8);
+    expect(sectionChartBottom({ apex_config: { chart: { parentHeightOffset: 0 } } })).toBe(0);
+  });
+
+  it('ignores a value that is not a number', () => {
+    expect(sectionChartBottom({ apex_config: { chart: { parentHeightOffset: '[[[ return 4 ]]]' } } })).toBe(15);
   });
 });

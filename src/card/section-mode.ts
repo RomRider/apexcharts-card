@@ -27,3 +27,12 @@ function titleShown(header: ChartCardHeaderExternalConfig): boolean {
   if (header.standard_format) return !!header.title;
   return header.show !== false && !!(header.title || header.icon);
 }
+
+// The space the card leaves under the chart in a section. Elsewhere ApexCharts leaves `chart.parentHeightOffset`
+// (15px, 0 in the minimal layout) under the chart, but not under a chart of 100% of its parent, as in a section.
+export function sectionChartBottom(config: { layout?: string; apex_config?: unknown }): number {
+  const offset = (config.apex_config as { chart?: { parentHeightOffset?: unknown } } | undefined)?.chart
+    ?.parentHeightOffset;
+  if (typeof offset === 'number') return offset;
+  return config.layout === 'minimal' ? 0 : 15;
+}
