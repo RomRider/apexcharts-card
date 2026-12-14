@@ -34,6 +34,8 @@ export const stylesApex: CSSResultGroup = css`
   }
 
   .wrapper {
+    /* A floating header is placed on the card's content: under Home Assistant's title (standard_format) */
+    position: relative;
     display: grid;
     grid-template-areas: 'header' 'range' 'graph';
     /* minmax(0, …): a plain 1fr can't get narrower than its widest item, so a range selector wider than
@@ -87,8 +89,20 @@ export const stylesApex: CSSResultGroup = css`
   .states-right #states-box {
     padding: 8px 16px 8px 0px;
   }
+  /* The minimal layout's chart has no padding: room between it and the states */
+  ha-card.minimal .states-left #states-box {
+    padding-right: 8px;
+  }
+  ha-card.minimal .states-right #states-box {
+    padding-left: 8px;
+  }
   ha-card.section #states-box {
     overflow-y: auto;
+  }
+  /* Not under a range selector at the bottom, which moves up into the space under the chart */
+  ha-card.section .wrapper.range-bottom.states-left #states-box,
+  ha-card.section .wrapper.range-bottom.states-right #states-box {
+    margin-bottom: calc(-1 * var(--ac-under-chart-pull, -8px));
   }
   /* Stacked in a column: states_align is vertical */
   .states-left div#header__states,
@@ -143,6 +157,7 @@ export const stylesApex: CSSResultGroup = css`
   ha-card.section #graph-box {
     flex: 1;
     min-height: 0;
+    margin-bottom: var(--ac-chart-bottom, 15px);
   }
 
   #brush {
@@ -283,7 +298,7 @@ export const stylesApex: CSSResultGroup = css`
   /* Right under the chart, the room ApexCharts leaves under it (chart.parentHeightOffset) is already above them */
   ha-card:not(.range-bar) .wrapper.range-bottom:not(.states-bottom) #range {
     padding-top: 0px;
-    margin-top: -8px;
+    margin-top: var(--ac-under-chart-pull, -8px);
   }
   #range.align-start {
     justify-content: flex-start;
@@ -660,15 +675,16 @@ export const stylesApex: CSSResultGroup = css`
   }
   /* At the bottom, right under the chart: the same space above the states in every mode. The room ApexCharts leaves
      under the chart is above them; a stacked state adds its padding and the leading of its large value (in em: it
-     follows header.size), a table has no negative margin */
+     follows header.size), a table the padding of its cells and the leading of its first row */
   .wrapper.states-bottom #states-box {
-    margin-top: -8px;
+    margin-top: var(--ac-under-chart-pull, -8px);
   }
-  .wrapper.states-bottom #header__states.mode-stacked {
-    margin-top: calc(-9px - 0.57em);
+  /* The box moves, not the states in it: it hides what goes past its edges */
+  .wrapper.states-bottom.header-stacked #states-box {
+    margin-top: calc(var(--ac-under-chart-pull, -8px) - var(--ac-under-chart-room, 1) * (4px + 0.57em * var(--ac-header-scale, 1)));
   }
-  .wrapper.states-bottom table#header__states {
-    margin-top: -0.2em;
+  .wrapper.states-bottom.header-table #states-box {
+    margin-top: calc(var(--ac-under-chart-pull, -8px) - var(--ac-under-chart-room, 1) * (4px + 0.2em * var(--ac-header-scale, 1)));
   }
   table#header__states th,
   table#header__states td {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sectionChartBottom, sectionGridOptions, sectionMode } from './section-mode';
+import { chartBottomSpace, sectionGridOptions, sectionMode, wrapperStyle } from './section-mode';
 
 describe('sectionMode', () => {
   it('is on in a sections view, where Home Assistant gives the card the grid layout', () => {
@@ -65,24 +65,41 @@ describe('sectionGridOptions, the size the card asks for in a section', () => {
 
 // ApexCharts leaves chart.parentHeightOffset below a chart of a fixed height, not below one of 100% (a section):
 // the card leaves it there, so that the space under the chart is the same in and out of a section
-describe('sectionChartBottom, the space under the chart in a section', () => {
+describe('chartBottomSpace, the space under the chart in a section', () => {
   it("is ApexCharts' default of 15px", () => {
-    expect(sectionChartBottom({})).toBe(15);
-    expect(sectionChartBottom({ layout: 'modern' })).toBe(15);
-    expect(sectionChartBottom({ layout: 'classic' })).toBe(15);
+    expect(chartBottomSpace({})).toBe(15);
+    expect(chartBottomSpace({ layout: 'modern' })).toBe(15);
+    expect(chartBottomSpace({ layout: 'classic' })).toBe(15);
   });
 
   it('is none in the minimal layout, which sets it to 0', () => {
-    expect(sectionChartBottom({ layout: 'minimal' })).toBe(0);
+    expect(chartBottomSpace({ layout: 'minimal' })).toBe(0);
   });
 
   it("follows apex_config's chart.parentHeightOffset", () => {
-    expect(sectionChartBottom({ apex_config: { chart: { parentHeightOffset: 30 } } })).toBe(30);
-    expect(sectionChartBottom({ layout: 'minimal', apex_config: { chart: { parentHeightOffset: 8 } } })).toBe(8);
-    expect(sectionChartBottom({ apex_config: { chart: { parentHeightOffset: 0 } } })).toBe(0);
+    expect(chartBottomSpace({ apex_config: { chart: { parentHeightOffset: 30 } } })).toBe(30);
+    expect(chartBottomSpace({ layout: 'minimal', apex_config: { chart: { parentHeightOffset: 8 } } })).toBe(8);
+    expect(chartBottomSpace({ apex_config: { chart: { parentHeightOffset: 0 } } })).toBe(0);
   });
 
   it('ignores a value that is not a number', () => {
-    expect(sectionChartBottom({ apex_config: { chart: { parentHeightOffset: '[[[ return 4 ]]]' } } })).toBe(15);
+    expect(chartBottomSpace({ apex_config: { chart: { parentHeightOffset: '[[[ return 4 ]]]' } } })).toBe(15);
   });
 });
+
+describe('wrapperStyle', () => {
+  it('moves what is right under the chart up into its space, at most 8px', () => {
+    expect(wrapperStyle(15)).toBe('--ac-chart-bottom: 15px; --ac-under-chart-pull: -8px; --ac-under-chart-room: 1');
+    expect(wrapperStyle(4)).toBe('--ac-chart-bottom: 4px; --ac-under-chart-pull: -4px; --ac-under-chart-room: 0.27');
+  });
+
+  it('gives the share of the usual space there is under the chart, at most all of it', () => {
+    expect(wrapperStyle(30)).toContain('--ac-under-chart-room: 1');
+    expect(wrapperStyle(7.5)).toContain('--ac-under-chart-room: 0.5');
+  });
+
+  it('moves nothing when there is no space under the chart: the minimal layout', () => {
+    expect(wrapperStyle(0)).toBe('--ac-chart-bottom: 0px; --ac-under-chart-pull: 0px; --ac-under-chart-room: 0');
+  });
+});
+

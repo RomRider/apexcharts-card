@@ -28,11 +28,19 @@ function titleShown(header: ChartCardHeaderExternalConfig): boolean {
   return header.show !== false && !!(header.title || header.icon);
 }
 
-// The space the card leaves under the chart in a section. Elsewhere ApexCharts leaves `chart.parentHeightOffset`
-// (15px, 0 in the minimal layout) under the chart, but not under a chart of 100% of its parent, as in a section.
-export function sectionChartBottom(config: { layout?: string; apex_config?: unknown }): number {
+// The space under the chart: `chart.parentHeightOffset` (15px, 0 in the minimal layout). ApexCharts leaves it under a
+// chart of a fixed height, not under one of 100% of its parent (a section), where the card leaves it. What is placed
+// right under the chart (range selector, states) moves up into it, never further.
+export function chartBottomSpace(config: { layout?: string; apex_config?: unknown }): number {
   const offset = (config.apex_config as { chart?: { parentHeightOffset?: unknown } } | undefined)?.chart
     ?.parentHeightOffset;
   if (typeof offset === 'number') return offset;
   return config.layout === 'minimal' ? 0 : 15;
+}
+
+// The space under the chart, and how far what is right under it moves up into it (in JS: CSS min() needs Chrome 79)
+export function wrapperStyle(chartBottom: number): string {
+  // The room, as a share of the usual 15px: what moves further up into it (stacked or table states) scales with it
+  const room = Math.round(Math.min(1, chartBottom / 15) * 100) / 100;
+  return `--ac-chart-bottom: ${chartBottom}px; --ac-under-chart-pull: ${-Math.min(8, chartBottom)}px; --ac-under-chart-room: ${room}`;
 }

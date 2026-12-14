@@ -94,7 +94,7 @@ import { groupedChartEnd } from './data/bucket-align';
 import { ChartPoints, chartPoints } from './data/chart-points';
 import { addDuration, Duration, offsetPointTime, offsetWindow, parseDuration, parseOffset } from './data/duration';
 import { spanDates } from './data/span';
-import { sectionChartBottom, sectionGridOptions, sectionMode } from './card/section-mode';
+import { chartBottomSpace, sectionGridOptions, sectionMode, wrapperStyle } from './card/section-mode';
 import { checkRangeBar, isRangeBar } from './series/range-bar';
 import { compareConfigError, compareSeries, spanOffsets } from './data/compare';
 import { apexForCompared, comparedYAxes, drawColumnsInOrder, ownPositions } from './data/compare-apex';
@@ -1466,6 +1466,7 @@ class ChartsCard extends LitElement {
     const haCardClasses: ClassInfo = {
       section: !!config.section_mode,
       modern: config.layout === 'modern',
+      minimal: config.layout === 'minimal',
       'time-tooltip': timeTooltipOn(config),
       'no-background': config.show?.background === false,
       'range-bar': !!this._rawConfig && isRangeBar(this._rawConfig),
@@ -1487,6 +1488,7 @@ class ChartsCard extends LitElement {
       [`states-${statesAt}`]: statesAt !== 'top',
       [`header-${config.header?.size}`]: !!config.header?.size,
       'header-table': config.header?.mode === 'table',
+      'header-stacked': (config.header?.mode || 'stacked') === 'stacked',
     };
 
     return html`
@@ -1499,18 +1501,13 @@ class ChartsCard extends LitElement {
             <div></div>
           </div>
         </div>
-        <div class=${classMap(wrapperClasses)}>
+        <div class=${classMap(wrapperClasses)} style=${wrapperStyle(chartBottomSpace(config))}>
           ${headerShown ? this._renderHeader(!!rangeInHeader, statesAt === 'top' && !rangeBar) : html``}
           ${range && !rangeInHeader ? this._renderRangeSelector() : html``}
           ${rangeBar
             ? html``
             : html`<div id="graph-wrapper">
-                  <div
-                    id="graph-box"
-                    style=${ifDefined(config.section_mode ? `margin-bottom: ${sectionChartBottom(config)}px` : undefined)}
-                  >
-                    <div id="graph"></div>
-                  </div>
+                  <div id="graph-box"><div id="graph"></div></div>
                   ${config.series_in_brush.length ? html`<div id="brush"></div>` : ``}
                 </div>
                 ${statesAt !== 'top' ? html`<div id="states-box">${frozen ? noChange : this._renderStates()}</div>` : html``}`}
