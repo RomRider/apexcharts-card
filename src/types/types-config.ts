@@ -188,6 +188,7 @@ export interface ChartCardAllSeriesExternalConfig {
   z_index?: number;
   color?: string;
   opacity?: number;
+  fade?: boolean;
   curve?: 'smooth' | 'straight' | 'stepline' | 'monotoneCubic';
   stroke_width?: number;
   stroke_dash?: number | number[];

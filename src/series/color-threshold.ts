@@ -5,6 +5,7 @@ import { computeColor } from './color';
 import { interpolateColor } from '../utils/utils';
 import { HomeAssistant } from 'custom-card-helpers';
 import { evalString, isCode } from '../data/eval-hass';
+import { MODERN_AREA_OPACITY } from '../layouts/modern';
 
 /** A threshold with its value as a number, as the chart uses it */
 export interface ColorThreshold {
@@ -318,7 +319,7 @@ export function gradientBox(
   return axis?.reversed ? { top: min, bottom: max } : { top: max, bottom: min };
 }
 
-type ThresholdSeries = Pick<ChartCardSeriesConfig, 'type' | 'invert' | 'opacity' | 'thresholds'>;
+type ThresholdSeries = Pick<ChartCardSeriesConfig, 'type' | 'invert' | 'opacity' | 'fade' | 'thresholds'>;
 
 /** Opacity of a series without `opacity`: see-through for the filled ones */
 export function defaultOpacity(type: string | undefined): number {
@@ -352,6 +353,8 @@ export function thresholdStrokeColors<T>(
  * Threshold gradient of a line or area series, or [] for a series without one.
  * `data` is the series as sent to the chart (after `invert`), `axis` its y axis as last drawn,
  * if known, and `fillToEnd` whether `plotOptions.area.fillTo` is `end`.
+ * `modern`: an area without thresholds gets the modern fade, as ApexCharts draws a series with no stops empty
+ * once another series has some.
  */
 export function seriesGradientStops(
   serie: ThresholdSeries,
@@ -360,7 +363,14 @@ export function seriesGradientStops(
   axis?: DrawnAxis,
   fillToEnd = false,
   host?: HTMLElement,
+  modern = false,
 ): GradientStop[] {
+  if (modern && serie.type === 'area' && serie.fade !== false && !serie.thresholds?.length) {
+    return [
+      { offset: 0, color: defColor, opacity: serie.opacity ?? MODERN_AREA_OPACITY },
+      { offset: 100, color: defColor, opacity: 0 },
+    ];
+  }
   if (!serie.thresholds?.length || ![undefined, 'area', 'line', 'rangeArea'].includes(serie.type)) return [];
   const range = drawnRange(data);
   if (!range) return [];

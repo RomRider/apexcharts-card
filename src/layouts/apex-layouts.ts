@@ -698,7 +698,7 @@ function getFillType(config: ChartCardConfig, brush: boolean) {
     const series = brush ? config.series_in_brush : config.series_in_graph;
     return series.map((serie) => {
       // The modern layout fades areas out, see `getModernAreaGradient`
-      if (modern && serie.type === 'area') return 'gradient';
+      if (modern && serie.type === 'area' && serie.fade !== false) return 'gradient';
       if (
         !(config.chart_type && PLAIN_COLOR_TYPES.includes(config.chart_type)) &&
         serie.type !== 'column' &&
