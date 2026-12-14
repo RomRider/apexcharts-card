@@ -511,6 +511,13 @@ describe('modern layout', () => {
     expect((options.yaxis as ApexYAxis).decimalsInFloat).toBe(1);
   });
 
+  it('picks the y-axis decimals from its ticks, unless apex_config sets them', () => {
+    expect((layout(modernConfig([{}])).yaxis as ApexYAxis).labels?.formatter).toBeTypeOf('function');
+    const own = layout(modernConfig([{}], { apex_config: { yaxis: { decimalsInFloat: 3 } } })).yaxis as ApexYAxis;
+    expect(own.labels?.formatter).toBeUndefined();
+    expect(own.decimalsInFloat).toBe(3);
+  });
+
   it('rounds the top of columns', () => {
     expect(layout(modernConfig([{ type: 'column' }])).plotOptions?.bar?.borderRadius).toBe(4);
   });

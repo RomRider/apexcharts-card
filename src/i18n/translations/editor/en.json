@@ -106,7 +106,7 @@
   "yaxis.opposite": { "label": "On the right" },
   "yaxis.min": { "label": "Minimum", "helper": "auto (the default), a number, ~90 (at least down to 90), |+10| (10 below the data), an entity or [[[ ]]] code" },
   "yaxis.max": { "label": "Maximum", "helper": "auto (the default), a number, ~90 (at least up to 90), |+10| (10 above the data), an entity or [[[ ]]] code" },
-  "yaxis.decimals": { "label": "Decimals", "helper": "Default: 1" },
+  "yaxis.decimals": { "label": "Decimals", "helper": "Default: 1, more when the labels need them (0.05, 0.10...)" },
   "yaxis.align_to": { "label": "Round to a multiple of", "helper": "Rounds the automatic minimum and maximum out to a multiple of this number" },
   "yaxis.apex_config": { "label": "ApexCharts options", "helper": "Options of an ApexCharts y-axis" },
 
