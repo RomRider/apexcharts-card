@@ -2541,7 +2541,15 @@ class ChartsCard extends LitElement {
       gradient: {
         type: 'vertical',
         colorStops: configs.map((serie, index) =>
-          seriesGradientStops(serie, seriesData(series[index]), computeColor(colors[index], this), axes?.[index], fillToEnd, this),
+          seriesGradientStops(
+            serie,
+            seriesData(series[index]),
+            computeColor(colors[index], this),
+            axes?.[index],
+            fillToEnd,
+            this,
+            this._config?.layout === 'modern',
+          ),
         ),
       },
     };

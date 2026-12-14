@@ -405,6 +405,22 @@ describe('seriesGradientStops', () => {
     expect(seriesGradientStops({ type: 'line', thresholds: STEPS }, [], DEFAULT)).toEqual([]);
   });
 
+  it('fades out a modern area without thresholds, which would otherwise be drawn empty', () => {
+    const fade = (opacity: number) => [
+      { offset: 0, color: DEFAULT, opacity },
+      { offset: 100, color: DEFAULT, opacity: 0 },
+    ];
+    expect(seriesGradientStops({ type: 'area' }, ramp(0, 1), DEFAULT, undefined, false, undefined, true)).toEqual(
+      fade(0.5),
+    );
+    expect(
+      seriesGradientStops({ type: 'area', opacity: 1 }, ramp(0, 1), DEFAULT, undefined, false, undefined, true),
+    ).toEqual(fade(1));
+    // Not in the classic layout, nor for other types, which aren't gradients there
+    expect(seriesGradientStops({ type: 'area' }, ramp(0, 1), DEFAULT)).toEqual([]);
+    expect(seriesGradientStops({ type: 'line' }, ramp(0, 1), DEFAULT, undefined, false, undefined, true)).toEqual([]);
+  });
+
   it('spans the drawn range for a line, whatever the axis', () => {
     // 50 to 100: 80 is 40% down, 60 is 80% down
     expect(
