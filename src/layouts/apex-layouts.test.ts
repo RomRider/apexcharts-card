@@ -150,6 +150,14 @@ describe('runApexConfig', () => {
     expect([...run.tracked.entities].sort()).toEqual(['sensor.a', 'sensor.b']);
   });
 
+  it('gives the code the variables and the card as `this`', () => {
+    const run = runApexConfig({ text: '[[[ return this.name + variables.unit; ]]]' }, () => states('3'), {
+      card: { name: 'card' },
+      variables: { unit: 'W' },
+    });
+    expect((run.value as any).text).toBe('cardW');
+  });
+
   it('gives the functions the states of the moment they are called', () => {
     let hass = states('3');
     const run = runApexConfig({ f: "[[[ return () => states['sensor.b'].state; ]]]" }, () => hass);
@@ -624,6 +632,11 @@ describe('time tooltip', () => {
       '14h with hass',
     );
     expect(format('[[[ return `${time.getHours()}h ${hass ? "with" : "without"} hass` ]]]')?.(time)).toBe('14h with hass');
+  });
+
+  it('modern_tooltip.time_format: the code gets the variables and the card as `this`', () => {
+    const config = { ...makeConfig(), variables: { unit: 'h' }, modern_tooltip: { time_format: '[[[ return this.name + variables.unit; ]]]' } };
+    expect(tooltipTimeFormatter(config, () => hass, { name: 'card' })?.(0)).toBe('cardh');
   });
 
   it('modern_tooltip.custom: EVAL: a function of the rows, the points, the title, the time and hass gives the html', () => {

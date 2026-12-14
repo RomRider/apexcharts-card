@@ -7,12 +7,21 @@ export interface TrackedHass {
   entities: Set<string>;
 }
 
+// What a card gives its code besides hass: itself as `this`, and its `variables` as written
+export interface CodeScope {
+  card?: unknown;
+  variables?: Record<string, unknown>;
+}
+
+// The scope rides on the hass that liveHass makes, so that code gets it wherever that hass is passed
+const SCOPE = Symbol('code scope');
+
 // Code runs once, maybe before the card has received hass. The `hass` it gets reads the card's hass
 // of the moment instead, so that a function such as a formatter sees the current states each time
 // ApexCharts calls it. Before the card has one, it has no keys.
 // Each entity read through `hass.states` (a key with a dot, like button-card) is added to `entities`, so that
 // the card can redraw the chart when one of them changes.
-export function liveHass(getHass: () => HomeAssistant | undefined): TrackedHass {
+export function liveHass(getHass: () => HomeAssistant | undefined, scope: CodeScope = {}): TrackedHass {
   const entities = new Set<string>();
   const currentStates = (): HassEntityStates | undefined => getHass()?.states;
   const states = new Proxy({} as HassEntityStates, {
@@ -28,6 +37,7 @@ export function liveHass(getHass: () => HomeAssistant | undefined): TrackedHass 
   const current = (): object => getHass() || {};
   const hass = new Proxy({} as HomeAssistant, {
     get: (_, key) => {
+      if (key === SCOPE) return scope;
       const value = Reflect.get(current(), key);
       return key === 'states' && value ? states : value;
     },
@@ -86,11 +96,49 @@ export function evalString(value: string, hass: HomeAssistant, params?: string):
   if (code.startsWith('EVAL:')) return new Function('hass', `return (${code.slice(5)});`)(hass);
   const body = code.match(TEMPLATE)?.[1];
   if (body === undefined) return value;
-  // Like button-card, the code also gets `states` and `user`, read from `hass` when it runs
+  // Like button-card, the code also gets `states` and `user`, read from `hass` when it runs, `variables`, and the card as `this`
   const states = statesOf(hass);
-  if (params === undefined) return new Function('hass', 'states', 'user', body)(hass, states, hass.user);
+  const { card } = scopeOf(hass);
+  const variables = variablesOf(hass);
+  if (params === undefined) {
+    return new Function('hass', 'states', 'user', 'variables', body).call(card, hass, states, hass.user, variables);
+  }
   // The body ends on its own line: a comment on its last line would hide the closing brace
-  return new Function('hass', 'states', `return function (${params}) { var user = hass.user;${body}\n};`)(hass, states);
+  return new Function(
+    'hass',
+    'states',
+    'variables',
+    `return function (${params}) { var user = hass.user;${body}\n}.bind(this);`,
+  ).call(card, hass, states, variables);
+}
+
+function scopeOf(hass: HomeAssistant): CodeScope {
+  return (hass as unknown as Record<symbol, CodeScope | undefined>)[SCOPE] ?? {};
+}
+
+// The card's `variables`, as code reads them: a `[[[ ]]]` one runs each time it is read, with the same hass (so
+// that the entities it reads are followed too), and can read the others in any order, like button-card.
+const variableViews = new WeakMap<HomeAssistant, Record<string, unknown>>();
+export function variablesOf(hass: HomeAssistant): Record<string, unknown> {
+  let view = variableViews.get(hass);
+  if (view) return view;
+  const own = scopeOf(hass).variables ?? {};
+  const reading = new Set<string | symbol>();
+  view = new Proxy(own, {
+    get: (_, key) => {
+      const value = Reflect.get(own, key);
+      if (!isTemplate(value)) return value;
+      if (reading.has(key)) throw new Error(`variables.${String(key)} reads itself`);
+      reading.add(key);
+      try {
+        return evalString(value as string, hass);
+      } finally {
+        reading.delete(key);
+      }
+    },
+  });
+  variableViews.set(hass, view);
+  return view;
 }
 
 // `hass.states` of the moment the code reads it: the code may be made before the card has hass

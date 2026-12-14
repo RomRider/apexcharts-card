@@ -192,6 +192,41 @@ describe('the names every [[[ ]]] gets', () => {
   });
 });
 
+describe('variables and this', () => {
+  const hass = hassWith({ 'sensor.a': '4' });
+  const card = { name: 'the card' };
+
+  it('gives the variables, whose own code runs when read, in any order', () => {
+    const tracked = liveHass(() => hass, {
+      card,
+      variables: { unit: 'W', double: "[[[ return variables.base * 2; ]]]", base: "[[[ return Number(states['sensor.a'].state); ]]]" },
+    });
+    expect(evalString('[[[ return variables.double + variables.unit; ]]]', tracked.hass)).toBe('8W');
+    expect([...tracked.entities]).toEqual(['sensor.a']);
+  });
+
+  it('gives them to the options that call their code', () => {
+    const tracked = liveHass(() => hass, { variables: { offset: 10 } });
+    const fn = evalString('[[[ return value + variables.offset; ]]]', tracked.hass, 'value') as any;
+    expect(fn(1)).toBe(11);
+  });
+
+  it('gives the card as `this`, also in the variables', () => {
+    const tracked = liveHass(() => hass, { card, variables: { who: '[[[ return this.name; ]]]' } });
+    expect(evalString('[[[ return this.name + variables.who; ]]]', tracked.hass)).toBe('the cardthe card');
+    expect((evalString('[[[ return this.name; ]]]', tracked.hass, '') as any)()).toBe('the card');
+  });
+
+  it('names the variables that read each other', () => {
+    const tracked = liveHass(() => hass, { variables: { a: '[[[ return variables.b; ]]]', b: '[[[ return variables.a; ]]]' } });
+    expect(() => evalString('[[[ return variables.a; ]]]', tracked.hass)).toThrow('variables.a reads itself');
+  });
+
+  it('has no variables without a card', () => {
+    expect(evalString('[[[ return Object.keys(variables).length; ]]]', hass)).toBe(0);
+  });
+});
+
 describe('usesEval', () => {
   it('finds an `EVAL:` string anywhere in a config', () => {
     expect(usesEval({ apex_config: { yaxis: [{ labels: { formatter: ' EVAL:(v) => v' } }] } })).toBe(true);

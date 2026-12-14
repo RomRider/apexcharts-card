@@ -9,6 +9,7 @@ type Path = (string | number)[];
 // The options that run their code themselves, as a function of their own values (see eval-hass), and `EVAL:`.
 // `*` is any position in a list. A path ends with one of these, wherever it is (a preset's config too).
 const OWN_CODE: Path[] = [
+  ['variables'],
   ['apex_config'],
   ['transform'],
   ['data_generator'],
@@ -49,8 +50,14 @@ export function hasCode(value: unknown, path: Path = []): boolean {
 
 // A copy of the config with its `[[[ ]]]` code replaced by what it returns, and the entities the code read.
 // Throws on code that fails, naming its option.
-export function resolveCode<T>(config: T, getHass: () => HomeAssistant | undefined): { config: T; read: Set<string> } {
-  const tracked = liveHass(getHass);
+// `card` is `this` in the code.
+export function resolveCode<T>(
+  config: T,
+  getHass: () => HomeAssistant | undefined,
+  card?: unknown,
+): { config: T; read: Set<string> } {
+  const { variables } = config as { variables?: Record<string, unknown> };
+  const tracked = liveHass(getHass, { card, variables });
   const resolve = (value: unknown, path: Path): unknown => {
     if (ownCode(path)) return value;
     if (isTemplate(value)) {

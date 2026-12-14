@@ -41,6 +41,8 @@ export interface ChartCardDownsampleExtConfig {
 export interface ChartCardExternalConfig extends ChartCardOptionsExternalConfig {
   type: 'custom:apexcharts-card';
   config_templates?: string[] | string;
+  // Values for the code (`[[[ ]]]`) to read as `variables.name`; a value can be code itself
+  variables?: { [name: string]: unknown };
   section_mode?: boolean;
   experimental?: {
     // No longer needed since 3.0.0, still accepted so older configs stay valid

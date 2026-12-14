@@ -45,7 +45,7 @@ import { deepEqual } from './utils/deep-equal';
 import { missedUpdates, sameWindow } from './data/kept-data';
 import { nextUpdate } from './data/next-update';
 import { CardKey, formatOffset, localize } from './i18n/localize';
-import { evalString, evalText, isCode, liveHass, TrackedHass, trackedEntityChanged, usesEval } from './data/eval-hass';
+import { CodeScope, evalString, evalText, isCode, liveHass, TrackedHass, trackedEntityChanged, usesEval } from './data/eval-hass';
 import { hasCode, resolveCode } from './data/code-config';
 import GraphEntry from './data/graphEntry';
 import { toDateKind } from './data/to-date';
@@ -621,7 +621,7 @@ class ChartsCard extends LitElement {
     if (this._givenConfig && trackedEntityChanged(this._codeRead, previousStates, hass.states)) {
       let changed = true;
       try {
-        const resolved = resolveCode(this._prepareConfig(this._givenConfig), () => this._hass);
+        const resolved = resolveCode(this._prepareConfig(this._givenConfig), () => this._hass, this);
         this._codeRead = resolved.read;
         changed = JSON.stringify(resolved.config) !== this._appliedConfig;
       } catch {
@@ -836,7 +836,7 @@ class ChartsCard extends LitElement {
     }
     try {
       if (code) {
-        const resolved = resolveCode(configDup, () => this._hass);
+        const resolved = resolveCode(configDup, () => this._hass, this);
         configDup = resolved.config;
         this._codeRead = resolved.read;
       }
@@ -1148,7 +1148,7 @@ class ChartsCard extends LitElement {
       fillSeries(serie, index, config.chart_type);
       this._headerColors[index] = serie.color || defColors[index % defColors.length];
       if (!serie.entity) return undefined;
-      const graphEntry = new GraphEntry(index, this._graphSpan, caching, serie, config.span);
+      const graphEntry = new GraphEntry(index, this._graphSpan, caching, serie, config.span, this._codeScope(config));
       if (this._hass) graphEntry.hass = this._hass;
       return graphEntry;
     });
@@ -1157,7 +1157,7 @@ class ChartsCard extends LitElement {
     this._colors = config.series_in_graph.map((serie) => this._headerColors[serie.index]);
     this._brushColors = config.series_in_brush.map((serie) => this._headerColors[serie.index]);
     // The code of `EVAL:` reads the card's hass of the moment it runs, even if the card has none yet.
-    const evalHass = liveHass(() => this._hass);
+    const evalHass = liveHass(() => this._hass, this._codeScope(config));
     this._evalHass = evalHass;
     this._yAxisConfig = undefined;
     const yAxes = config.yaxis && parseYAxes(config, evalHass.hass);
@@ -1178,16 +1178,22 @@ class ChartsCard extends LitElement {
     if (this._hass) this._runApexConfig(config, true);
   }
 
+  // What the card's code gets besides hass: the card as `this`, and the `variables`
+  private _codeScope(config: ChartCardConfig): CodeScope {
+    return { card: this, variables: config.variables };
+  }
+
   // Runs the code of `apex_config` with the states of now. The chart reuses `apex_config.yaxis` on every update.
   private _runApexConfig(config: ChartCardConfig, strict: boolean) {
     try {
-      const main = runApexConfig(this._apexSource.main, () => this._hass);
-      const brush = runApexConfig(this._apexSource.brush, () => this._hass);
+      const scope = this._codeScope(config);
+      const main = runApexConfig(this._apexSource.main, () => this._hass, scope);
+      const brush = runApexConfig(this._apexSource.brush, () => this._hass, scope);
       if (main.value) config.apex_config = apexForCompared(main.value, config.series_in_graph);
       if (brush.value && config.brush) {
         config.brush.apex_config = apexForCompared(brush.value, config.series_in_brush);
       }
-      const axes = (this._apexSource.axes ?? []).map((axis) => runApexConfig(axis, () => this._hass));
+      const axes = (this._apexSource.axes ?? []).map((axis) => runApexConfig(axis, () => this._hass, scope));
       axes.forEach((axis, index) => {
         const yaxis = this._yAxisConfig?.[index];
         if (yaxis && axis.value) yaxis.apex_config = axis.value as typeof yaxis.apex_config;
@@ -2000,6 +2006,7 @@ class ChartsCard extends LitElement {
         this._graphs,
         (index) => this._legendState[index],
         () => this._pointerX,
+        this,
       );
       // First: a scroll's moves don't reach the tooltip
       this._chartListeners?.abort();

@@ -1,3 +1,4 @@
+import { CodeScope, liveHass, variablesOf } from './eval-hass';
 import { timeWeightedAverage } from './time-weighted';
 import { HomeAssistant } from 'custom-card-helpers';
 import {
@@ -41,7 +42,7 @@ interface StateEntryCache {
 }
 
 // A series' `transform` code: the state, hass and the history entry give the value
-type Transform = (x: unknown, hass: HomeAssistant | undefined, entity: HassHistoryEntry | StatisticValue | HassEntityState) => number | null;
+type Transform = (x: unknown, hass: HomeAssistant | undefined, entity: HassHistoryEntry | StatisticValue | HassEntityState, variables: Record<string, unknown>) => number | null;
 
 // Where a statistic is drawn with `align: middle` (the default): the middle of its period, in ms
 /** Where a row of statistics is drawn, after its `align` */
@@ -187,13 +188,18 @@ export default class GraphEntry {
   // The series' `transform`, compiled once: it runs for every point of the history
   private _transform?: Transform;
 
+  private _variables: Record<string, unknown>;
+
   constructor(
     index: number,
     graphSpan: number,
     cache: boolean,
     config: ChartCardSeriesConfig,
     span: ChartCardSpanExtConfig | undefined,
+    scope: CodeScope = {},
   ) {
+    // The card's `variables`, for transform and data_generator: their code reads the hass of the moment
+    this._variables = variablesOf(liveHass(() => this._hass, scope).hass);
     const aggregateFuncMap = {
       avg: this._average,
       max: this._maximum,
@@ -216,8 +222,8 @@ export default class GraphEntry {
     this.dataKey = SparkMD5.hash(`${this._graphSpan}${JSON.stringify({ ...config, ...LOOK })}${JSON.stringify(span)}`);
     if (config.type === 'rangeArea' && config.range) {
       this._edges = [
-        new GraphEntry(index, graphSpan, cache, edgeConfig(config, 'low'), span),
-        new GraphEntry(index, graphSpan, cache, edgeConfig(config, 'high'), span),
+        new GraphEntry(index, graphSpan, cache, edgeConfig(config, 'low'), span, scope),
+        new GraphEntry(index, graphSpan, cache, edgeConfig(config, 'high'), span, scope),
       ];
       this._edges.forEach((edge) => (edge._edge = true));
     }
@@ -816,8 +822,14 @@ export default class GraphEntry {
 
   private _applyTransform(value: unknown, historyItem: HassHistoryEntry | StatisticValue): number | null {
     // Compiled on first use, not in the constructor: a mistake in the code shows when the data loads, as it always did
-    this._transform ??= new Function('x', 'hass', 'entity', `'use strict'; ${this._config.transform}`) as Transform;
-    return this._transform.call(this, value, this._hass, historyItem);
+    this._transform ??= new Function(
+      'x',
+      'hass',
+      'entity',
+      'variables',
+      `'use strict'; ${this._config.transform}`,
+    ) as Transform;
+    return this._transform.call(this, value, this._hass, historyItem, this._variables);
   }
 
   private async _fetchRecent(
@@ -848,9 +860,10 @@ export default class GraphEntry {
         'end',
         'hass',
         'moment',
+        'variables',
         `'use strict'; ${this._config.data_generator}`,
       );
-      data = await datafn(this._entityState, start, end, this._hass, moment);
+      data = await datafn(this._entityState, start, end, this._hass, moment, this._variables);
     } catch (e) {
       const generator = this._config.data_generator || '';
       const funcTrimmed = generator.length <= 100 ? generator.trim() : `${generator.trim().substring(0, 98)}...`;

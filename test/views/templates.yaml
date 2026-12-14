@@ -88,3 +88,19 @@ cards:
         yaxis_id: small
       - entity: sensor.random_0_1000
         yaxis_id: big
+  # variables: the template's code reads each card's values; `value` is code reading `entity`; `this` is the card
+  - type: custom:apexcharts-card
+    config_templates: variables_test
+    variables:
+      label: Random
+      entity: sensor.random0_100
+      on_color: orange
+      value: "[[[ return Number(states[variables.entity].state).toFixed(1); ]]]"
+  - type: custom:apexcharts-card
+    config_templates: variables_test
+    variables:
+      label: Big random
+      entity: sensor.random_0_1000
+      unit: W
+      on_color: purple
+      value: "[[[ return states[variables.entity].state; ]]]"
