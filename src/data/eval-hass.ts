@@ -120,9 +120,9 @@ function scopeOf(hass: HomeAssistant): CodeScope {
 // that the entities it reads are followed too), and can read the others in any order, like button-card.
 const variableViews = new WeakMap<HomeAssistant, Record<string, unknown>>();
 export function variablesOf(hass: HomeAssistant): Record<string, unknown> {
-  const own = scopeOf(hass).variables ?? {};
   let view = variableViews.get(hass);
   if (view) return view;
+  const own = scopeOf(hass).variables ?? {};
   const reading = new Set<string | symbol>();
   view = new Proxy(own, {
     get: (_, key) => {
