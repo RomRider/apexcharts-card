@@ -484,6 +484,12 @@ describe('modern layout', () => {
     expect(fill?.gradient?.shadeIntensity).toBe(0);
   });
 
+  it('draws an area flat at its opacity with fade: false', () => {
+    const fill = layout(modernConfig([{ type: 'area', fade: false }, { type: 'area' }])).fill;
+    expect(fill?.type).toEqual(['solid', 'gradient']);
+    expect(fill?.opacity).toEqual([0.7, 0.7]);
+  });
+
   it('keeps the gradients of color_threshold', () => {
     const config = modernConfig([{ color_threshold: [{ value: 0, color: 'red' }] }, { type: 'area' }, {}]);
     expect(layout(config).fill?.type).toEqual(['gradient', 'gradient', 'solid']);

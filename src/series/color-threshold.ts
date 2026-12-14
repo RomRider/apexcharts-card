@@ -319,7 +319,7 @@ export function gradientBox(
   return axis?.reversed ? { top: min, bottom: max } : { top: max, bottom: min };
 }
 
-type ThresholdSeries = Pick<ChartCardSeriesConfig, 'type' | 'invert' | 'opacity' | 'thresholds'>;
+type ThresholdSeries = Pick<ChartCardSeriesConfig, 'type' | 'invert' | 'opacity' | 'fade' | 'thresholds'>;
 
 /** Opacity of a series without `opacity`: see-through for the filled ones */
 export function defaultOpacity(type: string | undefined): number {
@@ -365,7 +365,7 @@ export function seriesGradientStops(
   host?: HTMLElement,
   modern = false,
 ): GradientStop[] {
-  if (modern && serie.type === 'area' && !serie.thresholds?.length) {
+  if (modern && serie.type === 'area' && serie.fade !== false && !serie.thresholds?.length) {
     return [
       { offset: 0, color: defColor, opacity: serie.opacity ?? MODERN_AREA_OPACITY },
       { offset: 100, color: defColor, opacity: 0 },

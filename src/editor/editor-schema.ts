@@ -155,6 +155,7 @@ const seriesFields: FormField[] = [
   { name: 'type', selector: select('line', 'column', 'area', 'rangeArea', 'candlestick') },
   { name: 'color', selector: text },
   { name: 'opacity', selector: { number: { mode: 'box', min: 0, max: 1, step: 0.05 } } },
+  { name: 'fade', selector: boolean, default: true },
   { name: 'curve', selector: select('smooth', 'straight', 'stepline', 'monotoneCubic') },
   { name: 'stroke_width', selector: number },
   { name: 'stroke_dash', selector: yaml },

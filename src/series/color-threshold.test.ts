@@ -416,6 +416,10 @@ describe('seriesGradientStops', () => {
     expect(
       seriesGradientStops({ type: 'area', opacity: 1 }, ramp(0, 1), DEFAULT, undefined, false, undefined, true),
     ).toEqual(fade(1));
+    // Not with fade: false, drawn flat
+    expect(
+      seriesGradientStops({ type: 'area', fade: false }, ramp(0, 1), DEFAULT, undefined, false, undefined, true),
+    ).toEqual([]);
     // Not in the classic layout, nor for other types, which aren't gradients there
     expect(seriesGradientStops({ type: 'area' }, ramp(0, 1), DEFAULT)).toEqual([]);
     expect(seriesGradientStops({ type: 'line' }, ramp(0, 1), DEFAULT, undefined, false, undefined, true)).toEqual([]);

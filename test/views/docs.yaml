@@ -248,3 +248,34 @@ cards:
       - { entity: cover.garage_door, name: Garage }
       - { entity: lock.front_door, name: Front door }
       - { entity: climate.hvac, attribute: hvac_action, name: HVAC }
+  # area_fade.png
+  - type: custom:apexcharts-card
+    graph_span: 24h
+    header: { show: true, title: Outside, show_states: true }
+    yaxis:
+      - id: temp
+      - id: night
+        show: false
+        min: 0
+        max: 1
+    series:
+      - entity: sensor.temperature
+        name: Temperature
+        yaxis_id: temp
+        data_generator: !include shared/temperature.yaml
+      - entity: sun.sun
+        name: Night
+        type: area
+        fade: false
+        opacity: 0.2
+        curve: stepline
+        stroke_width: 0
+        yaxis_id: night
+        show: { in_header: false }
+        data_generator: |
+          const points = [];
+          for (let t = moment(start).startOf('hour').valueOf(); t <= end.getTime(); t += 3600 * 1000) {
+            const hour = new Date(t).getHours();
+            points.push([t, hour >= 20 || hour < 7 ? 1 : 0]);
+          }
+          return points;

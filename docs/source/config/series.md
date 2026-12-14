@@ -9,6 +9,7 @@
 | `z_index` | number | `0` | Which series is drawn in front of the others: a higher `z_index` in front of a lower one, whatever their `type`. Without it, the chart draws the areas at the back, then the columns, the `rangeArea` bands, the lines and the candlesticks on top, and series of the same type in the order of `series`. Series with the same `z_index` keep that order. Eg. `z_index: 1` on an area draws it in front of the columns |
 | `color` | string | | Color of the serie. Supported formats: `yellow`, `#aabbcc`, `rgb(128, 128, 128)` or `var(--css-color-variable)` |
 | `opacity` | number | `0.7` for `area` and `rangeArea`, else `1` | The opacity of the line or filled area, between `0` and `1` |
+| `fade` | boolean | `true` | With the `modern` layout, an `area` fades out towards the bottom. With `false`, it's drawn flat at its `opacity`, like in the `classic` layout. See [Layouts](layouts.md) |
 | `stroke_width` | number | `5` for `line` and `area`, else `0` | Change the width of the line. Only works for `area`, `line` and `rangeArea` (the edges of the band) |
 | `stroke_dash` | number or array | `0` | Creates a dashed line. The higher the number, the bigger the dash. An array can be used to specify more complex patterns. |
 | `type` | string | `line` | `line`, `area` or `column` are supported for now. Since v2.4.0, `rangeArea` draws a band from the min to the max of [statistics](../charts/range-area.md), or between two entities or attributes, and `candlestick` draws [candles](../charts/candlestick.md) |

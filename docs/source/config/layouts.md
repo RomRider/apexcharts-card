@@ -2,9 +2,19 @@
 
 A layout changes the look of the chart. You can still change anything with `apex_config`.
 
-* `modern` (the default): the look of Home Assistant's own charts. Thin lines, areas that fade out towards the bottom, rounded columns, faint horizontal grid lines and axes without borders or ticks, and no legend: the header names the series. To get the legend back, at the top, set `apex_config: {legend: {show: true}}`. When the header shows the state of every series of the chart, the header is the legend: each name gets a dot of the series' color, and a tap on a series hides or shows it in the chart (see [`toggle-series`](actions.md)), and hovering it fades the other series (see [`highlight_on_hover`](series.md#series-show-options)). A series' own `stroke_width` and `opacity` still apply: with `opacity`, an area fades out from it.
+* `modern` (the default): the look of Home Assistant's own charts. Thin lines, areas that fade out towards the bottom, rounded columns, faint horizontal grid lines and axes without borders or ticks, and no legend: the header names the series. To get the legend back, at the top, set `apex_config: {legend: {show: true}}`. When the header shows the state of every series of the chart, the header is the legend: each name gets a dot of the series' color, and a tap on a series hides or shows it in the chart (see [`toggle-series`](actions.md)), and hovering it fades the other series (see [`highlight_on_hover`](series.md#series-show-options)). A series' own `stroke_width` and `opacity` still apply: with `opacity`, an area fades out from it. To draw an area flat instead, without leaving the modern layout, set `fade: false` on the series.
 
     ![modern](../images/modern.png)
+
+    ```yaml
+    series:
+      - entity: binary_sensor.dark_outside
+        type: area
+        fade: false
+        opacity: 0.2
+    ```
+
+    ![A flat area in the modern layout](../images/area_fade.png)
 
 * `classic`: the look of the card before 3.0.0, with ApexCharts' own styles and the legend at the bottom. `layout: default` gives it too.
 
