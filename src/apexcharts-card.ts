@@ -431,7 +431,7 @@ class ChartsCard extends LitElement {
       const { preset, shift, window } = value;
       if (preset !== undefined && this._rangeChanged(preset, window)) {
         const shown = this._shownData();
-        if (!this._showRange(preset, syncedPeriod(window), window?.sampling)) return;
+        if (!this._showRange(preset, syncedPeriod(window, this._timezone()), window?.sampling)) return;
         this._showPicked(shown);
       }
       if (this._rangeSelector?.navigation && shift !== this._rangeShift) this._moveRange(shift - this._rangeShift);
@@ -936,7 +936,7 @@ class ChartsCard extends LitElement {
         this._rangePreset = shown?.name;
         if (shown) {
           this._applyPreset(
-            shown.calendar && this._rangePeriod ? calendarPreset(shown, this._rangePeriod) : shown,
+            shown.calendar && this._rangePeriod ? calendarPreset(shown, this._rangePeriod, this._timezone()) : shown,
             this._rangeSampling,
           );
         }
@@ -1331,7 +1331,7 @@ class ChartsCard extends LitElement {
     const preset = findPreset(this._rangeSelector, name);
     if (!preset || (preset.calendar && !period)) return false;
     try {
-      this._applyPreset(preset.calendar && period ? calendarPreset(preset, period) : preset, sampling);
+      this._applyPreset(preset.calendar && period ? calendarPreset(preset, period, this._timezone()) : preset, sampling);
     } catch (e) {
       log(e);
       return false;
@@ -1352,7 +1352,7 @@ class ChartsCard extends LitElement {
     const shown = this._shownData();
     this._rangeCompare = picked;
     try {
-      this._applyPreset(preset.calendar && this._rangePeriod ? calendarPreset(preset, this._rangePeriod) : preset, this._rangeSampling);
+      this._applyPreset(preset.calendar && this._rangePeriod ? calendarPreset(preset, this._rangePeriod, this._timezone()) : preset, this._rangeSampling);
     } catch (e) {
       log(e);
       this._rangeCompare = previous;
@@ -1468,7 +1468,7 @@ class ChartsCard extends LitElement {
   private _applyFollowed({ preset, shift, window }: Parameters<SyncMember['range']>[0]): boolean {
     if (!this._rawConfig || preset === undefined) return false;
     const own = findPreset(this._rangeSelector, preset);
-    const period = syncedPeriod(window);
+    const period = syncedPeriod(window, this._timezone());
     const changed = this._rangeChanged(preset, window);
     if (changed) {
       const previousCompare = this._rangeCompare;
@@ -1476,7 +1476,7 @@ class ChartsCard extends LitElement {
       this._rangeCompare = window?.compare ?? [];
       try {
         if (own && (!own.calendar || period)) {
-          this._applyPreset(own.calendar && period ? calendarPreset(own, period) : own, window?.sampling);
+          this._applyPreset(own.calendar && period ? calendarPreset(own, period, this._timezone()) : own, window?.sampling);
         } else if (window) {
           this._applyConfig(
             presetConfig(this._rawConfig, followedPreset(preset, window), window.adapt, window.sampling, window.compare),
