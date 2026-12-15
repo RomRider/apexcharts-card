@@ -252,15 +252,13 @@ export const configForm = {
     },
     section('range_selector', [
       { name: 'type', selector: select('buttons', 'dropdown') },
-      { name: 'position', selector: select('top', 'header', 'bottom') },
-      { name: 'align', selector: select('start', 'center', 'end') },
+      { name: 'layout', selector: yaml },
       { name: 'default', selector: text },
       { name: 'adapt_period', selector: boolean, default: true },
       {
         name: 'navigation',
         selector: single([
           { name: 'show_range', selector: boolean, default: true },
-          { name: 'position', selector: select('start', 'end') },
         ]),
         // `true` is the arrows with their default options
         toForm: (value) => (value === true ? {} : value),
@@ -414,6 +412,10 @@ export const NOT_IN_FORM = [
   'experimental.brush',
   'experimental.color_threshold',
   'experimental.hidden_by_default',
+  // Deprecated: range_selector.layout
+  'range_selector.position',
+  'range_selector.align',
+  'range_selector.navigation.position',
 ];
 
 // The fields of a section, of the dialog of a list, or of a single object; undefined for a field that edits its

@@ -34,8 +34,7 @@ range_selector:
 | ---- | :--: | :-----: | ----------- |
 | :white_check_mark: `presets` | array | | The presets to choose from: the name of a [built-in preset](#built-in-presets), or a [preset](#presets) of your own |
 | `type` | string | `buttons` | `buttons` or `dropdown` |
-| `position` | string | `top` | `top` (above the chart), `header` (next to the title) or `bottom` (below the chart). `header` needs the [header](header.md) to be shown, else the presets show above the chart |
-| `align` | string | `end` | `start`, `center` or `end`. With `end`, the arrows are on the left and the presets on the right |
+| `layout` | object | arrows on the left, presets and compare on the right, above the chart | Where the arrows, the presets and the compare control are, each on its own. See [Layout](#layout) |
 | `default` | string | the first preset | The name of the preset the card shows first |
 | `adapt_period` | boolean | `true` | With the built-in presets, series that group their data get a bucket size that suits the period shown. See [Built-in presets](#built-in-presets) |
 | `navigation` | boolean or object | | `true` to show arrows that move the chart back and forth in time. See [Navigation](#navigation) |
@@ -44,6 +43,58 @@ range_selector:
 When you pick another preset, the chart and the header keep showing the previous period, with the loading spinner, until the new one is loaded. The card opens on the `default` preset again when the page is reloaded.
 
 With a single preset, its button isn't shown: only the arrows, if `navigation` is on. A card in a [`sync`](sync.md) group with `follow: true` shows no range_selector: its presets are only used when the main card picks one of the same `name`.
+
+## Layout
+
+`layout` places each piece of the range selector on its own: the arrows (`navigation`), the presets (`presets`) and the [compare control](#comparing) (`compare`). For each place, give a side of it, then the pieces in the order you want them:
+
+```yaml
+range_selector:
+  navigation: true
+  compare: true
+  layout:
+    header:
+      end: [navigation]
+    bottom:
+      center: [presets, compare]
+  presets: [this_week, this_month, this_year]
+```
+
+=== "Arrows beside the states"
+
+    ![layout: the arrows beside the states, the presets under the chart](../images/range_layout.png)
+
+=== "States on a side"
+
+    ![layout: the arrows above the states, compare at the bottom of their column](../images/range_layout_side.png)
+
+The places:
+
+| Place | Where |
+| ----- | ----- |
+| `title` | On the line of the [header](header.md)'s title |
+| `header` | With the header states, wherever [`header.position`](header.md#position) puts them. On a line, `start` is before the states, `center` and `end` after them. In a column beside the chart (`position: left` or `right`), `start` is above the states, `center` under them and `end` at the bottom of the column |
+| `top` | Above the chart |
+| `bottom` | Under the chart |
+
+Each place has three sides: `start`, `center` and `end`. Pieces on the same side are shown in the order of their list. On a narrow card, what doesn't fit on a line goes on the next one.
+
+* A piece you don't place isn't shown, even when it is turned on (`navigation: true`, `compare: true`).
+* A piece can only be placed once.
+* `header` without header states goes to `title`. `title` and `header` without a header go to `top`.
+* States on a side that the pieces of their column leave too little room go on top, as states too wide for their column do. In a [section](sections.md), that is when they are too high for the cell; elsewhere the card grows for them.
+
+`position`, `align` and the `position` of [`navigation`](#navigation) are deprecated: they still work when there is no `layout`, which replaces them. They are the same as these layouts:
+
+| Deprecated | `layout` |
+| ---------- | -------- |
+| (none: the default) | `top: { start: [navigation], end: [presets, compare] }` |
+| `position: header` | `title: { start: [navigation], end: [presets, compare] }` |
+| `position: bottom` | `bottom: { start: [navigation], end: [presets, compare] }` |
+| `align: start` | `top: { start: [navigation, presets, compare] }` |
+| `align: center` | `top: { center: [navigation, presets, compare] }` |
+| `navigation: { position: end }` | `top: { end: [presets, compare, navigation] }` |
+| `align: start` and `navigation: { position: end }` | `top: { start: [presets, compare], end: [navigation] }` |
 
 ## Built-in presets
 
@@ -227,7 +278,8 @@ With `navigation: true`, arrows on each side of a text that says what the chart 
 | Name | Type | Default | Description |
 | ---- | :--: | :-----: | ----------- |
 | `show_range` | boolean | `true` | Show the text between the arrows |
-| `position` | string | `start` | `start` or `end`: the arrows before or after the presets. With `align: end`, `start` puts the arrows on the other side of the row; with `align: start`, `end` does |
+
+Where the arrows are: see [Layout](#layout).
 
 While the chart shows another period:
 

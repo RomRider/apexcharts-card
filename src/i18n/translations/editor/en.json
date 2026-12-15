@@ -114,12 +114,10 @@
 
   "range_selector": { "label": "Period selector", "helper": "Buttons or a dropdown to switch between periods, and arrows to move in time" },
   "range_selector.type": { "label": "Selector type", "helper": "buttons (the default) or dropdown" },
-  "range_selector.position": { "label": "Position", "helper": "top (the default), header (next to the title) or bottom" },
-  "range_selector.align": { "label": "Alignment", "helper": "start, center or end (the default)" },
+  "range_selector.layout": { "label": "Layout", "helper": "Where each piece goes: a place (title, header, top, bottom), a side (start, center, end), the pieces in order (navigation, presets, compare)" },
   "range_selector.default": { "label": "Shown first", "helper": "The name of a preset. Default: the first one" },
   "range_selector.adapt_period": { "label": "Adapt the bucket size", "helper": "With the built-in presets, the series that group their data get a bucket size that suits the period" },
   "range_selector.navigation": { "label": "Arrows", "helper": "Arrows that move the chart back and forth in time" },
-  "range_selector.navigation.position": { "label": "Arrows position", "helper": "Before (start) or after (end) the presets. Default: start" },
   "range_selector.navigation.show_range": { "label": "Show the period", "helper": "The text between the arrows" },
   "range_selector.compare": { "label": "Compare", "helper": "A control to compare the series with their previous periods or last year, several at once. Series with their own compare keep it" },
   "range_selector.compare.choices": { "label": "Choices", "helper": "The periods that can be ticked: 1 for the previous period, 2 the one before... or offsets like -1y for last year. One choice (the default: 1) is a toggle button" },

@@ -71,8 +71,7 @@ describe('parseRangeSelector', () => {
   it('fills in the defaults', () => {
     const sel = selector({ presets: ['today', 'this_week'] });
     expect(sel.type).toBe('buttons');
-    expect(sel.position).toBe('top');
-    expect(sel.align).toBe('end');
+    expect(sel.layout).toEqual({ top: { start: ['navigation'], end: ['presets', 'compare'] } });
     expect(sel.adapt_period).toBe(true);
     expect(sel.navigation).toBeUndefined();
     expect(sel.default).toBe('today');
@@ -119,12 +118,12 @@ describe('parseRangeSelector', () => {
   });
 
   it('reads the navigation', () => {
-    expect(selector({ navigation: true }).navigation).toEqual({ show_range: true, position: 'start' });
+    expect(selector({ navigation: true }).navigation).toEqual({ show_range: true });
     expect(selector({ navigation: false }).navigation).toBeUndefined();
-    expect(selector({ navigation: { show_range: false, position: 'end' } }).navigation).toEqual({
-      show_range: false,
-      position: 'end',
-    });
+    // Its position goes into the layout
+    const sel = selector({ navigation: { show_range: false, position: 'end' } });
+    expect(sel.navigation).toEqual({ show_range: false });
+    expect(sel.layout).toEqual({ top: { end: ['presets', 'compare', 'navigation'] } });
   });
 
   it('reads the step and skip of a preset', () => {

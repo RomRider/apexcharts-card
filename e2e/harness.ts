@@ -194,7 +194,7 @@ export async function mountCard(page: Page, config: Record<string, unknown>, con
     // A card in error shows a warning, not a chart: that is a failure, reported by the test
     if (root.querySelector('hui-warning, .warning')) return true;
     const rangeBar = root.querySelector('ha-card.range-bar');
-    if (rangeBar) return !!root.querySelector('#range');
+    if (rangeBar) return !!root.querySelector('.range');
     const svg = root.querySelector('#graph svg.apexcharts-svg');
     return !!svg && !card._updating && card._apexChart?.w?.globals?.dom?.Paper;
     },

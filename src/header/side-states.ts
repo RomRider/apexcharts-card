@@ -31,6 +31,19 @@ export function sideStatesOverflow(box: Widths, states: Widths & { marginRight: 
   );
 }
 
+/** Whether states on a side, between range_selector pieces, are too high for the room the pieces leave them. 1px for rounding. */
+export function sideStatesTooHigh(states: { scrollHeight: number; clientHeight: number }): boolean {
+  return states.scrollHeight > states.clientHeight + 1;
+}
+
+/**
+ * Whether states put on top for their height go back beside the chart: its row is now `height` px high, higher than
+ * the `tried` px they didn't fit in, and as high as the `need` px they asked for. Always when they weren't (need 0).
+ */
+export function sideStatesFitAgainInHeight(need: number, tried: number, height: number): boolean {
+  return !need || (height > tried && need <= height);
+}
+
 /** The header the states are drawn with: states that don't fit on their side go back on top */
 export function headerForStates(header: Header, onTop: boolean): Header {
   if (!onTop || !header || (header.position !== 'left' && header.position !== 'right')) return header;

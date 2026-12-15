@@ -100,7 +100,11 @@ export interface ChartCardModernTooltipExtConfig {
 // Buttons or a dropdown that switch the chart between presets, and arrows that move it back and forth in time
 export interface ChartCardRangeSelectorExtConfig {
   type?: 'buttons' | 'dropdown';
+  // Where each piece goes: a place, then a side of it, then the pieces in their order
+  layout?: ChartCardRangeLayoutExtConfig;
+  // Deprecated: layout
   position?: 'top' | 'header' | 'bottom';
+  // Deprecated: layout
   align?: 'start' | 'center' | 'end';
   // The name of the preset the card shows first
   default?: string;
@@ -123,8 +127,24 @@ export interface ChartCardRangeCompareExtConfig {
 
 export interface ChartCardRangeNavigationExtConfig {
   show_range?: boolean;
-  // The side of the presets the arrows are on
+  // Deprecated: layout. The side of the presets the arrows are on
   position?: 'start' | 'end';
+}
+
+export type ChartCardRangePiece = 'navigation' | 'presets' | 'compare';
+
+// title: beside the header title. header: with the header states. top / bottom: above / under the chart
+export interface ChartCardRangeLayoutExtConfig {
+  title?: ChartCardRangeZonesExtConfig;
+  header?: ChartCardRangeZonesExtConfig;
+  top?: ChartCardRangeZonesExtConfig;
+  bottom?: ChartCardRangeZonesExtConfig;
+}
+
+export interface ChartCardRangeZonesExtConfig {
+  start?: ChartCardRangePiece[];
+  center?: ChartCardRangePiece[];
+  end?: ChartCardRangePiece[];
 }
 
 export interface ChartCardRangePresetExtConfig {

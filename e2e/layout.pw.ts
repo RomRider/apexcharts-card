@@ -1,6 +1,6 @@
 import { test as base, expect, Page } from '@playwright/test';
 import { mountCard, openHarness } from './harness';
-import { CardLayout, measure, overlaps, spaceAround } from './measure';
+import { CardLayout, measure, overlaps, RANGE_BLOCKS, spaceAround } from './measure';
 import { ALL, Case, caseConfig, caseName, combine, CONTAINERS, meaningful, TITLES } from './combinations';
 
 // One page per worker, the card loaded once: each test puts its own card in it
@@ -43,6 +43,8 @@ else {
 // Charts with a layout of their own: not with everything, the header and range positions that differ most
 add(combine({ chart: chart.filter((c) => c !== 'line'), container, title, header: ['states top stacked', 'states bottom compact', 'states right table'], range: ['no range', 'range bottom'] }));
 add(combine({ series: series.filter((s) => s !== 1), layout: ['modern', 'minimal'], container, title, header, range: ['no range', 'range bottom'] }));
+// Several states between range_selector pieces
+add(combine({ series: series.filter((s) => s !== 1), container, title, header, range: ['range split', 'range header sides', 'range three zones'] }));
 
 /** What every card must be: drawn, inside its card, nothing cut off, nothing over something else */
 function checkLayout(l: CardLayout) {
@@ -70,11 +72,16 @@ test.describe('the same space around the chart in and out of a section', () => {
       const space = async (where: string) => {
         await mountCard(cardPage, caseConfig(c), CONTAINERS[where]);
         const l = await measure(cardPage);
-        return { chart: spaceAround(l, 'chart'), brush: spaceAround(l, 'brush'), range: spaceAround(l, 'range') };
+        return {
+          chart: spaceAround(l, 'chart'),
+          brush: spaceAround(l, 'brush'),
+          rangeTop: spaceAround(l, 'rangeTop'),
+          rangeBottom: spaceAround(l, 'rangeBottom'),
+        };
       };
       const outside = await space('masonry');
       const inside = await space('section 6 rows');
-      for (const part of ['chart', 'brush', 'range'] as const) {
+      for (const part of ['chart', 'brush', 'rangeTop', 'rangeBottom'] as const) {
         if (!outside[part]) continue;
         expect.soft(inside[part]!.above, `space above the ${part}`).toBeCloseTo(outside[part]!.above, 0);
         expect.soft(inside[part]!.below, `space under the ${part}`).toBeCloseTo(outside[part]!.below, 0);
@@ -88,8 +95,37 @@ test.describe('even space around a range selector at the bottom', () => {
   for (const c of combine({ container, title, header: ['states top stacked', 'states right table', 'no header'], range: ['range bottom'], brush })) {
     test(caseName(c), async ({ cardPage }) => {
       await mountCard(cardPage, caseConfig(c), CONTAINERS[c.container]);
-      const s = spaceAround(await measure(cardPage), 'range')!;
+      const s = spaceAround(await measure(cardPage), 'rangeBottom')!;
       expect(Math.abs(s.above - s.below), `${s.above.toFixed(1)}px above, ${s.below.toFixed(1)}px under`).toBeLessThanOrEqual(2);
+    });
+  }
+});
+
+// range_selector.layout `header` with states on a side: start above the states, end at the bottom of their column, by the
+// bottom of the chart. Skipped when the states didn't fit beside the chart and went on top
+test.describe('range pieces in the column of the states', () => {
+  const sides = ['left', 'right'].flatMap((side) => ['stacked', 'table'].map((mode) => `states ${side} ${mode}`));
+  for (const c of combine({ container, title: ['title', 'no title'], header: sides, range: ['range header sides'], series })) {
+    test(caseName(c), async ({ cardPage }) => {
+      await mountCard(cardPage, caseConfig(c), CONTAINERS[c.container]);
+      const l = await measure(cardPage);
+      const at = await cardPage.evaluate(() => {
+        const root = (document.querySelector('apexcharts-card') as any).shadowRoot as ShadowRoot;
+        if (!root.querySelector('.wrapper.states-left, .wrapper.states-right')) return undefined;
+        const box = (sel: string) => root.querySelector(sel)!.getBoundingClientRect();
+        // The first and last states (a table: its rows)
+        const states = [...root.querySelectorAll('#header__states > :not(thead), #header__states > tbody > tr')].map((e) => {
+          const r = e.getBoundingClientRect();
+          return { top: r.top, bottom: r.bottom };
+        });
+        return { start: box('#range-header > .range-start'), end: box('#range-header > .range-end'), first: states[0], last: states[states.length - 1] };
+      });
+      test.skip(!at, 'the states are on top');
+      expect.soft(at!.start.bottom, 'the arrows above the states').toBeLessThanOrEqual(at!.first.top + 1);
+      expect.soft(at!.last.bottom, 'the states above compare').toBeLessThanOrEqual(at!.end.top + 1);
+      // By the bottom of the chart, or under the states when they are higher than the chart (outside a section, the row grows)
+      const bottom = Math.max(l.blocks.chart!.bottom, at!.last.bottom + at!.end.height);
+      expect.soft(Math.abs(at!.end.bottom - bottom), `compare at ${at!.end.bottom}, chart bottom at ${l.blocks.chart!.bottom}`).toBeLessThanOrEqual(12);
     });
   }
 });
@@ -153,7 +189,7 @@ test.describe('range bar', () => {
           expect.soft(l.clipped, 'parts cut off').toEqual([]);
           expect.soft(l.overflowBottom, 'parts below the bottom of the card').toBeLessThanOrEqual(1);
           expect.soft(overlaps(l), 'parts over each other').toEqual([]);
-          expect.soft(l.blocks.range, 'the range selector is shown').toBeDefined();
+          expect.soft(RANGE_BLOCKS.some((b) => l.blocks[b]), 'the range selector is shown').toBe(true);
         });
       }
 });

@@ -28,6 +28,11 @@ export const RANGES: Record<string, Record<string, unknown> | undefined> = {
   'range in header': { position: 'header' },
   'range top': { position: 'top' },
   'range bottom': { position: 'bottom' },
+  // range_selector.layout: the arrows with the states, the rest under the chart (#1328)
+  'range split': { layout: { header: { end: ['navigation'] }, bottom: { center: ['presets', 'compare'] } } },
+  // On both sides of the states: above and under them in a column beside the chart
+  'range header sides': { layout: { header: { start: ['navigation'], end: ['compare'] }, top: { end: ['presets'] } } },
+  'range three zones': { layout: { top: { start: ['navigation'], center: ['presets'], end: ['compare'] } } },
 };
 
 export const BRUSHES = { 'no brush': false, brush: true };
@@ -95,7 +100,8 @@ export function caseConfig(c: Case): Record<string, unknown> {
     graph_span: '24h',
     layout: c.layout,
     header,
-    ...(range ? { range_selector: { ...range, presets: ['today', 'last_24h', 'last_7d'] } } : {}),
+    // Every piece: the arrows with their range, the presets and the compare control
+    ...(range ? { range_selector: { navigation: true, compare: true, ...range, presets: ['today', 'last_24h', 'last_7d'] } } : {}),
   };
   const series: Record<string, unknown>[] = SERIES.slice(0, c.series).map((s) => ({ ...s }));
   // Several series: as in real dashboards, with their stats in the header (wider states, a table with more columns)
