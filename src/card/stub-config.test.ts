@@ -13,12 +13,16 @@ const hass = {
 } as unknown as HomeAssistant;
 
 const header = { title: 'ApexCharts-Card' };
+const group_by = { func: 'avg', duration: '1h' };
 
 describe('stubConfig, the card the card picker adds', () => {
-  it("charts the history of the first two numeric sensors, the dashboard's first", () => {
+  it("charts the hourly averages of the first two numeric sensors, the dashboard's first", () => {
     expect(stubConfig(hass, ['light.kitchen', 'sensor.text', 'sensor.power'], ['sensor.temp', 'sensor.humidity'])).toEqual({
       header,
-      series: [{ entity: 'sensor.power' }, { entity: 'sensor.temp', type: 'column' }],
+      series: [
+        { entity: 'sensor.power', group_by },
+        { entity: 'sensor.temp', type: 'column', group_by },
+      ],
     });
   });
 
