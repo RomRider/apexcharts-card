@@ -311,6 +311,7 @@ export interface ChartCardHeaderExternalConfig {
   icon?: string;
   show_states?: boolean;
   colorize_states?: boolean;
+  show_dots?: boolean;
   standard_format?: boolean;
   disable_actions?: boolean;
   states_align?: 'start' | 'center' | 'end' | 'spread' | 'axis';
