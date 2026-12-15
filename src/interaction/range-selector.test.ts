@@ -580,6 +580,13 @@ describe('rangeLabel', () => {
     expect(label('2026-11-25', '2026-12-02', '7d', undefined, { ...pinned, shift: -1 })).toBe('25 Nov – 1 Dec 2026');
   });
 
+  it('gives the year of dates and times in another one', () => {
+    expect(label('2024-12-15 08:00', '2024-12-15 18:00', '10h', undefined, { pinned: true })).toBe('15 Dec 2024, 08:00–18:00');
+    expect(label('2025-11-15 10:00', '2025-12-15 10:00', '30d', undefined, { shift: -12 })).toBe(
+      '15 Nov 2025, 10:00 – 15 Dec 2025, 10:00',
+    );
+  });
+
   it("uses the preset's range_label: a moment format of the start, or EVAL: code", () => {
     expect(label('2026-01-01', '2027-01-01', '1year', { start: 'year' }, { rangeLabel: 'YYYY' })).toBe('2026');
     expect(label('2026-12-07', '2026-12-14', '1w', { start: 'isoWeek' }, { rangeLabel: '[Week] W' })).toBe('Week 50');
