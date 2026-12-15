@@ -381,7 +381,7 @@ describe('[[[ ]]] code in the form', () => {
   });
 
   it('leaves a list without code in a field that is not text', () => {
-    const kept = field(withCode(schema, { series: [{ entity: 'sensor.a', color: '[[[ return "red"; ]]]' }] }), 'series');
+    const kept = field(withCode(schema, { series: [{ entity: 'sensor.a', unit: '[[[ return "W"; ]]]' }] }), 'series');
     expect(kept).toBe(field(schema, 'series'));
   });
 
@@ -405,5 +405,39 @@ describe('[[[ ]]] code in the form', () => {
   it('gives a number or a boolean back for the plain value written in place of code', () => {
     const fromForm = configFromForm({ header: { show: 'false' }, chart_type: 'line', yaxis: [{ decimals: '2' }] });
     expect(fromForm).toEqual({ header: { show: false }, chart_type: 'line', yaxis: [{ decimals: 2 }] });
+  });
+});
+
+describe('the color fields', () => {
+  const colors = (colorPicker?: boolean) => {
+    const found: Record<string, unknown> = {};
+    const walk = (fields: FormField[], path: string) =>
+      fields.forEach((field) => {
+        if (field.name === 'color') found[path] = field.selector;
+        walk(subFields(field) ?? [], `${path}${field.name}.`);
+      });
+    walk(
+      localizedGroups('en', undefined, colorPicker).flatMap((group) => group.fields),
+      '',
+    );
+    return found;
+  };
+  const everywhere = (selector: unknown) =>
+    Object.fromEntries(
+      ['series.', 'series.color_threshold.', 'all_series_config.', 'all_series_config.color_threshold.', 'now.'].map((path) => [path, selector]),
+    );
+
+  it("are Home Assistant's color picker", () => {
+    expect(colors()).toEqual(everywhere({ ui_color: {} }));
+  });
+
+  it('are text where the picker takes no other color than its own', () => {
+    expect(colors(false)).toEqual(everywhere({ text: {} }));
+  });
+
+  it('show code as text', () => {
+    const now = configForm.schema.filter((field) => field.name === 'now');
+    const [shown] = withCode(now, { now: { color: "[[[ return 'red'; ]]]" } });
+    expect(shown.schema?.find((field) => field.name === 'color')?.selector).toEqual({ text: { multiline: true } });
   });
 });

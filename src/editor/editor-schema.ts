@@ -8,8 +8,8 @@
 //   button sets the option to "": configFromForm removes it.
 // - YAML boxes (`object` without `fields`) edit the options that are free-form or take more than one kind of value
 //   (`number | number[]`…). Emptied, a box gives `{}`, which configFromForm removes.
-// - Text fields: also for the options that take a number or code, a duration, an entity id or a CSS colour,
-//   which no picker shows. A field marked `numeric` gives a number back as a number (see configFromForm).
+// - Text fields: also for the options that take a number or code, a duration or an entity id, which no
+//   picker shows. A field marked `numeric` gives a number back as a number (see configFromForm).
 // - Selects: `true` and `false` among their options are the booleans of `boolean | 'raw' | …` options.
 // - Display fields (`display`) are not options: the form shows what they compute, and the card never gets them.
 
@@ -41,6 +41,8 @@ import { isCode } from '../data/eval-hass';
 const text = { text: {} };
 const multiline = { text: { multiline: true } };
 const boolean = { boolean: {} };
+// Text for a Home Assistant whose picker takes no other color than its own (see localizedSchema)
+const color = { ui_color: {} };
 const number = { number: { mode: 'box', step: 'any' } };
 const yaml = { object: {} };
 const select = (...options: string[]) => ({ select: { mode: 'dropdown', options } });
@@ -153,7 +155,7 @@ const seriesFields: FormField[] = [
   { name: 'attribute', selector: text },
   { name: 'name', selector: { entity_name: {} } },
   { name: 'type', selector: select('line', 'column', 'area', 'rangeArea', 'candlestick') },
-  { name: 'color', selector: text },
+  { name: 'color', selector: color },
   { name: 'opacity', selector: { number: { mode: 'box', min: 0, max: 1, step: 0.05 } } },
   { name: 'fade', selector: boolean, default: true },
   { name: 'curve', selector: select('smooth', 'straight', 'stepline', 'monotoneCubic') },
@@ -181,7 +183,7 @@ const seriesFields: FormField[] = [
     selector: list(
       [
         { name: 'value', required: true, selector: text, numeric: true },
-        { name: 'color', selector: text },
+        { name: 'color', selector: color },
         { name: 'opacity', selector: { number: { mode: 'box', min: 0, max: 1, step: 0.05 } } },
       ],
       'value',
@@ -313,7 +315,7 @@ export const configForm = {
     ]),
     section('now', [
       { name: 'show', selector: boolean },
-      { name: 'color', selector: text },
+      { name: 'color', selector: color },
       { name: 'label', selector: text },
     ]),
     section('brush', [
@@ -554,8 +556,9 @@ function lookup(strings: EditorStrings, key: string): EditorStrings[string] | un
   return same && lookup(strings, same[1] + key.slice(same[0].length));
 }
 
-// The form, with the text of its fields in this language (Home Assistant's `hass.locale.language`)
-export function localizedSchema(language: string, translations = TRANSLATIONS): FormField[] {
+// The form, with the text of its fields in this language (Home Assistant's `hass.locale.language`). Without
+// `colorPicker`, the colors are text fields.
+export function localizedSchema(language: string, translations = TRANSLATIONS, colorPicker = true): FormField[] {
   const strings = translations[language] ?? translations[language.split('-')[0]] ?? {};
   const localize = (fields: FormField[], path: string): FormField[] =>
     fields.map((field) => {
@@ -565,6 +568,7 @@ export function localizedSchema(language: string, translations = TRANSLATIONS): 
       const helper = lookup(strings, key)?.helper ?? lookup(en, key)?.helper;
       const result: FormField = { ...field, label, helper, description: helper };
       if (field.schema) result.schema = localize(field.schema, `${key}.`);
+      if (!colorPicker && field.selector?.ui_color) result.selector = text;
       const object = field.selector?.object;
       if (object?.fields) {
         const fields = localize(subFields(field) as FormField[], `${key}.`);
@@ -576,9 +580,13 @@ export function localizedSchema(language: string, translations = TRANSLATIONS): 
 }
 
 // The groups of the editor, with their title and fields in this language
-export function localizedGroups(language: string, translations = TRANSLATIONS): { title: string; fields: FormField[] }[] {
+export function localizedGroups(
+  language: string,
+  translations = TRANSLATIONS,
+  colorPicker = true,
+): { title: string; fields: FormField[] }[] {
   const strings = translations[language] ?? translations[language.split('-')[0]] ?? {};
-  const fields = localizedSchema(language, translations);
+  const fields = localizedSchema(language, translations, colorPicker);
   return GROUPS.map((group) => ({
     title: strings[`group.${group.id}`]?.label ?? en[`group.${group.id}` as keyof typeof en]?.label ?? group.id,
     fields: group.fields.map((name) => fields.find((f) => f.name === name) as FormField),
