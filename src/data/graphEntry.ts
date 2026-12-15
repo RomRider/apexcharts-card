@@ -219,7 +219,11 @@ export default class GraphEntry {
     this._config = config;
     this._func = aggregateFuncMap[config.group_by.func];
     this._groupByDuration = parseDuration(config.group_by.duration, `series[${index}].group_by.duration`);
-    this.dataKey = SparkMD5.hash(`${this._graphSpan}${JSON.stringify({ ...config, ...LOOK })}${JSON.stringify(span)}`);
+    // The values of the `variables` too, when the code that makes the points uses them
+    const variables = [config.transform, config.data_generator].some((code) => /\bvariables\b/.test(code ?? '')) && scope.variables;
+    this.dataKey = SparkMD5.hash(
+      `${this._graphSpan}${JSON.stringify({ ...config, ...LOOK })}${JSON.stringify(span)}${variables ? JSON.stringify(variables) : ''}`,
+    );
     if (config.type === 'rangeArea' && config.range) {
       this._edges = [
         new GraphEntry(index, graphSpan, cache, edgeConfig(config, 'low'), span, scope),

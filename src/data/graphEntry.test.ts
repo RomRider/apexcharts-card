@@ -1536,6 +1536,26 @@ describe('GraphEntry.dataKey: whether two configs of a series load the same data
     expect(entry(HOUR).dataKey).not.toBe(entry(2 * HOUR).dataKey);
     expect(entry(HOUR, { end: 'day' }).dataKey).not.toBe(entry(HOUR).dataKey);
   });
+
+  it("changes with the card's variables when the code of the series uses them", () => {
+    const entry = (config: Record<string, unknown>, factor: number) =>
+      new GraphEntry(
+        0,
+        HOUR,
+        false,
+        { entity: 'sensor.test', group_by: { func: 'raw', duration: '1h' }, ...config } as any,
+        undefined,
+        { variables: { factor } },
+      ).dataKey;
+    const transform = 'return x * variables.factor;';
+    const data_generator = 'return [[start.getTime(), variables.factor]];';
+    expect(entry({ transform }, 1)).not.toBe(entry({ transform }, 10));
+    expect(entry({ data_generator }, 1)).not.toBe(entry({ data_generator }, 10));
+    expect(entry({ transform }, 1)).toBe(entry({ transform }, 1));
+    // Nothing to load again when only another option uses them
+    expect(entry({ transform: 'return x * 2;' }, 1)).toBe(entry({ transform: 'return x * 2;' }, 10));
+    expect(entry({}, 1)).toBe(entry({}, 10));
+  });
 });
 
 describe('GraphEntry.loaded', () => {
