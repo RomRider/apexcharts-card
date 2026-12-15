@@ -1,3 +1,9 @@
+## [3.1.0-dev.3](https://github.com/RomRider/apexcharts-card/compare/v3.1.0-dev.2...v3.1.0-dev.3) (2026-12-15)
+
+### Features
+
+* **series:** `curve: monotoneCubic` is the new default, and draws gaps and irregular points correctly ([#1338](https://github.com/RomRider/apexcharts-card/issues/1338)) ([bfa7b5b](https://github.com/RomRider/apexcharts-card/commit/bfa7b5b8a3eab650669eaa146ffbba867ca2ccab)), closes [#1337](https://github.com/RomRider/apexcharts-card/issues/1337)
+
 ## [3.1.0-dev.2](https://github.com/RomRider/apexcharts-card/compare/v3.1.0-dev.1...v3.1.0-dev.2) (2026-12-15)
 
 ### Features
