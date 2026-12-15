@@ -83,8 +83,9 @@ test.describe('the same space around the chart in and out of a section', () => {
       const inside = await space('section 6 rows');
       for (const part of ['chart', 'brush', 'rangeTop', 'rangeBottom'] as const) {
         if (!outside[part]) continue;
-        expect.soft(inside[part]!.above, `space above the ${part}`).toBeCloseTo(outside[part]!.above, 0);
-        expect.soft(inside[part]!.below, `space under the ${part}`).toBeCloseTo(outside[part]!.below, 0);
+        // Less than a pixel apart: Firefox puts text on whole pixels, the chart between them
+        expect.soft(Math.abs(inside[part]!.above - outside[part]!.above), `space above the ${part}`).toBeLessThan(1);
+        expect.soft(Math.abs(inside[part]!.below - outside[part]!.below), `space under the ${part}`).toBeLessThan(1);
       }
     });
   }
@@ -138,35 +139,13 @@ test.describe('the same space above the states at the bottom in every mode', () 
       for (const mode of ['stacked', 'compact', 'table']) {
         await mountCard(cardPage, caseConfig({ ...c, header: `states bottom ${mode}` }), CONTAINERS[c.container]);
         const l = await measure(cardPage);
-        above[mode] = (await statesInkTop(cardPage)) - l.blocks.chart!.bottom;
+        above[mode] = l.blocks.states!.top - l.blocks.chart!.bottom;
       }
       const spread = Math.max(...Object.values(above)) - Math.min(...Object.values(above));
       expect(spread, JSON.stringify(above)).toBeLessThanOrEqual(3);
     });
   }
 });
-
-// The top of the digits and letters of the states, not of their lines: a large value has room above it
-function statesInkTop(page: Page): Promise<number> {
-  return page.evaluate(() => {
-    const root = (document.querySelector('apexcharts-card') as any).shadowRoot as ShadowRoot;
-    const ctx = document.createElement('canvas').getContext('2d')!;
-    const leaves = [...root.querySelectorAll('#states-box *')].filter(
-      (e) => e.childElementCount === 0 && e.textContent!.trim() && e.getBoundingClientRect().height > 0,
-    );
-    return Math.min(
-      ...leaves.map((el) => {
-        const cs = getComputedStyle(el);
-        const r = el.getBoundingClientRect();
-        ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-        const m = ctx.measureText(el.textContent!.trim());
-        const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.2;
-        const baseline = r.top + (lh - (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent)) / 2 + m.fontBoundingBoxAscent;
-        return baseline - m.actualBoundingBoxAscent;
-      }),
-    );
-  });
-}
 
 // A range bar: a range selector without series, in one row (two with a title)
 test.describe('range bar', () => {

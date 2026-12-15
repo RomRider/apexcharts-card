@@ -1,6 +1,6 @@
 name: Layout tests
 
-# The layout tests (e2e/) in Chromium, on demand: add the `layout tests` label to a pull request. They run again on
+# The layout tests (e2e/) in Chromium, Firefox and WebKit (Safari's engine), on demand: add the `layout tests` label to a pull request. They run again on
 # each push while the label is on. Or "Run workflow" in the Actions tab, on any branch. Not a required check.
 on:
   pull_request:
@@ -23,6 +23,11 @@ jobs:
       (contains(github.event.pull_request.labels.*.name, 'layout tests') &&
       (github.event.action != 'labeled' || github.event.label.name == 'layout tests'))
     runs-on: ubuntu-latest
+    strategy:
+      # A failure in one browser doesn't stop the others
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
     steps:
       - uses: actions/checkout@v6
       - name: Use Node.js 24.x
@@ -42,13 +47,13 @@ jobs:
       - name: Build the card
         run: npm run build:types-check && npm run rollup
       - name: Install the browser
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps ${{ matrix.browser }}
       - name: Run the layout tests
-        run: npm run test:layout
+        run: npm run test:layout -- --project=${{ matrix.browser }}
       - name: Keep the report of failed tests
         if: failure()
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: layout-report
+          name: layout-report-${{ matrix.browser }}
           path: playwright-report/
           retention-days: 14

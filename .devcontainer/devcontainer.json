@@ -3,7 +3,7 @@
   "image": "romrider/hass-custom-devcontainer:latest",
   "runArgs": ["--env-file", "${localWorkspaceFolder}/test/.env"],
   "appPort": ["8123:8123", "5000:5000"],
-  "postCreateCommand": "sudo chown -R vscode:vscode /home/vscode/.config /home/vscode/.cache && ln -sfn /config/test/configuration.yaml /config/configuration.yaml && npm ci && npx playwright install --with-deps chromium && if [ -n \"$CLAUDE_MEMORY_REPO\" ] && [ -n \"$CLAUDE_MEMORY_USER\" ] && [ -n \"$CLAUDE_MEMORY_TOKEN\" ]; then timeout 60 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=10 -c credential.helper= -c \"credential.helper=!f() { echo username=\\$CLAUDE_MEMORY_USER; echo password=\\$CLAUDE_MEMORY_TOKEN; }; f\" clone -q \"$CLAUDE_MEMORY_REPO\" ~/claude-memory && ~/claude-memory/devcontainer-setup.sh ${localWorkspaceFolderBasename}; fi",
+  "postCreateCommand": "sudo chown -R vscode:vscode /home/vscode/.config /home/vscode/.cache && ln -sfn /config/test/configuration.yaml /config/configuration.yaml && npm ci && npx playwright install --with-deps chromium firefox webkit && if [ -n \"$CLAUDE_MEMORY_REPO\" ] && [ -n \"$CLAUDE_MEMORY_USER\" ] && [ -n \"$CLAUDE_MEMORY_TOKEN\" ]; then timeout 60 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=10 -c credential.helper= -c \"credential.helper=!f() { echo username=\\$CLAUDE_MEMORY_USER; echo password=\\$CLAUDE_MEMORY_TOKEN; }; f\" clone -q \"$CLAUDE_MEMORY_REPO\" ~/claude-memory && ~/claude-memory/devcontainer-setup.sh ${localWorkspaceFolderBasename}; fi",
   "features": {
     "ghcr.io/devcontainers/features/github-cli:1": {},
     "ghcr.io/anthropics/devcontainer-features/claude-code:1": {}
