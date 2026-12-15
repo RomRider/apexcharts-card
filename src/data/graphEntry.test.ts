@@ -453,12 +453,40 @@ describe('GraphEntry increase (counters that reset)', () => {
   });
 });
 
+describe('the extremas of a single point', () => {
+  const extremas = async (func: string, type: string, hour: number) => {
+    const entry = makeEntry({ func }, { type, data_generator: `return [[${T0 + hour * HOUR}, 7]];` });
+    entry.hass = { states: { 'sensor.test': { state: '1', attributes: {}, last_updated: '2026' } } };
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    const { min, max } = entry.minMaxWithTimestamp(T0, T0 + 4 * HOUR, 0);
+    return [min, max].map(([ts, value]) => [(ts - T0) / HOUR, value]);
+  };
+
+  it('are on that point', async () => {
+    expect(await extremas('raw', 'line', 2)).toEqual([[2, 7], [2, 7]]);
+    expect(await extremas('raw', 'column', 0)).toEqual([[0, 7], [0, 7]]);
+  });
+
+  it('are at both ends of the flat line of a state that held all along', async () => {
+    expect(await extremas('raw', 'line', 0)).toEqual([[0, 7], [4, 7]]);
+    expect(await extremas('raw', 'line', -1)).toEqual([[0, 7], [4, 7]]);
+  });
+});
+
 describe('GraphEntry data_generator errors', () => {
   it('names the generator in the error', async () => {
     const entry = makeEntry({}, { data_generator: 'throw new TypeError("boom");' });
     await expect(entry._generateData(new Date(T0), new Date(T0 + HOUR))).rejects.toThrow(
       `TypeError: boom in 'throw new TypeError("boom");'`,
     );
+  });
+
+  it.each(['return null;', 'return entity?.attributes.prices;'])('has no points when it returns nothing (%s)', async (data_generator) => {
+    const entry = makeEntry({}, { data_generator });
+    entry.hass = { states: { 'sensor.test': { state: '1', attributes: {}, last_updated: '2026' } } };
+    await entry._updateHistory(new Date(T0), new Date(T0 + HOUR));
+    expect(entry.history).toEqual([]);
+    expect(entry.lastState).toBeNull();
   });
 
   // #1225: time_delta and offsets add to the timestamp, which would join a Date to the number as a string

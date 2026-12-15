@@ -35,6 +35,13 @@ describe('extremaAnnotations', () => {
     expect(texts(serie(false))).toEqual([]);
   });
 
+  it('shows one label when both are the same point', () => {
+    const point: { min: HistoryPoint; max: HistoryPoint } = { min: [100, 5], max: [100, 5] };
+    expect(texts(serie(true), point)).toEqual(['5 W']);
+    expect(texts(serie('time'), point)).toEqual(['5 W', 't100']);
+    expect(texts(serie('min'), point)).toEqual(['5 W']);
+  });
+
   it('is on the point as drawn, on the axis of its series', () => {
     expect(annotations(serie('max'))[0]).toMatchObject({
       x: 201,

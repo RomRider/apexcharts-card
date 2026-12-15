@@ -53,6 +53,7 @@ import GraphEntry from './data/graphEntry';
 import { toDateKind } from './data/to-date';
 import {
   headerActions,
+  LOOK_UP_RETRY,
   lookUpStatistics,
   refreshInterval,
   StatisticEntities,
@@ -302,6 +303,9 @@ class ChartsCard extends LitElement {
   private _statisticEntities: StatisticEntities = {};
 
   private _statisticLookups = new Set<string>();
+
+  // When the last look-up that failed was sent, undefined once one works
+  private _statisticLookupFailed?: number;
 
   private _interval?: number;
 
@@ -807,14 +811,21 @@ class ChartsCard extends LitElement {
   // Looks up the statistics that series read without an entity, then shows them like entities
   private _lookUpStatistics(hass: HomeAssistant): void {
     if (!this._config) return;
-    const ids = statisticIdsToLookUp(this._config.series, hass.states, this._statisticEntities).filter(
+    const now = Date.now();
+    const retry = this._statisticLookupFailed !== undefined && now - this._statisticLookupFailed >= LOOK_UP_RETRY;
+    const ids = statisticIdsToLookUp(this._config.series, hass.states, retry ? {} : this._statisticEntities).filter(
       (id) => !this._statisticLookups.has(id),
     );
     if (ids.length === 0) return;
-    ids.forEach((id) => this._statisticLookups.add(id));
+    // The card keeps its warning during another try
+    if (retry) this._statisticLookupFailed = now;
+    else ids.forEach((id) => this._statisticLookups.add(id));
     this._statisticLookup = lookUpStatistics(hass, ids).then((found) => {
       ids.forEach((id) => this._statisticLookups.delete(id));
-      this._statisticEntities = { ...this._statisticEntities, ...found };
+      this._statisticLookupFailed = found ? undefined : now;
+      // After a failure, shown as not available until the next try
+      const missing = Object.fromEntries(ids.map((id) => [id, null]));
+      this._statisticEntities = found ? { ...this._statisticEntities, ...found } : { ...missing, ...this._statisticEntities };
       if (this.isConnected) this._restartInterval();
       if (this._sourceHass) this.hass = this._sourceHass;
       this.requestUpdate();
@@ -984,6 +995,7 @@ class ChartsCard extends LitElement {
     if (!keepData) {
       this._statisticEntities = {};
       this._statisticLookups.clear();
+      this._statisticLookupFailed = undefined;
     }
     this._showNew(shown, keepData, !!picked);
   }

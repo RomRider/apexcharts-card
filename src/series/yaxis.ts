@@ -210,6 +210,7 @@ export function niceMinMax(
 // - `[[[ ... ]]]` or `EVAL:function (value) {...}`: what the code returns for the bound of the data (`value`).
 //   It can use `hass` (see `liveHass`). An `EVAL:` that gives a number is a fixed bound.
 const ENTITY = '[a-z_][a-z0-9_]*\\.[a-z0-9_]+';
+const NUMBER = '([+-]?)\\s*(\\d+\\.?\\d*|\\.\\d+)';
 
 export function parseYAxisBound(value: 'auto' | number | string | undefined, hass: HomeAssistant): YAxisBound {
   if (typeof value === 'number') return { value, type: minmax_type.FIXED };
@@ -231,12 +232,11 @@ export function parseYAxisBound(value: 'auto' | number | string | undefined, has
     if (soft) return { type: minmax_type.SOFT, read: read(soft[1], soft[2]) };
     const relative = text.match(new RegExp(`^\\|([+-]?)(${ENTITY})\\|$`));
     if (relative) return { type: minmax_type.ABSOLUTE, read: read(relative[1], relative[2]) };
-    const matched = value.match(/[+-]?\d+(\.\d+)?/g);
-    if (matched && matched.length === 1) {
-      const floatValue = parseFloat(matched[0]);
-      if (value.startsWith('~')) return { value: floatValue, type: minmax_type.SOFT };
-      if (value.startsWith('|') && value.endsWith('|')) return { value: floatValue, type: minmax_type.ABSOLUTE };
-    }
+    const number = ([, sign, digits]: RegExpMatchArray) => Number(sign + digits);
+    const softNumber = text.match(new RegExp(`^~\\s*${NUMBER}$`));
+    if (softNumber) return { type: minmax_type.SOFT, value: number(softNumber) };
+    const relativeNumber = text.match(new RegExp(`^\\|\\s*${NUMBER}\\s*\\|$`));
+    if (relativeNumber) return { type: minmax_type.ABSOLUTE, value: number(relativeNumber) };
   }
   throw new Error(`Bad yaxis min/max format: ${value}`);
 }

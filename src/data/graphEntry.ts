@@ -62,15 +62,21 @@ const STATISTICS_MIDDLE_MONTH = 1296000000; // 15d
 // How often a series writes its history to the browser cache at most
 const CACHE_WRITE_EVERY = 60 * 1000;
 
-// Lowest and highest points of a history between start and end, with the state in effect at the start (`carryIn`)
+// Lowest and highest points of a history between start and end, with the state in effect at the start (`carryIn`).
+// A single state that held all along (`line`) has them at both ends of its flat line
 function minMaxOf(
   history: EntityCachePoints,
   start: number,
   end: number,
   carryIn: boolean,
+  line: boolean,
 ): { min: HistoryPoint; max: HistoryPoint } | undefined {
   if (history.length === 0) return undefined;
-  if (history.length === 1) return { min: [start, history[0][1]], max: [end, history[0][1]] };
+  if (history.length === 1) {
+    const [ts, value] = history[0];
+    const at = carryIn ? Math.max(ts, start) : ts;
+    return { min: [at, value], max: [carryIn && line && ts <= start ? end : at, value] };
+  }
   return windowPoints(history, start, end, carryIn).reduce(
     (acc: { min: HistoryPoint; max: HistoryPoint }, point) => {
       if (point[1] === null) return acc;
@@ -363,14 +369,15 @@ export default class GraphEntry {
     if (!this._computedHistory) return undefined;
     let minMax: { min: HistoryPoint; max: HistoryPoint } | undefined;
     const carryIn = this.carriesIn;
+    const line = this._config.type !== 'column';
     const points = this._points(inside);
     if (points.length === 2) {
       // A band goes from its low to its high edge
-      const low = minMaxOf(points[0], start, end, carryIn);
-      const high = minMaxOf(points[1], start, end, carryIn);
+      const low = minMaxOf(points[0], start, end, carryIn, line);
+      const high = minMaxOf(points[1], start, end, carryIn, line);
       minMax = low && high ? { min: low.min, max: high.max } : undefined;
     } else {
-      minMax = minMaxOf(points[0], start, end, carryIn);
+      minMax = minMaxOf(points[0], start, end, carryIn, line);
     }
     if (!minMax) return undefined;
     if (offset) {
@@ -868,7 +875,8 @@ export default class GraphEntry {
         'variables',
         `'use strict'; ${this._config.data_generator}`,
       );
-      data = await datafn(this._entityState, start, end, this._hass, moment, this._variables);
+      // Nothing, like an attribute that isn't there yet: no points
+      data = (await datafn(this._entityState, start, end, this._hass, moment, this._variables)) ?? [];
     } catch (e) {
       const generator = this._config.data_generator || '';
       const funcTrimmed = generator.length <= 100 ? generator.trim() : `${generator.trim().substring(0, 98)}...`;

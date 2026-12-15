@@ -260,6 +260,13 @@ describe('rangeStep', () => {
     expect(rangeStep(dur('1month'), { end: 'month' })).toEqual(dur('1month'));
   });
 
+  it('is one unit of the span when the graph_span is as long, so that it follows clock changes', () => {
+    expect(rangeStep(dur('24h'), { start: 'day' })).toEqual(dur('1d'));
+    const step = rangeStep(dur('24h'), { start: 'day' });
+    expect(isoParis(rangeNow(paris('2026-03-30 00:30'), step, -1, TZ))).toBe('2026-03-29 00:30');
+    expect(isoParis(rangeNow(paris('2026-10-25 23:30'), step, -1, TZ))).toBe('2026-10-24 23:30');
+  });
+
   it('is one unit of the span when the graph_span is shorter', () => {
     expect(rangeStep(dur('8h'), { start: 'day', offset: '+15h' })).toEqual(dur('1d'));
     expect(rangeStep(dur('3d'), { start: 'isoWeek' })).toEqual(dur('1w'));
@@ -571,6 +578,13 @@ describe('rangeLabel', () => {
     expect(label('2026-12-09', '2026-12-10', '1d', undefined, pinned)).toBe('9 Dec 2026');
     expect(label('2026-12-07 08:00', '2026-12-13 20:30', '6d', undefined, pinned)).toBe('7 Dec, 08:00 – 13 Dec, 20:30');
     expect(label('2026-11-25', '2026-12-02', '7d', undefined, { ...pinned, shift: -1 })).toBe('25 Nov – 1 Dec 2026');
+  });
+
+  it('gives the year of dates and times in another one', () => {
+    expect(label('2024-12-15 08:00', '2024-12-15 18:00', '10h', undefined, { pinned: true })).toBe('15 Dec 2024, 08:00–18:00');
+    expect(label('2025-11-15 10:00', '2025-12-15 10:00', '30d', undefined, { shift: -12 })).toBe(
+      '15 Nov 2025, 10:00 – 15 Dec 2025, 10:00',
+    );
   });
 
   it("uses the preset's range_label: a moment format of the start, or EVAL: code", () => {

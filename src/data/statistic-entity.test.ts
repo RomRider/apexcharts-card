@@ -78,11 +78,16 @@ describe('lookUpStatistics', () => {
       type: 'recorder/get_statistics_metadata',
       statistic_ids: ['gazpar:consumption', 'gazpar:typo'],
     });
-    expect(found['gazpar:consumption']?.attributes.friendly_name).toBe('Gas');
-    expect(found['gazpar:typo']).toBeNull();
+    expect(found?.['gazpar:consumption']?.attributes.friendly_name).toBe('Gas');
+    expect(found?.['gazpar:typo']).toBeNull();
   });
 
-  it('finds nothing when the recorder cannot be asked', async () => {
+  it("doesn't know when the question fails", async () => {
+    const callWS = vi.fn().mockRejectedValue({ code: 3, message: 'Connection lost' });
+    expect(await lookUpStatistics(hassWith({}, callWS), ['gazpar:consumption'])).toBeUndefined();
+  });
+
+  it('finds nothing without a recorder', async () => {
     const callWS = vi.fn().mockRejectedValue({ code: 'unknown_command' });
     expect(await lookUpStatistics(hassWith({}, callWS), ['gazpar:consumption'])).toEqual({ 'gazpar:consumption': null });
   });

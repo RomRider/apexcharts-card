@@ -276,13 +276,14 @@ function parseStep(value: string, prefix: string): Duration {
 
 /**
  * How far the arrows move the chart when no `step` is set: its graph_span, or one unit of its `span` when the
- * graph_span is shorter (8h from the start of the day must move a whole day, or the arrows land on the same day).
+ * graph_span is shorter (8h from the start of the day must move a whole day, or the arrows land on the same day) or
+ * as long (24h doesn't follow clock changes, a day does).
  */
 export function rangeStep(graphSpan: Duration, span: ChartCardSpanExtConfig | undefined): Duration {
   const unit = span?.start ?? span?.end;
   if (!unit) return graphSpan;
   const one = parseDuration(`1${unit === 'isoWeek' ? 'week' : unit}`, 'span');
-  return graphSpan.ms < one.ms ? one : graphSpan;
+  return graphSpan.ms <= one.ms ? one : graphSpan;
 }
 
 // The sampling picked in the calendar's pop-up: a statistics period, and the group_by duration that matches it
@@ -510,15 +511,14 @@ export function rangeLabel(o: RangeLabelOptions): string {
   }
   const timeZone = o.timezone;
   const at = (ts: number) => (timeZone ? moment.tz(ts, timeZone) : moment(ts));
-  if (o.pinned) {
-    const midnight = (ts: number) => at(ts).valueOf() === at(ts).startOf('day').valueOf();
-    if (midnight(o.start) && midnight(o.end)) {
-      return formatRange(new Intl.DateTimeFormat(o.lang, { day: 'numeric', month: 'short', year: 'numeric', timeZone }), o.start, last);
-    }
-    return formatRange(
+  const thisYear = at(o.now).year();
+  const sameYear = at(o.start).year() === thisYear;
+  const datesAndTimes = () =>
+    formatRange(
       new Intl.DateTimeFormat(o.lang, {
         day: 'numeric',
         month: 'short',
+        ...(sameYear && at(last).year() === thisYear ? {} : { year: 'numeric' }),
         hour: '2-digit',
         minute: '2-digit',
         ...(o.hour12 === undefined ? {} : o.hour12 ? { hour12: true } : { hourCycle: 'h23' }),
@@ -527,6 +527,12 @@ export function rangeLabel(o: RangeLabelOptions): string {
       o.start,
       o.end,
     );
+  if (o.pinned) {
+    const midnight = (ts: number) => at(ts).valueOf() === at(ts).startOf('day').valueOf();
+    if (midnight(o.start) && midnight(o.end)) {
+      return formatRange(new Intl.DateTimeFormat(o.lang, { day: 'numeric', month: 'short', year: 'numeric', timeZone }), o.start, last);
+    }
+    return datesAndTimes();
   }
   const spanUnit = o.span?.start ?? o.span?.end;
   const unit = spanUnit === 'isoWeek' ? 'week' : spanUnit;
@@ -536,7 +542,6 @@ export function rangeLabel(o: RangeLabelOptions): string {
     if (Math.abs(days) <= 1 && typeof Intl.RelativeTimeFormat === 'function') {
       return capitalize(new Intl.RelativeTimeFormat(o.lang, { numeric: 'auto' }).format(days, 'day'), o.lang);
     }
-    const sameYear = at(o.start).year() === at(o.now).year();
     return new Intl.DateTimeFormat(o.lang, {
       weekday: 'short',
       day: 'numeric',
@@ -557,16 +562,5 @@ export function rangeLabel(o: RangeLabelOptions): string {
   }
   if (whole && unit === 'year') return new Intl.DateTimeFormat(o.lang, { year: 'numeric', timeZone }).format(o.start);
   if (o.shift === 0 && !o.span?.start && !o.span?.end && !o.span?.offset) return lastDurationLabel(o.graphSpan, o.lang);
-  return formatRange(
-    new Intl.DateTimeFormat(o.lang, {
-      day: 'numeric',
-      month: 'short',
-      hour: '2-digit',
-      minute: '2-digit',
-      ...(o.hour12 === undefined ? {} : o.hour12 ? { hour12: true } : { hourCycle: 'h23' }),
-      timeZone,
-    }),
-    o.start,
-    o.end,
-  );
+  return datesAndTimes();
 }

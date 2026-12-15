@@ -495,6 +495,15 @@ describe('parseYAxisBound and applyYAxisBound', () => {
     expect(() => parseYAxisBound('nope', noHass)).toThrow('Bad yaxis min/max format: nope');
   });
 
+  it('reads the whole number, and refuses anything else around it', () => {
+    const values = (...bounds: string[]) => bounds.map((value) => parseYAxisBound(value, noHass).value);
+    expect(values('~.5', '~-.5', '|.5|', '|+.25|', '~0.5')).toEqual([0.5, -0.5, 0.5, 0.25, 0.5]);
+    expect(values('~ 5', '~5.', ' ~5 ', '| 10 |', '|- 20|')).toEqual([5, 5, 5, 10, -20]);
+    ['~5%', '~5kWh', '~temp5', '|5%|', '|5', '~', '~.', '~1 2', '~1e3'].forEach((value) =>
+      expect(() => parseYAxisBound(value, noHass), value).toThrow(`Bad yaxis min/max format: ${value}`),
+    );
+  });
+
   it('gives an EVAL: function the automatic bound and uses what it returns', () => {
     const cap = 'EVAL:function (max) { return Math.min(max, 200); }';
     expect(parseYAxisBound(cap, noHass).type).toBe(minmax_type.FUNCTION);

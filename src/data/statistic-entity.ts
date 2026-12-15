@@ -51,8 +51,12 @@ export function statisticEntity(meta: StatisticMetadata): HassEntityState {
   };
 }
 
-// Asks the recorder about the statistics; an id it doesn't know (or a recorder that can't be asked) gets null
-export async function lookUpStatistics(hass: HomeAssistant, ids: string[]): Promise<StatisticEntities> {
+// After a look-up that failed, how long until the next one
+export const LOOK_UP_RETRY = 60 * 1000;
+
+// Asks the recorder about the statistics; an id it doesn't know (or a Home Assistant without recorder) gets null.
+// undefined when the question failed, like on a lost connection: to ask again
+export async function lookUpStatistics(hass: HomeAssistant, ids: string[]): Promise<StatisticEntities | undefined> {
   const found: StatisticEntities = Object.fromEntries(ids.map((id) => [id, null]));
   try {
     const metadata = await hass.callWS<StatisticMetadata[]>({
@@ -62,7 +66,8 @@ export async function lookUpStatistics(hass: HomeAssistant, ids: string[]): Prom
     metadata.forEach((meta) => {
       if (meta.statistic_id in found) found[meta.statistic_id] = statisticEntity(meta);
     });
-  } catch {
+  } catch (e) {
+    if ((e as { code?: unknown } | undefined)?.code !== 'unknown_command') return undefined;
     // Not found: the card shows them as not available
   }
   return found;
