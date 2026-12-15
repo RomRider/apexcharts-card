@@ -719,16 +719,17 @@ export const stylesApex: CSSResultGroup = css`
   }
   /* At the bottom, right under the chart: the same space above the states in every mode. The room ApexCharts leaves
      under the chart is above them; a stacked state adds its padding and the leading of its large value (in em: it
-     follows header.size), a table the padding of its cells and the leading of its first row */
+     follows header.size), a table the padding of its cells and the leading of its first row, a compact state the
+     leading of its line */
   .wrapper.states-bottom #states-box {
-    margin-top: var(--ac-under-chart-pull, -8px);
+    margin-top: calc(var(--ac-under-chart-pull, -8px) - var(--ac-under-chart-room, 1) * 0.25em * var(--ac-header-scale, 1));
   }
   /* The box moves, not the states in it: it hides what goes past its edges */
   .wrapper.states-bottom.header-stacked #states-box {
     margin-top: calc(var(--ac-under-chart-pull, -8px) - var(--ac-under-chart-room, 1) * (4px + 0.57em * var(--ac-header-scale, 1)));
   }
   .wrapper.states-bottom.header-table #states-box {
-    margin-top: calc(var(--ac-under-chart-pull, -8px) - var(--ac-under-chart-room, 1) * (4px + 0.2em * var(--ac-header-scale, 1)));
+    margin-top: calc(var(--ac-under-chart-pull, -8px) - var(--ac-under-chart-room, 1) * (4px + 0.35em * var(--ac-header-scale, 1)));
   }
   table#header__states th,
   table#header__states td {

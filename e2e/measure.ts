@@ -80,7 +80,8 @@ export function measure(page: Page): Promise<CardLayout> {
       ctx.font = `${st.fontStyle} ${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
       const m = ctx.measureText(text);
       const font = m.fontBoundingBoxAscent + m.fontBoundingBoxDescent;
-      const halfLeading = ((parseFloat(st.lineHeight) || font) - font) / 2;
+      // The box of inline text is its font's, without the rest of the line
+      const halfLeading = st.display === 'inline' ? 0 : ((parseFloat(st.lineHeight) || font) - font) / 2;
       const top = r.top + halfLeading + m.fontBoundingBoxAscent - m.actualBoundingBoxAscent;
       const bottom = r.bottom - halfLeading - m.fontBoundingBoxDescent + m.actualBoundingBoxDescent;
       return { top, bottom, left: r.left, right: r.right, width: r.width, height: bottom - top };
