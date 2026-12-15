@@ -1,5 +1,6 @@
 {
   "loading": "Laadimine...",
+  "no_data": "Andmeid pole",
 
   "range.previous": "Eelmine periood",
   "range.next": "Järgmine periood",

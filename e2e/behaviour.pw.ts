@@ -286,6 +286,38 @@ test.describe('what is drawn', () => {
     expect([...new Set(fills)]).toEqual(['#00ff00', '#0000ff']);
   });
 
+  test('an empty chart says whether its data is loading or there is none', async ({ page }) => {
+    const text = page.locator('#graph .apexcharts-text-nodata');
+    const brushText = page.locator('#brush .apexcharts-text-nodata');
+    const serie = { ...SENSOR, show: { in_brush: true }, data_generator: 'await window.loading; if (window.points === undefined) throw new Error("down"); return window.points;' };
+    await openHarness(page);
+    await fakeHistory(page);
+    await page.evaluate(() => {
+      const w = window as any;
+      w.points = [];
+      w.loading = new Promise((resolve) => (w.load = resolve));
+    });
+    const mounted = mountCard(page, { ...FAST, experimental: { brush: true }, brush: {}, series: [serie] }, MASONRY);
+    await expect(text).toHaveText('Loading...');
+    await page.evaluate(() => (window as any).load());
+    await mounted;
+    await expect(text).toHaveText('No data');
+    await expect(brushText).toHaveText('No data');
+    // Failed: whether there is data isn't known
+    await page.evaluate(() => ((window as any).points = undefined));
+    await setState(page, '21');
+    await expect(text).toHaveText('Loading...');
+    await page.evaluate((NOW) => ((window as any).points = [[NOW - 7200000, 1], [NOW - 3600000, 2]]), NOW);
+    await setState(page, '22');
+    await expect.poll(() => drawnLines(page)).toBe(1);
+    await expect(text).toHaveCount(0);
+  });
+
+  test("apex_config's own text for an empty chart stays", async ({ page }) => {
+    await open(page, { apex_config: { noData: { text: 'Nothing here' } }, series: [{ ...SENSOR, data_generator: 'return [];' }] });
+    await expect(page.locator('#graph .apexcharts-text-nodata')).toHaveText('Nothing here');
+  });
+
   test('a line stays visible while the entity of its color_threshold is missing', async ({ page }) => {
     await open(page, { series: [{ ...SENSOR, color_threshold: [{ value: 'sensor.missing', color: 'red' }] }] });
     const stops = await lines(page).evaluate((path) => {

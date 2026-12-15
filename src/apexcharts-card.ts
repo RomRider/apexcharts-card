@@ -2323,6 +2323,10 @@ class ChartsCard extends LitElement {
         });
         graphData.labels = names;
       }
+      // After a failed load, it isn't known: loaded again later
+      const noData = { text: this._t(this._loadFailed ? 'loading' : 'no_data') };
+      if (this._config.apex_config?.noData?.text === undefined) graphData.noData = noData;
+      if (this._config.brush?.apex_config?.noData?.text === undefined) brushData.noData = noData;
       graphData.colors = this._computeChartColors(false);
       if (this._apexBrush) {
         brushData.colors = this._computeChartColors(true);

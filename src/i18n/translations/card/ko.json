@@ -1,5 +1,6 @@
 {
   "loading": "불러오는 중...",
+  "no_data": "데이터 없음",
 
   "range.previous": "이전 기간",
   "range.next": "다음 기간",
