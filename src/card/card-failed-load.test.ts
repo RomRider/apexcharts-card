@@ -41,4 +41,15 @@ describe('a series that fails to load', () => {
     expect(await load(c, true)).toBe(false);
     expect(await load(cardWith(works, works))).toBe(true);
   });
+
+  it('is loaded again in a past period, whose data otherwise never changes', async () => {
+    let update = fails as () => Promise<boolean>;
+    const c = cardWith(() => update());
+    c._rangeShift = -1;
+    await load(c);
+    expect(c._rangeEnded()).toBe(false);
+    update = works;
+    await load(c);
+    expect(c._rangeEnded()).toBe(true);
+  });
 });

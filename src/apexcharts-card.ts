@@ -313,6 +313,9 @@ class ChartsCard extends LitElement {
   // The chart was replaced while its data loaded: the new one takes that data once it is there
   private _loadRuns = false;
 
+  // A series failed to load the last time
+  private _loadFailed = false;
+
   // The states when the data was last loaded
   private _loadedStates?: HomeAssistant['states'];
 
@@ -1090,7 +1093,8 @@ class ChartsCard extends LitElement {
         }
       }),
     );
-    return loaded.every(Boolean);
+    this._loadFailed = !loaded.every(Boolean);
+    return !this._loadFailed;
   }
 
   // What setConfig resets and puts back when the new config shows the same data
@@ -1547,9 +1551,9 @@ class ChartsCard extends LitElement {
     return rangeNow(from, this._rangeStep ?? this._graphSpanDuration, this._rangeShift, timezone, skip);
   }
 
-  // The arrows moved the chart to a window that has ended: its data won't change any more
+  // The arrows moved the chart to a window that has ended: its data won't change any more, once it is all there
   private _rangeEnded(): boolean {
-    return (this._rangeShift < 0 || !!this._rangePeriod) && this._getSpanDates().end.getTime() <= Date.now();
+    return !this._loadFailed && (this._rangeShift < 0 || !!this._rangePeriod) && this._getSpanDates().end.getTime() <= Date.now();
   }
 
   // The names ApexCharts knows the series in the chart by. They come from the entities' friendly names,
