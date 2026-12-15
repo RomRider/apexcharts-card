@@ -1027,13 +1027,15 @@ class ChartsCard extends LitElement {
       // The sync group may move the arrows right after the preset: one load for both
       await Promise.resolve();
       let moved: boolean;
+      let loaded: boolean;
       do {
         // Moved by the arrows, the series that have their data need the one of the new window too
         moved = this._rerunUpdate;
         this._rerunUpdate = false;
         const { start, end } = this._getSpanDates();
-        await this._loadSeries(start, end, Date.now(), !moved);
+        loaded = await this._loadSeries(start, end, Date.now(), !moved);
       } while (this._swap === swap && this._rerunUpdate);
+      if (!loaded && this._swap === swap) this._rerunUpdate = true;
     } catch {
       // Loaded again below, in the new chart
       this._rerunUpdate = true;
@@ -1068,19 +1070,27 @@ class ChartsCard extends LitElement {
     this.requestUpdate();
   }
 
-  // `once`: only the series that have no data yet
-  private _loadSeries(start: Date, end: Date, now: number, once = false) {
+  // `once`: only the series that have no data yet. One that fails doesn't stop the others: it keeps the data it had.
+  // Gives whether they all loaded.
+  private async _loadSeries(start: Date, end: Date, now: number, once = false): Promise<boolean> {
     this._loadedStates = this._sourceHass?.states;
     // The cache only keeps the history up to now: not for a window the arrows moved
     const caching = getLovelace()?.editMode === true || this._viewNow(now) !== now ? false : !!this._config?.cache;
-    return Promise.all(
-      (this._graphs ?? []).map((graph, index) => {
-        if (!graph) return undefined;
+    const loaded = await Promise.all(
+      (this._graphs ?? []).map(async (graph, index) => {
+        if (!graph) return true;
         graph.cache = caching;
         const [from, to] = this._seriesWindow(index, start, end).map((ts) => new Date(ts));
-        return once ? graph.loadOnce(from, to) : graph._updateHistory(from, to);
+        try {
+          await (once ? graph.loadOnce(from, to) : graph._updateHistory(from, to));
+          return true;
+        } catch (e) {
+          log(e);
+          return false;
+        }
       }),
     );
+    return loaded.every(Boolean);
   }
 
   // What setConfig resets and puts back when the new config shows the same data
