@@ -1,4 +1,4 @@
-import { RangePlace } from '../interaction/range-layout';
+import { RangeLayout } from '../interaction/range-layout';
 import { ChartCardHeaderExternalConfig } from '../types/types-config';
 
 // Whether the card fills its cell of a sections view. Home Assistant gives the cards of a section the `grid`
@@ -36,19 +36,21 @@ const AROUND_PLOT = 17 + 61; // the card's borders and padding; the axis labels 
 const HA_TITLE = 73;
 const TITLE_LINE = 39;
 const RANGE_LINE = 41;
+// The brush's chart (apex-layouts.ts)
+const BRUSH = 120;
 export function contentMinRows(
   header: ChartCardHeaderExternalConfig = {},
   statesCount: number,
-  // The places of the range_selector shown (placedLayout): title shares the title's line, header the states'
-  range: RangePlace[] = [],
-  // stats: a series shows header_stats; narrow: 6 columns or less, where states on a side go on top
-  { stats = false, narrow = false } = {},
+  // The range_selector's places shown (placedLayout): title shares the title's line, header the states'
+  range: RangeLayout = {},
+  // stats: a series shows header_stats; narrow: 6 columns or less, where states on a side go on top; brush: under the chart
+  { stats = false, narrow = false, brush = false } = {},
 ): number {
   const scale = header.size === 'small' ? 0.8 : header.size === 'large' ? 1.25 : 1;
   const haTitle = !!header.standard_format && !!header.title;
   const headerShown = !!header.show && (!!header.show_states || !header.standard_format);
   const ownTitle = headerShown && !header.standard_format && !!(header.title || header.icon);
-  const rangeInHeader = range.includes('title') && headerShown;
+  const rangeInHeader = !!range.title && headerShown;
   const statesAround =
     headerShown && !!header.show_states && statesCount > 0 && (narrow || !['left', 'right'].includes(header.position ?? ''));
   let height = haTitle ? HA_TITLE : 0;
@@ -66,7 +68,14 @@ export function contentMinRows(
           : stacked * (narrow ? Math.ceil(statesCount / 2) : 1);
     height += states * scale;
   }
-  height += RANGE_LINE * range.filter((place) => place === 'top' || place === 'bottom' || (place === 'title' && !headerShown)).length;
+  // On a narrow card the arrows and their range take most of a line: what is beside them wraps
+  const pieces = (zones: RangeLayout['top']) => Object.values(zones ?? {}).flat();
+  const lines = (zones: RangeLayout['top']) => (narrow && pieces(zones).includes('navigation') && pieces(zones).length > 1 ? 2 : 1);
+  if (range.top) height += RANGE_LINE * lines(range.top);
+  if (range.bottom) height += RANGE_LINE * lines(range.bottom);
+  if (range.title && !rangeInHeader) height += RANGE_LINE * lines(range.title);
+  if (narrow && pieces(range.header).includes('navigation')) height += RANGE_LINE;
+  if (brush) height += BRUSH;
   return Math.max(2, Math.ceil((height + AROUND_PLOT + PLOT_MIN + 8) / 64));
 }
 

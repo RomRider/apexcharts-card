@@ -2955,12 +2955,11 @@ class ChartsCard extends LitElement {
         contentMinRows(
           withCardDefaults(this._rawConfig).header,
           this._rawConfig.series?.filter((serie) => serie.show?.in_header !== false).length ?? 0,
-          Object.keys(
-            this._placedRange(withCardDefaults(this._rawConfig).header, isRangeBar(this._rawConfig), !!this._rawConfig.sync?.follow),
-          ) as RangePlace[],
+          this._placedRange(withCardDefaults(this._rawConfig).header, isRangeBar(this._rawConfig), !!this._rawConfig.sync?.follow),
           {
             stats: !!this._rawConfig.series?.some((serie) => serie.show?.in_header !== false && serie.show?.header_stats?.length),
             narrow: ((this._rawConfig.grid_options as { columns?: unknown } | undefined)?.columns as number) <= 6,
+            brush: !!this._rawConfig.series?.some((serie) => serie.show?.in_brush),
           },
         ),
     );
