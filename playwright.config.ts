@@ -1,7 +1,8 @@
 import { defineConfig } from '@playwright/test';
 
-// Browser tests of the built card (`npm run build` first): its layout in Home Assistant's containers, and the column under
-// the pointer. One browser: `npm run test:layout -- --project=webkit`
+// Browser tests of the built card (`npm run build` first): its layout in Home Assistant's containers, what it does once
+// drawn (behaviour), its curves and the column under the pointer.
+// One browser: `npm run test:layout -- --project=webkit`. One file: `npx playwright test behaviour --project=chromium`
 export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.pw.ts',
