@@ -26,7 +26,7 @@ function history(data: EntityCachePoints): EntityEntryCache {
 }
 
 function bucketize(entry: any, data: EntityCachePoints, hours = 4): HistoryBuckets {
-  return entry._dataBucketer(history(data), moment.range(new Date(T0), new Date(T0 + hours * HOUR)));
+  return entry._dataBucketer(history(data), new Date(T0), new Date(T0 + hours * HOUR));
 }
 
 // The pre-optimisation implementation: for each point, scan every bucket. Used as a reference.
@@ -208,10 +208,10 @@ describe('GraphEntry._dataBucketer', () => {
       if (rand() < 0.5) data.sort((a, b) => a[0] - b[0]);
 
       const entry = makeEntry({ fill: 'null' });
-      const ranges = Array.from(
-        moment.range(new Date(T0), new Date(T0 + hours * HOUR)).reverseBy('milliseconds', { step: HOUR }),
-      ).reverse();
-      const expected: HistoryBuckets = ranges.map((r) => ({ timestamp: r.valueOf(), data: [] }));
+      const expected: HistoryBuckets = Array.from({ length: hours + 1 }, (_, h) => ({
+        timestamp: T0 + h * HOUR,
+        data: [],
+      }));
       referenceAssign(expected, data);
 
       const actual = bucketize(entry, data, hours);
@@ -261,8 +261,8 @@ describe('GraphEntry._dataBucketer with calendar durations', () => {
       [paris('2026-03-01 00:00'), 100],
       [paris('2026-03-31 23:59'), 200],
     ];
-    const range = moment.range(new Date(paris('2025-12-01 00:00')), new Date(paris('2026-04-01 00:00')));
-    const buckets: HistoryBuckets = entry._dataBucketer(history(data), range);
+    const range: [Date, Date] = [new Date(paris('2025-12-01 00:00')), new Date(paris('2026-04-01 00:00'))];
+    const buckets: HistoryBuckets = entry._dataBucketer(history(data), ...range);
     expect(buckets.map((b) => moment.tz(b.timestamp, TZ).format('YYYY-MM-DD HH:mm'))).toEqual([
       '2026-01-01 00:00',
       '2026-02-01 00:00',
@@ -277,8 +277,8 @@ describe('GraphEntry._dataBucketer with calendar durations', () => {
       [paris('2026-03-29 23:30'), 1],
       [paris('2026-03-30 00:30'), 2],
     ];
-    const range = moment.range(new Date(paris('2026-03-28 00:00')), new Date(paris('2026-03-31 00:00')));
-    const buckets: HistoryBuckets = entry._dataBucketer(history(data), range);
+    const range: [Date, Date] = [new Date(paris('2026-03-28 00:00')), new Date(paris('2026-03-31 00:00'))];
+    const buckets: HistoryBuckets = entry._dataBucketer(history(data), ...range);
     expect(buckets.map((b) => moment.tz(b.timestamp, TZ).format('YYYY-MM-DD HH:mm'))).toEqual([
       '2026-03-29 00:00',
       '2026-03-30 00:00',

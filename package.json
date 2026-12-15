@@ -39,7 +39,6 @@
     "localforage": "^1.10.0",
     "moment": "^2.31.0",
     "moment-duration-format": "^2.3.2",
-    "moment-range": "^4.0.2",
     "moment-timezone": "^0.6.6",
     "parse-duration": "^2.1.11",
     "spark-md5": "^3.0.2",
