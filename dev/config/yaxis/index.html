@@ -2005,6 +2005,7 @@
 <li><code>min: '|-input_number.margin|'</code>: the min of the data, minus the state of <code>input_number.margin</code></li>
 </ul>
 </li>
+<li>After <code>~</code> and between <code>| |</code>, anything else than a number or an entity id is an error, a unit too (<code>~5%</code>, <code>~5kWh</code>).</li>
 <li><code>[[[ ... ]]]</code>: <a href="../../advanced/javascript/"><code>[[[ ]]]</code> code</a> which gets the automatic min or max as <code>value</code> and returns the min or max to use. It can read the state of any entity with <code>hass</code>, and the card updates the y-axis when an entity it reads changes. If the code returns something that isn't a number, the automatic value is used.<ul>
 <li><code>max: '[[[ return Math.min(value, 200); ]]]'</code>: automatic, but never above <code>200</code></li>
 <li><code>min: '[[[ return Math.min(value, 0); ]]]'</code>: always shows <code>0</code>, even when all the values are above it</li>
