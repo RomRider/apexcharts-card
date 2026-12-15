@@ -72,7 +72,9 @@ cards:
       group: energy
     range_selector:
       navigation: true
-      align: center
+      layout:
+        top:
+          center: [navigation, presets]
       presets: [today, this_week, this_month, calendar]
   - type: custom:apexcharts-card
     sync:
