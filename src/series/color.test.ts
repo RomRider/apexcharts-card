@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { computeColor, computeColors } from './color';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { computeColor, computeColors, haColor } from './color';
 
 describe('computeColor', () => {
   it('returns opaque colors as 6-digit hex, as before', () => {
@@ -35,5 +35,41 @@ describe('computeColor', () => {
 describe('computeColors', () => {
   it('converts each color', () => {
     expect(computeColors(['red', 'transparent'])).toEqual(['#ff0000', '#00000000']);
+  });
+});
+
+describe("Home Assistant's color names", () => {
+  const theme = (variables: Record<string, string>) => {
+    vi.stubGlobal('document', { documentElement: {} });
+    vi.stubGlobal('window', {
+      getComputedStyle: () => ({ getPropertyValue: (name: string) => variables[name] ?? '' }),
+    });
+  };
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('are the variables of the theme', () => {
+    expect(haColor('light-green')).toBe('var(--light-green-color, light-green)');
+    expect(haColor(' primary-text ')).toBe('var(--primary-text-color, primary-text)');
+  });
+
+  it('leaves any other color as it is', () => {
+    ['tomato', 'lightgreen', '#ff0000', 'rgb(1, 2, 3)', 'var(--red-color)', ''].forEach((color) =>
+      expect(haColor(color)).toBe(color),
+    );
+  });
+
+  it('win over the CSS colors of the same name', () => {
+    theme({ '--red-color': '#f44336', '--light-green-color': '#8bc34a' });
+    expect(computeColors(['red', 'light-green', 'tomato', '#ff0000'])).toEqual(['#f44336', '#8bc34a', '#ff6347', '#ff0000']);
+  });
+
+  it('take the CSS color when the theme has no such variable, or when its variable is that name', () => {
+    theme({});
+    expect(computeColor('red')).toBe('#ff0000');
+    theme({ '--red-color': 'red' });
+    expect(computeColor('red')).toBe('#ff0000');
   });
 });

@@ -4,6 +4,7 @@ import { HomeAssistant } from 'custom-card-helpers';
 import { ChartCardExternalConfig } from '../types/types-config';
 import { configForm, configFromForm, configToForm, FormField, localizedGroups, withCode } from './editor-schema';
 import { fireEvent } from '../card/fire-event';
+import { atLeastVersion } from '../utils/utils';
 
 // The card's visual editor: Home Assistant's own form (`ha-form`), drawn from editor-schema.ts, one form per group
 // of options under its heading. The config goes through configToForm on its way to the forms, and through
@@ -14,7 +15,7 @@ export class ApexChartsCardEditor extends LitElement {
 
   @state() private _config?: ChartCardExternalConfig;
 
-  private _groups?: { language: string; groups: { title: string; fields: FormField[] }[] };
+  private _groups?: { language: string; colorPicker: boolean; groups: { title: string; fields: FormField[] }[] };
 
   static styles = css`
     h3 {
@@ -51,10 +52,14 @@ export class ApexChartsCardEditor extends LitElement {
     );
   }
 
-  // The groups in the user's language, built again only when it changes
+  // The groups in the user's language, built again only when it changes.
+  // Home Assistant's color picker takes any color, not only its own, since 2026.1: text before that.
   private _localizedGroups() {
     const language = this.hass?.locale?.language ?? this.hass?.language ?? 'en';
-    if (this._groups?.language !== language) this._groups = { language, groups: localizedGroups(language) };
+    const colorPicker = atLeastVersion(this.hass?.config?.version ?? '', 2026, 1);
+    if (this._groups?.language !== language || this._groups.colorPicker !== colorPicker) {
+      this._groups = { language, colorPicker, groups: localizedGroups(language, undefined, colorPicker) };
+    }
     return this._groups.groups;
   }
 

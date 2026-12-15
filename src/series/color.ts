@@ -16,6 +16,14 @@ import { TinyColor } from '@ctrl/tinycolor';
 const CSS_VAR_REGEX = /^var\(\s*(--[^\s(),]+)\s*(?:,([\s\S]*))?\)$/;
 const HEX_REGEX = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 
+// The color names of Home Assistant's color picker, then those it only takes in YAML: each is `--<name>-color` in the theme
+const HA_COLORS = new Set(
+  (
+    'primary accent red pink purple deep-purple indigo blue light-blue cyan teal green light-green lime yellow amber ' +
+    'orange deep-orange brown light-grey grey dark-grey blue-grey black white primary-text secondary-text disabled'
+  ).split(' '),
+);
+
 const MAX_RESOLUTION_STEPS = 10;
 // Used to detect colors rejected by the browser when using the canvas 2d context.
 const CANVAS_REJECTED_MARKER = '#010203';
@@ -134,9 +142,19 @@ function paintColor(value: string): string {
   }
 }
 
+/**
+ * A color name of Home Assistant as the variable of the theme, like its own cards do: `red` is the theme's red, not
+ * the CSS one, which is only used without that variable. Any other color is given back as it is. For the colors
+ * the browser draws itself: computeColor() already does it.
+ */
+export function haColor(color: string): string {
+  const name = color.trim();
+  return HA_COLORS.has(name) ? `var(--${name}-color, ${name})` : color;
+}
+
 export function computeColor(color: string | undefined, host?: HTMLElement): string {
   if (!color) return '';
-  let value = String(color).trim();
+  let value = haColor(String(color).trim());
   for (let step = 0; step < MAX_RESOLUTION_STEPS; ) {
     if (HEX_REGEX.test(value)) {
       return toHex(value) || value;

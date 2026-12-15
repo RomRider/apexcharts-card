@@ -11,6 +11,7 @@ import {
   moment,
 } from '../card/const';
 import { ChartCardConfig, ChartCardSeriesConfig } from '../types/types';
+import { haColor } from '../series/color';
 import { defaultOpacity, fadesOut } from '../series/color-threshold';
 import { autoDecimalsFormatter } from '../series/yaxis-decimals';
 import {
@@ -430,7 +431,7 @@ function getTimeTooltip(
     return {
       of,
       label: formatOffset(serie.offset, getLang(config, getHass())),
-      color: serie.color ?? '',
+      color: haColor(serie.color ?? ''),
       dash: serie.stroke_dash,
       width: serie.stroke_width,
       opacity: line ? undefined : serie.opacity,

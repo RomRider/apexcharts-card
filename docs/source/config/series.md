@@ -7,7 +7,7 @@
 | `name` | string or list | | Override the name of the entity. Since v2.4.0, it defaults to the name the Home Assistant cards show, and it can be built from the entity, device, area or floor names, see [Series names](#series-names) |
 | `stack_group` | string | | When `stacked` is `true`, groups the different series with the name `stack_group` together. Only works for `type: column`. |
 | `z_index` | number | `0` | Which series is drawn in front of the others: a higher `z_index` in front of a lower one, whatever their `type`. Without it, the chart draws the areas at the back, then the columns, the `rangeArea` bands, the lines and the candlesticks on top, and series of the same type in the order of `series`. Series with the same `z_index` keep that order. Eg. `z_index: 1` on an area draws it in front of the columns |
-| `color` | string | | Color of the serie. Supported formats: `yellow`, `#aabbcc`, `rgb(128, 128, 128)` or `var(--css-color-variable)` |
+| `color` | string | | Color of the serie: a Home Assistant color name like `light-green`, or any CSS color. See [Colors](#colors) |
 | `opacity` | number | `0.7` for `area` and `rangeArea`, else `1` | The opacity of the line or filled area, between `0` and `1` |
 | `fade` | boolean | `true` | With the `modern` layout, an `area` fades out towards zero, upwards when it's below zero. With `false`, it's drawn flat at its `opacity`, like in the `classic` layout. See [Layouts](layouts.md) |
 | `stroke_width` | number | `5` for `line` and `area`, else `0` | Change the width of the line. Only works for `area`, `line` and `rangeArea` (the edges of the band) |
@@ -34,6 +34,26 @@
 | `yaxis_id` | string | | The identification name of the y-axis to which this series should be associated. See [yaxis](yaxis.md) |
 | `show` | object | | See [serie's show options](#series-show-options) |
 | `header_actions` | object | | See [header_actions](header.md#header_actions-or-title_actions-options) |
+
+## Colors
+
+The colors of the card's own options (a series, `color_list`, [`color_threshold`](color-threshold.md), [`state_map`](../charts/timeline.md), [`now`](now.md)) take the color names of Home Assistant's cards:
+
+`primary`, `accent`, `red`, `pink`, `purple`, `deep-purple`, `indigo`, `blue`, `light-blue`, `cyan`, `teal`, `green`, `light-green`, `lime`, `yellow`, `amber`, `orange`, `deep-orange`, `brown`, `light-grey`, `grey`, `dark-grey`, `blue-grey`, `black`, `white`, `primary-text`, `secondary-text` and `disabled`.
+
+They follow your theme: `red` is the red of your theme (`var(--red-color)`), not the CSS one. For the pure CSS red, write `'#ff0000'`.
+
+Any other color is a CSS color: `tomato`, `'#aabbcc'` (with quotes, or YAML reads it as a comment), `rgb(128, 128, 128)` or `var(--css-color-variable)`.
+
+```yaml
+series:
+  - entity: sensor.temperature
+    color: deep-orange
+  - entity: sensor.humidity
+    color: light-blue
+```
+
+In [`apex_config`](../advanced/apex-config.md), colors go straight to ApexCharts, which doesn't know the Home Assistant names.
 
 ## Comparing with previous periods
 

@@ -14,7 +14,7 @@ import {
 import { HomeAssistant } from 'custom-card-helpers';
 import { historyCache } from './data/history-cache';
 import * as pjson from '../package.json';
-import { computeColor, computeColors } from './series/color';
+import { computeColor, computeColors, haColor } from './series/color';
 import {
   computeName,
   seriesNames,
@@ -1244,7 +1244,7 @@ class ChartsCard extends LitElement {
     const caching = getLovelace()?.editMode === true ? false : config.cache;
     this._graphs = config.series.map((serie, index) => {
       fillSeries(serie, index, config.chart_type);
-      this._headerColors[index] = serie.color || defColors[index % defColors.length];
+      this._headerColors[index] = haColor(serie.color || defColors[index % defColors.length]);
       if (!serie.entity) return undefined;
       const graphEntry = new GraphEntry(index, this._graphSpan, caching, serie, config.span, this._codeScope(config));
       if (this._hass) graphEntry.hass = this._hass;

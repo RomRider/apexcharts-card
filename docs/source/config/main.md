@@ -15,7 +15,7 @@ Any option, on this page and the others, can also be JavaScript code between `[[
 | `section_mode` | boolean | `true` in a sections view, else `false` | The chart fills the height of its cell (sets CSS height to `100%`). Automatic in a sections view since v2.5.0, unless `grid_options.rows` is `auto`. See [Sections Views](sections.md) |
 | `config_templates` | array | | Define a configuration once and reuse it multiple times. See [config_templates](../advanced/templates.md) |
 | `variables` | object | | Values that the card's JavaScript code reads as `variables.name`. A value can be code itself. See [Variables](../advanced/javascript.md#variables) |
-| `color_list` | array | | Define the array of colors applied to the series. Will be overridden by each series's color if defined. Useful for `config_templates` mainly. |
+| `color_list` | array | | Define the array of [colors](series.md#colors) applied to the series. Will be overridden by each series's color if defined. Useful for `config_templates` mainly. |
 | `all_series_config` | object | | If something is defined here it will apply this config to all the series. It accepts the same options as a series minus `entity`. It is useful to avoid repetition but the same thing can be achieved in each series individually. See [series](series.md) and [all_series_config](../advanced/templates.md#all_series_config-options) for an example |
 | `chart_type` | string | `line` | See [chart_type](../charts/chart-type.md) |
 | `update_interval` | string | | By default the card updates on every state change. Setting this overrides the behaviour. Valid values are any time string, eg: `1h`, `12min`, `1d`, `1h25`, `10sec`, ... |

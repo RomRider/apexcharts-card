@@ -5,7 +5,7 @@
 | Name | Type | Default | Description |
 | ---- | :--: | :-----: | ----------- |
 | `value` | number or string | | Where the color starts. See below for the values it accepts |
-| `color` | string | the color of the series | Any CSS color: `blue`, `'#0000ff'`, `rgb(0, 0, 255)` or `var(--color-variable)` |
+| `color` | string | the color of the series | A Home Assistant color name like `light-blue`, or any CSS color. See [Colors](series.md#colors) |
 | `opacity` | number | `1` for `line`, `0.7` for `area` | From `0` to `1`. Only for `line` and `area` |
 
 

@@ -43,6 +43,10 @@ modern_tooltip:
 
 `modern_tooltip` doesn't exist in v2: add it after updating, or v2 reports it as an unknown option.
 
+### Color names are Home Assistant's
+
+`red`, `pink`, `purple`, `indigo`, `blue`, `cyan`, `teal`, `green`, `lime`, `yellow`, `orange`, `brown`, `grey`, `black` and `white` are now the colors of your Home Assistant theme, as in its own cards, instead of the CSS colors of the same name: `red` is a softer red. To keep the previous color, write its code, like `color: '#ff0000'` for `red` or `color: '#008000'` for `green`. See [Colors](../config/series.md#colors).
+
 ### `experimental` is no longer needed
 
 [`color_threshold`](../config/color-threshold.md), [`brush`](../config/brush.md) and [`hidden_by_default`](../config/series.md#series-show-options) work without their `experimental` flag, which is ignored. You can remove the `experimental` block.
