@@ -20,6 +20,7 @@ export function extremaAnnotations(
   },
 ): ApexCharts.PointAnnotations[] {
   const extremas = serie.show.extremas;
+  const samePoint = min[0] === max[0] && min[1] === max[1];
   return (
     [
       ['min', min],
@@ -27,6 +28,8 @@ export function extremaAnnotations(
     ] as const
   ).flatMap(([which, [ts, value]]) => {
     if (!ts || ![which, `${which}+time`, true, 'time'].includes(extremas as string | boolean)) return [];
+    // The label of the max says it already
+    if (samePoint && which === 'min' && (extremas === true || extremas === 'time')) return [];
     const x = o.drawnAt(ts);
     // A 29 February the chart doesn't show
     if (x === undefined) return [];
