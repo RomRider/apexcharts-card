@@ -702,6 +702,7 @@ function getFillType(config: ChartCardConfig, brush: boolean) {
       if (
         !(config.chart_type && PLAIN_COLOR_TYPES.includes(config.chart_type)) &&
         serie.type !== 'column' &&
+        serie.type !== 'candlestick' &&
         serie.color_threshold &&
         serie.color_threshold.length > 0
       ) {

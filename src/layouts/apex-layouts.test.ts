@@ -513,6 +513,13 @@ describe('modern layout', () => {
     expect(layout(plain).fill?.type).toBe('pattern');
   });
 
+  it('leaves the candles filled: color_threshold is not for them', () => {
+    const color_threshold = [{ value: 0, color: 'red' }];
+    const config = modernConfig([{ type: 'candlestick', color_threshold }, { type: 'line', color_threshold }]);
+    expect(layout(config).fill?.type).toEqual(['solid', 'gradient']);
+    expect(layout({ ...config, layout: 'classic' }).fill?.type).toEqual(['solid', 'gradient']);
+  });
+
   it('shows faint horizontal grid lines only, and axes without borders or ticks', () => {
     const options = layout(modernConfig([{}]));
     expect(options.grid?.borderColor).toBe('var(--divider-color)');
