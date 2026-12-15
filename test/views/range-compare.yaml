@@ -133,3 +133,39 @@ cards:
                 points.push([t, 20 + 3 * Math.sin(t / 3600000 / 24 * 2 * Math.PI) + Math.sin(t / 7200000)]);
               }
               return points;
+      # The same without `follow` (#1340): the charts keep their own arrows, and compare when the bar does
+      - type: custom:apexcharts-card
+        sync: { group: compare-own-arrows }
+        range_selector:
+          compare: true
+          presets: [this_week, this_month]
+          layout: { top: { center: [presets, compare] } }
+      - type: custom:apexcharts-card
+        header: { show: true, title: No follow (1), show_states: true }
+        sync: { group: compare-own-arrows }
+        range_selector: &own_arrows
+          navigation: true
+          presets: [this_week, this_month]
+          layout: { header: { end: [navigation] } }
+        series:
+          - entity: sensor.temperature
+            name: Temperature
+            unit: °C
+            type: column
+            group_by: { func: avg, duration: 1d }
+            data_generator: &days |
+              const points = [];
+              const last = Math.min(end.getTime(), Date.now());
+              for (let t = start.getTime() - 40 * 86400000; t < last; t += 3600 * 1000) {
+                points.push([t, 20 + 5 * Math.sin(t / 86400000)]);
+              }
+              return points;
+      - type: custom:apexcharts-card
+        header: { show: true, title: No follow (2), show_states: true }
+        sync: { group: compare-own-arrows }
+        range_selector: *own_arrows
+        series:
+          - entity: sensor.temperature
+            name: Temperature
+            unit: °C
+            data_generator: *days
