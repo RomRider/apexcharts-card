@@ -284,6 +284,24 @@ export const stylesApex: CSSResultGroup = css`
   .range-zone > * {
     margin: 2px 4px;
   }
+  /* Not wider than the card: the text between the arrows is cut instead */
+  .range-zone {
+    max-width: 100%;
+  }
+  #header__top > #range-title {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .range-zone > .range-nav {
+    max-width: calc(100% - 8px);
+  }
+  /* Beside the chart, what is too wide has to overflow: the states then go on top */
+  .states-left #range-header > .range-zone,
+  .states-right #range-header > .range-zone,
+  .states-left #range-header .range-nav,
+  .states-right #range-header .range-nav {
+    max-width: none;
+  }
   /* Grow from 0 on both sides: the center stays in the middle of the line */
   .range-start,
   .range-end {
@@ -409,9 +427,20 @@ export const stylesApex: CSSResultGroup = css`
     cursor: pointer;
     text-align: center;
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     font-size: 13px;
     font-weight: 500;
     color: var(--primary-text-color);
+  }
+  /* The room of the widest text the arrows can show, on no height: they don't move from a period to the next */
+  .range-label::after {
+    content: attr(data-widest);
+    display: block;
+    height: 0px;
+    overflow: hidden;
+    visibility: hidden;
+    white-space: pre;
   }
   .range-presets {
     display: inline-flex;

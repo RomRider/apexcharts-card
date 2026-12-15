@@ -11,6 +11,8 @@ import {
   followedPreset,
   rangeControls,
   rangeLabel,
+  rangeLabelSamples,
+  rangeNeedsYear,
   rangeNow,
   rangeStep,
   RangePreset,
@@ -18,7 +20,7 @@ import {
 import { parseDuration, parseOffset } from '../data/duration';
 import { spanDates } from '../data/span';
 import { moment } from '../card/const';
-import { ChartCardExternalConfig, ChartCardRangeSelectorExtConfig } from '../types/types-config';
+import { ChartCardExternalConfig, ChartCardRangeSelectorExtConfig, ChartCardSpanExtConfig } from '../types/types-config';
 import { HomeAssistant } from 'custom-card-helpers';
 
 const TZ = 'Europe/Paris';
@@ -551,10 +553,16 @@ describe('rangeLabel', () => {
   });
 
   it('gives the days of a week, the month or the year', () => {
-    expect(label('2026-12-07', '2026-12-14', '1w', { start: 'isoWeek' })).toBe('7 – 13 Dec 2026');
-    expect(label('2026-11-30', '2026-12-07', '1w', { start: 'isoWeek' })).toBe('30 Nov – 6 Dec 2026');
+    expect(label('2026-12-07', '2026-12-14', '1w', { start: 'isoWeek' })).toBe('7 – 13 Dec');
+    expect(label('2026-11-30', '2026-12-07', '1w', { start: 'isoWeek' })).toBe('30 Nov – 6 Dec');
     expect(label('2026-12-01', '2027-01-01', '1month', { start: 'month' })).toBe('December 2026');
     expect(label('2026-01-01', '2027-01-01', '1year', { start: 'year' })).toBe('2026');
+  });
+
+  it('gives the year of a week only when it is not the current one, once', () => {
+    expect(label('2025-12-22', '2025-12-29', '1w', { start: 'isoWeek' })).toBe('22 – 28 Dec 2025');
+    expect(label('2025-12-29', '2026-01-05', '1w', { start: 'isoWeek' })).toBe('29 Dec – 4 Jan 2026');
+    expect(label('2026-12-28', '2027-01-04', '1w', { start: 'isoWeek' })).toBe('28 Dec – 3 Jan 2027');
   });
 
   it('says how long a rolling window ending now is', () => {
@@ -600,6 +608,82 @@ describe('rangeLabel', () => {
         rangeLabel: '[[[ return start.toISOString() + " to " + end.toISOString() ]]]',
       }),
     ).toBe('2026-12-06T23:00:00.000Z to 2026-12-13T22:59:59.999Z');
+  });
+});
+
+describe('rangeLabelSamples', () => {
+  const now = paris('2026-12-09 14:20');
+  const samples = (graphSpan: string, span?: ChartCardSpanExtConfig, rangeLabel?: string, from = now) => {
+    const { thisYear, all } = rangeLabelSamples(
+      { now, graphSpan: dur(graphSpan), span, lang: 'en-GB', timezone: TZ, rangeLabel, hass: {} as HomeAssistant },
+      from,
+      rangeStep(dur(graphSpan), span),
+      (ts) => spanDates(ts, dur(graphSpan), span, undefined, TZ),
+    );
+    const plain = (texts: string[]) => texts.map((text) => text.replace(/[\u2009\u202f\u00a0]/g, ' '));
+    return { thisYear: plain(thisYear), all: plain(all) };
+  };
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  it('has the names of the days around now, and every weekday and month', () => {
+    const { thisYear } = samples('1d', { start: 'day' });
+    expect(thisYear).toEqual(expect.arrayContaining(['Today', 'Yesterday', 'Tomorrow']));
+    for (const name of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun', ...MONTHS]) expect(thisYear.join(' ')).toContain(name);
+  });
+
+  it('keeps the texts with another year apart: they are only needed once the chart goes there', () => {
+    for (const [graphSpan, start] of [['1d', 'day'], ['1w', 'isoWeek']] as const) {
+      const { thisYear, all } = samples(graphSpan, { start });
+      expect(thisYear.join(' ')).not.toMatch(/20\d\d/);
+      expect(all).toEqual(expect.arrayContaining(thisYear));
+      for (const month of MONTHS) expect(all.join(' ')).toMatch(new RegExp(`${month}\\w* 2025`));
+    }
+    expect(samples('1w', { start: 'isoWeek' }).all).toContain('29 Dec – 4 Jan 2026');
+  });
+
+  it('has every month of the year, even in January', () => {
+    const january = paris('2026-01-03 10:00');
+    const { thisYear } = samples('1w', { start: 'isoWeek' }, undefined, january);
+    for (const month of MONTHS) expect(thisYear.join(' ')).toContain(month);
+    expect(samples('1month', { start: 'month' }, undefined, january).thisYear).toHaveLength(12);
+  });
+
+  it('has the length of a rolling window, and its dates once moved', () => {
+    const { thisYear } = samples('24h');
+    expect(thisYear).toContain('Last 24 hours');
+    expect(thisYear).toContain('7 Dec, 14:20 – 8 Dec, 14:20');
+  });
+
+  it('gives each text once, and few of them however short the steps', () => {
+    expect(samples('1year', { start: 'year' }, '[Same]').all).toEqual(['Same']);
+    expect(samples('1min').all.length).toBeLessThan(250);
+  });
+
+  it('leaves out the periods whose range_label code fails', () => {
+    const { all } = samples('1month', { start: 'month' }, '[[[ if (start.getMonth() === 4) throw new Error("no"); return "M" + start.getMonth(); ]]]');
+    expect(all).toContain('M3');
+    expect(all).not.toContain('M4');
+  });
+});
+
+describe('rangeNeedsYear', () => {
+  const needsYear = (start: string, end: string, now = '2026-12-09 14:20') => rangeNeedsYear(paris(start), paris(end), paris(now), TZ);
+
+  it('needs no room for a year in the current one', () => {
+    expect(needsYear('2026-12-07', '2026-12-14')).toBe(false);
+    expect(needsYear('2026-01-01', '2027-01-01')).toBe(false);
+    expect(needsYear('2026-02-01', '2026-02-02', '2026-02-01 00:10')).toBe(false);
+  });
+
+  it('needs it for a period in another year, even in part', () => {
+    expect(needsYear('2025-12-22', '2025-12-29')).toBe(true);
+    expect(needsYear('2025-12-29', '2026-01-05')).toBe(true);
+    expect(needsYear('2026-12-28', '2027-01-04')).toBe(true);
+  });
+
+  it('needs it all January: the previous year is a few clicks away', () => {
+    expect(needsYear('2026-01-19', '2026-01-26', '2026-01-20 10:00')).toBe(true);
+    expect(needsYear('2026-01-31', '2026-02-01', '2026-01-31 23:50')).toBe(true);
   });
 });
 

@@ -405,3 +405,77 @@ test.describe('what is drawn', () => {
     expect(compared[2].x).toBeGreaterThan(compared[0].x);
   });
 });
+
+test.describe('arrows of the range selector', () => {
+  const LAYOUTS = {
+    start: { top: { start: ['navigation'], end: ['presets'] } },
+    center: { top: { center: ['navigation', 'presets'] } },
+    end: { top: { end: ['presets', 'navigation'] } },
+    'with the states': { header: { end: ['navigation'] }, bottom: { center: ['presets'] } },
+  };
+  const controls = (page: Page) =>
+    page.locator('.range-arrow, .range-preset').evaluateAll((all) =>
+      all.map((button) => {
+        const { left, top } = button.getBoundingClientRect();
+        return [Math.round(left), Math.round(top)];
+      }),
+    );
+
+  for (const [name, layout] of Object.entries(LAYOUTS)) {
+    for (const preset of ['today', 'this_week', 'this_month', 'last_24h']) {
+      test(`${name}: they stay in place from period to period (${preset})`, async ({ page }) => {
+        const presets = ['today', 'this_week', 'this_month', 'last_24h'];
+        await open(page, { header: { show: true, show_states: true }, range_selector: { presets, default: preset, navigation: true, layout }, series: [SENSOR] });
+        const label = page.locator('.range-label');
+        const move = async (arrow: 'first' | 'last') => {
+          const text = await label.textContent();
+          await page.locator('.range-arrow')[arrow]().click();
+          await expect(label).not.toHaveText(text!);
+          return (await label.textContent())!;
+        };
+        let before = await controls(page);
+        // The weeks: room for another year only once there, then no more moves, also on the way back
+        let grown = false;
+        for (let i = 0; i < 30; i++) {
+          const text = await move('first');
+          if (preset === 'this_week' && !grown && /20\d\d/.test(text)) {
+            grown = true;
+            expect(await controls(page), text).not.toEqual(before);
+            before = await controls(page);
+          }
+          expect(await controls(page), text).toEqual(before);
+        }
+        expect(grown).toBe(preset === 'this_week');
+        for (let i = 0; i < 8; i++) {
+          const text = await move('last');
+          expect(await controls(page), text).toEqual(before);
+        }
+      });
+    }
+  }
+
+  test('on a phone, the presets go on another line rather than cut the text', async ({ page }) => {
+    await openHarness(page);
+    await fakeHistory(page);
+    const range_selector = { presets: ['today', 'this_week', 'last_24h', 'last_7d'], default: 'last_24h', navigation: true };
+    await mountCard(page, { ...FAST, range_selector, series: [SENSOR] }, { kind: 'masonry', width: 340 });
+    const before = await controls(page);
+    await page.locator('.range-arrow').first().click();
+    const label = page.locator('.range-label');
+    await expect(label).toContainText('–');
+    expect(await label.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+    expect(await controls(page)).toEqual(before);
+  });
+
+  for (const place of ['title', 'header', 'top', 'bottom']) {
+    test(`on a card too narrow for the widest text, they stay in the card (${place})`, async ({ page }) => {
+      await openHarness(page);
+      await fakeHistory(page);
+      const range_selector = { presets: ['last_24h'], navigation: true, layout: { [place]: { start: ['navigation'] } } };
+      await mountCard(page, { ...FAST, header: { show: true, show_states: true, title: 'Title' }, range_selector, series: [SENSOR] }, { kind: 'masonry', width: 200 });
+      const right = await page.locator('.range-arrow').last().evaluate((arrow) => arrow.getBoundingClientRect().right);
+      const card = await page.locator('ha-card').evaluate((card) => card.getBoundingClientRect().right);
+      expect(right).toBeLessThanOrEqual(card);
+    });
+  }
+});
