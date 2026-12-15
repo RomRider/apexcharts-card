@@ -311,6 +311,9 @@ class ChartsCard extends LitElement {
   // The update waiting for update_delay: it goes on when the chart is built again
   private _delayTimeout?: ReturnType<typeof setTimeout>;
 
+  // _updating is only the wait for update_delay: nothing loads yet
+  private _waitsForDelay = false;
+
   // The chart was replaced while its data loaded: the new one takes that data once it is there
   private _loadRuns = false;
 
@@ -1523,7 +1526,13 @@ class ChartsCard extends LitElement {
     // The brush selection starts again at the end of the new window
     this._brushInit = false;
     if (this._reconfigure(this._shownData(), true)) return;
-    if (this._updating) {
+    if (this._updating && this._waitsForDelay && !this._swap) {
+      // The new window doesn't wait: the state that changed is loaded after it
+      clearTimeout(this._delayTimeout);
+      this._delayTimeout = undefined;
+      this._stateChanged = true;
+      this._updateData();
+    } else if (this._updating) {
       this._rerunUpdate = true;
     } else if (this._apexChart) {
       this._updating = true;
@@ -2221,6 +2230,7 @@ class ChartsCard extends LitElement {
 
   // Loads the data then draws it; `running`: once the load that runs is over; `loaded`: the data the series already have
   private async _updateData(data: 'load' | 'running' | 'loaded' = 'load') {
+    this._waitsForDelay = false;
     // Callers set _updating before calling: it must be cleared on every exit path,
     // otherwise no later update (update_interval, state change) will ever run again.
     if (!this._config || !this._apexChart || !this._graphs) {
@@ -2410,10 +2420,10 @@ class ChartsCard extends LitElement {
           // That update refreshes the data for the `EVAL:` code too: only the redraw is left
           if (this._evalPending) this._evalPending = 'redraw';
           this._updateAfterDelay();
-        } else {
-          this._stateChanged = false;
-          if (next) this._refreshForEval(next);
+        } else if (next) {
+          this._refreshForEval(next);
         }
+        // Else in a past period, _stateChanged stays: that state is loaded once back at now
       }
     }
   }
@@ -2421,6 +2431,7 @@ class ChartsCard extends LitElement {
   // An entity changed state: update the data once Home Assistant's recorder has written it in the history
   private _updateAfterDelay() {
     this._updating = true;
+    this._waitsForDelay = true;
     if (this._delayTimeout) {
       // Too soon for this change: another update after that one
       this._stateChanged = true;

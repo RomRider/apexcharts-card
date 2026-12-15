@@ -168,6 +168,26 @@ test.describe('the window shown', () => {
     await expect.poll(() => shownWindow(page)).toEqual([-24, 0]);
   });
 
+  test("the arrows don't wait for update_delay after a new state, which is still loaded afterwards", async ({ page }) => {
+    await open(page, { ...NAVIGATION, update_delay: '2s', series: [SENSOR] });
+    const before = await requests(page);
+    await setState(page, '22');
+    await page.getByRole('button', { name: 'Previous' }).click();
+    await expect.poll(() => shownWindow(page), { timeout: 1000 }).toEqual([-48, -24]);
+    await page.waitForTimeout(2500);
+    // A past window has nothing new to load
+    expect(await requests(page)).toBe(before + 1);
+    await page.getByRole('button', { name: 'Next' }).click();
+    await expect.poll(() => requests(page)).toBe(before + 2);
+    await setState(page, '23');
+    await page.getByRole('button', { name: 'Previous' }).click();
+    await page.getByRole('button', { name: 'Next' }).click();
+    await expect.poll(() => shownWindow(page), { timeout: 1000 }).toEqual([-24, 0]);
+    // Back at now, the new state is loaded once Home Assistant has written it
+    const back = await requests(page);
+    await expect.poll(() => requests(page)).toBe(back + 1);
+  });
+
   test('a zoom stays after an update', async ({ page }) => {
     await open(page, { series: [SENSOR] });
     const plot = (await page.locator('#graph .apexcharts-grid').boundingBox())!;
