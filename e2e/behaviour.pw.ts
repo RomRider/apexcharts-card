@@ -256,6 +256,16 @@ test.describe('what is drawn', () => {
     await expect(page.locator('#graph .apexcharts-pie-area')).toHaveCount(2);
   });
 
+  test('each line has markers of its own color, also after a column', async ({ page }) => {
+    const serie = (type: string, color: string, v: number[]) => ({ ...SENSOR, type, color, color_threshold: [{ value: -100 }], data_generator: points(v) });
+    await open(page, {
+      apex_config: { markers: { size: 4 } },
+      series: [serie('column', '#ff0000', [1, 2]), serie('line', '#00ff00', [3, 4]), serie('line', '#0000ff', [5, 6])],
+    });
+    const fills = await page.locator('#graph .apexcharts-line-series .apexcharts-marker').evaluateAll((all) => all.map((m) => m.getAttribute('fill')));
+    expect([...new Set(fills)]).toEqual(['#00ff00', '#0000ff']);
+  });
+
   test('a line stays visible while the entity of its color_threshold is missing', async ({ page }) => {
     await open(page, { series: [{ ...SENSOR, color_threshold: [{ value: 'sensor.missing', color: 'red' }] }] });
     const stops = await lines(page).evaluate((path) => {

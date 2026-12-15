@@ -2317,16 +2317,8 @@ class ChartsCard extends LitElement {
         brushData.colors = this._computeChartColors(true);
       }
       if (this._config.series.some((serie) => serie.color_threshold)) {
-        graphData.markers = {
-          colors: computeColors(
-            this._config.series_in_graph.flatMap((serie, index) => {
-              if (serie.type === 'column') return [];
-              return [this._colors[index]];
-            }),
-            this,
-          ),
-        };
         const markerColors = computeColors(this._colors, this);
+        graphData.markers = { colors: markerColors };
         graphData.legend = { markers: { fillColors: markerColors } };
         graphData.tooltip = { marker: { fillColors: markerColors } };
         graphData.stroke = this._computeThresholdStroke(false, graphData.colors);
