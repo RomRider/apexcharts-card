@@ -124,6 +124,9 @@ import {
   tickCompare,
   RangePreset,
   rangeLabel,
+  rangeLabelSamples,
+  breakAfterDash,
+  rangeNeedsYear,
   rangeNow,
   RangeSelector,
   rangeStep,
@@ -511,6 +514,9 @@ class ChartsCard extends LitElement {
 
   // How far one step of the arrows moves the chart
   private _rangeStep?: Duration;
+
+  // The texts the arrows can show (rangeLabelSamples), what they were made for, and whether those with a year are needed
+  private _rangeLabels = { key: '', thisYear: '', all: '', withYear: false };
   // The preset's `skip`: its code, and the function it gives
   private _rangeSkipCode?: string;
   private _rangeSkip?: (start: Date, end: Date, hass: HomeAssistant) => unknown;
@@ -1731,7 +1737,9 @@ class ChartsCard extends LitElement {
         ${zones.start ? zone('start') : ''}${states}${zones.center ? zone('center') : ''}${zones.end ? zone('end') : ''}
       </div>`;
     }
-    return html`<div id="range-${place}" class="range">${zone('start')}${zone('center')}${zone('end')}</div>`;
+    // An empty side only takes room to keep the center in the middle
+    const side = (name: 'start' | 'end') => (zones[name]?.length || zones.center?.length ? zone(name) : '');
+    return html`<div id="range-${place}" class="range">${side('start')}${zones.center?.length ? zone('center') : ''}${side('end')}</div>`;
   }
 
   // A piece of the range_selector: the presets as buttons or a dropdown, its arrows, or its compare control
@@ -1756,9 +1764,10 @@ class ChartsCard extends LitElement {
                   class="range-label"
                   title=${this._t('range.back_to_now')}
                   ?disabled=${this._rangeShift === 0 && !this._rangePeriod}
+                  data-widest=${this._widestRangeLabel()}
                   @click=${backToNow}
                 >
-                  ${this._rangeLabel()}
+                  ${breakAfterDash(this._rangeLabel())}
                 </button>`
               : html``}
             <button
@@ -1901,21 +1910,7 @@ class ChartsCard extends LitElement {
   private _rangeLabel(): string {
     if (!this._config) return '';
     const { start, end } = this._getSpanDates();
-    const preset = findPreset(this._rangeSelector, this._rangePreset);
-    const options = {
-      start: start.getTime(),
-      end: end.getTime(),
-      now: Date.now(),
-      shift: this._rangeShift,
-      graphSpan: this._graphSpanDuration,
-      span: this._config.span,
-      lang: getLang(this._config, this._hass),
-      timezone: isUsingServerTimezone(this._hass) ? this._hass?.config.time_zone : undefined,
-      hour12: is12Hour(this._config, this._hass),
-      rangeLabel: preset?.range_label,
-      pinned: !!this._rangePeriod,
-      hass: this._hass as HomeAssistant,
-    };
+    const options = { ...this._rangeLabelOptions(), start: start.getTime(), end: end.getTime(), shift: this._rangeShift };
     try {
       return rangeLabel(options);
     } catch (e) {
@@ -1923,6 +1918,39 @@ class ChartsCard extends LitElement {
       log(e);
       return rangeLabel({ ...options, rangeLabel: undefined });
     }
+  }
+
+  private _rangeLabelOptions() {
+    return {
+      now: Date.now(),
+      graphSpan: this._graphSpanDuration,
+      span: this._config?.span,
+      lang: getLang(this._config, this._hass),
+      timezone: isUsingServerTimezone(this._hass) ? this._hass?.config.time_zone : undefined,
+      hour12: is12Hour(this._config, this._hass),
+      rangeLabel: findPreset(this._rangeSelector, this._rangePreset)?.range_label,
+      pinned: !!this._rangePeriod,
+      hass: this._hass as HomeAssistant,
+    };
+  }
+
+  // The texts the arrows can show, one a line: the CSS keeps the room of the widest. Those with a year only once the chart
+  // went to another year, and then until another preset or day: the arrows move once, not on the way back
+  private _widestRangeLabel(): string {
+    if (!this._config) return '';
+    const { hass, now, ...options } = this._rangeLabelOptions();
+    const step = this._rangeStep ?? this._graphSpanDuration;
+    const key = JSON.stringify([options, step, this._offset, this._rangePeriod, new Date(now).toDateString()]);
+    if (key !== this._rangeLabels.key) {
+      const { thisYear, all } = rangeLabelSamples({ ...options, hass, now }, this._rangePeriod?.end ?? now, step, (ts) =>
+        spanDates(ts, this._graphSpanDuration, this._config?.span, this._offset, options.timezone),
+      );
+      const lines = (texts: string[]) => texts.map(breakAfterDash).join('\n');
+      this._rangeLabels = { key, thisYear: lines(thisYear), all: lines(all), withYear: false };
+    }
+    const { start, end } = this._getSpanDates();
+    this._rangeLabels.withYear ||= rangeNeedsYear(start.getTime(), end.getTime(), now, options.timezone);
+    return this._rangeLabels.withYear ? this._rangeLabels.all : this._rangeLabels.thisYear;
   }
 
   private _renderTitle(): TemplateResult {

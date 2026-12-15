@@ -271,7 +271,9 @@ Each period is one period of the chart further back: the last weeks on a week, t
 
 ## Navigation
 
-With `navigation: true`, arrows on each side of a text that says what the chart shows (eg. _Today_, _Yesterday_, _Dec 7 – 13, 2026_, _December 2026_, _Last 24 hours_) move the chart one period back or forward. A week goes to the week before, a month to the month before (whatever its length), the last 24 hours to the 24 hours before. A period shorter than the unit it starts or ends at moves by that unit: `graph_span: 8h` with `span: { start: day }` moves one day. A preset's `step` sets its own (eg. `1w` on a month). Clicking the active preset again, or picking another preset, brings the chart back to now. So does clicking the text between the arrows.
+With `navigation: true`, arrows on each side of a text that says what the chart shows (eg. _Today_, _Yesterday_, _Dec 7 – 13_, _December 2026_, _Last 24 hours_) move the chart one period back or forward. A week goes to the week before, a month to the month before (whatever its length), the last 24 hours to the 24 hours before. A period shorter than the unit it starts or ends at moves by that unit: `graph_span: 8h` with `span: { start: day }` moves one day. A preset's `step` sets its own (eg. `1w` on a month). Clicking the active preset again, or picking another preset, brings the chart back to now. So does clicking the text between the arrows.
+
+The arrows stay in place from one period to the next, so you can click several times in a row: the text between them keeps the room of the longest one for the preset shown. Its room only grows once, when you go back to another year, as the text then has a year too (in January, it has this room from the start). When the dates don't fit beside the presets, they go on two lines.
 
 `navigation` can also be an object:
 

@@ -466,6 +466,15 @@ export interface RangeLabelOptions {
   hass: HomeAssistant;
 }
 
+// Formats are slow to make, and rangeLabelSamples needs the same ones many times
+const dateFormats = new Map<string, Intl.DateTimeFormat>();
+function dateFormat(lang: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = JSON.stringify([lang, options]);
+  let format = dateFormats.get(key);
+  if (!format) dateFormats.set(key, (format = new Intl.DateTimeFormat(lang, options)));
+  return format;
+}
+
 const capitalize = (text: string, lang: string) => text.charAt(0).toLocaleUpperCase(lang) + text.slice(1);
 
 // A date range, shortened where both ends share a month or a year when the browser knows how
@@ -496,7 +505,7 @@ function lastDurationLabel(graphSpan: Duration, lang: string | undefined): strin
 
 /**
  * The text between the arrows: what the window shows. A whole day is "Today", "Yesterday" or "Tomorrow", else
- * its date; a whole week its days; a whole month or year its name; a window ending now its length; anything
+ * its date; a whole week its days (without the current year); a whole month or year its name; a window ending now its length; anything
  * else its dates and times. A preset's `range_label` replaces it: a moment format of the start, or
  * code giving a function of the start, the last moment of the window and `hass`.
  */
@@ -515,7 +524,7 @@ export function rangeLabel(o: RangeLabelOptions): string {
   const sameYear = at(o.start).year() === thisYear;
   const datesAndTimes = () =>
     formatRange(
-      new Intl.DateTimeFormat(o.lang, {
+      dateFormat(o.lang, {
         day: 'numeric',
         month: 'short',
         ...(sameYear && at(last).year() === thisYear ? {} : { year: 'numeric' }),
@@ -530,7 +539,7 @@ export function rangeLabel(o: RangeLabelOptions): string {
   if (o.pinned) {
     const midnight = (ts: number) => at(ts).valueOf() === at(ts).startOf('day').valueOf();
     if (midnight(o.start) && midnight(o.end)) {
-      return formatRange(new Intl.DateTimeFormat(o.lang, { day: 'numeric', month: 'short', year: 'numeric', timeZone }), o.start, last);
+      return formatRange(dateFormat(o.lang, { day: 'numeric', month: 'short', year: 'numeric', timeZone }), o.start, last);
     }
     return datesAndTimes();
   }
@@ -542,7 +551,7 @@ export function rangeLabel(o: RangeLabelOptions): string {
     if (Math.abs(days) <= 1 && typeof Intl.RelativeTimeFormat === 'function') {
       return capitalize(new Intl.RelativeTimeFormat(o.lang, { numeric: 'auto' }).format(days, 'day'), o.lang);
     }
-    return new Intl.DateTimeFormat(o.lang, {
+    return dateFormat(o.lang, {
       weekday: 'short',
       day: 'numeric',
       month: 'short',
@@ -551,16 +560,66 @@ export function rangeLabel(o: RangeLabelOptions): string {
     }).format(o.start);
   }
   if (whole && unit === 'week') {
-    return formatRange(
-      new Intl.DateTimeFormat(o.lang, { day: 'numeric', month: 'short', year: 'numeric', timeZone }),
-      o.start,
-      last,
-    );
+    const short = dateFormat(o.lang, { day: 'numeric', month: 'short', timeZone });
+    const withYear = dateFormat(o.lang, { day: 'numeric', month: 'short', year: 'numeric', timeZone });
+    // Across two years: the last one only, as the first is obvious
+    if (at(o.start).year() !== at(last).year()) return `${short.format(o.start)} – ${withYear.format(last)}`;
+    return formatRange(at(last).year() === thisYear ? short : withYear, o.start, last);
   }
   if (whole && unit === 'month') {
-    return new Intl.DateTimeFormat(o.lang, { month: 'long', year: 'numeric', timeZone }).format(o.start);
+    return dateFormat(o.lang, { month: 'long', year: 'numeric', timeZone }).format(o.start);
   }
-  if (whole && unit === 'year') return new Intl.DateTimeFormat(o.lang, { year: 'numeric', timeZone }).format(o.start);
+  if (whole && unit === 'year') return dateFormat(o.lang, { year: 'numeric', timeZone }).format(o.start);
   if (o.shift === 0 && !o.span?.start && !o.span?.end && !o.span?.offset) return lastDurationLabel(o.graphSpan, o.lang);
   return datesAndTimes();
+}
+
+/** The text between the arrows, which can go on a second line after the dash of a range, and nowhere else */
+export function breakAfterDash(text: string): string {
+  return text.replace(/[–～〜-]?[ \u2009]/g, (match) => (match.length > 1 ? match : match === ' ' ? '\u00a0' : '\u202f'));
+}
+
+const DAY = 24 * 3600 * 1000;
+
+/**
+ * Whether the room between the arrows has to fit a text with a year: the window isn't all in the current year, or it is
+ * January, when the previous year is a few clicks away.
+ */
+export function rangeNeedsYear(start: number, end: number, now: number, timezone?: string): boolean {
+  const at = (ts: number) => (timezone ? moment.tz(ts, timezone) : moment(ts));
+  return at(now).month() === 0 || at(start).year() !== at(now).year() || at(end - 1).year() !== at(now).year();
+}
+
+/**
+ * The texts the arrows can show: the card keeps the room of the widest one, so that the arrows stay in place. `thisYear`:
+ * those of the current year, `all`: with those of other years. Those around `from` (the "now" of the chart before the
+ * arrows moved it), then a sample from the end of its year to two years back, for every month with and without its year:
+ * at most one every 5 days, which goes through all weekdays.
+ */
+export function rangeLabelSamples(
+  options: Omit<RangeLabelOptions, 'start' | 'end' | 'shift'>,
+  from: number,
+  step: Duration,
+  windowAt: (now: number) => { start: Date; end: Date },
+): { thisYear: string[]; all: string[] } {
+  const { now, timezone } = options;
+  const at = (ts: number) => (timezone ? moment.tz(ts, timezone) : moment(ts));
+  const stride = Math.floor((4 * DAY) / step.ms) + 1;
+  const shifts = [1, 0, -1];
+  const toYearEnd = Math.floor((at(from).endOf('year').valueOf() - from) / step.ms / stride) * stride;
+  for (let shift = toYearEnd; -shift * step.ms <= 2 * 366 * DAY; shift -= stride) shifts.push(shift);
+  const thisYear = new Set<string>();
+  const all = new Set<string>();
+  shifts.forEach((shift) => {
+    const window = windowAt(rangeNow(from, step, shift, timezone));
+    const [start, end] = [window.start.getTime(), window.end.getTime()];
+    try {
+      const text = rangeLabel({ ...options, start, end, shift });
+      all.add(text);
+      if (at(start).year() === at(now).year() && at(end - 1).year() === at(now).year()) thisYear.add(text);
+    } catch {
+      // A mistake in the `range_label` code: reported when its period is shown
+    }
+  });
+  return { thisYear: [...thisYear], all: [...all] };
 }
