@@ -413,7 +413,8 @@ export default class GraphEntry {
   private async _getCache<T = EntityEntryCache>(key: string): Promise<T | undefined> {
     if (this._cached) return { ...(this._cached.data as T) };
     const cache = await historyCache();
-    const data: T | undefined | null = await cache.getItem(`${key}_${this.dataKey}-raw`);
+    // A browser storage that can't be read must not stop the load: Home Assistant has the whole history
+    const data = await cache.getItem<T>(`${key}_${this.dataKey}-raw`).catch((err) => log(err));
     // Not written yet: the next update writes it, so a series reloaded often still keeps the cache up to date
     if (data) this._cached = { data, written: -Infinity };
     return data ?? undefined;
@@ -430,7 +431,7 @@ export default class GraphEntry {
     const cache = await historyCache();
     await cache.setItem(`${key}_${this.dataKey}-raw`, data).catch((err) => {
       log(err);
-      cache.clear();
+      return cache.clear().catch(log);
     });
   }
 
