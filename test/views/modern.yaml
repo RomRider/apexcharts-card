@@ -49,6 +49,162 @@ sections:
             opacity: 0.9
             transform: 'return x / 20;'
             group_by: { func: avg, duration: 10min }
+      # Areas fade towards zero: strongest furthest from it, as strong at the same distance on both sides
+      - type: custom:apexcharts-card
+        layout: modern
+        header: { show: true, title: 'Fade: below zero (-9 to -1)' }
+        graph_span: 24h
+        series:
+          - entity: sensor.random0_100
+            name: Value
+            type: area
+            data_generator: |
+              return [...Array(49)].map((_, i) => {
+                const wave = (Math.sin(i / 5) + 1) / 2;
+                return [start.getTime() + i * 30 * 60 * 1000, -9 + wave * 8];
+              });
+      - type: custom:apexcharts-card
+        layout: modern
+        header: { show: true, title: 'Fade: small dip (-2 to 20)' }
+        graph_span: 24h
+        series:
+          - entity: sensor.random0_100
+            name: Value
+            type: area
+            data_generator: |
+              return [...Array(49)].map((_, i) => {
+                const wave = (Math.sin(i / 5) + 1) / 2;
+                return [start.getTime() + i * 30 * 60 * 1000, -2 + wave * 22];
+              });
+      - type: custom:apexcharts-card
+        layout: modern
+        header: { show: true, title: 'Fade: both sides (-8 to 10)' }
+        graph_span: 24h
+        series:
+          - entity: sensor.random0_100
+            name: Value
+            type: area
+            data_generator: |
+              return [...Array(49)].map((_, i) => {
+                const wave = (Math.sin(i / 5) + 1) / 2;
+                return [start.getTime() + i * 30 * 60 * 1000, -8 + wave * 18];
+              });
+      - type: custom:apexcharts-card
+        layout: modern
+        header: { show: true, title: 'Fade: zero off the chart (-60 to -50)' }
+        graph_span: 24h
+        yaxis: [{ min: -62, max: -48 }]
+        series:
+          - entity: sensor.random0_100
+            name: Value
+            type: area
+            data_generator: |
+              return [...Array(49)].map((_, i) => {
+                const wave = (Math.sin(i / 5) + 1) / 2;
+                return [start.getTime() + i * 30 * 60 * 1000, -60 + wave * 10];
+              });
+      - type: custom:apexcharts-card
+        layout: modern
+        header: { show: true, title: 'Fade: inverted (8 to -10)' }
+        graph_span: 24h
+        series:
+          - entity: sensor.random0_100
+            name: Value
+            type: area
+            invert: true
+            data_generator: |
+              return [...Array(49)].map((_, i) => {
+                const wave = (Math.sin(i / 5) + 1) / 2;
+                return [start.getTime() + i * 30 * 60 * 1000, -8 + wave * 18];
+              });
+      - type: custom:apexcharts-card
+        layout: modern
+        header: { show: true, title: 'Fade: reversed axis (-8 to 10)' }
+        graph_span: 24h
+        yaxis: [{ apex_config: { reversed: true } }]
+        series:
+          - entity: sensor.random0_100
+            name: Value
+            type: area
+            data_generator: |
+              return [...Array(49)].map((_, i) => {
+                const wave = (Math.sin(i / 5) + 1) / 2;
+                return [start.getTime() + i * 30 * 60 * 1000, -8 + wave * 18];
+              });
+      - type: custom:apexcharts-card
+        layout: modern
+        header: { show: true, title: 'Fade: own gradient in apex_config' }
+        graph_span: 24h
+        apex_config: { fill: { gradient: { opacityFrom: 0.1, opacityTo: 0.9 } } }
+        series:
+          - entity: sensor.random0_100
+            name: Value
+            type: area
+            data_generator: |
+              return [...Array(49)].map((_, i) => {
+                const wave = (Math.sin(i / 5) + 1) / 2;
+                return [start.getTime() + i * 30 * 60 * 1000, -9 + wave * 8];
+              });
+      - type: custom:apexcharts-card
+        layout: modern
+        stacked: true
+        header: { show: true, title: 'Fade: stacked, below zero' }
+        graph_span: 24h
+        series:
+          - entity: sensor.random0_100
+            name: First
+            type: area
+            data_generator: |
+              return [...Array(49)].map((_, i) => {
+                const wave = (Math.sin(i / 5) + 1) / 2;
+                return [start.getTime() + i * 30 * 60 * 1000, -2 - wave * 4];
+              });
+          - entity: sensor.random0_100
+            name: Second
+            type: area
+            data_generator: |
+              return [...Array(49)].map((_, i) => {
+                const wave = (Math.sin(i / 5) + 1) / 2;
+                return [start.getTime() + i * 30 * 60 * 1000, -3 - wave * 2];
+              });
+      - type: custom:apexcharts-card
+        layout: modern
+        stacked: true
+        header: { show: true, title: 'Fade: stacked, both sides' }
+        graph_span: 24h
+        series:
+          - entity: sensor.random0_100
+            name: First
+            type: area
+            data_generator: |
+              return [...Array(49)].map((_, i) => {
+                const wave = (Math.sin(i / 5) + 1) / 2;
+                return [start.getTime() + i * 30 * 60 * 1000, -4 + wave * 10];
+              });
+          - entity: sensor.random0_100
+            name: Second
+            type: area
+            data_generator: |
+              return [...Array(49)].map((_, i) => {
+                const wave = (Math.sin(i / 5) + 1) / 2;
+                return [start.getTime() + i * 30 * 60 * 1000, -3 + wave * 5];
+              });
+      - type: custom:apexcharts-card
+        layout: modern
+        header: { show: true, title: 'Fade: brush (-8 to 10)' }
+        experimental: { brush: true }
+        brush: { selection_span: 8h }
+        graph_span: 24h
+        series:
+          - entity: sensor.random0_100
+            name: Value
+            type: area
+            data_generator: |
+              return [...Array(49)].map((_, i) => {
+                const wave = (Math.sin(i / 5) + 1) / 2;
+                return [start.getTime() + i * 30 * 60 * 1000, -8 + wave * 18];
+              });
+            show: { in_brush: true }
       # stroke_width and curve of the series still apply
       - type: custom:apexcharts-card
         layout: modern

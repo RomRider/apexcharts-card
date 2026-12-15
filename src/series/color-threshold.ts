@@ -349,6 +349,45 @@ export function thresholdStrokeColors<T>(
   return colors;
 }
 
+/** Whether the modern layout fades a series out: an area, unless it has `fade: false` */
+export function fadesOut(serie: Pick<ChartCardSeriesConfig, 'type' | 'fade'>): boolean {
+  return serie.type === 'area' && serie.fade !== false;
+}
+
+/**
+ * Stops of the modern fade of an area: from `opacity` at its value furthest from zero to nothing at zero, as strong at
+ * the same distance on both sides. When zero is past the edge of the chart, the fade ends at that edge. With `fillToEnd`,
+ * it ends at the bottom of the chart, where the fill does. The parameters are those of `gradientBox`.
+ */
+function fadeStops(
+  range: { min: number; max: number } | undefined,
+  axis: DrawnAxis | undefined,
+  fillToEnd: boolean,
+  color: string,
+  opacity: number,
+): GradientStop[] {
+  const down = [
+    { offset: 0, color, opacity },
+    { offset: 100, color, opacity: 0 },
+  ];
+  if (!range) return down;
+  // Without the axis, the fill is known to reach the drawn value nearest to zero only
+  const shown = axis && Number.isFinite(axis.min) && Number.isFinite(axis.max) ? axis : range;
+  const end = fillToEnd && axis ? (axis.reversed ? shown.max : shown.min) : Math.min(shown.max, Math.max(shown.min, 0));
+  const furthest = Math.max(range.max - end, end - range.min);
+  if (furthest <= 0) return down;
+  const { top, bottom } = gradientBox(range, axis, true, fillToEnd);
+  // An edge of the box is past the drawn values when the fill ends there
+  const opacityAt = (edge: number) =>
+    edge < range.min || edge > range.max ? 0 : (opacity * Math.abs(edge - end)) / furthest;
+  const offset = ((top - end) / (top - bottom)) * 100;
+  return [
+    { offset: 0, color, opacity: opacityAt(top) },
+    ...(offset > 0 && offset < 100 ? [{ offset, color, opacity: 0 }] : []),
+    { offset: 100, color, opacity: opacityAt(bottom) },
+  ];
+}
+
 /**
  * Threshold gradient of a line or area series, or [] for a series without one.
  * `data` is the series as sent to the chart (after `invert`), `axis` its y axis as last drawn,
@@ -365,11 +404,8 @@ export function seriesGradientStops(
   host?: HTMLElement,
   modern = false,
 ): GradientStop[] {
-  if (modern && serie.type === 'area' && serie.fade !== false && !serie.thresholds?.length) {
-    return [
-      { offset: 0, color: defColor, opacity: serie.opacity ?? MODERN_AREA_OPACITY },
-      { offset: 100, color: defColor, opacity: 0 },
-    ];
+  if (modern && fadesOut(serie) && !serie.thresholds?.length) {
+    return fadeStops(drawnRange(data), axis, fillToEnd, defColor, serie.opacity ?? MODERN_AREA_OPACITY);
   }
   if (!serie.thresholds?.length || ![undefined, 'area', 'line', 'rangeArea'].includes(serie.type)) return [];
   const range = drawnRange(data);

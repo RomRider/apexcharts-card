@@ -176,6 +176,7 @@ import {
   ParsedThreshold,
   parseThresholds,
   resolveThresholds,
+  fadesOut,
   seriesGradientStops,
   thresholdStepColor,
   thresholdStrokeColors,
@@ -2314,11 +2315,14 @@ class ChartsCard extends LitElement {
         const markerColors = computeColors(this._colors, this);
         graphData.legend = { markers: { fillColors: markerColors } };
         graphData.tooltip = { marker: { fillColors: markerColors } };
-        graphData.fill = this._computeThresholdFill(false, graphData.series);
-        if (this._apexBrush) brushData.fill = this._computeThresholdFill(true, brushData.series);
         graphData.stroke = this._computeThresholdStroke(false, graphData.colors);
         if (this._apexBrush) brushData.stroke = this._computeThresholdStroke(true, brushData.colors);
       }
+      // Only when there is one: an undefined `fill` would replace the chart's own
+      const graphFill = this._computeGradientFill(false, graphData.series);
+      if (graphFill) graphData.fill = graphFill;
+      const brushFill = this._apexBrush && this._computeGradientFill(true, brushData.series);
+      if (brushFill) brushData.fill = brushFill;
       // `getState()`: the chart's current axes, from ApexCharts' public API
       const chartState = this._apexChart?.getState();
       const brushState = this._apexBrush?.getState();
@@ -2371,7 +2375,7 @@ class ChartsCard extends LitElement {
       // The legend only changes with the chart's options: draw it again when its values don't come from them (#828)
       if (legendChanged) await redrawChart(chart);
       if (this._zoom && current()) chart.zoomX(this._zoom.min, this._zoom.max);
-      if (current()) await this._redrawThresholdFills(graphData, brushData);
+      if (current()) await this._redrawGradientFills(graphData, brushData);
       if (current() && annotationsNow) await this._redrawExtremaLabels(graphData, start, end, annotationsNow);
     } catch (err) {
       log(err);
@@ -2601,11 +2605,15 @@ class ChartsCard extends LitElement {
     return strokeColors ? { colors: strokeColors as string[] } : undefined;
   }
 
-  // Gradients of line/area series with color_threshold: undefined when there are none.
+  // Gradients of line/area series with color_threshold and of the areas the modern layout fades out: undefined when
+  // there are none, or when there are only the latter and `apex_config` sets a gradient.
   // `series` is the series data as sent to the chart.
-  private _computeThresholdFill(brush: boolean, series: ChartUpdate['series']): ApexCharts.ApexFill | undefined {
-    if (!this._config?.series.some((serie) => serie.color_threshold))
-      return undefined;
+  private _computeGradientFill(brush: boolean, series: ChartUpdate['series']): ApexCharts.ApexFill | undefined {
+    if (!this._config) return undefined;
+    const apexConfig = brush ? this._config.brush?.apex_config : this._config.apex_config;
+    const modern = this._config.layout === 'modern';
+    const fades = modern && !apexConfig?.fill?.gradient && this._config.series.some(fadesOut);
+    if (!fades && !this._config.series.some((serie) => serie.color_threshold)) return undefined;
     const configs = brush ? this._config.series_in_brush : this._config.series_in_graph;
     const colors = brush ? this._brushColors : this._colors;
     const axes = this._drawnAxes(brush ? this._apexBrush : this._apexChart);
@@ -2621,7 +2629,7 @@ class ChartsCard extends LitElement {
             axes?.[index],
             fillToEnd,
             this,
-            this._config?.layout === 'modern',
+            modern,
           ),
         ),
       },
@@ -2651,13 +2659,13 @@ class ChartsCard extends LitElement {
     }
   }
 
-  // The threshold gradients depend on the y axes, which ApexCharts may only pick while drawing:
+  // The gradients depend on the y axes, which ApexCharts may only pick while drawing:
   // once drawn, rebuild the gradients with the axes as drawn and redraw if they changed.
-  private async _redrawThresholdFills(graphData: ChartUpdate, brushData: ChartUpdate) {
+  private async _redrawGradientFills(graphData: ChartUpdate, brushData: ChartUpdate) {
     const redraws: Promise<unknown>[] = [];
     const redraw = (chart: ApexCharts | undefined, brush: boolean, data: ChartUpdate) => {
       if (!chart || !data.fill) return;
-      const fill = this._computeThresholdFill(brush, data.series);
+      const fill = this._computeGradientFill(brush, data.series);
       if (fill && JSON.stringify(fill) !== JSON.stringify(data.fill)) {
         redraws.push(chart.updateOptions({ fill }, false, false));
       }

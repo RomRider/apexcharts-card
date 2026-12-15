@@ -425,6 +425,78 @@ describe('seriesGradientStops', () => {
     expect(seriesGradientStops({ type: 'line' }, ramp(0, 1), DEFAULT, undefined, false, undefined, true)).toEqual([]);
   });
 
+  describe('modern fade towards zero', () => {
+    const fade = (data: unknown, drawn?: ReturnType<typeof axis>, fillToEnd = false) =>
+      seriesGradientStops({ type: 'area', opacity: 1 }, data, DEFAULT, drawn, fillToEnd, undefined, true).map((s) => [
+        s.offset,
+        s.opacity,
+      ]);
+
+    it.each([
+      ['above zero', ramp(20, 100), axis(0, 100)],
+      ['above an axis that starts over zero', ramp(60, 100), axis(50, 100)],
+      ['above zero, axis not known yet', ramp(20, 100), undefined],
+      ['flat on zero', ramp(0, 0), axis(0, 1)],
+      ['without anything drawn', [], axis(0, 1)],
+    ])('goes down to nothing %s', (_, data, drawn) => {
+      expect(fade(data, drawn)).toEqual([
+        [0, 1],
+        [100, 0],
+      ]);
+    });
+
+    it.each([
+      ['below zero', ramp(-20, -100), axis(-100, 0)],
+      ['below zero, axis not known yet', ramp(-20, -100), undefined],
+    ])('goes up to nothing %s', (_, data, drawn) => {
+      expect(fade(data, drawn)).toEqual([
+        [0, 0],
+        [100, 1],
+      ]);
+    });
+
+    it('is as strong at the same distance on both sides of zero', () => {
+      expect(fade(ramp(-25, 75), axis(-100, 100))).toEqual([
+        [0, 1],
+        [75, 0],
+        [100, 25 / 75],
+      ]);
+      expect(fade(ramp(-75, 25), axis(-100, 100))).toEqual([
+        [0, 25 / 75],
+        [25, 0],
+        [100, 1],
+      ]);
+    });
+
+    it('ends at the edge of the chart when zero is past it', () => {
+      // Filled up to 0, of which -50 is the top of the chart
+      expect(fade(ramp(-60, -100), axis(-100, -50))).toEqual([
+        [0, 0],
+        [50, 0],
+        [100, 1],
+      ]);
+    });
+
+    it('follows a reversed axis', () => {
+      expect(fade(ramp(20, 100), axis(0, 100, true))).toEqual([
+        [0, 0],
+        [100, 1],
+      ]);
+      expect(fade(ramp(-25, 75), axis(-100, 100, true))).toEqual([
+        [0, 25 / 75],
+        [25, 0],
+        [100, 1],
+      ]);
+    });
+
+    it('goes down to the bottom of the chart with fillTo: end', () => {
+      expect(fade(ramp(-20, -90), axis(-100, 0), true)).toEqual([
+        [0, 1],
+        [100, 0],
+      ]);
+    });
+  });
+
   it('spans the drawn range for a line, whatever the axis', () => {
     // 50 to 100: 80 is 40% down, 60 is 80% down
     expect(
