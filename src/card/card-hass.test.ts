@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { HomeAssistant } from 'custom-card-helpers';
 
 // Just enough browser for the card to load in Node: the test only uses its setConfig and hass setter
@@ -28,6 +28,38 @@ const card = () => {
   c.setConfig({ type: 'custom:apexcharts-card', series: [{ entity: 'sensor.a' }] });
   return c;
 };
+
+describe('a statistic without an entity whose look-up fails', () => {
+  it('is looked up again, at most once a minute', async () => {
+    vi.useFakeTimers();
+    try {
+      const callWS = vi.fn().mockRejectedValue(new Error('Connection lost'));
+      const c = new Card();
+      c.setConfig({ type: 'custom:apexcharts-card', series: [{ entity: 'gazpar:gas', statistics: { type: 'change' } }] });
+      const update = async () => {
+        c.hass = { ...hassWith('1'), callWS };
+        await vi.advanceTimersByTimeAsync(0);
+      };
+      await update();
+      await update();
+      expect(callWS).toHaveBeenCalledTimes(1);
+      expect(c._warning).toBe(true);
+      await vi.advanceTimersByTimeAsync(60000);
+      await update();
+      await update();
+      expect(callWS).toHaveBeenCalledTimes(2);
+      callWS.mockResolvedValue([{ statistic_id: 'gazpar:gas', name: 'Gas' }]);
+      await vi.advanceTimersByTimeAsync(60000);
+      await update();
+      expect(c._warning).toBe(false);
+      await vi.advanceTimersByTimeAsync(60000);
+      await update();
+      expect(callWS).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
 
 // Some containers, like Tabbed Card, set hass to undefined while they build their cards
 describe('hass set to undefined', () => {
