@@ -114,7 +114,10 @@ test.describe('range pieces in the column of the states', () => {
         if (!root.querySelector('.wrapper.states-left, .wrapper.states-right')) return undefined;
         const box = (sel: string) => root.querySelector(sel)!.getBoundingClientRect();
         // The first and last states (a table: its rows)
-        const states = [...root.querySelectorAll('#header__states > :not(thead), #header__states > tbody > tr')].map((e) => e.getBoundingClientRect());
+        const states = [...root.querySelectorAll('#header__states > :not(thead), #header__states > tbody > tr')].map((e) => {
+          const r = e.getBoundingClientRect();
+          return { top: r.top, bottom: r.bottom };
+        });
         return { start: box('#range-header > .range-start'), end: box('#range-header > .range-end'), first: states[0], last: states[states.length - 1] };
       });
       test.skip(!at, 'the states are on top');

@@ -179,6 +179,26 @@ describe('contentMinRows', () => {
     expect(contentMinRows(titled, 1, { header: { end: ['compare'] } }, { narrow: true })).toBe(contentMinRows(titled, 1, {}, { narrow: true }));
   });
 
+  it('counts a line more of states for the arrows beside several stacked states: they wrap', () => {
+    const arrows: RangeLayout = { header: { end: ['navigation'] } };
+    const stats = { stats: true };
+    expect(contentMinRows(header, 3, arrows, stats)).toBeGreaterThan(contentMinRows(header, 3, {}, stats));
+    // One state, or a table, keep their line beside the arrows
+    expect(contentMinRows(header, 1, arrows, stats)).toBe(contentMinRows(header, 1, {}, stats));
+    expect(contentMinRows({ ...header, mode: 'table' }, 3, arrows, stats)).toBe(contentMinRows({ ...header, mode: 'table' }, 3, {}, stats));
+  });
+
+  it('counts states on a side with range pieces in their column on top: they go there when too high', () => {
+    const side = { ...header, position: 'left' as const };
+    const arrows: RangeLayout = { header: { end: ['navigation'] } };
+    expect(contentMinRows(side, 3, arrows)).toBe(contentMinRows({ ...header, position: 'top' }, 3, arrows));
+  });
+
+  it('on a narrow card, counts a line per stacked state beside range pieces', () => {
+    const pieces: RangeLayout = { header: { end: ['compare'] } };
+    expect(contentMinRows(header, 3, pieces, { narrow: true })).toBeGreaterThan(contentMinRows(header, 3, {}, { narrow: true }));
+  });
+
   it('counts the brush under the chart', () => {
     const titled = { ...header, title: 'Power' };
     // 120px: about 2 rows
