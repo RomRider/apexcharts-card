@@ -341,6 +341,11 @@ export const stylesApex: CSSResultGroup = css`
     height: auto;
     min-height: 0;
   }
+  /* Outside a section the card is as high as its content: the states keep their height, the row grows for them */
+  ha-card:not(.section) .states-left #range-header > #header__states,
+  ha-card:not(.section) .states-right #range-header > #header__states {
+    flex: 1 0 auto;
+  }
   /* Aligned as the states, and what is too wide goes past the right edge, where it is seen (the states then go on top) */
   .states-left #range-header > .range-zone,
   .states-right #range-header > .range-zone {

@@ -74,7 +74,7 @@ import {
 import { CHANGE_STATS, headerStats, statColor, statLines, statName, statSymbol } from './header/header-stats';
 import { compareParts, compareStat, comparedMoment, headerCompareFunc } from './header/header-compare';
 import { stateOnRight, statesAlignClass, statesPosition, tableStatColumns } from './header/header-states';
-import { headerForStates, sideStatesFitAgain, sideStatesOverflow } from './header/side-states';
+import { headerForStates, sideStatesFitAgain, sideStatesFitAgainInHeight, sideStatesTooHigh, sideStatesOverflow } from './header/side-states';
 import { applyZIndex } from './card/z-index';
 import { hoverAt, listenPointer, listenTouch } from './interaction/chart-listeners';
 import { joinCommands, SeriesChart } from './interaction/series-command';
@@ -445,10 +445,13 @@ class ChartsCard extends LitElement {
   @property({ attribute: false }) private _hiddenInChart: number[] = [];
 
   // header.position left/right: the states didn't fit beside the chart at a width of the card's content
-  // (_sideStatesTried) and are on top, until it is wider and gives them the width they needed (_sideStatesNeed)
+  // (_sideStatesTried) and are on top, until it is wider and gives them the width they needed (_sideStatesNeed).
+  // The same in height, with range_selector pieces above or under them, for the chart's row (_sideStatesHeight*)
   @property({ attribute: false }) private _statesOnTop = false;
   private _sideStatesNeed = 0;
   private _sideStatesTried = 0;
+  private _sideStatesHeightNeed = 0;
+  private _sideStatesHeightTried = 0;
   private _resizeObserver?: ResizeObserver;
   private _observedCard?: Element;
 
@@ -594,9 +597,13 @@ class ChartsCard extends LitElement {
     if (position !== 'left' && position !== 'right') return;
     const wrapper = this.renderRoot.querySelector('.wrapper');
     if (!wrapper) return;
+    const chartRow = this.renderRoot.querySelector('#graph-wrapper')?.clientHeight ?? 0;
     if (this._statesOnTop) {
       const table = header?.mode === 'table';
-      if (sideStatesFitAgain(this._sideStatesNeed, this._sideStatesTried, wrapper.clientWidth, table)) {
+      if (
+        sideStatesFitAgain(this._sideStatesNeed, this._sideStatesTried, wrapper.clientWidth, table) &&
+        sideStatesFitAgainInHeight(this._sideStatesHeightNeed, this._sideStatesHeightTried, chartRow)
+      ) {
         this._statesOnTop = false;
       }
       return;
@@ -604,9 +611,19 @@ class ChartsCard extends LitElement {
     const box = this.renderRoot.querySelector('#states-box');
     const states = box?.querySelector('#header__states');
     if (!box || !states) return;
-    if (!sideStatesOverflow(box, { scrollWidth: states.scrollWidth, clientWidth: states.clientWidth, marginRight: parseFloat(getComputedStyle(states).marginRight) || 0 })) return;
-    this._sideStatesNeed = Math.max(this._sideStatesNeed, box.scrollWidth);
-    this._sideStatesTried = wrapper.clientWidth;
+    const wide = sideStatesOverflow(box, { scrollWidth: states.scrollWidth, clientWidth: states.clientWidth, marginRight: parseFloat(getComputedStyle(states).marginRight) || 0 });
+    // With range pieces in their column, in a section: outside one the row grows for them. Without, states higher than
+    // the chart are cut (they scroll in a section)
+    const high = !!this._config?.section_mode && !!box.querySelector('#range-header') && sideStatesTooHigh(states);
+    if (!wide && !high) return;
+    if (wide) {
+      this._sideStatesNeed = Math.max(this._sideStatesNeed, box.scrollWidth);
+      this._sideStatesTried = wrapper.clientWidth;
+    }
+    if (high) {
+      this._sideStatesHeightNeed = Math.max(this._sideStatesHeightNeed, box.scrollHeight);
+      this._sideStatesHeightTried = chartRow;
+    }
     this._statesOnTop = true;
   }
 
@@ -832,6 +849,8 @@ class ChartsCard extends LitElement {
     this._statesOnTop = false;
     this._sideStatesNeed = 0;
     this._sideStatesTried = 0;
+    this._sideStatesHeightNeed = 0;
+    this._sideStatesHeightTried = 0;
     let configDup = this._prepareConfig(config);
     if (!evalWarned && usesEval(configDup)) {
       evalWarned = true;

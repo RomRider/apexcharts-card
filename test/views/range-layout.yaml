@@ -73,3 +73,37 @@ cards:
       navigation: { position: end }
       compare: true
       presets: [this_week, this_month, this_year]
+  # Several series, the arrows in the middle of the header place (center: after the states, before end)
+  - type: custom:apexcharts-card
+    header: { show: true, title: Center, mode: stacked }
+    graph_span: 1w
+    span: { start: isoWeek }
+    series: &three
+      - { entity: sensor.random0_100, name: Kitchen, unit: kWh, group_by: { func: avg, duration: 1d }, type: column }
+      - { entity: sensor.random0_100, name: Washer, unit: kWh, group_by: { func: max, duration: 1d }, type: column }
+      - { entity: sensor.random0_100, name: Heating, unit: kWh, group_by: { func: min, duration: 1d }, type: column }
+    range_selector: &center
+      navigation: true
+      compare: true
+      layout:
+        header: { center: [navigation], end: [compare] }
+        bottom: { center: [presets] }
+      presets: [this_week, this_month, this_year]
+  - type: custom:apexcharts-card
+    header: { show: true, title: Center compact, mode: compact }
+    graph_span: 1w
+    span: { start: isoWeek }
+    series: *three
+    range_selector: *center
+  - type: custom:apexcharts-card
+    header: { show: true, title: Center table, mode: table }
+    graph_span: 1w
+    span: { start: isoWeek }
+    series: *three
+    range_selector: *center
+  - type: custom:apexcharts-card
+    header: { show: true, title: Center left, position: left }
+    graph_span: 1w
+    span: { start: isoWeek }
+    series: *three
+    range_selector: *center

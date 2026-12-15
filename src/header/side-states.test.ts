@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { headerForStates, sideStatesFitAgain, sideStatesOverflow } from './side-states';
+import { headerForStates, sideStatesFitAgain, sideStatesFitAgainInHeight, sideStatesOverflow, sideStatesTooHigh } from './side-states';
 
 describe('sideStatesFitAgain: states put on top go back beside the chart', () => {
   // They didn't fit at 300px: they needed 130px
@@ -60,5 +60,32 @@ describe('sideStatesOverflow: whether states on a side are wider than their colu
 
   it('allows 1px of rounding', () => {
     expect(sideStatesOverflow({ scrollWidth: 93, clientWidth: 92 }, { scrollWidth: 87, clientWidth: 86, marginRight: 0 })).toBe(false);
+  });
+});
+
+describe('sideStatesTooHigh: states that the range pieces above and under them leave too little height', () => {
+  it('is true when what is in the states is higher than them', () => {
+    expect(sideStatesTooHigh({ scrollHeight: 210, clientHeight: 150 })).toBe(true);
+  });
+
+  it('is false when they fit, 1px for rounding', () => {
+    expect(sideStatesTooHigh({ scrollHeight: 151, clientHeight: 150 })).toBe(false);
+  });
+});
+
+describe('sideStatesFitAgainInHeight: states put on top for their height go back beside the chart', () => {
+  // They didn't fit beside a chart 230px high: they needed 300px
+  it('when the chart is higher than when they did not fit, and as high as they need', () => {
+    expect(sideStatesFitAgainInHeight(300, 230, 320)).toBe(true);
+    expect(sideStatesFitAgainInHeight(300, 230, 290)).toBe(false);
+  });
+
+  // On top, a chart of a fixed height keeps it: they never move back and forth
+  it('never at the height they did not fit at', () => {
+    expect(sideStatesFitAgainInHeight(200, 230, 230)).toBe(false);
+  });
+
+  it('always when they were not put on top for their height', () => {
+    expect(sideStatesFitAgainInHeight(0, 0, 100)).toBe(true);
   });
 });

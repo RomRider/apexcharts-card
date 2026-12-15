@@ -43,6 +43,8 @@ else {
 // Charts with a layout of their own: not with everything, the header and range positions that differ most
 add(combine({ chart: chart.filter((c) => c !== 'line'), container, title, header: ['states top stacked', 'states bottom compact', 'states right table'], range: ['no range', 'range bottom'] }));
 add(combine({ series: series.filter((s) => s !== 1), layout: ['modern', 'minimal'], container, title, header, range: ['no range', 'range bottom'] }));
+// Several states between range_selector pieces
+add(combine({ series: series.filter((s) => s !== 1), container, title, header, range: ['range split', 'range header sides', 'range three zones'] }));
 
 /** What every card must be: drawn, inside its card, nothing cut off, nothing over something else */
 function checkLayout(l: CardLayout) {
@@ -103,7 +105,7 @@ test.describe('even space around a range selector at the bottom', () => {
 // bottom of the chart. Skipped when the states didn't fit beside the chart and went on top
 test.describe('range pieces in the column of the states', () => {
   const sides = ['left', 'right'].flatMap((side) => ['stacked', 'table'].map((mode) => `states ${side} ${mode}`));
-  for (const c of combine({ container, title: ['title', 'no title'], header: sides, range: ['range header sides'] })) {
+  for (const c of combine({ container, title: ['title', 'no title'], header: sides, range: ['range header sides'], series })) {
     test(caseName(c), async ({ cardPage }) => {
       await mountCard(cardPage, caseConfig(c), CONTAINERS[c.container]);
       const l = await measure(cardPage);
@@ -111,12 +113,16 @@ test.describe('range pieces in the column of the states', () => {
         const root = (document.querySelector('apexcharts-card') as any).shadowRoot as ShadowRoot;
         if (!root.querySelector('.wrapper.states-left, .wrapper.states-right')) return undefined;
         const box = (sel: string) => root.querySelector(sel)!.getBoundingClientRect();
-        // The first state: #header__states reaches 5px past them (its negative margin)
-        return { start: box('#range-header > .range-start'), end: box('#range-header > .range-end'), states: box('#header__states > *') };
+        // The first and last states (a table: its rows)
+        const states = [...root.querySelectorAll('#header__states > :not(thead), #header__states > tbody > tr')].map((e) => e.getBoundingClientRect());
+        return { start: box('#range-header > .range-start'), end: box('#range-header > .range-end'), first: states[0], last: states[states.length - 1] };
       });
       test.skip(!at, 'the states are on top');
-      expect.soft(at!.start.bottom, 'the arrows above the states').toBeLessThanOrEqual(at!.states.top + 1);
-      expect.soft(Math.abs(at!.end.bottom - l.blocks.chart!.bottom), `compare at ${at!.end.bottom}, chart bottom at ${l.blocks.chart!.bottom}`).toBeLessThanOrEqual(12);
+      expect.soft(at!.start.bottom, 'the arrows above the states').toBeLessThanOrEqual(at!.first.top + 1);
+      expect.soft(at!.last.bottom, 'the states above compare').toBeLessThanOrEqual(at!.end.top + 1);
+      // By the bottom of the chart, or under the states when they are higher than the chart (outside a section, the row grows)
+      const bottom = Math.max(l.blocks.chart!.bottom, at!.last.bottom + at!.end.height);
+      expect.soft(Math.abs(at!.end.bottom - bottom), `compare at ${at!.end.bottom}, chart bottom at ${l.blocks.chart!.bottom}`).toBeLessThanOrEqual(12);
     });
   }
 });
