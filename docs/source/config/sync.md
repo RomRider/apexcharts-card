@@ -91,6 +91,6 @@ cards:
 
 Things to know:
 
-* Without `follow`, a `range_selector` preset is only picked on the cards that have a preset with the same `name`, and the arrows move each card by its own steps.
+* Without `follow`, a `range_selector` preset is only picked on the cards that have a preset with the same `name`, and the arrows move each card by its own steps. The periods picked in the [compare control](range-selector.md#comparing) apply to these cards too, even without a `compare` control of their own.
 * Zooming needs [`zoom`](main.md), on by default with the `modern` layout. Cards with a [brush](brush.md) don't share their zoom.
 * Your own `chart.events.zoomed`, `scrolled` or `beforeResetZoom` in `apex_config` replace the card's, and that card's zoom isn't shared any more.
