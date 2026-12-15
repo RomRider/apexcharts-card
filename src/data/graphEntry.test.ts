@@ -461,6 +461,14 @@ describe('GraphEntry data_generator errors', () => {
     );
   });
 
+  it.each(['return null;', 'return entity?.attributes.prices;'])('has no points when it returns nothing (%s)', async (data_generator) => {
+    const entry = makeEntry({}, { data_generator });
+    entry.hass = { states: { 'sensor.test': { state: '1', attributes: {}, last_updated: '2026' } } };
+    await entry._updateHistory(new Date(T0), new Date(T0 + HOUR));
+    expect(entry.history).toEqual([]);
+    expect(entry.lastState).toBeNull();
+  });
+
   // #1225: time_delta and offsets add to the timestamp, which would join a Date to the number as a string
   it('turns Date and date string timestamps into numbers', async () => {
     const entry = makeEntry(

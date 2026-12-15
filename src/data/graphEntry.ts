@@ -868,7 +868,8 @@ export default class GraphEntry {
         'variables',
         `'use strict'; ${this._config.data_generator}`,
       );
-      data = await datafn(this._entityState, start, end, this._hass, moment, this._variables);
+      // Nothing, like an attribute that isn't there yet: no points
+      data = (await datafn(this._entityState, start, end, this._hass, moment, this._variables)) ?? [];
     } catch (e) {
       const generator = this._config.data_generator || '';
       const funcTrimmed = generator.length <= 100 ? generator.trim() : `${generator.trim().substring(0, 98)}...`;
