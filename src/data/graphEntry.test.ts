@@ -290,9 +290,9 @@ describe('GraphEntry._dataBucketer with calendar durations', () => {
 describe('GraphEntry aggregations with null values', () => {
   const p = (values: (number | null)[]): EntityCachePoints => values.map((v, i) => [T0 + i * 1000, v]);
 
-  it('sum: a null counts as the last value before it, and as 0 when there is none', () => {
+  it('sum: leaves the nulls out: an unavailable sensor adds nothing', () => {
     const entry = makeEntry();
-    expect(entry._sum(p([null, null, 2, null, 3]))).toBe(7);
+    expect(entry._sum(p([null, null, 2, null, 3]))).toBe(5);
     expect(entry._sum(p([]))).toBe(0);
   });
 
@@ -317,7 +317,7 @@ describe('GraphEntry group_by functions', () => {
     // first and last don't skip nulls
     ['first', 3, null, null],
     ['last', 6, null, 2],
-    ['sum', 18, 0, 10],
+    ['sum', 18, 0, 6],
     ['median', 4.5, null, 3],
     ['delta', 7, null, 2],
     ['diff', 3, null, -2],

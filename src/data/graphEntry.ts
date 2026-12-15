@@ -1054,19 +1054,7 @@ export default class GraphEntry {
   }
 
   private _sum(items: EntityCachePoints): number {
-    if (items.length === 0) return 0;
-    let lastIndex = 0;
-    return items.reduce((sum, entry, index) => {
-      let val = 0;
-      if (entry && entry[1] === null) {
-        // `null` when the first items are null: adds nothing, as `sum + null` did
-        val = items[lastIndex][1] ?? 0;
-      } else {
-        val = entry[1] ?? 0;
-        lastIndex = index;
-      }
-      return sum + val;
-    }, 0);
+    return items.reduce((sum, [, value]) => sum + (value ?? 0), 0);
   }
 
   private _average(items: EntityCachePoints): number | null {
