@@ -79,7 +79,7 @@ import { applyZIndex } from './card/z-index';
 import { hoverAt, listenPointer, listenTouch } from './interaction/chart-listeners';
 import { joinCommands, SeriesChart } from './interaction/series-command';
 import { joinSync, syncSend, SyncMember, SyncWindow } from './interaction/sync';
-import { headerIsLegend } from './layouts/modern';
+import { headerShowsDots } from './layouts/modern';
 import { applyAllSeriesConfig, configError, fillSeries, withCardDefaults } from './card/card-defaults';
 import { onlyHeaderChanged } from './card/header-change';
 import { holdHeight } from './card/hold-height';
@@ -1997,7 +1997,7 @@ class ChartsCard extends LitElement {
   private _renderStateName(serie: ChartCardSeriesConfig): TemplateResult | string {
     if (!serie.show.name_in_header) return '';
     return html`<div id="state__name">
-      ${this._config && headerIsLegend(this._config)
+      ${this._config && headerShowsDots(this._config)
         ? html`<span class="legend-dot" style="background: ${this._headerColors[serie.index]}"></span>`
         : ''}${computeName(serie.index, this._config?.series, this._hass, this._entities[serie.index])}
     </div>`;

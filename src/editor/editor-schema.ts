@@ -208,6 +208,7 @@ export const configForm = {
       { name: 'icon', selector: { icon: {} } },
       { name: 'show_states', selector: boolean, default: true },
       { name: 'colorize_states', selector: boolean, default: true },
+      { name: 'show_dots', selector: boolean, default: true },
       { name: 'states_align', selector: select('start', 'center', 'end', 'spread', 'axis'), default: 'spread' },
       { name: 'position', selector: select('top', 'bottom', 'left', 'right'), default: 'top' },
       { name: 'mode', selector: select('stacked', 'compact', 'table'), default: 'stacked' },
