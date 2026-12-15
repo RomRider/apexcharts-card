@@ -1,3 +1,37 @@
+## [3.1.0-dev.2](https://github.com/RomRider/apexcharts-card/compare/v3.1.0-dev.1...v3.1.0-dev.2) (2026-12-15)
+
+### Features
+
+* **header:** `show_dots: false` hides the dots before the names ([#1331](https://github.com/RomRider/apexcharts-card/issues/1331)) ([94b888c](https://github.com/RomRider/apexcharts-card/commit/94b888c013ed445a27a0bae76455a32153706673))
+* **range_selector:** `layout` places the arrows, presets and compare each where you want them ([#1332](https://github.com/RomRider/apexcharts-card/issues/1332)) ([736ff65](https://github.com/RomRider/apexcharts-card/commit/736ff6541211dedb0bcaca96b13d90730d8af33a)), closes [#1328](https://github.com/RomRider/apexcharts-card/issues/1328)
+
+  The range selector's arrows, presets and compare control can each go their own way with `layout`: beside the
+  header states, beside the title, above or under the chart, at the start, center or end of the line.
+
+  ```yaml
+  range_selector:
+    navigation: true
+    compare: true
+    layout:
+      header:
+        end: [navigation]
+      bottom:
+        center: [presets, compare]
+    presets: [this_week, this_month, this_year]
+  ```
+
+
+### Bug Fixes
+
+* **card picker:** adding a card no longer freezes the browser when a sensor updates very often ([#1334](https://github.com/RomRider/apexcharts-card/issues/1334)) ([5c0107d](https://github.com/RomRider/apexcharts-card/commit/5c0107d8028603d200ac9994953cbf3d67cca4dc)), closes [#1333](https://github.com/RomRider/apexcharts-card/issues/1333)
+* **layout:** the same space above the states under the chart in every mode ([#1335](https://github.com/RomRider/apexcharts-card/issues/1335)) ([38b06b6](https://github.com/RomRider/apexcharts-card/commit/38b06b65a2890ccda6c7875ed7b502c6283871f7))
+* **modern:** areas fade towards zero, also below it ([#1336](https://github.com/RomRider/apexcharts-card/issues/1336)) ([e12bd78](https://github.com/RomRider/apexcharts-card/commit/e12bd785d5d56e0605aa0626afa00a5e4b09763f))
+* **modern:** the hovered column brightens on iOS and in Safari ([#1330](https://github.com/RomRider/apexcharts-card/issues/1330)) ([aa3dea9](https://github.com/RomRider/apexcharts-card/commit/aa3dea9f0818a80a563fe3f1fae5735642b2acb9)), closes [#1329](https://github.com/RomRider/apexcharts-card/issues/1329)
+
+### Documentation
+
+* home page picture with every column inside the chart ([#1327](https://github.com/RomRider/apexcharts-card/issues/1327)) ([3961073](https://github.com/RomRider/apexcharts-card/commit/3961073d84776b2cab84a436761d1eb4917ff7a6)), closes [apexcharts/apexcharts.js#5479](https://github.com/apexcharts/apexcharts.js/issues/5479)
+
 ## [3.1.0-dev.1](https://github.com/RomRider/apexcharts-card/compare/v3.0.1-dev.1...v3.1.0-dev.1) (2026-12-14)
 
 ### Features
