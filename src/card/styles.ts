@@ -667,7 +667,7 @@ export const stylesApex: CSSResultGroup = css`
     display: none;
   }
   .card-tooltip-bar {
-    filter: brightness(1.25);
+    filter: url(#card-tooltip-bar-filter);
   }
 
   /* show.header_stats: a small line under the name */

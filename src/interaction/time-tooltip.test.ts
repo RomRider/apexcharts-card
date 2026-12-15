@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { hoveredPoints, placeTooltip, tooltipGap, TooltipContext, spansDays, hoverTime, timeClientX, nearestIndex, nearestPoint, overPlot, timeTooltip, TimeTooltipW, HighlightW } from './time-tooltip';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { highlightPoints, hoveredPoints, placeTooltip, tooltipGap, TooltipContext, spansDays, hoverTime, timeClientX, nearestIndex, nearestPoint, overPlot, timeTooltip, TimeTooltipW, HighlightW } from './time-tooltip';
 
 describe('nearestIndex', () => {
   it('is the point nearest in time', () => {
@@ -407,5 +407,29 @@ describe('spansDays', () => {
 
   it('is false for a whole day ending at the next midnight', () => {
     expect(spansDays(at(10, 0), at(11, 0))).toBe(false);
+  });
+});
+
+describe('highlightPoints', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  // Sized from the column's own box, the filter cut off the outline of a low column, and hid a column without height
+  it('brightens with a filter that covers the plot, not only the box of the column', () => {
+    const group = { classList: { add: vi.fn() }, innerHTML: '' };
+    vi.stubGlobal('document', { createElementNS: () => group });
+    const node = {
+      querySelectorAll: () => [],
+      querySelector: () => null,
+      classList: { add: vi.fn(), remove: vi.fn() },
+      appendChild: vi.fn(),
+    };
+    const w = {
+      globals: { seriesNames: [], colors: [], collapsedSeriesIndices: [], minX: 0, maxX: 10 },
+      seriesData: { seriesX: [], series: [] },
+      dom: { elGraphical: { node } },
+    };
+    highlightPoints(w as unknown as HighlightW, 5);
+    expect(node.appendChild).toHaveBeenCalledWith(group);
+    expect(group.innerHTML).toMatch(/<filter [^>]*filterUnits="userSpaceOnUse"/);
   });
 });

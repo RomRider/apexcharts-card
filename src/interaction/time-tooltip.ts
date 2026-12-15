@@ -272,6 +272,8 @@ export function placeTooltip(
 
 const HIGHLIGHT = 'card-tooltip-points';
 const HIGHLIGHT_BAR = 'card-tooltip-bar';
+// What brightens the column: WebKit (Safari, the iOS and macOS apps) draws no CSS filter function on an SVG shape
+const HIGHLIGHT_BAR_FILTER = 'card-tooltip-bar-filter';
 // On the plot, while the highlight shows: hides ApexCharts' crosshair, whose classes ApexCharts sets again at times
 const HIGHLIGHT_ON = 'card-tooltip-on';
 
@@ -285,6 +287,11 @@ export function highlightPoints(w: HighlightW, time: number): void {
   const nearest = nearestPoint(w, points, time);
   const dots = document.createElementNS('http://www.w3.org/2000/svg', 'g');
   dots.classList.add(HIGHLIGHT);
+  // userSpaceOnUse: sized from the column's box, which leaves out its outline, the filter would cut off a low column
+  dots.innerHTML =
+    `<filter id="${HIGHLIGHT_BAR_FILTER}" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feComponentTransfer>` +
+    ['R', 'G', 'B'].map((c) => `<feFunc${c} type="linear" slope="1.25"/>`).join('') +
+    '</feComponentTransfer></filter>';
   // ApexCharts' crosshair goes even with no point to show, in a gap of every series, where it stood elsewhere
   graphical.classList.add(HIGHLIGHT_ON);
   // ApexCharts' crosshair is on its own nearest point and moves at times after this: a copy of it on ours instead
