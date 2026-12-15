@@ -1,3 +1,12 @@
+## [3.1.0-dev.4](https://github.com/RomRider/apexcharts-card/compare/v3.1.0-dev.3...v3.1.0-dev.4) (2026-12-15)
+
+### Bug Fixes
+
+* charts with thresholds, stacked comparisons, variables and failed loads ([#1341](https://github.com/RomRider/apexcharts-card/issues/1341)) ([f47a78d](https://github.com/RomRider/apexcharts-card/commit/f47a78da0156f870660dedd3178db5266ae0f111))
+* range selector dates, axis bounds, candlestick colors and single-point labels ([#1345](https://github.com/RomRider/apexcharts-card/issues/1345)) ([b62e23e](https://github.com/RomRider/apexcharts-card/commit/b62e23ee9e22c939370018d4b4dd9e1d58fba646))
+* **range_selector:** the arrows stay in place from one period to the next ([#1346](https://github.com/RomRider/apexcharts-card/issues/1346)) ([812ad48](https://github.com/RomRider/apexcharts-card/commit/812ad4855b1488bcc54309aac5486fddaf472007))
+* **sync:** comparing with the previous period no longer freezes the page in a group without `follow` ([#1343](https://github.com/RomRider/apexcharts-card/issues/1343)) ([73d7295](https://github.com/RomRider/apexcharts-card/commit/73d729502e0affaf4028adc71488aa422f86e240)), closes [#1340](https://github.com/RomRider/apexcharts-card/issues/1340)
+
 ## [3.1.0-dev.3](https://github.com/RomRider/apexcharts-card/compare/v3.1.0-dev.2...v3.1.0-dev.3) (2026-12-15)
 
 ### Features
