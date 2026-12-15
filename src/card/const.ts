@@ -1,9 +1,8 @@
-import Moment from 'moment-timezone';
-import { extendMoment } from 'moment-range';
-import momentDurationFormatSetup from 'moment-duration-format';
+import moment from 'moment-timezone/moment-timezone';
+import { useBrowserTimeZones } from '../utils/timezone';
 
-momentDurationFormatSetup(Moment);
-export const moment = extendMoment(Moment as unknown as Parameters<typeof extendMoment>[0]);
+useBrowserTimeZones();
+export { moment };
 export const ONE_HOUR = 1000 * 3600;
 export const HOUR_24 = ONE_HOUR * 24;
 

@@ -207,9 +207,34 @@ export function invertData(data: EntityCachePoints): EntityCachePoints {
   return data.map((item) => (item[1] === null ? item : ([item[0], -item[1], ...item.slice(2)] as typeof item)));
 }
 
+const DURATION_UNITS = [
+  ['days', 'd'],
+  ['hours', 'h'],
+  ['minutes', 'm'],
+  ['seconds', 's'],
+  ['milliseconds', 'ms'],
+] as const;
+
 export function prettyPrintTime(value: string | number | null, unit: ChartCardPrettyTime): string {
   if (value === null) return NO_VALUE;
-  return moment.duration(value, unit).format('y[y] d[d] h[h] m[m] s[s] S[ms]', { trim: 'both' });
+  const duration = moment.duration(value, unit);
+  if (!duration.isValid()) return '0ms';
+  const rest = moment.duration(Math.abs(duration.asMilliseconds()));
+  // Counted in months: a year is 12 of them, and not always 365 days
+  let years = Math.floor(moment.duration(Math.abs(duration.asMonths()), 'months').asYears());
+  rest.subtract(years, 'years');
+  const parts = DURATION_UNITS.map(([name, symbol]): [number, string] => {
+    let count = name === 'milliseconds' ? Math.round(rest.as(name)) : Math.floor(rest.as(name));
+    rest.subtract(count, name);
+    if (name === 'days' && count === 365) [years, count] = [years + 1, 0];
+    return [count, symbol];
+  });
+  parts.unshift([years, 'y']);
+  // From the first unit that counts to the last one
+  while (parts.length > 1 && !parts[0][0]) parts.shift();
+  while (parts.length > 1 && !parts[parts.length - 1][0]) parts.pop();
+  const text = parts.map(([count, symbol]) => `${count.toLocaleString('en-US')}${symbol}`).join(' ');
+  return duration.asMilliseconds() < 0 && parts[0][0] ? `-${text}` : text;
 }
 
 export function getPercentFromValue(value: number, min: number | undefined, max: number | undefined): number {
@@ -426,7 +451,8 @@ export function serverTimeToChartTime(timezone: string | undefined): ((ts: numbe
 }
 
 export function isUsingServerTimezone(/*config: ChartCardConfig, */ hass: HomeAssistant | undefined): boolean {
-  return hass?.locale?.time_zone === 'server';
+  // An older browser may not know a recent zone: its own is closer than UTC
+  return hass?.locale?.time_zone === 'server' && !!moment.tz.zone(hass.config.time_zone);
 }
 
 // A series' `show:` options, with the default applied to every option the user left out.

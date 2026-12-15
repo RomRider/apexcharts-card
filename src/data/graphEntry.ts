@@ -21,7 +21,6 @@ import { statisticsPeriodDuration } from './column-buckets';
 import { historyCache } from './history-cache';
 import { canReadOlder, olderPoints, olderWindow } from './older-statistics';
 import { HassEntityState } from 'home-assistant-js-websocket';
-import { DateRange } from 'moment-range';
 import { DEFAULT_STATISTICS_PERIOD, DEFAULT_STATISTICS_TYPE, moment } from '../card/const';
 import SparkMD5 from 'spark-md5';
 import { ChartCardSpanExtConfig, GroupByFunc, StatisticsPeriod } from '../types/types-config';
@@ -738,12 +737,11 @@ export default class GraphEntry {
       highData ??= history.data;
     }
     if (this._config.group_by.func !== 'raw') {
-      const range = moment.range(startHistory, end);
       const cache = history;
       // A bucket ends where the next starts, the last one at the end of the graph, and none after now
       const limit = this._config.data_generator ? Infinity : Date.now();
       const bucketed = (data: EntityCachePoints, func: (items: EntityCachePoints, end: number) => number | null) =>
-        this._dataBucketer({ ...cache, data }, range).map(
+        this._dataBucketer({ ...cache, data }, startHistory, end).map(
           (bucket, i, all): HistoryPoint => [
             bucket.timestamp,
             func(bucket.data, Math.min(all[i + 1]?.timestamp ?? end.getTime(), limit)),
@@ -991,10 +989,10 @@ export default class GraphEntry {
     return undefined;
   }
 
-  private _dataBucketer(history: EntityEntryCache, timeRange: DateRange): HistoryBuckets {
+  private _dataBucketer(history: EntityEntryCache, from: Date, to: Date): HistoryBuckets {
     const buckets: HistoryBuckets = bucketStarts(
-      timeRange.start.valueOf(),
-      timeRange.end.valueOf(),
+      from.getTime(),
+      to.getTime(),
       this._groupByDuration,
       this._timezone,
     ).map((timestamp) => ({ timestamp, data: [] }));
