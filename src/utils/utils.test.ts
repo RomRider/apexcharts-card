@@ -1,8 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { HomeAssistant } from 'custom-card-helpers';
 import {
   atLeastVersion,
+  computeUom,
+  formatApexDate,
+  getLang,
+  getPercentFromValue,
+  getValueFromPercent,
   interpolateColor,
   invertData,
+  is12Hour,
   mergeConfigTemplates,
   mergeDeep,
   mergeDeepConfig,
@@ -12,8 +19,11 @@ import {
   pointFromObject,
   seriesShowWithDefaults,
   seriesUpdates,
+  serverTimeToChartTime,
   uniqueSeriesNames,
 } from './utils';
+import { moment } from '../card/const';
+import { ChartCardConfig } from '../types/types';
 import { evalApexConfig } from '../layouts/apex-layouts';
 
 describe('mergeDeep', () => {
@@ -65,6 +75,24 @@ describe('mergeConfigTemplates', () => {
       header: { show: true, title: 'Child' },
       series: [{ entity: 'sensor.a' }],
     });
+  });
+
+  it('applies several templates in their order, and leaves them as they are for the other cards', () => {
+    const templates = {
+      a: { graph_span: '1d', series: [{ entity: 'sensor.a', color: 'red' }] },
+      b: { graph_span: '2d', series: [{ color: 'blue' }] },
+    };
+    const before = JSON.parse(JSON.stringify(templates));
+    const merge = (names: string[], series: object[]) =>
+      mergeConfigTemplates({ config: { apexcharts_card_templates: templates } }, {
+        type: 'custom:apexcharts-card',
+        config_templates: names,
+        series,
+      } as any);
+    expect(merge(['a', 'b'], [])).toMatchObject({ graph_span: '2d', series: [{ entity: 'sensor.a', color: 'blue' }] });
+    expect(merge(['b', 'a'], [])).toMatchObject({ graph_span: '1d', series: [{ entity: 'sensor.a', color: 'red' }] });
+    expect(merge(['a', 'b'], [{ color: 'green' }]).series).toEqual([{ entity: 'sensor.a', color: 'green' }]);
+    expect(templates).toEqual(before);
   });
 
   it('reports a missing template', () => {
@@ -267,5 +295,118 @@ describe('invertData', () => {
       [2000, null],
       [3000, 2],
     ]);
+  });
+});
+
+describe('serverTimeToChartTime', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  // The chart draws in the machine's time zone: what it shows is the local time of the moved timestamp
+  const shown = (ts: number) => moment(ts).format('YYYY-MM-DD HH:mm');
+  // Noon in winter and summer, and around the DST changes of New York (10 March) and Paris (31 March) in 2024
+  const times = [
+    '2024-01-15T12:00Z',
+    '2024-07-01T12:00Z',
+    '2024-03-10T06:30Z',
+    '2024-03-10T07:30Z',
+    '2024-03-31T00:30Z',
+    '2024-03-31T03:30Z',
+  ].map((time) => Date.parse(time));
+
+  for (const local of ['UTC', 'Europe/Paris', 'America/New_York']) {
+    for (const server of ['Asia/Tokyo', 'Europe/Paris', 'America/New_York', 'Asia/Kolkata']) {
+      it(`shows the time of a server in ${server} on a machine in ${local}`, () => {
+        vi.stubEnv('TZ', local);
+        // The machine really is there now
+        expect(shown(times[0])).toBe(moment.tz(times[0], local).format('YYYY-MM-DD HH:mm'));
+        const toChart = serverTimeToChartTime(server);
+        expect(times.map((ts) => toChart && shown(toChart(ts)))).toEqual(
+          times.map((ts) => moment.tz(ts, server).format('YYYY-MM-DD HH:mm')),
+        );
+      });
+    }
+  }
+
+  it('has nothing to convert without a known time zone', () => {
+    expect(serverTimeToChartTime(undefined)).toBeUndefined();
+    expect(serverTimeToChartTime('Nowhere/Land')).toBeUndefined();
+  });
+});
+
+describe('12 or 24 hours, and the language', () => {
+  const config = (extra: object) => extra as ChartCardConfig;
+  const hass = (time_format?: string, language = 'en') =>
+    ({ language, locale: { language, time_format } }) as unknown as HomeAssistant;
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("follows hours_12 over Home Assistant's profile", () => {
+    expect(is12Hour(config({ hours_12: true }), hass('24'))).toBe(true);
+    expect(is12Hour(config({ hours_12: false }), hass('12'))).toBe(false);
+  });
+
+  it("follows Home Assistant's profile: 12, 24, its language or the browser's", () => {
+    expect(is12Hour(config({}), hass('12', 'fr'))).toBe(true);
+    expect(is12Hour(config({}), hass('24', 'en'))).toBe(false);
+    expect(is12Hour(config({}), hass('language', 'en'))).toBe(true);
+    expect(is12Hour(config({}), hass('language', 'fr'))).toBe(false);
+    vi.stubGlobal('navigator', { language: 'fr' });
+    expect(is12Hour(config({}), hass('system', 'en'))).toBe(false);
+    vi.stubGlobal('navigator', { language: 'en-US' });
+    expect(is12Hour(config({}), hass('system', 'fr'))).toBe(true);
+  });
+
+  it("follows the card's language without a time format in the profile", () => {
+    expect(is12Hour(config({ locale: 'fr' }), hass(undefined, 'en'))).toBe(false);
+    expect(is12Hour(undefined, undefined)).toBe(true);
+  });
+
+  it("uses the card's locale, then Home Assistant's language, then English", () => {
+    expect(getLang(config({ locale: 'de' }), hass(undefined, 'fr'))).toBe('de');
+    expect(getLang(config({}), hass(undefined, 'fr'))).toBe('fr');
+    expect(getLang(undefined, undefined)).toBe('en');
+  });
+
+  it('writes a date with them', () => {
+    const date = new Date(2024, 0, 5, 15, 4, 5);
+    // Intl puts a narrow space before PM
+    const format = (extra: object, withDate?: boolean) =>
+      formatApexDate(config(extra), hass(), date, withDate).replace(/\s/g, ' ');
+    expect(format({ hours_12: true })).toBe('Jan 5, 2024, 3:04:05 PM');
+    expect(format({ hours_12: false })).toBe('Jan 5, 2024, 15:04:05');
+    expect(format({ hours_12: true }, false)).toBe('3:04:05 PM');
+    expect(format({ hours_12: false, locale: 'fr' })).toBe('5 janv. 2024, 15:04:05');
+  });
+});
+
+describe('computeUom', () => {
+  const watts = { attributes: { unit_of_measurement: 'W' } } as any;
+  const none = { attributes: {} } as any;
+  const series = (...units: (string | undefined)[]) => units.map((unit) => ({ entity: 'sensor.a', unit }));
+
+  it("is the series' unit, else the entity's, else nothing", () => {
+    expect(computeUom(0, series('X'), undefined, watts)).toBe('X');
+    expect(computeUom(0, series(undefined), undefined, watts)).toBe('W');
+    expect(computeUom(0, series(undefined), undefined, none)).toBe('');
+    expect(computeUom(0, series('X'))).toBe('');
+  });
+
+  it('reads the entity of the series among several', () => {
+    expect(computeUom(1, series('X', undefined), [none, watts])).toBe('W');
+    expect(computeUom(1, series(undefined, 'X'), [watts, watts])).toBe('X');
+    expect(computeUom(0, series(undefined, 'X'), [none, watts])).toBe('');
+  });
+});
+
+describe('getPercentFromValue', () => {
+  it('is from 0 to 100 by default', () => {
+    expect(getPercentFromValue(25, undefined, undefined)).toBe(25);
+  });
+
+  it("is the value's place between min and max, and back", () => {
+    expect(getPercentFromValue(15, 10, 20)).toBe(50);
+    expect(getPercentFromValue(0, -50, 50)).toBe(50);
+    expect(getPercentFromValue(30, 10, 20)).toBe(200);
+    expect(getValueFromPercent(50, 10, 20)).toBe(15);
+    expect(getValueFromPercent(25)).toBe(25);
   });
 });
