@@ -454,6 +454,28 @@ test.describe('arrows of the range selector', () => {
     }
   }
 
+  for (const [name, layout] of Object.entries({ start: LAYOUTS.start, center: LAYOUTS.center, end: LAYOUTS.end })) {
+    test(`${name}: dates too long for the line go on two, beside the presets`, async ({ page }) => {
+      const range_selector = { presets: ['today', 'this_week', 'this_month', 'last_24h'], default: 'last_24h', navigation: true, layout };
+      await open(page, { range_selector, series: [SENSOR] });
+      const before = await controls(page);
+      // The arrows and the presets are centered on the same line
+      const middles = await page.locator('.range-arrow, .range-preset').evaluateAll((all) =>
+        all.map((button) => button.getBoundingClientRect()).map(({ top, height }) => top + height / 2),
+      );
+      expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(2);
+      const label = page.locator('.range-label');
+      for (let i = 0; i < 3; i++) {
+        const text = await label.textContent();
+        await page.locator('.range-arrow').first().click();
+        await expect(label).not.toHaveText(text!);
+        expect(await page.locator('.range-arrow').first().evaluate((arrow) => arrow.getBoundingClientRect().width)).toBe(32);
+        expect(await label.evaluate((e) => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight)).toBe(true);
+        expect(await controls(page)).toEqual(before);
+      }
+    });
+  }
+
   test('on a phone, the presets go on another line rather than cut the text', async ({ page }) => {
     await openHarness(page);
     await fakeHistory(page);

@@ -574,6 +574,11 @@ export function rangeLabel(o: RangeLabelOptions): string {
   return datesAndTimes();
 }
 
+/** The text between the arrows, which can go on a second line after the dash of a range, and nowhere else */
+export function breakAfterDash(text: string): string {
+  return text.replace(/[–～〜-]?[ \u2009]/g, (match) => (match.length > 1 ? match : match === ' ' ? '\u00a0' : '\u202f'));
+}
+
 const DAY = 24 * 3600 * 1000;
 
 /**

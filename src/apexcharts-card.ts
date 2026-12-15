@@ -125,6 +125,7 @@ import {
   RangePreset,
   rangeLabel,
   rangeLabelSamples,
+  breakAfterDash,
   rangeNeedsYear,
   rangeNow,
   RangeSelector,
@@ -1736,7 +1737,9 @@ class ChartsCard extends LitElement {
         ${zones.start ? zone('start') : ''}${states}${zones.center ? zone('center') : ''}${zones.end ? zone('end') : ''}
       </div>`;
     }
-    return html`<div id="range-${place}" class="range">${zone('start')}${zone('center')}${zone('end')}</div>`;
+    // An empty side only takes room to keep the center in the middle
+    const side = (name: 'start' | 'end') => (zones[name]?.length || zones.center?.length ? zone(name) : '');
+    return html`<div id="range-${place}" class="range">${side('start')}${zones.center?.length ? zone('center') : ''}${side('end')}</div>`;
   }
 
   // A piece of the range_selector: the presets as buttons or a dropdown, its arrows, or its compare control
@@ -1764,7 +1767,7 @@ class ChartsCard extends LitElement {
                   data-widest=${this._widestRangeLabel()}
                   @click=${backToNow}
                 >
-                  ${this._rangeLabel()}
+                  ${breakAfterDash(this._rangeLabel())}
                 </button>`
               : html``}
             <button
@@ -1942,7 +1945,8 @@ class ChartsCard extends LitElement {
       const { thisYear, all } = rangeLabelSamples({ ...options, hass, now }, this._rangePeriod?.end ?? now, step, (ts) =>
         spanDates(ts, this._graphSpanDuration, this._config?.span, this._offset, options.timezone),
       );
-      this._rangeLabels = { key, thisYear: thisYear.join('\n'), all: all.join('\n'), withYear: false };
+      const lines = (texts: string[]) => texts.map(breakAfterDash).join('\n');
+      this._rangeLabels = { key, thisYear: lines(thisYear), all: lines(all), withYear: false };
     }
     const { start, end } = this._getSpanDates();
     this._rangeLabels.withYear ||= rangeNeedsYear(start.getTime(), end.getTime(), now, options.timezone);

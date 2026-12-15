@@ -12,6 +12,7 @@ import {
   rangeControls,
   rangeLabel,
   rangeLabelSamples,
+  breakAfterDash,
   rangeNeedsYear,
   rangeNow,
   rangeStep,
@@ -663,6 +664,19 @@ describe('rangeLabelSamples', () => {
     const { all } = samples('1month', { start: 'month' }, '[[[ if (start.getMonth() === 4) throw new Error("no"); return "M" + start.getMonth(); ]]]');
     expect(all).toContain('M3');
     expect(all).not.toContain('M4');
+  });
+});
+
+describe('breakAfterDash', () => {
+  it('lets a range go on a second line after its dash only', () => {
+    expect(breakAfterDash('13 Jun, 12:00 – 14 Jun, 12:00')).toBe('13\u00a0Jun,\u00a012:00\u00a0– 14\u00a0Jun,\u00a012:00');
+    expect(breakAfterDash('mine - yours')).toBe('mine\u00a0- yours');
+    // Intl's thin spaces
+    expect(breakAfterDash('7\u2009–\u200913 Dec')).toBe('7\u202f–\u200913\u00a0Dec');
+  });
+
+  it('keeps any other text on a line', () => {
+    expect(breakAfterDash('Last 24 hours')).toBe('Last\u00a024\u00a0hours');
   });
 });
 

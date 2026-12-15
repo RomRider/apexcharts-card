@@ -292,15 +292,21 @@ export const stylesApex: CSSResultGroup = css`
     min-width: 0;
     max-width: 100%;
   }
+  /* Beside the presets as long as the text fits on two lines (flex-basis), up to the room of the text on one */
   .range-zone > .range-nav {
-    max-width: calc(100% - 8px);
+    flex: 1 1 auto;
+    flex-basis: min-content;
+    min-width: 0;
+    max-width: max-content;
   }
   /* Beside the chart, what is too wide has to overflow: the states then go on top */
   .states-left #range-header > .range-zone,
-  .states-right #range-header > .range-zone,
+  .states-right #range-header > .range-zone {
+    max-width: none;
+  }
   .states-left #range-header .range-nav,
   .states-right #range-header .range-nav {
-    max-width: none;
+    min-width: auto;
   }
   /* Grow from 0 on both sides: the center stays in the middle of the line */
   .range-start,
@@ -400,6 +406,7 @@ export const stylesApex: CSSResultGroup = css`
     align-items: center;
   }
   .range-arrow {
+    flex: none;
     width: 32px;
     height: 32px;
     padding: 0px;
@@ -426,7 +433,9 @@ export const stylesApex: CSSResultGroup = css`
     font-family: inherit;
     cursor: pointer;
     text-align: center;
-    white-space: nowrap;
+    /* On two lines after the dash of a range when it doesn't fit on one (breakAfterDash) */
+    line-height: 15px;
+    word-break: keep-all;
     overflow: hidden;
     text-overflow: ellipsis;
     font-size: 13px;
@@ -440,7 +449,7 @@ export const stylesApex: CSSResultGroup = css`
     height: 0px;
     overflow: hidden;
     visibility: hidden;
-    white-space: pre;
+    white-space: pre-line;
   }
   .range-presets {
     display: inline-flex;
