@@ -7,6 +7,7 @@ import { isRangeBar } from '../series/range-bar';
 import { ChartCardExternalConfig, StatisticsPeriod } from '../types/types-config';
 import { log } from '../utils/utils';
 import { dateStyle, formatDateField, formatTimeField, isDateField, isTimeField, parseDateField, parseTimeField } from './calendar-inputs';
+import { firstWeekday } from '../data/first-weekday';
 import { calendarChoice, CalendarDraft, calendarFields, CalendarFields, CalendarPick, presetWindow } from './range-calendar';
 import { presetConfig, RangePreset } from './range-selector';
 
@@ -294,7 +295,8 @@ export class ApexChartsCardCalendar extends LitElement {
   private _pickRange(range: RangePreset) {
     if (!this._draft) return;
     try {
-      const window = presetWindow(presetConfig(this.config, range, this.adapt), Date.now(), this.timezone);
+      const config = presetConfig(this.config, range, this.adapt);
+      const window = presetWindow(config, Date.now(), this.timezone, firstWeekday(this.locale));
       this._draft = { ...this._draft, range: range.name, fields: calendarFields(window, this.timezone) };
     } catch (e) {
       log(e);
@@ -323,6 +325,7 @@ export class ApexChartsCardCalendar extends LitElement {
       this.adapt,
       Date.now(),
       this.timezone,
+      firstWeekday(this.locale),
     );
     const picked = !!range || !!period;
     const { from, fromTime, to, toTime } = draft.fields;

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { spanDates } from './span';
 import { parseDuration } from './duration';
 import { moment } from '../card/const';
+import { ChartCardSpanExtConfig } from '../types/types-config';
 
 const HOUR = 3600 * 1000;
 const TZ = 'Europe/Paris';
@@ -99,5 +100,39 @@ describe('spanDates', () => {
       '2026-03-14 12:00:00.000',
       '2026-03-15 12:00:00.000',
     ]);
+  });
+});
+
+describe('spanDates, first day of the week', () => {
+  const week = (now: string, weekStart: number | undefined, spanConfig: ChartCardSpanExtConfig) => {
+    const { start, end } = spanDates(paris(now), dur('1w'), spanConfig, undefined, TZ, weekStart);
+    return [isoParis(start).slice(0, 16), isoParis(end).slice(0, 16)];
+  };
+
+  it('week starts on the day given, Monday by default', () => {
+    const now = '2026-12-15 12:00'; // a Tuesday
+    for (const spanConfig of [{ start: 'week' }, { end: 'week' }] as const) {
+      expect(week(now, 0, spanConfig)).toEqual(['2026-12-13 00:00', '2026-12-20 00:00']);
+      expect(week(now, 1, spanConfig)).toEqual(['2026-12-14 00:00', '2026-12-21 00:00']);
+      expect(week(now, 6, spanConfig)).toEqual(['2026-12-12 00:00', '2026-12-19 00:00']);
+      expect(week(now, undefined, spanConfig)).toEqual(['2026-12-14 00:00', '2026-12-21 00:00']);
+    }
+  });
+
+  it('the first and the last day are in the same week', () => {
+    expect(week('2026-12-13 00:00', 0, { start: 'week' })[0]).toBe('2026-12-13 00:00');
+    expect(week('2026-12-19 23:59', 0, { start: 'week' })[0]).toBe('2026-12-13 00:00');
+    expect(week('2026-12-13 23:59', 1, { start: 'week' })[0]).toBe('2026-12-07 00:00');
+  });
+
+  it('keeps midnight when the clock changes during the week', () => {
+    // Sunday, March 29 and October 25
+    expect(week('2026-03-31 12:00', 0, { start: 'week' })).toEqual(['2026-03-29 00:00', '2026-04-05 00:00']);
+    expect(week('2026-10-27 12:00', 0, { end: 'week' })).toEqual(['2026-10-25 00:00', '2026-11-01 00:00']);
+  });
+
+  it('isoWeek stays on Monday', () => {
+    expect(week('2026-12-15 12:00', 0, { start: 'isoWeek' })).toEqual(['2026-12-14 00:00', '2026-12-21 00:00']);
+    expect(week('2026-12-15 12:00', 0, { end: 'isoWeek' })).toEqual(['2026-12-14 00:00', '2026-12-21 00:00']);
   });
 });

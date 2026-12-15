@@ -97,6 +97,7 @@ import { chartBuckets } from './data/column-buckets';
 import { groupedChartEnd } from './data/bucket-align';
 import { ChartPoints, chartPoints } from './data/chart-points';
 import { addDuration, Duration, offsetPointTime, offsetWindow, parseDuration, parseOffset } from './data/duration';
+import { firstWeekday } from './data/first-weekday';
 import { spanDates } from './data/span';
 import { chartBottomSpace, contentMinRows, sectionGridOptions, sectionMode, wrapperStyle } from './card/section-mode';
 import { checkRangeBar, isRangeBar } from './series/range-bar';
@@ -1567,11 +1568,12 @@ class ChartsCard extends LitElement {
   // The "now" of the chart: the real now, moved by the arrows of the range_selector
   private _viewNow(now: number = Date.now()): number {
     const timezone = isUsingServerTimezone(this._hass) ? this._hass?.config.time_zone : undefined;
+    const weekStart = firstWeekday(this._hass?.locale);
     const skipFn = this._rangeSkip;
     const skip =
       skipFn &&
       ((ts: number) => {
-        const { start, end } = spanDates(ts, this._graphSpanDuration, this._config?.span, this._offset, timezone);
+        const { start, end } = spanDates(ts, this._graphSpanDuration, this._config?.span, this._offset, timezone, weekStart);
         try {
           return !!skipFn(start, new Date(end.getTime() - 1), this._evalHass?.hass as HomeAssistant);
         } catch (e) {
@@ -1940,10 +1942,11 @@ class ChartsCard extends LitElement {
     if (!this._config) return '';
     const { hass, now, ...options } = this._rangeLabelOptions();
     const step = this._rangeStep ?? this._graphSpanDuration;
-    const key = JSON.stringify([options, step, this._offset, this._rangePeriod, new Date(now).toDateString()]);
+    const weekStart = firstWeekday(this._hass?.locale);
+    const key = JSON.stringify([options, step, weekStart, this._offset, this._rangePeriod, new Date(now).toDateString()]);
     if (key !== this._rangeLabels.key) {
       const { thisYear, all } = rangeLabelSamples({ ...options, hass, now }, this._rangePeriod?.end ?? now, step, (ts) =>
-        spanDates(ts, this._graphSpanDuration, this._config?.span, this._offset, options.timezone),
+        spanDates(ts, this._graphSpanDuration, this._config?.span, this._offset, options.timezone, weekStart),
       );
       const lines = (texts: string[]) => texts.map(breakAfterDash).join('\n');
       this._rangeLabels = { key, thisYear: lines(thisYear), all: lines(all), withYear: false };
@@ -2982,6 +2985,7 @@ class ChartsCard extends LitElement {
       this._config?.span,
       this._offset,
       timezone,
+      firstWeekday(this._hass?.locale),
     );
     this._seriesOffsetDuration.forEach((offset, index) => {
       if (!offset) return;

@@ -98,13 +98,14 @@ export function syncedPeriod(
 }
 
 /** The window a config shows at `now`, as the card computes it: for a range picked in the pop-up */
-export function presetWindow(config: ChartCardExternalConfig, now: number, timezone?: string): CalendarPeriod {
+export function presetWindow(config: ChartCardExternalConfig, now: number, timezone?: string, weekStart?: number): CalendarPeriod {
   const { start, end } = spanDates(
     now,
     parseDuration(config.graph_span || DEFAULT_GRAPH_SPAN, 'graph_span'),
     config.span,
     config.span?.offset ? parseOffset(config.span.offset, 'span.offset') : undefined,
     timezone,
+    weekStart,
   );
   return { start: start.getTime(), end: end.getTime() };
 }
@@ -137,6 +138,7 @@ export function calendarChoice(
   adapt: boolean,
   now: number,
   timezone?: string,
+  weekStart?: number,
 ): CalendarPick & { auto?: string; options: ReturnType<typeof samplingOptions> } {
   const range = calendar.calendar?.ranges.find((r) => r.name === draft.range);
   const period = range ? undefined : calendarPeriod(draft.fields, timezone);
@@ -147,7 +149,7 @@ export function calendarChoice(
   } catch (e) {
     log(e);
   }
-  const window = range && config ? presetWindow(config, now, timezone) : period;
+  const window = range && config ? presetWindow(config, now, timezone, weekStart) : period;
   const options = window ? samplingOptions(window.end - window.start) : [];
   return {
     range,

@@ -81,3 +81,31 @@ describe('hass set to undefined', () => {
     expect(c._hass.states['sensor.a'].state).toBe('2');
   });
 });
+
+describe('the first day of the week', () => {
+  const start = (first_weekday: string, extra: object) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-15T12:00:00Z'));
+    try {
+      const c = new Card();
+      c._initialLoad = vi.fn();
+      c.setConfig({ type: 'custom:apexcharts-card', series: [{ entity: 'sensor.a' }], ...extra });
+      const hass = hassWith('1') as any;
+      c.hass = { ...hass, locale: { language: 'en', first_weekday, time_zone: 'server' } };
+      return [c._getSpanDates().start.toISOString().slice(0, 10), c._rangeLabel().replace(/\s/g, ' ')];
+    } finally {
+      vi.useRealTimers();
+    }
+  };
+
+  it("is the Home Assistant profile's, for span and for the built-in week", () => {
+    const span = { graph_span: '1w', span: { start: 'week' } };
+    const preset = { range_selector: { presets: ['this_week'], navigation: true } };
+    const monday = { range_selector: { presets: [{ name: 'this_week', config: { span: { start: 'isoWeek' } } }] } };
+    expect(start('sunday', monday)[0]).toBe('2026-12-14');
+    for (const config of [span, preset]) {
+      expect(start('sunday', config)).toEqual(['2026-12-13', 'Dec 13 – 19']);
+      expect(start('monday', config)).toEqual(['2026-12-14', 'Dec 14 – 20']);
+    }
+  });
+});

@@ -61,8 +61,8 @@ export interface RangeSelector {
 const CALENDAR_PRESETS: Record<string, Omit<BuiltInRange, 'label'>> = {
   today: { graph_span: '1d', span: { start: 'day' } },
   yesterday: { graph_span: '1d', span: { start: 'day', offset: '-1d' } },
-  this_week: { graph_span: '1w', span: { start: 'isoWeek' } },
-  last_week: { graph_span: '1w', span: { start: 'isoWeek', offset: '-1w' } },
+  this_week: { graph_span: '1w', span: { start: 'week' } },
+  last_week: { graph_span: '1w', span: { start: 'week', offset: '-1w' } },
   this_month: { graph_span: '1month', span: { start: 'month' } },
   last_month: { graph_span: '1month', span: { start: 'month', offset: '-1month' } },
   this_year: { graph_span: '1year', span: { start: 'year' } },

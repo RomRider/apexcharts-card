@@ -42,11 +42,11 @@ describe('builtInRange', () => {
       graph_span: '1d',
       span: { start: 'day', offset: '-1d' },
     });
-    expect(builtInRange('this_week')).toEqual({ label: 'Week', graph_span: '1w', span: { start: 'isoWeek' } });
+    expect(builtInRange('this_week')).toEqual({ label: 'Week', graph_span: '1w', span: { start: 'week' } });
     expect(builtInRange('last_week')).toEqual({
       label: 'Last week',
       graph_span: '1w',
-      span: { start: 'isoWeek', offset: '-1w' },
+      span: { start: 'week', offset: '-1w' },
     });
     expect(builtInRange('this_month')).toEqual({ label: 'Month', graph_span: '1month', span: { start: 'month' } });
     expect(builtInRange('last_month')?.span).toEqual({ start: 'month', offset: '-1month' });
@@ -317,7 +317,7 @@ describe('presetConfig', () => {
   it("replaces the card's span with the built-in's, offset included", () => {
     const week = presetConfig(card(), builtIn('this_week'), true);
     expect(week.graph_span).toBe('1w');
-    expect(week.span).toEqual({ start: 'isoWeek' });
+    expect(week.span).toEqual({ start: 'week' });
     const rolling = presetConfig(card(), builtIn('last_7d'), true);
     expect(rolling.graph_span).toBe('7d');
     expect(rolling.span).toBeUndefined();
