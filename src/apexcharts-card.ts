@@ -431,7 +431,13 @@ class ChartsCard extends LitElement {
       const { preset, shift, window } = value;
       if (preset !== undefined && this._rangeChanged(preset, window)) {
         const shown = this._shownData();
-        if (!this._showRange(preset, syncedPeriod(window, this._timezone()), window?.sampling)) return;
+        const previousCompare = this._rangeCompare;
+        // The group's compare, read by _applyPreset
+        this._rangeCompare = window?.compare ?? [];
+        if (!this._showRange(preset, syncedPeriod(window, this._timezone()), window?.sampling)) {
+          this._rangeCompare = previousCompare;
+          return;
+        }
         this._showPicked(shown);
       }
       if (this._rangeSelector?.navigation && shift !== this._rangeShift) this._moveRange(shift - this._rangeShift);
