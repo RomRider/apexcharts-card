@@ -435,9 +435,9 @@ export default class GraphEntry {
     return this._config.attribute ? item.attributes?.[this._config.attribute] : item.state;
   }
 
-  // When a history entry's state (or attribute) changed
+  // When a history entry's state changed, or its attributes: a transform may read them
   private _changeTime(item: HassHistoryEntry): number {
-    return new Date(this._config.attribute ? item.last_updated : item.last_changed).getTime();
+    return new Date(this._config.attribute || this._config.transform ? item.last_updated : item.last_changed).getTime();
   }
 
   // Loads the data when it isn't there yet: several calls meanwhile are one load

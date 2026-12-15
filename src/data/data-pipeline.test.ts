@@ -296,6 +296,12 @@ describe('data pipeline: raw series', () => {
     });
   });
 
+  it('reads an attribute in a transform at every moment of the chart, cached or not', async () => {
+    await run(4, { transform: 'return entity.attributes.power;' }, (cached, fresh, start, end, rows, now) =>
+      drawsTheTruth(cached, fresh, start, end, rows, now, (row) => row.attributes.power),
+    );
+  });
+
   it('caches a row where only an attribute changed once, though it keeps the last_changed of its state', async () => {
     const rows: Row[] = [
       { updated: T0 - 2 * HOUR, changed: T0 - 2 * HOUR, state: '1', attributes: {} },
