@@ -35,6 +35,8 @@ describe('a statistic without an entity whose look-up fails', () => {
     try {
       const callWS = vi.fn().mockRejectedValue(new Error('Connection lost'));
       const c = new Card();
+      // No browser to draw the chart in
+      c._initialLoad = vi.fn();
       c.setConfig({ type: 'custom:apexcharts-card', series: [{ entity: 'gazpar:gas', statistics: { type: 'change' } }] });
       const update = async () => {
         c.hass = { ...hassWith('1'), callWS };
