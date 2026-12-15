@@ -7,8 +7,8 @@ export default defineConfig({
   testMatch: '**/*.pw.ts',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  // GitHub's runners have 4 cores; Playwright uses half by default
-  workers: process.env.CI ? 4 : undefined,
+  // Every core: Playwright uses half by default. GitHub's runners have 4
+  workers: process.env.CI ? 4 : '100%',
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: { viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 },
   projects: (['chromium', 'firefox', 'webkit'] as const).map((browserName) => ({ name: browserName, use: { browserName } })),

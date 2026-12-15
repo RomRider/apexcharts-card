@@ -97,6 +97,12 @@ export function measure(page: Page): Promise<CardLayout> {
     };
     if (warning) return { error: warning.textContent?.trim() || 'warning', card: inner, blocks: {}, clipped: [], overflowBottom: 0, overflowRight: 0, plotHeight: 0 };
 
+    // A drawn shape without its outline: Firefox's getBoundingClientRect adds room for it, up to 10px around a line
+    const shapeBox = (shape: SVGGraphicsElement): Box => {
+      const { x, y, width, height } = shape.getBBox();
+      const { a, d, e, f } = shape.getScreenCTM()!;
+      return { top: y * d + f, bottom: (y + height) * d + f, left: x * a + e, right: (x + width) * a + e };
+    };
     // The plot area of a chart, from ApexCharts' own sizes: its groups also hold what is clipped out of it (the
     // whole period of a chart zoomed by its brush)
     const plotOf = (apex: any) => {
@@ -105,8 +111,8 @@ export function measure(page: Page): Promise<CardLayout> {
       if (!svg || !svg.isConnected) return undefined;
       const r = svg.getBoundingClientRect();
       if (gl.axisCharts === false) {
-        const pie = svg.querySelector('.apexcharts-pie, .apexcharts-radialbar');
-        return pie && shown(pie) ? rectOf(pie) : undefined;
+        const pie = svg.querySelector<SVGGraphicsElement>('.apexcharts-pie, .apexcharts-radialbar');
+        return pie && shown(pie) ? shapeBox(pie) : undefined;
       }
       const top = r.top + gl.translateY;
       const left = r.left + gl.translateX;
@@ -119,13 +125,10 @@ export function measure(page: Page): Promise<CardLayout> {
       // What is drawn, which may go past the plot area (the minimal layout moved it down). Not on a chart zoomed by
       // its brush: it draws the whole period, clipped to the plot, above and below it too
       const zoomed = sel === '#graph' && !!card._apexBrush;
-      // Without the outline (getBBox): Firefox's getBoundingClientRect adds room for it, up to 10px around a line
       const drawn = zoomed ? [] : [...host.querySelectorAll<SVGGraphicsElement>('.apexcharts-series path, .apexcharts-series rect')];
-      for (const shape of drawn.filter(shown)) {
-        const { y, height } = shape.getBBox();
-        const { d, f } = shape.getScreenCTM()!;
-        plot.top = Math.min(plot.top, y * d + f);
-        plot.bottom = Math.max(plot.bottom, (y + height) * d + f);
+      for (const { top, bottom } of drawn.filter(shown).map(shapeBox)) {
+        plot.top = Math.min(plot.top, top);
+        plot.bottom = Math.max(plot.bottom, bottom);
       }
       const labels = union([
         ...host.querySelectorAll('.apexcharts-xaxis-texts-g text, .apexcharts-yaxis-texts-g text'),

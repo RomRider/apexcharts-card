@@ -83,8 +83,9 @@ test.describe('the same space around the chart in and out of a section', () => {
       const inside = await space('section 6 rows');
       for (const part of ['chart', 'brush', 'rangeTop', 'rangeBottom'] as const) {
         if (!outside[part]) continue;
-        expect.soft(inside[part]!.above, `space above the ${part}`).toBeCloseTo(outside[part]!.above, 0);
-        expect.soft(inside[part]!.below, `space under the ${part}`).toBeCloseTo(outside[part]!.below, 0);
+        // Less than a pixel apart: Firefox puts text on whole pixels, the chart between them
+        expect.soft(Math.abs(inside[part]!.above - outside[part]!.above), `space above the ${part}`).toBeLessThan(1);
+        expect.soft(Math.abs(inside[part]!.below - outside[part]!.below), `space under the ${part}`).toBeLessThan(1);
       }
     });
   }
