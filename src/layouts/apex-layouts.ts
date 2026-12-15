@@ -662,7 +662,7 @@ function getLegendMarkers(config: ChartCardConfig) {
 
 function getStrokeCurve(config: ChartCardConfig, brush: boolean) {
   const series = brush ? config.series_in_brush : config.series_in_graph;
-  return series.map((serie) => serie.curve || 'smooth');
+  return series.map((serie) => serie.curve || 'monotoneCubic');
 }
 
 function getDataLabels_enabledOnSeries(config: ChartCardConfig) {

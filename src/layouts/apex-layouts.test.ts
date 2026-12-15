@@ -310,6 +310,17 @@ describe('timeline layout', () => {
   });
 });
 
+describe('curve', () => {
+  it.each(['modern', 'classic', 'minimal'])('is monotoneCubic by default in the %s layout, also in the brush', (layout) => {
+    const config = { ...makeConfig(), layout } as ChartCardConfig;
+    const smooth = { ...config.series[0], index: 1, curve: 'smooth' } as ChartCardSeriesConfig;
+    config.series = config.series_in_graph = config.series_in_brush = [config.series[0], smooth];
+    const curves = ['monotoneCubic', 'smooth'];
+    expect(getLayoutConfig(config, () => hass, undefined).stroke?.curve).toEqual(curves);
+    expect(getBrushLayoutConfig(config, hass, 'brush').stroke?.curve).toEqual(curves);
+  });
+});
+
 describe('brush stroke dashes', () => {
   // The chart shows a dashed series, the brush only a solid one
   function brushConfig(): ChartCardConfig {

@@ -25,8 +25,6 @@ series:
 
 With the default [`modern` layout](../config/layouts.md), the header is the legend: tap a series to hide it or show it again, and hover it to fade the others. `hidden_by_default` starts with a series hidden, here _Office_, dimmed in the header.
 
-The line uses `curve: monotoneCubic`: unlike the default `smooth` curve, it never goes above or below the points between two of them.
-
 ![Toggle series](../images/examples/toggle-series.png)
 
 <!-- example: toggle-series -->

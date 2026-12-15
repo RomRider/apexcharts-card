@@ -13,7 +13,7 @@
 | `stroke_width` | number | `5` for `line` and `area`, else `0` | Change the width of the line. Only works for `area`, `line` and `rangeArea` (the edges of the band) |
 | `stroke_dash` | number or array | `0` | Creates a dashed line. The higher the number, the bigger the dash. An array can be used to specify more complex patterns. |
 | `type` | string | `line` | `line`, `area` or `column` are supported for now. Since v2.4.0, `rangeArea` draws a band from the min to the max of [statistics](../charts/range-area.md), or between two entities or attributes, and `candlestick` draws [candles](../charts/candlestick.md) |
-| `curve` | string | `smooth` | `smooth` (nice curve),  `straight` (direct line between points) or `stepline` (flat line until next point then straight up or down), `monotoneCubic` (create a monotone cubic spline) |
+| `curve` | string | `monotoneCubic` | `monotoneCubic` (a curve through the points that never goes above or below them), `smooth` (a curve that flattens at each point), `straight` (direct line between points) or `stepline` (flat line until next point then straight up or down) |
 | `extend_to` | boolean or string | `end` | If the value is `end`, it will extend the line/area to the end of the chart. With `now`, it will extend it to the current time (usefull for chart showing current and future data). If `false` it will not do anything. Only available for `line` and `area` types, and for [timeline](../charts/timeline.md) charts, where the default is `now`. |
 | `unit` | string | | Override the unit of the sensor |
 | `float_precision` | number | `1` | The number of decimals used to display data in the legend and the tooltip. It doesn't impact how the data is displayed on the graph |
