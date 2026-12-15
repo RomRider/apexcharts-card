@@ -1,6 +1,7 @@
-import { defineConfig, devices } from '@playwright/test';
+import { defineConfig } from '@playwright/test';
 
-// Browser tests of the built card (`npm run build` first): its layout in Home Assistant's containers
+// Browser tests of the built card (`npm run build` first): its layout in Home Assistant's containers, and the column under
+// the pointer. One browser: `npm run test:layout -- --project=webkit`
 export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.pw.ts',
@@ -10,5 +11,5 @@ export default defineConfig({
   workers: process.env.CI ? 4 : undefined,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: { viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: (['chromium', 'firefox', 'webkit'] as const).map((browserName) => ({ name: browserName, use: { browserName } })),
 });
