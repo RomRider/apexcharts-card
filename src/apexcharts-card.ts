@@ -2578,7 +2578,9 @@ class ChartsCard extends LitElement {
     series.forEach((serie, index) => {
       const thresholds = serie.thresholds;
       if (usesStepColors(this._config?.chart_type, serie.type) && thresholds && thresholds.length > 0) {
-        chartColors[index] = ({ value }) => thresholdStepColor(thresholds, value, colors[index], this);
+        // `invert` draws the opposite of the value, in charts with a time axis only
+        const sign = serie.invert && TIMESERIES_TYPES.includes(this._config?.chart_type) ? -1 : 1;
+        chartColors[index] = ({ value }) => thresholdStepColor(thresholds, sign * value, colors[index], this);
       }
     });
     return chartColors.slice(0, series.length);
