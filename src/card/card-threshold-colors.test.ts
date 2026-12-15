@@ -35,4 +35,14 @@ describe('color_threshold of a column series', () => {
   it('ignores invert in a pie, which draws the value as it is', () => {
     expect(color(80, { invert: true, type: undefined }, { chart_type: 'pie' })).toBe('#ff0000');
   });
+
+  it('compares the value of a radialBar too, which is drawn as a percentage of min..max', () => {
+    const radial = (percent: number, serie: Record<string, unknown> = {}) =>
+      color(percent, { type: undefined, ...serie }, { chart_type: 'radialBar' });
+    expect([radial(40), radial(60)]).toEqual(['#00ff00', '#ff0000']);
+    // 40 and 80 of 0..100 W, then of 0..1000 W
+    expect([radial(4, { max: 1000 }), radial(8, { max: 1000 })]).toEqual(['#00ff00', '#ff0000']);
+    // 30 and 60 of -100..100
+    expect([radial(65, { min: -100 }), radial(80, { min: -100 })]).toEqual(['#00ff00', '#ff0000']);
+  });
 });

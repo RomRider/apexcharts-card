@@ -218,6 +218,11 @@ export function getPercentFromValue(value: number, min: number | undefined, max:
   return ((value - lMin) * 100) / (lMax - lMin);
 }
 
+/** The inverse of getPercentFromValue */
+export function getValueFromPercent(percent: number, min = DEFAULT_MIN, max = DEFAULT_MAX): number {
+  return min + (percent * (max - min)) / 100;
+}
+
 // The parts of Home Assistant's dashboard object that the card reads
 export interface Lovelace {
   config: { apexcharts_card_templates?: Record<string, unknown> };
