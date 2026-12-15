@@ -371,6 +371,15 @@ describe('presetConfig', () => {
     expect(cfg.series[2]).toEqual({ entity: 'sensor.c', type: 'column', statistics: { type: 'max' } });
   });
 
+  it("keeps a series' own name parts whole, as a card without presets", () => {
+    const parts = card({ all_series_config: { name: [{ type: 'area' }, { type: 'entity' }] } });
+    parts.series = [{ entity: 'sensor.a', name: [{ type: 'device' }] }, { entity: 'sensor.b' }];
+    expect(presetConfig(parts, preset({}), true).series.map((serie) => serie.name)).toEqual([
+      [{ type: 'device' }],
+      [{ type: 'area' }, { type: 'entity' }],
+    ]);
+  });
+
   it("applies a preset's all_series_config over the series' own values", () => {
     const cfg = presetConfig(card(), preset({ config: { all_series_config: { statistics: { period: 'week' } } } }), true);
     expect(cfg.series[0].statistics).toEqual({ type: 'change', period: 'week' });

@@ -400,9 +400,19 @@ describe('seriesGradientStops', () => {
 
   it('has no gradient without thresholds, for a column series, or without anything drawn', () => {
     expect(seriesGradientStops({ type: 'line' }, ramp(50, 100), DEFAULT)).toEqual([]);
-    expect(seriesGradientStops({ type: 'line', thresholds: [] }, ramp(50, 100), DEFAULT)).toEqual([]);
     expect(seriesGradientStops({ type: 'column', thresholds: STEPS }, ramp(50, 100), DEFAULT)).toEqual([]);
     expect(seriesGradientStops({ type: 'line', thresholds: STEPS }, [], DEFAULT)).toEqual([]);
+  });
+
+  it('draws the series in its own color while none of its thresholds has a value', () => {
+    const flat = (opacity: number) => [
+      { offset: 0, color: DEFAULT, opacity },
+      { offset: 100, color: DEFAULT, opacity },
+    ];
+    expect(seriesGradientStops({ type: 'line', thresholds: [] }, ramp(50, 100), DEFAULT)).toEqual(flat(1));
+    expect(seriesGradientStops({ type: 'area', thresholds: [] }, ramp(50, 100), DEFAULT)).toEqual(flat(0.7));
+    expect(seriesGradientStops({ type: 'area', thresholds: [], opacity: 0.3 }, ramp(50, 100), DEFAULT)).toEqual(flat(0.3));
+    expect(seriesGradientStops({ type: 'column', thresholds: [] }, ramp(50, 100), DEFAULT)).toEqual([]);
   });
 
   it('fades out a modern area without thresholds, which would otherwise be drawn empty', () => {

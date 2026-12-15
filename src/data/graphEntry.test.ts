@@ -290,9 +290,9 @@ describe('GraphEntry._dataBucketer with calendar durations', () => {
 describe('GraphEntry aggregations with null values', () => {
   const p = (values: (number | null)[]): EntityCachePoints => values.map((v, i) => [T0 + i * 1000, v]);
 
-  it('sum: a null counts as the last value before it, and as 0 when there is none', () => {
+  it('sum: leaves the nulls out: an unavailable sensor adds nothing', () => {
     const entry = makeEntry();
-    expect(entry._sum(p([null, null, 2, null, 3]))).toBe(7);
+    expect(entry._sum(p([null, null, 2, null, 3]))).toBe(5);
     expect(entry._sum(p([]))).toBe(0);
   });
 
@@ -317,7 +317,7 @@ describe('GraphEntry group_by functions', () => {
     // first and last don't skip nulls
     ['first', 3, null, null],
     ['last', 6, null, 2],
-    ['sum', 18, 0, 10],
+    ['sum', 18, 0, 6],
     ['median', 4.5, null, 3],
     ['delta', 7, null, 2],
     ['diff', 3, null, -2],
@@ -1535,6 +1535,26 @@ describe('GraphEntry.dataKey: whether two configs of a series load the same data
       new GraphEntry(0, graphSpan, false, { entity: 'sensor.test', group_by: { func: 'raw', duration: '1h' } } as any, span);
     expect(entry(HOUR).dataKey).not.toBe(entry(2 * HOUR).dataKey);
     expect(entry(HOUR, { end: 'day' }).dataKey).not.toBe(entry(HOUR).dataKey);
+  });
+
+  it("changes with the card's variables when the code of the series uses them", () => {
+    const entry = (config: Record<string, unknown>, factor: number) =>
+      new GraphEntry(
+        0,
+        HOUR,
+        false,
+        { entity: 'sensor.test', group_by: { func: 'raw', duration: '1h' }, ...config } as any,
+        undefined,
+        { variables: { factor } },
+      ).dataKey;
+    const transform = 'return x * variables.factor;';
+    const data_generator = 'return [[start.getTime(), variables.factor]];';
+    expect(entry({ transform }, 1)).not.toBe(entry({ transform }, 10));
+    expect(entry({ data_generator }, 1)).not.toBe(entry({ data_generator }, 10));
+    expect(entry({ transform }, 1)).toBe(entry({ transform }, 1));
+    // Nothing to load again when only another option uses them
+    expect(entry({ transform: 'return x * 2;' }, 1)).toBe(entry({ transform: 'return x * 2;' }, 10));
+    expect(entry({}, 1)).toBe(entry({}, 10));
   });
 });
 

@@ -137,7 +137,10 @@ export function stackedMinMax(
 export function legendClusterGroupedSeries(config: ChartCardConfig): boolean {
   return (
     !config.yaxis ||
-    config.series_in_graph.some((serie) => config.stacked && serie.type === 'column' && serie.stack_group)
+    config.series_in_graph.some(
+      // Those of the compared periods are the card's own
+      (serie) => config.stacked && serie.type === 'column' && serie.stack_group && serie.compare_of === undefined,
+    )
   );
 }
 

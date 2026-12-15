@@ -10,7 +10,7 @@ import {
   syncedPeriod,
 } from './range-calendar';
 import { moment } from '../card/const';
-import { parseRangeSelector, presetConfig, RangePreset } from './range-selector';
+import { parseRangeSelector, presetConfig, rangeNow, RangePreset } from './range-selector';
 import { ChartCardExternalConfig } from '../types/types-config';
 
 const TZ = 'Europe/Paris';
@@ -90,11 +90,39 @@ describe('calendarPreset', () => {
   };
 
   it("is the calendar preset with the period's length as its window, without span", () => {
-    const preset = calendarPreset(calendar, { start: paris('2026-12-07'), end: paris('2026-12-14') });
+    const preset = calendarPreset(calendar, { start: paris('2026-12-07'), end: paris('2026-12-14') }, TZ);
     expect(preset.name).toBe('calendar');
     expect(preset.config).toEqual({ chart_type: 'line' });
-    expect(preset.builtIn).toEqual({ label: 'Custom', graph_span: `${7 * DAY}ms` });
+    expect(preset.builtIn).toEqual({ label: 'Custom', graph_span: '7d' });
     expect(preset.step?.ms).toBe(7 * DAY);
+  });
+});
+
+describe('a period of whole days over a clock change', () => {
+  const calendar: RangePreset = { name: 'calendar', label: 'Custom', calendar: { sampling: true, ranges: [] } };
+  // What the arrows show `shift` periods further, as the card computes it
+  const moved = (from: string, to: string, shift: number) => {
+    const period = { start: paris(from), end: paris(to) };
+    const { step, builtIn } = calendarPreset(calendar, period, TZ);
+    const now = rangeNow(period.end, step as NonNullable<typeof step>, shift, TZ);
+    return presetWindow({ type: 'custom:apexcharts-card', series: [], graph_span: builtIn?.graph_span }, now, TZ);
+  };
+
+  it('moves by whole days, 23 or 25 hours long', () => {
+    expect(moved('2026-03-30', '2026-04-06', -1)).toEqual({ start: paris('2026-03-23'), end: paris('2026-03-30') });
+    expect(moved('2026-03-29', '2026-03-30', 0)).toEqual({ start: paris('2026-03-29'), end: paris('2026-03-30') });
+    expect(moved('2026-03-29', '2026-03-30', 1)).toEqual({ start: paris('2026-03-30'), end: paris('2026-03-31') });
+    expect(moved('2026-10-24', '2026-10-25', 1)).toEqual({ start: paris('2026-10-25'), end: paris('2026-10-26') });
+  });
+
+  it('keeps the exact length of a period of hours', () => {
+    expect(moved('2026-03-28 12:00', '2026-03-29 13:30', 0)).toEqual({ start: paris('2026-03-28 12:00'), end: paris('2026-03-29 13:30') });
+  });
+
+  it('reaches the other cards of the sync group', () => {
+    const period = { start: paris('2026-03-23'), end: paris('2026-03-30') };
+    const graph_span = calendarPreset(calendar, period, TZ).builtIn?.graph_span as string;
+    expect(syncedPeriod({ graph_span, end: period.end }, TZ)).toEqual(period);
   });
 });
 

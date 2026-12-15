@@ -1,5 +1,6 @@
 {
   "loading": "加载中...",
+  "no_data": "无数据",
 
   "range.previous": "上一时段",
   "range.next": "下一时段",

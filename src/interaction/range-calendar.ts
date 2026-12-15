@@ -1,5 +1,5 @@
 import { DEFAULT_GRAPH_SPAN, moment } from '../card/const';
-import { parseDuration, parseOffset } from '../data/duration';
+import { parseDuration, parseOffset, subtractDuration } from '../data/duration';
 import { spanDates } from '../data/span';
 import { presetConfig, RangePreset, SAMPLINGS } from './range-selector';
 import { ChartCardExternalConfig, StatisticsPeriod } from '../types/types-config';
@@ -68,9 +68,16 @@ export function calendarFields(period: CalendarPeriod, timezone?: string): Requi
   };
 }
 
+// Whole days follow the calendar: they are 23 or 25 hours long when the clock changes
+function periodLength({ start, end }: CalendarPeriod, timezone?: string): string {
+  const zoned = (ts: number) => (timezone ? moment.tz(ts, timezone) : moment(ts));
+  const days = zoned(end).diff(zoned(start), 'days');
+  return days > 0 && zoned(start).add(days, 'days').valueOf() === end ? `${days}d` : `${end - start}ms`;
+}
+
 /** The calendar preset showing a period: a window of its length, with the calendar's own config; arrows move by it */
-export function calendarPreset(calendar: RangePreset, period: CalendarPeriod): RangePreset {
-  const graphSpan = `${period.end - period.start}ms`;
+export function calendarPreset(calendar: RangePreset, period: CalendarPeriod, timezone?: string): RangePreset {
+  const graphSpan = periodLength(period, timezone);
   return {
     name: calendar.name,
     label: calendar.label,
@@ -82,9 +89,12 @@ export function calendarPreset(calendar: RangePreset, period: CalendarPeriod): R
 }
 
 /** The period picked in the calendar of another card of the sync group, from the end and length it sends */
-export function syncedPeriod(window: { graph_span: string; end?: number } | undefined): CalendarPeriod | undefined {
+export function syncedPeriod(
+  window: { graph_span: string; end?: number } | undefined,
+  timezone?: string,
+): CalendarPeriod | undefined {
   if (window?.end === undefined) return undefined;
-  return { start: window.end - parseDuration(window.graph_span, 'graph_span').ms, end: window.end };
+  return { start: subtractDuration(window.end, parseDuration(window.graph_span, 'graph_span'), 1, timezone), end: window.end };
 }
 
 /** The window a config shows at `now`, as the card computes it: for a range picked in the pop-up */
@@ -130,7 +140,7 @@ export function calendarChoice(
 ): CalendarPick & { auto?: string; options: ReturnType<typeof samplingOptions> } {
   const range = calendar.calendar?.ranges.find((r) => r.name === draft.range);
   const period = range ? undefined : calendarPeriod(draft.fields, timezone);
-  const picked = range ?? (period ? calendarPreset(calendar, period) : undefined);
+  const picked = range ?? (period ? calendarPreset(calendar, period, timezone) : undefined);
   let config: ChartCardExternalConfig | undefined;
   try {
     config = picked && presetConfig(raw, picked, adapt);

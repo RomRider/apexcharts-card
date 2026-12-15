@@ -389,7 +389,7 @@ function fadeStops(
 }
 
 /**
- * Threshold gradient of a line or area series, or [] for a series without one.
+ * Threshold gradient of a line or area series, or [] for a series without one. Its own color when no threshold has a value.
  * `data` is the series as sent to the chart (after `invert`), `axis` its y axis as last drawn,
  * if known, and `fillToEnd` whether `plotOptions.area.fillTo` is `end`.
  * `modern`: an area without thresholds gets the modern fade, as ApexCharts draws a series with no stops empty
@@ -407,12 +407,14 @@ export function seriesGradientStops(
   if (modern && fadesOut(serie) && !serie.thresholds?.length) {
     return fadeStops(drawnRange(data), axis, fillToEnd, defColor, serie.opacity ?? MODERN_AREA_OPACITY);
   }
-  if (!serie.thresholds?.length || ![undefined, 'area', 'line', 'rangeArea'].includes(serie.type)) return [];
+  if (!serie.thresholds || ![undefined, 'area', 'line', 'rangeArea'].includes(serie.type)) return [];
   const range = drawnRange(data);
   if (!range) return [];
   // A band is drawn between its edges, like a line: only an area is filled down to the axis
   const box = gradientBox(range, axis, serie.type === 'area', fillToEnd);
   const defOpacity = serie.opacity !== undefined ? serie.opacity : defaultOpacity(serie.type);
+  // None has a value (their entity is unavailable): ApexCharts draws a series with no stops empty
+  if (!serie.thresholds.length) return [0, 100].map((offset) => ({ offset, color: defColor, opacity: defOpacity }));
   return thresholdGradientStops(serie.thresholds, { ...box, invert: serie.invert }, defColor, defOpacity, host);
 }
 

@@ -1,5 +1,6 @@
 {
   "loading": "S'està carregant…",
+  "no_data": "No hi ha dades",
 
   "range.previous": "Període anterior",
   "range.next": "Període següent",

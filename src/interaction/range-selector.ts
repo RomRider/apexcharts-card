@@ -14,6 +14,7 @@ import {
   StatisticsPeriod,
 } from '../types/types-config';
 import { ChartCardSeriesConfig } from '../types/types';
+import { withSeriesName } from '../series/entity-name';
 import { mergeDeep, mergeDeepConfig } from '../utils/utils';
 import { parseRangeLayout, RangeLayout } from './range-layout';
 
@@ -343,7 +344,7 @@ function presetChanges(card: ChartCardExternalConfig, preset: RangePreset, adapt
   delete config.all_series_config;
   if (allSeries) {
     config.series = config.series.map(
-      (serie) => mergeDeepConfig(clone(allSeries), serie) as ChartCardSeriesExternalConfig,
+      (serie) => withSeriesName(mergeDeepConfig(clone(allSeries), serie) as ChartCardSeriesExternalConfig, serie),
     );
   }
   if (preset.builtIn) {

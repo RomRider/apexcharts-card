@@ -219,7 +219,11 @@ export default class GraphEntry {
     this._config = config;
     this._func = aggregateFuncMap[config.group_by.func];
     this._groupByDuration = parseDuration(config.group_by.duration, `series[${index}].group_by.duration`);
-    this.dataKey = SparkMD5.hash(`${this._graphSpan}${JSON.stringify({ ...config, ...LOOK })}${JSON.stringify(span)}`);
+    // The values of the `variables` too, when the code that makes the points uses them
+    const variables = [config.transform, config.data_generator].some((code) => /\bvariables\b/.test(code ?? '')) && scope.variables;
+    this.dataKey = SparkMD5.hash(
+      `${this._graphSpan}${JSON.stringify({ ...config, ...LOOK })}${JSON.stringify(span)}${variables ? JSON.stringify(variables) : ''}`,
+    );
     if (config.type === 'rangeArea' && config.range) {
       this._edges = [
         new GraphEntry(index, graphSpan, cache, edgeConfig(config, 'low'), span, scope),
@@ -409,7 +413,8 @@ export default class GraphEntry {
   private async _getCache<T = EntityEntryCache>(key: string): Promise<T | undefined> {
     if (this._cached) return { ...(this._cached.data as T) };
     const cache = await historyCache();
-    const data: T | undefined | null = await cache.getItem(`${key}_${this.dataKey}-raw`);
+    // A browser storage that can't be read must not stop the load: Home Assistant has the whole history
+    const data = await cache.getItem<T>(`${key}_${this.dataKey}-raw`).catch((err) => log(err));
     // Not written yet: the next update writes it, so a series reloaded often still keeps the cache up to date
     if (data) this._cached = { data, written: -Infinity };
     return data ?? undefined;
@@ -426,7 +431,7 @@ export default class GraphEntry {
     const cache = await historyCache();
     await cache.setItem(`${key}_${this.dataKey}-raw`, data).catch((err) => {
       log(err);
-      cache.clear();
+      return cache.clear().catch(log);
     });
   }
 
@@ -435,9 +440,9 @@ export default class GraphEntry {
     return this._config.attribute ? item.attributes?.[this._config.attribute] : item.state;
   }
 
-  // When a history entry's state (or attribute) changed
+  // When a history entry's state changed, or its attributes: a transform may read them
   private _changeTime(item: HassHistoryEntry): number {
-    return new Date(this._config.attribute ? item.last_updated : item.last_changed).getTime();
+    return new Date(this._config.attribute || this._config.transform ? item.last_updated : item.last_changed).getTime();
   }
 
   // Loads the data when it isn't there yet: several calls meanwhile are one load
@@ -1050,19 +1055,7 @@ export default class GraphEntry {
   }
 
   private _sum(items: EntityCachePoints): number {
-    if (items.length === 0) return 0;
-    let lastIndex = 0;
-    return items.reduce((sum, entry, index) => {
-      let val = 0;
-      if (entry && entry[1] === null) {
-        // `null` when the first items are null: adds nothing, as `sum + null` did
-        val = items[lastIndex][1] ?? 0;
-      } else {
-        val = entry[1] ?? 0;
-        lastIndex = index;
-      }
-      return sum + val;
-    }, 0);
+    return items.reduce((sum, [, value]) => sum + (value ?? 0), 0);
   }
 
   private _average(items: EntityCachePoints): number | null {

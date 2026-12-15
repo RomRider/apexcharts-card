@@ -1,5 +1,6 @@
 {
   "loading": "Loading...",
+  "no_data": "No data",
 
   "range.previous": "Previous period",
   "range.next": "Next period",

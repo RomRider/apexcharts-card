@@ -24,6 +24,7 @@ import {
   formatApexDate,
   getLang,
   getPercentFromValue,
+  getValueFromPercent,
   is12Hour,
   log,
   mergeConfigTemplates,
@@ -310,8 +311,14 @@ class ChartsCard extends LitElement {
   // The update waiting for update_delay: it goes on when the chart is built again
   private _delayTimeout?: ReturnType<typeof setTimeout>;
 
+  // _updating is only the wait for update_delay: nothing loads yet
+  private _waitsForDelay = false;
+
   // The chart was replaced while its data loaded: the new one takes that data once it is there
   private _loadRuns = false;
+
+  // A series failed to load the last time
+  private _loadFailed = false;
 
   // The states when the data was last loaded
   private _loadedStates?: HomeAssistant['states'];
@@ -424,7 +431,7 @@ class ChartsCard extends LitElement {
       const { preset, shift, window } = value;
       if (preset !== undefined && this._rangeChanged(preset, window)) {
         const shown = this._shownData();
-        if (!this._showRange(preset, syncedPeriod(window), window?.sampling)) return;
+        if (!this._showRange(preset, syncedPeriod(window, this._timezone()), window?.sampling)) return;
         this._showPicked(shown);
       }
       if (this._rangeSelector?.navigation && shift !== this._rangeShift) this._moveRange(shift - this._rangeShift);
@@ -929,7 +936,7 @@ class ChartsCard extends LitElement {
         this._rangePreset = shown?.name;
         if (shown) {
           this._applyPreset(
-            shown.calendar && this._rangePeriod ? calendarPreset(shown, this._rangePeriod) : shown,
+            shown.calendar && this._rangePeriod ? calendarPreset(shown, this._rangePeriod, this._timezone()) : shown,
             this._rangeSampling,
           );
         }
@@ -1027,13 +1034,15 @@ class ChartsCard extends LitElement {
       // The sync group may move the arrows right after the preset: one load for both
       await Promise.resolve();
       let moved: boolean;
+      let loaded: boolean;
       do {
         // Moved by the arrows, the series that have their data need the one of the new window too
         moved = this._rerunUpdate;
         this._rerunUpdate = false;
         const { start, end } = this._getSpanDates();
-        await this._loadSeries(start, end, Date.now(), !moved);
+        loaded = await this._loadSeries(start, end, Date.now(), !moved);
       } while (this._swap === swap && this._rerunUpdate);
+      if (!loaded && this._swap === swap) this._rerunUpdate = true;
     } catch {
       // Loaded again below, in the new chart
       this._rerunUpdate = true;
@@ -1068,19 +1077,28 @@ class ChartsCard extends LitElement {
     this.requestUpdate();
   }
 
-  // `once`: only the series that have no data yet
-  private _loadSeries(start: Date, end: Date, now: number, once = false) {
+  // `once`: only the series that have no data yet. One that fails doesn't stop the others: it keeps the data it had.
+  // Gives whether they all loaded.
+  private async _loadSeries(start: Date, end: Date, now: number, once = false): Promise<boolean> {
     this._loadedStates = this._sourceHass?.states;
     // The cache only keeps the history up to now: not for a window the arrows moved
     const caching = getLovelace()?.editMode === true || this._viewNow(now) !== now ? false : !!this._config?.cache;
-    return Promise.all(
-      (this._graphs ?? []).map((graph, index) => {
-        if (!graph) return undefined;
+    const loaded = await Promise.all(
+      (this._graphs ?? []).map(async (graph, index) => {
+        if (!graph) return true;
         graph.cache = caching;
         const [from, to] = this._seriesWindow(index, start, end).map((ts) => new Date(ts));
-        return once ? graph.loadOnce(from, to) : graph._updateHistory(from, to);
+        try {
+          await (once ? graph.loadOnce(from, to) : graph._updateHistory(from, to));
+          return true;
+        } catch (e) {
+          log(e);
+          return false;
+        }
       }),
     );
+    this._loadFailed = !loaded.every(Boolean);
+    return !this._loadFailed;
   }
 
   // What setConfig resets and puts back when the new config shows the same data
@@ -1313,7 +1331,7 @@ class ChartsCard extends LitElement {
     const preset = findPreset(this._rangeSelector, name);
     if (!preset || (preset.calendar && !period)) return false;
     try {
-      this._applyPreset(preset.calendar && period ? calendarPreset(preset, period) : preset, sampling);
+      this._applyPreset(preset.calendar && period ? calendarPreset(preset, period, this._timezone()) : preset, sampling);
     } catch (e) {
       log(e);
       return false;
@@ -1334,7 +1352,7 @@ class ChartsCard extends LitElement {
     const shown = this._shownData();
     this._rangeCompare = picked;
     try {
-      this._applyPreset(preset.calendar && this._rangePeriod ? calendarPreset(preset, this._rangePeriod) : preset, this._rangeSampling);
+      this._applyPreset(preset.calendar && this._rangePeriod ? calendarPreset(preset, this._rangePeriod, this._timezone()) : preset, this._rangeSampling);
     } catch (e) {
       log(e);
       this._rangeCompare = previous;
@@ -1450,7 +1468,7 @@ class ChartsCard extends LitElement {
   private _applyFollowed({ preset, shift, window }: Parameters<SyncMember['range']>[0]): boolean {
     if (!this._rawConfig || preset === undefined) return false;
     const own = findPreset(this._rangeSelector, preset);
-    const period = syncedPeriod(window);
+    const period = syncedPeriod(window, this._timezone());
     const changed = this._rangeChanged(preset, window);
     if (changed) {
       const previousCompare = this._rangeCompare;
@@ -1458,7 +1476,7 @@ class ChartsCard extends LitElement {
       this._rangeCompare = window?.compare ?? [];
       try {
         if (own && (!own.calendar || period)) {
-          this._applyPreset(own.calendar && period ? calendarPreset(own, period) : own, window?.sampling);
+          this._applyPreset(own.calendar && period ? calendarPreset(own, period, this._timezone()) : own, window?.sampling);
         } else if (window) {
           this._applyConfig(
             presetConfig(this._rawConfig, followedPreset(preset, window), window.adapt, window.sampling, window.compare),
@@ -1508,7 +1526,13 @@ class ChartsCard extends LitElement {
     // The brush selection starts again at the end of the new window
     this._brushInit = false;
     if (this._reconfigure(this._shownData(), true)) return;
-    if (this._updating) {
+    if (this._updating && this._waitsForDelay && !this._swap) {
+      // The new window doesn't wait: the state that changed is loaded after it
+      clearTimeout(this._delayTimeout);
+      this._delayTimeout = undefined;
+      this._stateChanged = true;
+      this._updateData();
+    } else if (this._updating) {
       this._rerunUpdate = true;
     } else if (this._apexChart) {
       this._updating = true;
@@ -1537,9 +1561,9 @@ class ChartsCard extends LitElement {
     return rangeNow(from, this._rangeStep ?? this._graphSpanDuration, this._rangeShift, timezone, skip);
   }
 
-  // The arrows moved the chart to a window that has ended: its data won't change any more
+  // The arrows moved the chart to a window that has ended: its data won't change any more, once it is all there
   private _rangeEnded(): boolean {
-    return (this._rangeShift < 0 || !!this._rangePeriod) && this._getSpanDates().end.getTime() <= Date.now();
+    return !this._loadFailed && (this._rangeShift < 0 || !!this._rangePeriod) && this._getSpanDates().end.getTime() <= Date.now();
   }
 
   // The names ApexCharts knows the series in the chart by. They come from the entities' friendly names,
@@ -2206,6 +2230,7 @@ class ChartsCard extends LitElement {
 
   // Loads the data then draws it; `running`: once the load that runs is over; `loaded`: the data the series already have
   private async _updateData(data: 'load' | 'running' | 'loaded' = 'load') {
+    this._waitsForDelay = false;
     // Callers set _updating before calling: it must be cleared on every exit path,
     // otherwise no later update (update_interval, state change) will ever run again.
     if (!this._config || !this._apexChart || !this._graphs) {
@@ -2298,21 +2323,17 @@ class ChartsCard extends LitElement {
         });
         graphData.labels = names;
       }
+      // After a failed load, it isn't known: loaded again later
+      const noData = { text: this._t(this._loadFailed ? 'loading' : 'no_data') };
+      if (this._config.apex_config?.noData?.text === undefined) graphData.noData = noData;
+      if (this._config.brush?.apex_config?.noData?.text === undefined) brushData.noData = noData;
       graphData.colors = this._computeChartColors(false);
       if (this._apexBrush) {
         brushData.colors = this._computeChartColors(true);
       }
       if (this._config.series.some((serie) => serie.color_threshold)) {
-        graphData.markers = {
-          colors: computeColors(
-            this._config.series_in_graph.flatMap((serie, index) => {
-              if (serie.type === 'column') return [];
-              return [this._colors[index]];
-            }),
-            this,
-          ),
-        };
         const markerColors = computeColors(this._colors, this);
+        graphData.markers = { colors: markerColors };
         graphData.legend = { markers: { fillColors: markerColors } };
         graphData.tooltip = { marker: { fillColors: markerColors } };
         graphData.stroke = this._computeThresholdStroke(false, graphData.colors);
@@ -2403,10 +2424,10 @@ class ChartsCard extends LitElement {
           // That update refreshes the data for the `EVAL:` code too: only the redraw is left
           if (this._evalPending) this._evalPending = 'redraw';
           this._updateAfterDelay();
-        } else {
-          this._stateChanged = false;
-          if (next) this._refreshForEval(next);
+        } else if (next) {
+          this._refreshForEval(next);
         }
+        // Else in a past period, _stateChanged stays: that state is loaded once back at now
       }
     }
   }
@@ -2414,6 +2435,7 @@ class ChartsCard extends LitElement {
   // An entity changed state: update the data once Home Assistant's recorder has written it in the history
   private _updateAfterDelay() {
     this._updating = true;
+    this._waitsForDelay = true;
     if (this._delayTimeout) {
       // Too soon for this change: another update after that one
       this._stateChanged = true;
@@ -2578,7 +2600,17 @@ class ChartsCard extends LitElement {
     series.forEach((serie, index) => {
       const thresholds = serie.thresholds;
       if (usesStepColors(this._config?.chart_type, serie.type) && thresholds && thresholds.length > 0) {
-        chartColors[index] = ({ value }) => thresholdStepColor(thresholds, value, colors[index], this);
+        // `invert` draws the opposite of the value, in charts with a time axis only
+        const sign = serie.invert && TIMESERIES_TYPES.includes(this._config?.chart_type) ? -1 : 1;
+        const radialBar = this._config?.chart_type === 'radialBar';
+        chartColors[index] = ({ value }) =>
+          thresholdStepColor(
+            thresholds,
+            // A radialBar is given the percentage of min..max
+            radialBar ? getValueFromPercent(value, serie.min, serie.max) : sign * value,
+            colors[index],
+            this,
+          );
       }
     });
     return chartColors.slice(0, series.length);

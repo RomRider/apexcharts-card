@@ -18,7 +18,7 @@
 | `max` | Will return the biggest state of each bucket |
 | `last` | Will return the last state of each bucket |
 | `first` | Will return the first state of each bucket |
-| `sum` | Will return the sum of all the states in each bucket |
+| `sum` | Will return the sum of all the states in each bucket. `unavailable` and `unknown` add nothing |
 | `median` | Will return the median of all the states in each bucket |
 | `delta` | Will return the delta between the biggest and smallest state in each bucket |
 | `diff` | Will return the difference between the last and the first entry in the bucket |
