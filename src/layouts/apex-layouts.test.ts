@@ -53,6 +53,91 @@ describe('tooltip value', () => {
   });
 });
 
+describe('time formats', () => {
+  const layout = (extra: object) => getLayoutConfig({ ...makeConfig(), ...extra } as ChartCardConfig, () => hass, undefined);
+
+  it("labels the time axis in the browser's time, with 12 or 24 hours", () => {
+    const labels = (hours_12: boolean) => layout({ hours_12 }).xaxis?.labels;
+    expect(labels(true)).toMatchObject({
+      datetimeUTC: false,
+      datetimeFormatter: { hour: 'hh:mm tt', minute: 'hh:mm:ss tt' },
+    });
+    expect(labels(false)).toMatchObject({ datetimeUTC: false, datetimeFormatter: { hour: 'HH:mm', minute: 'HH:mm:ss' } });
+  });
+
+  it('has no time axis in a pie', () => {
+    expect(layout({ chart_type: 'pie' }).xaxis?.type).toBeUndefined();
+  });
+
+  it('shows the date in the tooltip from 24h on, or with an offset', () => {
+    const time = new Date(2024, 0, 5, 15, 4, 5).getTime();
+    const title = (extra: object) =>
+      layout(extra)
+        .tooltip?.x?.formatter?.(time)
+        .replace(/\s/g, ' ');
+    expect(title({ graph_span: '24h', hours_12: false })).toBe('Jan 5, 2024, 15:04:05');
+    expect(title({ graph_span: '23h', hours_12: false })).toBe('15:04:05');
+    expect(title({ graph_span: '1h', hours_12: true })).toBe('3:04:05 PM');
+    expect(title({ graph_span: '1h', hours_12: false, span: { offset: '-1d' } })).toBe('Jan 5, 2024, 15:04:05');
+  });
+});
+
+describe('data labels', () => {
+  // One series per item of `series`; `graphs` hold the last state of each
+  function dataLabels(chart_type: string, series: object[], lastStates: number[] = []) {
+    const config = makeConfig();
+    config.chart_type = chart_type as ChartCardConfig['chart_type'];
+    config.series_in_graph = series.map(
+      ({ datalabels, ...extra }: { datalabels?: unknown }, index) =>
+        ({ entity: 'sensor.s0', index, show: { in_chart: true, datalabels }, ...extra }) as unknown as ChartCardSeriesConfig,
+    );
+    const graphs = lastStates.map((lastState) => ({ lastState })) as any;
+    const options = getLayoutConfig(config, () => hass, graphs).dataLabels;
+    const w = { globals: { series: [], stackedSeriesTotals: [100, 200.456] } };
+    const label = (value: number | null, seriesIndex = 0, dataPointIndex = 0) =>
+      options?.formatter?.(value as number, { seriesIndex, dataPointIndex, w } as any);
+    return { options, label };
+  }
+
+  it('are on only for the series asking for them on a time chart', () => {
+    const { options } = dataLabels('line', [{}, { datalabels: true }, { datalabels: false }, { datalabels: 'total' }]);
+    expect(options?.enabled).toBe(true);
+    expect(options?.enabledOnSeries).toEqual([1, 3]);
+    expect(dataLabels('line', [{}]).options?.enabled).toBe(false);
+  });
+
+  it('show the value with its precision, with its own sign for an inverted series', () => {
+    const { label } = dataLabels('line', [
+      { datalabels: true, float_precision: 1 },
+      { datalabels: true, float_precision: 1, invert: true },
+    ]);
+    expect(label(12.34)).toBe('12.3');
+    expect(label(-12.34, 1)).toBe('12.3');
+    expect(label(0, 1)).toBe('0.0');
+    expect(label(null)).toBeUndefined();
+  });
+
+  it('show the total of the stack with total', () => {
+    const { label } = dataLabels('line', [{ datalabels: 'total', float_precision: 2 }]);
+    expect(label(12, 0, 1)).toBe('200.46');
+  });
+
+  it("show the series' value in a pie, its share with percent, nothing with false", () => {
+    for (const type of ['pie', 'donut']) {
+      const { options, label } = dataLabels(type, [{}, { datalabels: 'percent' }, { datalabels: false }], [7, 8, 9]);
+      expect(options?.enabled).toBe(true);
+      expect(label(40)).toBe('7');
+      expect(label(40, 1)).toBe('40');
+      expect(label(20, 2)).toBe('');
+    }
+  });
+
+  it("read the state of a pie's series by its place in the config, not in the chart", () => {
+    const { label } = dataLabels('pie', [{ index: 1 }], [7, 8]);
+    expect(label(100)).toBe('8');
+  });
+});
+
 describe('zoom', () => {
   const zoomEnabled = (extra: Partial<ChartCardConfig>) =>
     getLayoutConfig({ ...makeConfig(), ...extra } as ChartCardConfig, () => hass, undefined).chart?.zoom?.enabled;
@@ -240,6 +325,12 @@ describe('timeline layout', () => {
     expect(layout.series).toEqual([{ name: 'Energy', data: [] }]);
   });
 
+  it("labels its time axis in the browser's time, with 12 or 24 hours", () => {
+    const labels = (hours_12: boolean) => getLayoutConfig(timelineConfig({ hours_12 }), () => hass, undefined).xaxis?.labels;
+    expect(labels(true)).toMatchObject({ datetimeUTC: false, datetimeFormatter: { hour: 'hh:mm tt' } });
+    expect(labels(false)).toMatchObject({ datetimeUTC: false, datetimeFormatter: { hour: 'HH:mm' } });
+  });
+
   it('is as tall as its rows', () => {
     const two = [
       { entity: 'sensor.s0', index: 0, show: { in_chart: true } },
@@ -403,6 +494,55 @@ describe('legend value', () => {
     expect(legend({ legend_value: 'before_now' }, (index) => (index === 0 ? 10 : 99))).toBe(
       'Energy: <strong>10.00 kWh</strong>',
     );
+  });
+
+  it('has nothing for a series left out of the legend, not even a marker', () => {
+    expect(legend({ in_legend: false, legend_value: true })).toBe('');
+    const markers = (in_legend: boolean) =>
+      getLayoutConfig(makeConfig({ in_legend }), () => legendHass, undefined).legend?.markers?.size;
+    expect(markers(false)).toEqual([0]);
+    expect(markers(true)).not.toEqual([0]);
+  });
+
+  it('puts the unit where the series shows it', () => {
+    expect(legend({ legend_value: true, unit: 'before_value' })).toBe('Energy: <strong>kWh 30.00</strong>');
+    expect(legend({ legend_value: true, unit: false })).toBe('Energy: <strong>30.00</strong>');
+    expect(legend({ legend_value: true }, undefined, { unit: 'Wh' })).toBe('Energy: <strong>30.00 Wh</strong>');
+  });
+
+  it('shows a duration without a unit', () => {
+    expect(legend({ legend_value: true, as_duration: 'minute' })).toBe('Energy: <strong>30m</strong>');
+  });
+
+  it("follows the entity's name, unit and number format of the moment (#1151)", () => {
+    let current = legendHass;
+    const config = makeConfig({ in_legend: true, unit: true, legend_value: true, datalabels: true });
+    Object.assign(config.series[0], { unit: undefined, float_precision: 1 });
+    const layout = getLayoutConfig(config, () => current, undefined) as any;
+    const opts = { seriesIndex: 0, w: { globals: { series: [[30.5]] } } };
+    const shown = () => [
+      layout.legend.formatter('', opts).join(' '),
+      layout.tooltip.y.formatter(30.5, opts).join(''),
+      layout.dataLabels.formatter(30.5, opts),
+    ];
+    expect(shown()).toEqual(['Energy: <strong>30.5 kWh</strong>', '<strong>30.5 kWh</strong>', '30.5']);
+    const attributes = { friendly_name: 'Energie', unit_of_measurement: 'Wh' };
+    current = {
+      locale: { language: 'de', number_format: 'decimal_comma' },
+      states: { 'sensor.s0': { entity_id: 'sensor.s0', state: '1', attributes } },
+    } as unknown as HomeAssistant;
+    expect(shown()).toEqual(['Energie: <strong>30,5 Wh</strong>', '<strong>30,5 Wh</strong>', '30,5']);
+  });
+
+  it('shows a percentage in a radial bar, in the legend and in the bar', () => {
+    const config = makeConfig({ in_legend: true, unit: true, legend_value: true });
+    config.chart_type = 'radialBar';
+    Object.assign(config.series[0], { float_precision: 1 });
+    const layout = getLayoutConfig(config, () => legendHass, undefined) as any;
+    const opts = { seriesIndex: 0, w: { globals: { series: [42.25] } } };
+    expect(layout.legend.formatter('', opts).join(' ')).toBe('Energy: <strong>42.3 %</strong>');
+    const inBar = layout.plotOptions.radialBar.dataLabels.value.formatter;
+    expect(inBar('42.25', { config: { series: [42.25] } })).toBe('42.3%');
   });
 
   it('shows no value when there is none now', () => {

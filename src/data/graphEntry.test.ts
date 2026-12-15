@@ -1671,3 +1671,65 @@ describe('GraphEntry loads', () => {
     expect(entry.loaded).toBe(true);
   });
 });
+
+describe('valueToDate, the bucket in progress counted up to a moment', () => {
+  const MIN = 60 * 1000;
+
+  it('adds up the points of a group_by up to it only', async () => {
+    const entry = makeEntry({ func: 'sum', duration: '1h', fill: 'zero' });
+    const state = (minutes: number, value: string) => {
+      const at = new Date(T0 + minutes * MIN).toISOString();
+      return { state: value, last_changed: at, last_updated: at };
+    };
+    entry.hass = {
+      states: { 'sensor.test': { state: '1' } },
+      callApi: async () => [[state(70, '1'), state(80, '2'), state(100, '4'), state(130, '8')]],
+    };
+    expect(await entry.valueToDate(T0 + 90 * MIN, 'group_by')).toBeUndefined();
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    expect(await entry.valueToDate(T0 + 90 * MIN, 'group_by')).toBe(3);
+    // Right on the end of the bucket: the whole of it
+    expect(await entry.valueToDate(T0 + 2 * HOUR, 'group_by')).toBe(7);
+  });
+
+  // Hourly changes of 1, over the window asked for
+  const statistics = (extra: object = {}) => {
+    const entry = makeEntry({ func: 'raw' }, { statistics: { type: 'change', period: 'day' }, ...extra });
+    const callWS = vi.fn(async ({ start_time, end_time }: { start_time: string; end_time: string }) => {
+      const rows: object[] = [];
+      for (let start = Date.parse(start_time); start < Date.parse(end_time); start += HOUR) {
+        rows.push({ start, end: start + HOUR, change: 1 });
+      }
+      return { 'sensor.test': rows };
+    });
+    entry.hass = { config: { time_zone: 'Asia/Tokyo' }, states: { 'sensor.test': { state: '1' } }, callWS };
+    return { entry, callWS };
+  };
+  // 14:37 in Tokyo
+  const at = Date.parse('2024-01-10T05:37:00Z');
+
+  it("adds up the hourly statistics since midnight in Home Assistant's time zone", async () => {
+    const { entry, callWS } = statistics();
+    expect(await entry.valueToDate(at, 'statistics')).toBe(14);
+    expect(callWS).toHaveBeenCalledWith(
+      expect.objectContaining({ period: 'hour', start_time: '2024-01-09T15:00:00.000Z', end_time: '2024-01-10T05:37:00.000Z' }),
+    );
+  });
+
+  it('asks for them again every 5 minutes only, or after a failure', async () => {
+    const { entry, callWS } = statistics();
+    callWS.mockRejectedValueOnce(new Error('offline'));
+    await expect(entry.valueToDate(at, 'statistics')).rejects.toThrow('offline');
+    expect(await entry.valueToDate(at, 'statistics')).toBe(14);
+    await entry.valueToDate(at + MIN, 'statistics');
+    expect(callWS).toHaveBeenCalledTimes(2);
+    expect(await entry.valueToDate(at + 30 * MIN, 'statistics')).toBe(15);
+    expect(callWS).toHaveBeenCalledTimes(3);
+  });
+
+  it("can't count a series with a transform", async () => {
+    const { entry, callWS } = statistics({ transform: 'return x;' });
+    expect(await entry.valueToDate(at, 'statistics')).toBeUndefined();
+    expect(callWS).not.toHaveBeenCalled();
+  });
+});
