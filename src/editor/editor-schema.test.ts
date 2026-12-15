@@ -176,6 +176,27 @@ describe('configFromForm and the sections or lists emptied in the form', () => {
   });
 });
 
+// Home Assistant's text field shows the number 0 as empty, and a required one can't be saved then
+describe('a number in a text field', () => {
+  it('is given to the form as text, 0 too, and back to the card as a number', () => {
+    const yaml = {
+      yaxis: [{ min: 0, max: '~20', decimals: 0 }],
+      series: [{ entity: 'sensor.a', color_threshold: [{ value: 0, color: 'red' }, { value: '50%' }, { value: 1e-7 }] }],
+    };
+    const form = configToForm(yaml);
+    expect(form.yaxis).toEqual([{ min: '0', max: '~20', decimals: 0 }]);
+    expect(form.series[0].color_threshold).toEqual([{ value: '0', color: 'red' }, { value: '50%' }, { value: '1e-7' }]);
+    expect(configFromForm(form)).toEqual(yaml);
+  });
+
+  it('is text too in a number field shown as text for the code of another entry', () => {
+    const yaml = { series: [{ entity: 'sensor.a', stroke_width: '[[[ return 2; ]]]' }, { entity: 'sensor.b', stroke_width: 0 }] };
+    const form = configToForm(yaml);
+    expect(form.series[1].stroke_width).toBe('0');
+    expect(configFromForm(form)).toEqual(yaml);
+  });
+});
+
 describe('configToForm and configFromForm', () => {
   // What the card's YAML says, and what the form shows for it
   const yaml = {

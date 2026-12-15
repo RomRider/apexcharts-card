@@ -431,11 +431,13 @@ export function subFields(field: FormField): FormField[] | undefined {
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const NUMBER = /^[+-]?(\d+(\.\d*)?|\.\d+)$/;
+const NUMBER = /^[+-]?(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?$/i;
 
 // A value of the card's config as the form shows it
 function toFormValue(field: FormField, value: unknown): unknown {
   if (field.toForm) return field.toForm(value);
+  // Home Assistant's text field shows the number 0 as empty
+  if (field.numeric && typeof value === 'number') return String(value);
   return field.selector?.select && typeof value === 'boolean' ? String(value) : value;
 }
 
@@ -471,6 +473,7 @@ function codeField(field: FormField): FormField {
     helper: field.helper,
     description: field.description,
     selector: object ? yaml : multiline,
+    numeric: field.numeric || !!field.selector?.number,
     fromForm: (value) => (object || isCode(value) ? value : fromFormValue({ ...field, fromForm: undefined }, value)),
   };
 }
