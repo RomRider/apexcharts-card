@@ -442,6 +442,7 @@ describe('prettyPrintTime', () => {
     [-90, 'second', '-1m 30s'],
     ['125', 'minute', '2h 5m'],
     ['unavailable', 'second', '0ms'],
+    [NaN, 'second', '0ms'],
     ['1:30:00', 'second', '1h 30m'],
     [2.5, 'week', '17d 12h'],
     [2, 'month', '61d'],

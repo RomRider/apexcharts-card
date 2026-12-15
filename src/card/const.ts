@@ -1,9 +1,7 @@
 import moment from 'moment-timezone/moment-timezone';
-import momentDurationFormatSetup from 'moment-duration-format';
 import { useBrowserTimeZones } from '../utils/timezone';
 
 useBrowserTimeZones();
-momentDurationFormatSetup(moment);
 export { moment };
 export const ONE_HOUR = 1000 * 3600;
 export const HOUR_24 = ONE_HOUR * 24;
