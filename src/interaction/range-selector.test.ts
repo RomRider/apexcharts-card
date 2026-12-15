@@ -260,6 +260,13 @@ describe('rangeStep', () => {
     expect(rangeStep(dur('1month'), { end: 'month' })).toEqual(dur('1month'));
   });
 
+  it('is one unit of the span when the graph_span is as long, so that it follows clock changes', () => {
+    expect(rangeStep(dur('24h'), { start: 'day' })).toEqual(dur('1d'));
+    const step = rangeStep(dur('24h'), { start: 'day' });
+    expect(isoParis(rangeNow(paris('2026-03-30 00:30'), step, -1, TZ))).toBe('2026-03-29 00:30');
+    expect(isoParis(rangeNow(paris('2026-10-25 23:30'), step, -1, TZ))).toBe('2026-10-24 23:30');
+  });
+
   it('is one unit of the span when the graph_span is shorter', () => {
     expect(rangeStep(dur('8h'), { start: 'day', offset: '+15h' })).toEqual(dur('1d'));
     expect(rangeStep(dur('3d'), { start: 'isoWeek' })).toEqual(dur('1w'));

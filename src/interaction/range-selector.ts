@@ -276,13 +276,14 @@ function parseStep(value: string, prefix: string): Duration {
 
 /**
  * How far the arrows move the chart when no `step` is set: its graph_span, or one unit of its `span` when the
- * graph_span is shorter (8h from the start of the day must move a whole day, or the arrows land on the same day).
+ * graph_span is shorter (8h from the start of the day must move a whole day, or the arrows land on the same day) or
+ * as long (24h doesn't follow clock changes, a day does).
  */
 export function rangeStep(graphSpan: Duration, span: ChartCardSpanExtConfig | undefined): Duration {
   const unit = span?.start ?? span?.end;
   if (!unit) return graphSpan;
   const one = parseDuration(`1${unit === 'isoWeek' ? 'week' : unit}`, 'span');
-  return graphSpan.ms < one.ms ? one : graphSpan;
+  return graphSpan.ms <= one.ms ? one : graphSpan;
 }
 
 // The sampling picked in the calendar's pop-up: a statistics period, and the group_by duration that matches it
