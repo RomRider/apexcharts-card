@@ -142,6 +142,12 @@ describe('presetWindow', () => {
     expect(presetWindow(config({ graph_span: '7d' }), now, TZ)).toEqual({ start: now - 7 * DAY, end: now });
   });
 
+  it('starts the week on the day given', () => {
+    const week = config({ graph_span: '1w', span: { start: 'week' } });
+    expect(presetWindow(week, now, TZ, 0)).toEqual({ start: paris('2026-12-06'), end: paris('2026-12-13') });
+    expect(presetWindow(week, now, TZ, 1)).toEqual({ start: paris('2026-12-07'), end: paris('2026-12-14') });
+  });
+
   it('is the last 24 hours without graph_span, as the card', () => {
     expect(presetWindow(config({}), now, TZ)).toEqual({ start: now - DAY, end: now });
   });
