@@ -9,6 +9,7 @@ import {
   getValueFromPercent,
   interpolateColor,
   invertData,
+  isUsingServerTimezone,
   is12Hour,
   mergeConfigTemplates,
   mergeDeep,
@@ -17,6 +18,7 @@ import {
   objectPoints,
   offsetData,
   pointFromObject,
+  prettyPrintTime,
   seriesShowWithDefaults,
   seriesUpdates,
   serverTimeToChartTime,
@@ -24,6 +26,7 @@ import {
 } from './utils';
 import { moment } from '../card/const';
 import { ChartCardConfig } from '../types/types';
+import { ChartCardPrettyTime } from '../types/types-config';
 import { evalApexConfig } from '../layouts/apex-layouts';
 
 describe('mergeDeep', () => {
@@ -409,4 +412,49 @@ describe('getPercentFromValue', () => {
     expect(getValueFromPercent(50, 10, 20)).toBe(15);
     expect(getValueFromPercent(25)).toBe(25);
   });
+});
+
+describe('isUsingServerTimezone', () => {
+  const hass = (time_zone: string, server: string) =>
+    ({ locale: { time_zone }, config: { time_zone: server } }) as unknown as HomeAssistant;
+
+  it('follows the profile, unless the browser does not know the zone of the server', () => {
+    expect(isUsingServerTimezone(hass('server', 'Europe/Paris'))).toBe(true);
+    expect(isUsingServerTimezone(hass('local', 'Europe/Paris'))).toBe(false);
+    expect(isUsingServerTimezone(hass('server', 'Nowhere/Land'))).toBe(false);
+    expect(isUsingServerTimezone(undefined)).toBe(false);
+  });
+});
+
+describe('prettyPrintTime', () => {
+  const cases: [string | number, ChartCardPrettyTime, string][] = [
+    [0, 'second', '0ms'],
+    [5, 'second', '5s'],
+    [90, 'second', '1m 30s'],
+    [3601, 'second', '1h 0m 1s'],
+    [90061, 'second', '1d 1h 1m 1s'],
+    [1.5, 'hour', '1h 30m'],
+    [0.7, 'hour', '42m'],
+    [0.5, 'second', '500ms'],
+    [0.4, 'millisecond', '0ms'],
+    [-0.4, 'millisecond', '0ms'],
+    [1234.567, 'millisecond', '1s 235ms'],
+    [-90, 'second', '-1m 30s'],
+    ['125', 'minute', '2h 5m'],
+    ['unavailable', 'second', '0ms'],
+    ['1:30:00', 'second', '1h 30m'],
+    [2.5, 'week', '17d 12h'],
+    [2, 'month', '61d'],
+    [13, 'month', '1y 31d'],
+    [-13, 'month', '-1y 31d'],
+    [364, 'day', '364d'],
+    [365, 'day', '1y'],
+    [1461, 'day', '4y'],
+    [8766, 'hour', '1y 0d 6h'],
+    [1234, 'year', '1,234y'],
+    [123456789.123, 'second', '3y 332d 21h 33m 9s 123ms'],
+  ];
+  for (const [value, unit, text] of cases) {
+    it(`${value} ${unit} is ${text}`, () => expect(prettyPrintTime(value, unit)).toBe(text));
+  }
 });

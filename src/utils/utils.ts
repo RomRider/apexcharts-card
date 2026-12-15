@@ -426,7 +426,8 @@ export function serverTimeToChartTime(timezone: string | undefined): ((ts: numbe
 }
 
 export function isUsingServerTimezone(/*config: ChartCardConfig, */ hass: HomeAssistant | undefined): boolean {
-  return hass?.locale?.time_zone === 'server';
+  // An older browser may not know a recent zone: its own is closer than UTC
+  return hass?.locale?.time_zone === 'server' && !!moment.tz.zone(hass.config.time_zone);
 }
 
 // A series' `show:` options, with the default applied to every option the user left out.
