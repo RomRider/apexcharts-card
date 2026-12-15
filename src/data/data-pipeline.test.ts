@@ -622,7 +622,8 @@ describe('data pipeline: statistics', () => {
   const load = async (series: GraphEntry, now: number, graphSpan: string, span: ChartCardSpanExtConfig) => {
     vi.setSystemTime(now);
     const offset = span.offset ? parseOffset(span.offset, 'span.offset') : undefined;
-    const { start, end } = spanDates(now, parseDuration(graphSpan, 'graph_span'), span, offset);
+    // In the fake statistics' time zone, whatever this machine's
+    const { start, end } = spanDates(now, parseDuration(graphSpan, 'graph_span'), span, offset, 'UTC');
     await series._updateHistory(start, end);
     return { start: start.getTime(), end: end.getTime() };
   };
