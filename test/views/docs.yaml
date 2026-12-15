@@ -328,6 +328,19 @@ cards:
       - { entity: cover.garage_door, name: Garage }
       - { entity: lock.front_door, name: Front door }
       - { entity: climate.hvac, attribute: hvac_action, name: HVAC }
+  # area_fade_zero.png
+  - type: custom:apexcharts-card
+    graph_span: 24h
+    header: { show: true, title: Outside, show_states: true }
+    yaxis: [{ min: -8, max: 8, decimals: 0, apex_config: { tickAmount: 4 } }]
+    series:
+      - entity: sensor.temperature
+        name: Temperature
+        type: area
+        curve: monotoneCubic
+        data_generator: |
+          const temps = [-2, -3, -4, -5, -6, -6, -7, -6, -4, -1, 2, 4, 5, 6, 6, 5, 3, 1, 0, -1, -2, -2, -3, -4, -4];
+          return temps.map((temp, i) => [start.getTime() + i * 3600 * 1000, temp]);
   # area_fade.png
   - type: custom:apexcharts-card
     graph_span: 24h

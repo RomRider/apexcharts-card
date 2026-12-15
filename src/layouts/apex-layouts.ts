@@ -11,7 +11,7 @@ import {
   moment,
 } from '../card/const';
 import { ChartCardConfig, ChartCardSeriesConfig } from '../types/types';
-import { defaultOpacity } from '../series/color-threshold';
+import { defaultOpacity, fadesOut } from '../series/color-threshold';
 import { autoDecimalsFormatter } from '../series/yaxis-decimals';
 import {
   computeName,
@@ -698,7 +698,7 @@ function getFillType(config: ChartCardConfig, brush: boolean) {
     const series = brush ? config.series_in_brush : config.series_in_graph;
     return series.map((serie) => {
       // The modern layout fades areas out, see `getModernAreaGradient`
-      if (modern && serie.type === 'area' && serie.fade !== false) return 'gradient';
+      if (modern && fadesOut(serie)) return 'gradient';
       if (
         !(config.chart_type && PLAIN_COLOR_TYPES.includes(config.chart_type)) &&
         serie.type !== 'column' &&
@@ -712,7 +712,8 @@ function getFillType(config: ChartCardConfig, brush: boolean) {
   }
 }
 
-// With `layout: modern`, areas fade out from their opacity at the top to nothing at the bottom, in their own color
+// With `layout: modern`, areas fade out from their opacity at the top to nothing at the bottom, in their own color.
+// Once there is data, the card makes them end at zero instead: see `seriesGradientStops`.
 function getModernAreaGradient(config: ChartCardConfig, brush: boolean): { gradient?: ApexCharts.ApexFill['gradient'] } {
   if (config.layout !== 'modern') return {};
   const series = brush ? config.series_in_brush : config.series_in_graph;
