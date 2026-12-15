@@ -369,6 +369,11 @@ describe('legendClusterGroupedSeries', () => {
     // `stack_group` only counts for stacked columns
     expect(legendClusterGroupedSeries(makeConfig(series, { yaxis: [{}] }))).toBe(false);
   });
+
+  it('does not count the stack groups of compared periods, set by the card', () => {
+    const series: SerieOptions[] = [{ type: 'column' }, { type: 'column', stack_group: 'axis  -24h', compare_of: 0 }];
+    expect(legendClusterGroupedSeries(makeConfig(series, { yaxis: [{}], stacked: true }))).toBe(false);
+  });
 });
 
 describe('getLayoutConfig', () => {

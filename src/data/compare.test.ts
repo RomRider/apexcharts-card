@@ -189,6 +189,44 @@ describe('compareSeries, series drawn again over their previous periods', () => 
     expect(compareSeries({ ...card, chart_type: 'donut', series })).toHaveLength(3);
   });
 
+  describe('in a stacked chart', () => {
+    const groups = (series: object[]) =>
+      compareSeries({ ...card, stacked: true, series: series as ChartCardExternalConfig['series'] }).map((s) => s.stack_group);
+
+    it('stacks the columns of each period on their own, beside those of the series', () => {
+      const [a, b, a1, a2, b1, b2] = groups([
+        { entity: 'sensor.a', type: 'column', compare: 2 },
+        { entity: 'sensor.b', type: 'column', compare: 2 },
+      ]);
+      expect([a, b]).toEqual([undefined, undefined]);
+      expect([a1, a2]).toEqual([b1, b2]);
+      expect(new Set([a, a1, a2]).size).toBe(3);
+    });
+
+    it('keeps the stack groups and the y-axes apart', () => {
+      const compared = { type: 'column', compare: true };
+      const [a, b, a1, b1] = groups([
+        { entity: 'sensor.a', stack_group: 'in', ...compared },
+        { entity: 'sensor.b', stack_group: 'out', ...compared },
+      ]);
+      expect([a, b]).toEqual(['in', 'out']);
+      expect(new Set([a, b, a1, b1]).size).toBe(4);
+      const [, , left, right] = groups([
+        { entity: 'sensor.a', yaxis_id: 'left', ...compared },
+        { entity: 'sensor.b', yaxis_id: 'right', ...compared },
+      ]);
+      expect(left).not.toBe(right);
+    });
+
+    it('leaves lines and areas out: ApexCharts would stack the previous period on the current one', () => {
+      expect(groups([{ entity: 'sensor.a', compare: true }, { entity: 'sensor.b', type: 'area', compare: true }])).toHaveLength(2);
+    });
+
+    it('sets no stack group without `stacked`', () => {
+      expect(compareSeries({ ...card, series: [{ entity: 'sensor.a', type: 'column', compare: true }] })[1].stack_group).toBeUndefined();
+    });
+  });
+
   it('goes back by another span than the graph_span when given one', () => {
     expect(compareSeries(card, '1y').map((s) => s.offset)).toEqual([undefined, undefined, undefined, '-1y', '-2y', '-1y']);
   });

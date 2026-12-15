@@ -114,7 +114,8 @@ export function compareConfigError(config: ChartCardExternalConfig): string | un
  * A copy has its series' colour, faded (a lighter fill, or a dashed
  * line) more for each period back, and stays out of the header; `compare_of` is its series' index. The series given back have no `compare` any
  * more: a second pass adds nothing. Not for series with an `offset` of their own,
- * those out of the chart, or charts without a time axis.
+ * those out of the chart, or charts without a time axis. In a stacked chart, the columns of each period have their own
+ * stack; not the lines and areas, which ApexCharts always stacks together.
  */
 export function compareSeries(
   config: ChartCardExternalConfig,
@@ -124,6 +125,7 @@ export function compareSeries(
   const offsets = (serie: ChartCardSeriesExternalConfig): string[] => {
     const compare = serie.compare;
     if (serie.offset || serie.show?.in_chart === false || !compare) return [];
+    if (config.stacked && serie.type !== 'column') return [];
     if (typeof compare === 'number' || compare === true) return compareOffsets(span, compare === true ? 1 : compare);
     return (Array.isArray(compare) ? compare : [compare]).map((offset) => resolveSpanOffset(offset, span));
   };
@@ -141,6 +143,8 @@ export function compareSeries(
         show: { ...serie.show, in_header: false, offset_in_name: true },
       };
       delete copy.compare;
+      // The series without a group stack by y-axis
+      if (config.stacked) copy.stack_group = `${serie.stack_group ?? `axis ${serie.yaxis_id ?? ''}`} ${offset}`;
       const type = serie.type || DEFAULT_SERIE_TYPE;
       if (type === 'line' || type === 'area') {
         // Each period back fainter, thinner, and dashed, then dotted
