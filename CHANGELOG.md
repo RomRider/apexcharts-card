@@ -1,3 +1,22 @@
+## [3.1.0-dev.5](https://github.com/RomRider/apexcharts-card/compare/v3.1.0-dev.4...v3.1.0-dev.5) (2026-12-16)
+
+### Features
+
+* Home Assistant's color names, like `light-green`, and its color picker in the editor ([#1351](https://github.com/RomRider/apexcharts-card/issues/1351)) ([e5de80e](https://github.com/RomRider/apexcharts-card/commit/e5de80ebab1deb5ed305c2ce36ece8476e130018)), closes [#ff0000](https://github.com/RomRider/apexcharts-card/issues/ff0000) [#1348](https://github.com/RomRider/apexcharts-card/issues/1348)
+
+  The card's colors take the names of Home Assistant's own cards: `light-green`, `deep-orange`, `primary`... They
+  follow your theme. The editor has Home Assistant's color picker (from Home Assistant 2026.1).
+
+  Names that are also CSS colors, like `red`, `green` or `blue`, are now the ones of your theme: their shade changes a
+
+  little. To keep the previous one, write its code: `color: '#ff0000'` for `red`.
+
+* **span:** weeks start on the first day of the week of your Home Assistant profile ([#1350](https://github.com/RomRider/apexcharts-card/issues/1350)) ([fbffb3e](https://github.com/RomRider/apexcharts-card/commit/fbffb3e19f3b4d21681574fc82b51d220e93d17a))
+
+### Bug Fixes
+
+* **editor:** a threshold at 0 can be edited, and a y-axis `min` or `max` of 0 is shown ([#1352](https://github.com/RomRider/apexcharts-card/issues/1352)) ([e271312](https://github.com/RomRider/apexcharts-card/commit/e2713129301d21f963cf064567142f62971b615a))
+
 ## [3.1.0-dev.4](https://github.com/RomRider/apexcharts-card/compare/v3.1.0-dev.3...v3.1.0-dev.4) (2026-12-15)
 
 ### Bug Fixes
