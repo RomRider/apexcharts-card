@@ -152,6 +152,13 @@ export const stylesApex: CSSResultGroup = css`
   #brush {
     margin-top: -30px;
   }
+  /* The room of a chart not drawn yet (reserved-height.ts) */
+  #graph:empty::before,
+  #brush:empty::before {
+    content: '';
+    display: block;
+    padding-top: var(--ac-height);
+  }
 
   /* The modern layout's grid: thinner than the 1px ApexCharts draws, which it has no option for */
   ha-card.modern .apexcharts-gridline {
