@@ -10,7 +10,7 @@ Cards in the same `sync` group work together:
 | ---- | :--: | :-----: | ----------- |
 | `group` | string | | Any name. Every card with the same `group` on the page is synchronized |
 | `tooltip` | boolean | `true` | `false`: the other cards show only the crosshair and the highlighted points, without their tooltip |
-| `follow` | boolean | `false` | The card takes the `range_selector` preset, arrows and zoom of the other cards, but its own changes stay on it. Its hover is still shared. See [One main card](#one-main-card) |
+| `follow` | boolean | `false` | The card takes the `range_selector` preset, arrows and zoom of the other cards, but its own changes stay on it. Its hover is still shared, and its zoom too with a [range bar](#a-range-bar). See [One main card](#one-main-card) |
 
 ```yaml
 type: vertical-stack
@@ -85,6 +85,7 @@ cards:
 ```
 
 * A range bar needs a `sync` `group`, and can't `follow` it.
+* Every chart of its group shares its zoom, also the ones that `follow` it: zooming, panning or resetting the zoom of one does the same on the others.
 * Its presets only set the period: their `config` takes `graph_span` and `span`, nothing else. What a period looks like on each chart goes in that chart's own preset of the same `name`.
 * The sampling of its [calendar](range-selector.md#calendar) pop-up is always there: it applies to the series of the cards it drives.
 * It shows its `header` `title` if it has one, takes one row in a sections view (two with a title), and [`show: { background: false }`](main.md#main-show-options) blends it into the dashboard.
