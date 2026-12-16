@@ -176,6 +176,9 @@ export default class GraphEntry {
   // The rows starting before it are hourly, in front of the 5-minute ones (see _fetchPeriod)
   private _hourlyBefore = -Infinity;
 
+  // The last statistics asked for and the periods they cover, until Home Assistant has new ones (see newStatistics)
+  private _asked?: { key: string; rows: Promise<StatisticValue[] | undefined> };
+
   private _graphSpan: number;
 
   private _config: ChartCardSeriesConfig;
@@ -456,6 +459,12 @@ export default class GraphEntry {
     if (!this.loaded) await this._updateHistory(start, end);
   }
 
+  /** Home Assistant has new statistics, the `hourly` ones too or only those of 5 minutes: the next update asks for them */
+  public newStatistics(hourly: boolean): void {
+    if (hourly || this._config.statistics?.period === '5minute') this._asked = undefined;
+    this._edges?.forEach((edge) => edge.newStatistics(hourly));
+  }
+
   // Once no update runs or waits any more
   public async settled(): Promise<void> {
     await this._queue.catch(() => undefined);
@@ -588,7 +597,7 @@ export default class GraphEntry {
 
       if (this._config.statistics) {
         const leadsIn = this._leadsIn;
-        const newHistory = await this._fetchPeriod(fetchStart, fetchEnd, leadsIn);
+        const newHistory = await this._fetchPeriodOnce(fetchStart, fetchEnd, leadsIn);
         if (newHistory && newHistory.length > 0) {
           updateGraphHistory = true;
           const { align } = this._config.statistics;
@@ -933,6 +942,23 @@ export default class GraphEntry {
       log(err);
       return undefined;
     }
+  }
+
+  // _fetchPeriod, asked only once while the window holds the same periods and Home Assistant has no new ones
+  private _fetchPeriodOnce(start: Date, end: Date, leadIn: boolean): Promise<StatisticValue[] | undefined> {
+    const period = this._config.statistics?.period ?? DEFAULT_STATISTICS_PERIOD;
+    // Those of 5 minutes and an hour start on a multiple of them in UTC, the others at midnight in Home Assistant's zone
+    const length = { '5minute': 5 * 60 * 1000, hour: 60 * 60 * 1000 }[period as string];
+    const key = [start, end]
+      .map((date) => (length ? Math.ceil(date.getTime() / length) : periodStart(date.getTime(), period, this._hass?.config.time_zone)))
+      .join();
+    if (this._asked?.key === key) return this._asked.rows;
+    const asked = { key, rows: this._fetchPeriod(start, end, leadIn) };
+    this._asked = asked;
+    asked.rows.catch(() => {
+      if (this._asked === asked) this._asked = undefined;
+    });
+    return asked.rows;
   }
 
   // The statistics of the series. Home Assistant purges the 5-minute ones along with the history: where the hourly ones go

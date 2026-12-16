@@ -133,6 +133,41 @@ test.describe('updates', () => {
     }
   });
 
+  test('statistics are loaded again when Home Assistant has new ones, not with the states', async ({ page }) => {
+    await openHarness(page);
+    await page.evaluate(
+      ([NOW, HOUR]) => {
+        const w = window as any;
+        w.asked = 0;
+        // The last hour has none yet
+        w.known = NOW - HOUR;
+        w.testHass.callWS = async (msg: any) => {
+          if (msg.type !== 'recorder/statistics_during_period') return [];
+          w.asked++;
+          const rows = [];
+          for (let start = Math.ceil(Date.parse(msg.start_time) / HOUR) * HOUR; start < w.known; start += HOUR)
+            rows.push({ start, end: start + HOUR, mean: (start / HOUR) % 24, min: 0, max: 24, sum: null, state: null, change: null });
+          return { [msg.statistic_ids[0]]: rows };
+        };
+      },
+      [NOW, HOUR],
+    );
+    await mountCard(page, { ...FAST, series: [{ ...SENSOR, type: 'column', statistics: { type: 'mean', period: 'hour' } }] }, MASONRY);
+    const asked = () => page.evaluate(() => (window as any).asked);
+    const fire = (event: string) => page.evaluate((event) => (window as any).testHass.connection.events[event](), event);
+    const lastValue = () =>
+      page.evaluate(() => (document.querySelector('apexcharts-card') as any)._apexChart.w.config.series[0].data.at(-1)[1]);
+    const before = await asked();
+    expect(await lastValue()).not.toBe(11);
+    await setState(page, '22');
+    await quiet(page);
+    expect(await asked()).toBe(before);
+    await page.evaluate((NOW) => ((window as any).known = NOW), NOW);
+    await fire('recorder_hourly_statistics_generated');
+    await expect.poll(lastValue).toBe(11);
+    expect(await asked()).toBe(before + 1);
+  });
+
   test('with update_interval, the data follows the interval, not the states', async ({ page }) => {
     await open(page, { update_interval: '300ms', series: [SENSOR] });
     const before = await requests(page);

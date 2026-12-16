@@ -132,7 +132,17 @@ const HA_CARD = () => {
       }
       return [rows];
     },
-    connection: { subscribeMessage: async () => () => undefined, subscribeEvents: async () => () => undefined },
+    // `events`: what the cards do when Home Assistant fires each one
+    connection: {
+      events: {} as Record<string, () => void>,
+      subscribeMessage: async () => () => undefined,
+      subscribeEvents: async (callback: () => void, event: string) => {
+        (window as any).testHass.connection.events[event] = callback;
+        return () => undefined;
+      },
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    },
   };
 };
 

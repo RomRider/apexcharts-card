@@ -49,6 +49,7 @@ import { nextUpdate } from './data/next-update';
 import { CardKey, formatOffset, localize } from './i18n/localize';
 import { CodeScope, evalString, evalText, isCode, liveHass, TrackedHass, trackedEntityChanged, usesEval } from './data/eval-hass';
 import { hasCode, resolveCode } from './data/code-config';
+import { followStatistics } from './data/follow-statistics';
 import GraphEntry from './data/graphEntry';
 import { toDateKind } from './data/to-date';
 import {
@@ -442,6 +443,8 @@ class ChartsCard extends LitElement {
   private _energyKey?: string;
   private _energyUnsub?: () => void;
   private _energyWindow?: EnergyWindow;
+  // Stops following Home Assistant's new statistics
+  private _statisticsUnsub?: () => void;
   private _syncMember: SyncMember = {
     hover: (time) => this._syncHover(time),
     range: (value) => {
@@ -560,7 +563,10 @@ class ChartsCard extends LitElement {
     if (!moved) this._leaveCommands = joinCommands(() => this._seriesChart());
     const ready = !!this._config && !!this._hass;
     if (ready && !this._loaded) this._initialLoad();
-    if (this._sourceHass) this._followEnergy(this._sourceHass);
+    if (this._sourceHass) {
+      this._followEnergy(this._sourceHass);
+      this._followStatistics(this._sourceHass);
+    }
     if (!moved && (this._config?.update_interval || (ready && this._loaded && this._apexChart))) {
       window.requestAnimationFrame(() => this._updateOnInterval());
     }
@@ -595,6 +601,10 @@ class ChartsCard extends LitElement {
     this._energyUnsub?.();
     this._energyUnsub = undefined;
     this._energyKey = undefined;
+    this._statisticsUnsub?.();
+    this._statisticsUnsub = undefined;
+    // New ones may come meanwhile
+    this._graphs?.forEach((graph) => graph?.newStatistics(true));
     this._updating = false;
     // ApexCharts adds a window resize listener that only destroy() removes, so a chart left
     // alive here keeps the whole card in memory after HA discards it (dashboard save or
@@ -622,6 +632,7 @@ class ChartsCard extends LitElement {
   }
 
   private _updateOnInterval(): void {
+    this._graphs?.forEach((graph) => graph?.newStatistics(true));
     if (this._swap || this._drawLoaded) {
       // Once the chart being built is drawn
       this._stateChanged = true;
@@ -757,6 +768,7 @@ class ChartsCard extends LitElement {
     }
     this._followEnergy(hass);
     if (!this._config || !this._graphs) return;
+    this._followStatistics(hass);
     this._lookUpStatistics(hass);
     hass = withStatisticEntities(hass, this._statisticEntities);
     this._hass = hass;
@@ -766,6 +778,7 @@ class ChartsCard extends LitElement {
     });
 
     let updated = namesChanged;
+    let newStates = namesChanged;
     let rawHeaderStatesUpdated = false;
     this._config.series.forEach((serie, index) => {
       const entityState = hass.states[serie.entity];
@@ -779,7 +792,9 @@ class ChartsCard extends LitElement {
         )
       ) {
         this._entities[index] = entityState;
-        updated = true;
+        newStates = true;
+        // A new state gives no new statistics: see _followStatistics. The legend may still show it
+        if (!serie.statistics || serie.show.legend_value === 'raw' || !this._dataLoaded) updated = true;
         if (serie.show.in_header === 'raw') {
           this._headerState[index] = rawState(entityState, serie.attribute, serie.float_precision);
           rawHeaderStatesUpdated = true;
@@ -797,19 +812,8 @@ class ChartsCard extends LitElement {
       // The swap builds the chart
       if (!this._swap) this._reset();
     }
-    if (updated) {
-      this._entities = [...this._entities];
-      if (this._config.update_interval) {
-        // The interval updates the data
-      } else if (this._updating) {
-        // The update that runs may have fetched the history before this change
-        this._stateChanged = true;
-      } else if (!this._dataLoaded) {
-        this._firstDataLoad();
-      } else if (!this._rangeEnded()) {
-        this._updateAfterDelay();
-      }
-    }
+    if (newStates) this._entities = [...this._entities];
+    if (updated) this._dataChanged();
     const changed = (tracked?: TrackedHass) => !!tracked && trackedEntityChanged(tracked.entities, previousStates, hass.states);
     if (this._swap) return;
     if (this._apexChart && trackedEntityChanged(this._apexRead, previousStates, hass.states)) {
@@ -825,6 +829,35 @@ class ChartsCard extends LitElement {
       const now = [this._config.now?.label, this._config.now?.color].some(isCode);
       this._refreshForEval(bounds || thresholds || now || this._evalPending === 'update' ? 'update' : 'redraw');
     }
+  }
+
+  // The series have new data: update the chart
+  private _dataChanged(): void {
+    if (this._config?.update_interval) {
+      // The interval updates the data
+    } else if (this._updating) {
+      // The update that runs may have fetched the data before this change
+      this._stateChanged = true;
+    } else if (!this._dataLoaded) {
+      this._firstDataLoad();
+    } else if (!this._rangeEnded()) {
+      this._updateAfterDelay();
+    }
+  }
+
+  // Home Assistant computes statistics every 5 minutes, whatever the states do, and tells when there are new ones
+  private _followStatistics(hass: HomeAssistant) {
+    const wanted =
+      this.isConnected &&
+      !!this._config?.series.some((serie) => serie.statistics || serie.range?.low?.statistics || serie.range?.high?.statistics);
+    if (wanted === !!this._statisticsUnsub) return;
+    this._statisticsUnsub?.();
+    this._statisticsUnsub = wanted ? followStatistics(hass.connection, (hourly) => this._newStatistics(hourly)) : undefined;
+  }
+
+  private _newStatistics(hourly: boolean) {
+    this._graphs?.forEach((graph) => graph?.newStatistics(hourly));
+    this._dataChanged();
   }
 
   // The `EVAL:` code read an entity that changed: draw the chart again, so that its formatters run again, after

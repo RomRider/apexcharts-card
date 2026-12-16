@@ -833,4 +833,95 @@ describe('data pipeline: statistics', () => {
     expect(series.history[0][0]).toBe(startHour);
     expect(series.range[0][0]).toBe(startHour);
   });
+
+  describe('asked once until Home Assistant has new ones', () => {
+    const slide = {} as ChartCardSpanExtConfig;
+    // A series whose requests are counted, by period
+    const counted = (statistics: Record<string, unknown>, extra = {}) => {
+      const series = statsEntry({ align: 'start', ...statistics }, slide, '6h', extra);
+      const hass = (series as any)._hass;
+      const answer = hass.callWS;
+      const asked: string[] = [];
+      hass.callWS = async (msg: any) => {
+        asked.push(msg.period);
+        return answer(msg);
+      };
+      return { series, asked, hass };
+    };
+
+    for (const period of ['hour', 'day', 'week', 'month']) {
+      it(`${period}: not again while the window holds the same ones, with what a new request would give`, async () => {
+        const { series, asked } = counted({ type: 'mean', period });
+        for (let t = now; t < now + 50 * MIN; t += 10 * MIN) {
+          await load(series, t, '6h', slide);
+          const fresh = statsEntry({ align: 'start', type: 'mean', period }, slide, '6h');
+          await load(fresh, t, '6h', slide);
+          expect(series.history).toEqual(fresh.history);
+          expect(series.historyInside).toEqual(fresh.historyInside);
+        }
+        expect(asked).toEqual([period]);
+      });
+    }
+
+    it('again when the window moves on to other ones', async () => {
+      const { series, asked } = counted({ type: 'mean', period: 'hour' });
+      await load(series, now, '6h', slide);
+      await load(series, now + HOUR, '6h', slide);
+      expect(asked).toEqual(['hour', 'hour']);
+      expect(last(series.historyInside)?.[0]).toBe(now - (now % HOUR) + HOUR);
+    });
+
+    it('again once there are new ones: hourly ones only for a period they make', async () => {
+      const hourly = counted({ type: 'mean', period: 'hour' });
+      const fine = counted({ type: 'mean', period: '5minute' });
+      for (const { series } of [hourly, fine]) await load(series, now, '6h', slide);
+      const before = [hourly.asked.length, fine.asked.length];
+      for (const { series } of [hourly, fine]) {
+        series.newStatistics(false);
+        await load(series, now, '6h', slide);
+      }
+      expect(hourly.asked.length).toBe(before[0]);
+      expect(fine.asked.length).toBeGreaterThan(before[1]);
+      hourly.series.newStatistics(true);
+      await load(hourly.series, now, '6h', slide);
+      expect(hourly.asked.length).toBe(before[0] + 1);
+    });
+
+    it('again after a request that failed', async () => {
+      const { series, hass } = counted({ type: 'mean', period: 'hour' });
+      const works = hass.callWS;
+      hass.callWS = async () => {
+        throw new Error('connection lost');
+      };
+      await expect(load(series, now, '6h', slide)).rejects.toThrow('connection lost');
+      hass.callWS = works;
+      await load(series, now, '6h', slide);
+      expect(series.history.length).toBeGreaterThan(0);
+    });
+
+    it('again when there were new ones while the request ran', async () => {
+      const { series, asked, hass } = counted({ type: 'mean', period: 'hour' });
+      const answer = hass.callWS;
+      hass.callWS = async (msg: any) => {
+        const rows = await answer(msg);
+        series.newStatistics(true);
+        hass.callWS = answer;
+        return rows;
+      };
+      await load(series, now, '6h', slide);
+      await load(series, now, '6h', slide);
+      expect(asked).toEqual(['hour', 'hour']);
+    });
+
+    it('for the edges of a range too', async () => {
+      const range = { low: { statistics: { type: 'min' } }, high: { statistics: { type: 'max' } } };
+      const { series, asked } = counted({ type: 'mean', period: 'hour' }, { type: 'rangeArea', range });
+      await load(series, now, '6h', slide);
+      await load(series, now, '6h', slide);
+      expect(asked.length).toBe(3);
+      series.newStatistics(true);
+      await load(series, now, '6h', slide);
+      expect(asked.length).toBe(6);
+    });
+  });
 });
