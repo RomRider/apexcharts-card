@@ -2254,7 +2254,7 @@ class ChartsCard extends LitElement {
       this._loaded = true;
       this.shadowRoot?.querySelector<HTMLElement>('ha-card')?.style.removeProperty('min-height');
       const sync = this._config?.sync;
-      if (sync && !this._leaveSync) this._leaveSync = joinSync(sync.group, this._syncMember, false, this._syncRange());
+      if (sync && !this._leaveSync) this._leaveSync = joinSync(sync.group, this._syncMember, false, this._syncRange(), true);
       return;
     }
     this._observeCard();

@@ -991,6 +991,37 @@ test.describe('a sync group whose charts keep their own arrows', () => {
       await settled(page, [3, 3, 3]);
     });
 
+    // #1372
+    const follower = (entity: string) => ({ ...FAST, sync: { group: 'test', follow: true }, series: [{ entity, type: 'column' }] });
+
+    test('charts that follow a range bar share their zoom', async ({ page }) => {
+      await start(page, [WEEK, WEEK], moving, follower('sensor.temperature'), follower('sensor.humidity'));
+      await zoom(page);
+      await settled(page, [3, 3]);
+      await setState(page, '60', 'sensor.humidity');
+      await settled(page, [3, 3]);
+      // Reset on the other chart, as its button does
+      await page.evaluate(() => (window as any).cards[2]._apexChart.toolbar.handleZoomReset());
+      await settled(page, [WEEK, WEEK]);
+      await zoom(page);
+      await settled(page, [3, 3]);
+      await page.evaluate(() => (window as any).cards[0]._pickRange('this_month'));
+      await settled(page, [MONTH, MONTH]);
+      await setStates(page, '61', 'sensor.temperature', 'sensor.humidity');
+      await settled(page, [MONTH, MONTH]);
+      await zoom(page);
+      await settled(page, [3, 3]);
+      await page.evaluate(() => (window as any).cards[0]._moveRange(-1));
+      // The previous month has 31 days
+      await settled(page, [MONTH + DAY, MONTH + DAY]);
+    });
+
+    test('a chart that follows another chart keeps its zoom to itself', async ({ page }) => {
+      await start(page, [WEEK, WEEK], follower('sensor.temperature'), chart('sensor.humidity'));
+      await zoom(page);
+      await settled(page, [3, WEEK]);
+    });
+
     test('a comparison keeps the zoom', async ({ page }) => {
       await start(page, [WEEK, WEEK], bar, chart('sensor.temperature'), chart('sensor.humidity'));
       await zoom(page);

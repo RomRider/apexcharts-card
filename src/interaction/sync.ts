@@ -31,7 +31,10 @@ type Value<K extends Kind> = Parameters<SyncMember[K]>[0];
 
 // A group keeps what it got last once its cards left (eg. for another view): they get it back when they come back.
 // shortcut: groups are never dropped, a few bytes each; drop empty ones if pages ever use many names
-const groups = new Map<string, { members: Set<SyncMember>; followers: Set<SyncMember>; last: Partial<Record<Kind, unknown>> }>();
+const groups = new Map<
+  string,
+  { members: Set<SyncMember>; followers: Set<SyncMember>; bars: Set<SyncMember>; last: Partial<Record<Kind, unknown>> }
+>();
 
 let relaying = false;
 
@@ -47,13 +50,21 @@ function relay(apply: () => void) {
 }
 
 // Adds a card to its group, which gives it the range and zoom it got last. A `follower` only takes them: its own
-// changes stay on it, its hover is shared. The `range` of a card that is not one starts the group's when it has none,
+// changes stay on it, its hover is shared. With a range `bar` in the group, its zoom is shared too: there is no main
+// chart to zoom (#1372). The `range` of a card that is not one starts the group's when it has none,
 // for the followers already there too. Returns what takes it out again
-export function joinSync(group: string, member: SyncMember, follower = false, range?: Value<'range'>): () => void {
+export function joinSync(
+  group: string,
+  member: SyncMember,
+  follower = false,
+  range?: Value<'range'>,
+  bar = false,
+): () => void {
   let entry = groups.get(group);
-  if (!entry) groups.set(group, (entry = { members: new Set(), followers: new Set(), last: {} }));
+  if (!entry) groups.set(group, (entry = { members: new Set(), followers: new Set(), bars: new Set(), last: {} }));
   entry.members.add(member);
   if (follower) entry.followers.add(member);
+  if (bar) entry.bars.add(member);
   const last = entry.last as { range?: Value<'range'>; zoom?: Value<'zoom'> };
   if (last.range) relay(() => member.range(last.range as Value<'range'>));
   else if (range && !follower) syncSend(group, member, 'range', range);
@@ -61,6 +72,7 @@ export function joinSync(group: string, member: SyncMember, follower = false, ra
   return () => {
     entry.members.delete(member);
     entry.followers.delete(member);
+    entry.bars.delete(member);
   };
 }
 
@@ -68,7 +80,9 @@ export function joinSync(group: string, member: SyncMember, follower = false, ra
 // is sent meanwhile, nor later what the group got last (ApexCharts may fire the change after the call)
 export function syncSend<K extends Kind>(group: string, from: SyncMember, kind: K, value: Value<K>): void {
   const entry = groups.get(group);
-  if (relaying || !entry || (kind !== 'hover' && entry.followers.has(from))) return;
+  if (relaying || !entry) return;
+  const shared = kind === 'hover' || (kind === 'zoom' && entry.bars.size > 0);
+  if (!shared && entry.followers.has(from)) return;
   if (deepEqual(entry.last[kind], value)) return;
   entry.last[kind] = value;
   entry.members.forEach((member) => {

@@ -119,6 +119,25 @@ describe('sync', () => {
     leave.forEach((l) => l());
   });
 
+  it('with a range bar, the charts share their zoom, followers too, but a follower still keeps its range', () => {
+    const [bar, follower, other, chart] = [member(), member(), member(), member()];
+    const leave = [joinSync('bar', follower, true), joinSync('bar', other, true), joinSync('bar', chart)];
+    const leaveBar = joinSync('bar', bar, false, undefined, true);
+    syncSend('bar', follower, 'zoom', { min: 1, max: 2 });
+    expect(other.zoom).toHaveBeenCalledWith({ min: 1, max: 2 });
+    expect(chart.zoom).toHaveBeenCalledWith({ min: 1, max: 2 });
+    syncSend('bar', other, 'zoom', undefined);
+    expect(follower.zoom).toHaveBeenCalledWith(undefined);
+    syncSend('bar', follower, 'range', { preset: 'week', shift: 0 });
+    expect(other.range).not.toHaveBeenCalled();
+    expect(bar.range).not.toHaveBeenCalled();
+    // without the bar, they keep it again
+    leaveBar();
+    syncSend('bar', follower, 'zoom', { min: 3, max: 4 });
+    expect(other.zoom).toHaveBeenCalledTimes(1);
+    leave.forEach((l) => l());
+  });
+
   it('gives the range of the first main card that joins to the followers, also those already there', () => {
     const [follower, main, second] = [member(), member(), member()];
     const leave = [joinSync('start', follower, true)];
