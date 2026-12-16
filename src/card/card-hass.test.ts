@@ -3,6 +3,8 @@ import { HomeAssistant } from 'custom-card-helpers';
 
 // Just enough browser for the card to load in Node: the test only uses its setConfig and hass setter
 let Card: any;
+// How many times the card wrote to the console while its file was loading, then once it was loaded
+const logged = { loading: -1, loaded: -1 };
 beforeAll(async () => {
   const g = globalThis as any;
   g.window ??= g;
@@ -11,7 +13,14 @@ beforeAll(async () => {
   g.document ??= { createElement: () => ({}), createTreeWalker: () => ({}), createComment: () => ({}), querySelector: () => null };
   const defined: Record<string, any> = {};
   g.customElements ??= { define: (name: string, c: any) => (defined[name] = c), get: (name: string) => defined[name] };
+  const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+  vi.useFakeTimers({ toFake: ['setTimeout'] });
   await import('../apexcharts-card');
+  logged.loading = info.mock.calls.length;
+  vi.advanceTimersByTime(0);
+  logged.loaded = info.mock.calls.length;
+  vi.useRealTimers();
+  info.mockRestore();
   Card = g.customElements.get('apexcharts-card');
 });
 
@@ -28,6 +37,13 @@ const card = () => {
   c.setConfig({ type: 'custom:apexcharts-card', series: [{ entity: 'sensor.a' }] });
   return c;
 };
+
+// A console call while the file loads makes Chromium parse all of it a second time
+describe('the version in the console', () => {
+  it('is written once the card is loaded, not while it loads', () => {
+    expect(logged).toEqual({ loading: 0, loaded: 1 });
+  });
+});
 
 describe('a statistic without an entity whose look-up fails', () => {
   it('is looked up again, at most once a minute', async () => {
