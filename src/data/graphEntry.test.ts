@@ -1645,6 +1645,22 @@ describe('GraphEntry loads', () => {
     expect(entry.loaded).toBe(true);
   });
 
+  it('loadOnce groups again for a window with another end: its buckets are counted from there', async () => {
+    const entry = makeEntry({ func: 'avg', duration: '1h', fill: 'last' });
+    const callApi = vi.fn().mockResolvedValue([[{ state: '1', last_changed: at(0).toISOString(), last_updated: at(0).toISOString() }]]);
+    entry.hass = { states: { 'sensor.test': { state: '1' } }, callApi };
+    await entry.loadOnce(at(0), at(4));
+    const first = entry.history[0][0];
+    await entry.loadOnce(at(0), at(4));
+    expect(callApi).toHaveBeenCalledTimes(1);
+    callApi.mockRejectedValueOnce(new Error('offline'));
+    const later = (hours: number) => new Date(at(hours).getTime() + 9000);
+    await expect(entry.loadOnce(later(0), later(4))).rejects.toThrow('offline');
+    // That load failed: the buckets are still the old ones
+    await entry.loadOnce(later(0), later(4));
+    expect(entry.history[0][0]).toBe(first + 9000);
+  });
+
   it('settled waits for the load that runs, without another one, even if it fails', async () => {
     const { entry, answers, asked } = slow();
     await entry.settled();

@@ -770,6 +770,23 @@ test.describe('the window shown', () => {
     await expect.poll(() => shownWindow(page)).toEqual([-24, 0]);
   });
 
+  // Their hours are counted from the end of the window: the two series need the same one, else each column is 1px wide
+  for (const past of [false, true]) {
+    test(`columns compared some time after they loaded stay wide${past ? ', also in a past period' : ''}`, async ({ page }) => {
+      await open(page, {
+        range_selector: { presets: ['last_24h'], navigation: true, compare: true },
+        series: [{ ...SENSOR, type: 'column', group_by: { func: 'avg', duration: '1h' } }],
+      });
+      if (past) await page.getByRole('button', { name: 'Previous period', exact: true }).click();
+      await quiet(page);
+      await page.clock.setFixedTime(NOW + 9000);
+      await page.getByRole('button', { name: 'Compare' }).click();
+      await expect.poll(() => drawnBars(page)).toBeGreaterThan(40);
+      const widths = await page.locator('.apexcharts-bar-area').evaluateAll((bars) => bars.map((bar) => (bar as SVGGraphicsElement).getBBox().width));
+      expect(Math.min(...widths)).toBeGreaterThan(4);
+    });
+  }
+
   test("the arrows don't wait for the update of a new state, which still comes afterwards", async ({ page }) => {
     await open(page, { ...NAVIGATION, series: [SENSOR] });
     await page.evaluate(() => ((window as any).steady = true));
