@@ -26,7 +26,8 @@ import { DEFAULT_STATISTICS_PERIOD, DEFAULT_STATISTICS_TYPE, moment } from '../c
 import SparkMD5 from 'spark-md5';
 import { ChartCardSpanExtConfig, GroupByFunc, StatisticsPeriod } from '../types/types-config';
 import * as pjson from '../../package.json';
-import { resumeStateCache, StatePoint, timelineState } from '../series/timeline';
+import { valueAtNow } from '../series/series-state';
+import { generatedStates, resumeStateCache, StatePoint, timelineState } from '../series/timeline';
 import { edgeConfig, mergeEdges, rangePoints, splitGeneratedRange } from '../series/range-area';
 import { curveBetween, isChartEdge } from '../series/band-edges';
 import { candlePoints, splitGeneratedCandles } from '../series/candlestick';
@@ -301,11 +302,6 @@ export default class GraphEntry {
     return this._states || [];
   }
 
-  get lastStateText(): string | null {
-    const states = this.states;
-    return states.length > 0 ? states[states.length - 1][1] : null;
-  }
-
   set cache(cache: boolean) {
     this._cache = this._config.statistics ? false : cache;
     this._edges?.forEach((edge) => (edge.cache = cache));
@@ -357,16 +353,7 @@ export default class GraphEntry {
   }
 
   public nowValue(now: number, before: boolean): number | null {
-    const history = this.historyInside;
-    if (history.length === 0) return null;
-    const index = history.findIndex((point, index, arr) => {
-      if (!before && point[0] > now) return true;
-      // The point in effect at now: the last one, when the data stops before now
-      if (before && point[0] <= now && (!arr[index + 1] || arr[index + 1][0] > now)) return true;
-      return false;
-    });
-    if (index === -1) return null;
-    return history[index][1];
+    return valueAtNow(this.historyInside, now, before);
   }
 
   /**
@@ -858,6 +845,10 @@ export default class GraphEntry {
 
   // Timeline series: the raw states as text, cached like the numeric history.
   private async _fetchStates(start: Date, end: Date): Promise<boolean> {
+    if (this._config.data_generator) {
+      this._states = generatedStates((await this._generateData(start, end)).data);
+      return this._states.length > 0;
+    }
     const cached = this._cache ? await this._getCache<StateEntryCache>(this._entityID) : undefined;
     const usable = cached?.span === this._graphSpan ? cached : undefined;
     const resumed = resumeStateCache(usable?.data, start.getTime(), usable?.last_updated);

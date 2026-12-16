@@ -119,7 +119,7 @@ const HA_CARD = () => {
     themes: { darkMode: false },
     user: { id: 'test', name: 'Test', is_admin: true },
     callWS: async () => [],
-    // HA's history: a timeline can't use data_generator. The door opens and closes every 3 hours.
+    // HA's history: the door opens and closes every 3 hours.
     callApi: async (_method: string, url: string) => {
       const m = url.match(/^history\/period\/([^?]+)\?filter_entity_id=([^&]+).*?end_time=([^&]+)/);
       if (!m) return [];

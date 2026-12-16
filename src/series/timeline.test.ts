@@ -419,6 +419,7 @@ describe('timelineConfigError', () => {
             transform: 'return x;',
             state_map: { on: { color: 'red' } },
             extend_to: 'now',
+            data_generator: 'return [];',
             offset: '-1d',
             group_by: { func: 'raw' },
           },
@@ -434,7 +435,6 @@ describe('timelineConfigError', () => {
   it.each([
     [{ group_by: { func: 'avg' } }, 'series[0].group_by'],
     [{ statistics: {} }, 'series[0].statistics'],
-    [{ data_generator: 'return [];' }, 'series[0].data_generator'],
     [{ color_threshold: [{ value: 0, color: 'red' }] }, 'series[0].color_threshold'],
     [{ type: 'column' }, 'series[0].type'],
     [{ invert: true }, 'series[0].invert'],
@@ -477,6 +477,26 @@ describe('timelineRowEnd', () => {
 
   it('stops at the last change with extend_to: false', () => {
     expect(timelineRowEnd(false, last, now, end)).toBe(last);
+  });
+
+  // Like a line, which extend_to never shortens
+  it('keeps the bars before a last state that starts after now, with extend_to: now', () => {
+    const points: StatePoint[] = [
+      [2 * H, 'cheap'],
+      [6 * H, 'expensive'],
+      [8 * H, 'cheap'],
+    ];
+    const rowEnd = timelineRowEnd('now', 8 * H, now, end);
+    expect(rowEnd).toBe(8 * H);
+    expect(toSegments(points, 0, rowEnd)).toEqual([
+      { start: 2 * H, end: 6 * H, state: 'cheap' },
+      { start: 6 * H, end: 8 * H, state: 'expensive' },
+    ]);
+  });
+
+  it('never goes past the end of the chart for a last state after it', () => {
+    expect(timelineRowEnd('now', 12 * H, now, end)).toBe(end);
+    expect(timelineRowEnd(false, 12 * H, now, end)).toBe(end);
   });
 
   it('ends now by default', () => {

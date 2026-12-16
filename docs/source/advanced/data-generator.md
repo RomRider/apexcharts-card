@@ -10,6 +10,7 @@ You'll need to write a javascript function which returns a `[timestamp, value][]
 * `value` is the value of the data as a number or a float. A number written as text is read as a number. Other text is a state, drawn like those of an entity: `on` at `1`, `off` at `0`, the others at their `state_map` value, see [On, off and other states](../config/series.md#on-off-and-other-states)
 * for a [`rangeArea`](../charts/range-area.md) series, return `[timestamp, [low, high], value][]` instead, `value` being optional
 * for a [`candlestick`](../charts/candlestick.md) series, return `[timestamp, [open, high, low, close]][]`; `group_by` is then optional and merges the candles of a period
+* for a [`timeline`](../charts/timeline.md#schedules-and-future-states) chart, return `[timestamp, state][]`: `state` is a text, and lasts until the next point. `null` leaves a gap
 * anything you add after the value, like `[timestamp, value, { label: 'Peak' }]`, is kept and reaches ApexCharts as part of the point, unless a `group_by` function merges the points. A custom tooltip or formatter in `apex_config` can read it from `w.config.series[seriesIndex].data[dataPointIndex]`
 * a point can also be an object, ApexCharts' format for options of its own, like the colour of a single column: `{ x: timestamp, y: value, fillColor: '#2ecc71' }` (not for `rangeArea` and `candlestick`). The card reads `x` and `y` like `timestamp` and `value`, and passes the other options on to ApexCharts, unless a `group_by` function merges the points
 

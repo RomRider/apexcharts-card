@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HassEntityState } from 'home-assistant-js-websocket';
-import { historyState, legendStates, rawState } from './series-state';
+import { historyState, legendStates, rawState, timelineHeaderState } from './series-state';
+import { StatePoint } from './timeline';
 
 // A forecast: a point before now (10) and one after (20), the series ends at 30
 const NOW = 1000;
@@ -97,5 +98,33 @@ describe('the raw state of a series with states', () => {
   it('shows in the legend', () => {
     const serie = { entity: 'binary_sensor.b', index: 0, state_map: { 'on': { value: 7 } }, show: { legend_value: 'raw' as const } };
     expect(legendStates([serie], [], { 'binary_sensor.b': boiler })).toEqual([7]);
+  });
+});
+
+describe('timelineHeaderState', () => {
+  const H = 3600e3;
+  const states: StatePoint[] = [
+    [1 * H, 'cheap'],
+    [3 * H, 'expensive'],
+    [5 * H, null],
+    [7 * H, 'cheap'],
+  ];
+
+  it('shows the last state with true', () => {
+    expect(timelineHeaderState(true, states, 4 * H, 'on')).toBe('cheap');
+    expect(timelineHeaderState(true, states.slice(0, 3), 4 * H, 'on')).toBeNull();
+    expect(timelineHeaderState(true, [], 4 * H, 'on')).toBeNull();
+  });
+
+  it('shows the state in effect now, or the next one', () => {
+    expect(timelineHeaderState('before_now', states, 4 * H, 'on')).toBe('expensive');
+    expect(timelineHeaderState('before_now', states, 6 * H, 'on')).toBeNull();
+    expect(timelineHeaderState('after_now', states, 2 * H, 'on')).toBe('expensive');
+    expect(timelineHeaderState('after_now', states, 8 * H, 'on')).toBeNull();
+  });
+
+  it("shows the entity's own state with raw", () => {
+    expect(timelineHeaderState('raw', states, 4 * H, 'on')).toBe('on');
+    expect(timelineHeaderState('raw', states, 4 * H, undefined)).toBeNull();
   });
 });
