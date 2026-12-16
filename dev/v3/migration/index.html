@@ -705,6 +705,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#color-names-are-home-assistants" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Color names are Home Assistant's
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#experimental-is-no-longer-needed" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2061,6 +2072,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#color-names-are-home-assistants" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Color names are Home Assistant's
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#experimental-is-no-longer-needed" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2236,6 +2258,8 @@
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
 </span></code></pre></div>
 <p><code>modern_tooltip</code> doesn't exist in v2: add it after updating, or v2 reports it as an unknown option.</p>
+<h3 id="color-names-are-home-assistants">Color names are Home Assistant's<a class="headerlink" href="#color-names-are-home-assistants" title="Permanent link">&para;</a></h3>
+<p><code>red</code>, <code>pink</code>, <code>purple</code>, <code>indigo</code>, <code>blue</code>, <code>cyan</code>, <code>teal</code>, <code>green</code>, <code>lime</code>, <code>yellow</code>, <code>orange</code>, <code>brown</code>, <code>grey</code>, <code>black</code> and <code>white</code> are now the colors of your Home Assistant theme, as in its own cards, instead of the CSS colors of the same name: <code>red</code> is a softer red. To keep the previous color, write its code, like <code>color: '#ff0000'</code> for <code>red</code> or <code>color: '#008000'</code> for <code>green</code>. See <a href="../../config/series/#colors">Colors</a>.</p>
 <h3 id="experimental-is-no-longer-needed"><code>experimental</code> is no longer needed<a class="headerlink" href="#experimental-is-no-longer-needed" title="Permanent link">&para;</a></h3>
 <p><a href="../../config/color-threshold/"><code>color_threshold</code></a>, <a href="../../config/brush/"><code>brush</code></a> and <a href="../../config/series/#series-show-options"><code>hidden_by_default</code></a> work without their <code>experimental</code> flag, which is ignored. You can remove the <code>experimental</code> block.</p>
 <p>Check the cards that had these options <strong>without</strong> the flag: v2 ignored them, v3 applies them. A series with <code>color_threshold</code> gets its colors, a series with <code>show.in_brush: true</code> adds a brush to the card, and a series with <code>show.hidden_by_default: true</code> starts hidden. Remove the options you don't want.</p>

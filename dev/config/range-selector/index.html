@@ -2244,7 +2244,7 @@
 <tr>
 <td><code>this_week</code></td>
 <td style="text-align: center;">Week</td>
-<td>the current week, from Monday to Sunday</td>
+<td>the current week, from the first day of the week of your Home Assistant profile. To always start on Monday, use <code>{ name: this_week, config: { span: { start: isoWeek } } }</code></td>
 </tr>
 <tr>
 <td><code>last_week</code></td>
@@ -2347,7 +2347,7 @@
 <tr>
 <td><code>range_label</code></td>
 <td style="text-align: center;">string</td>
-<td>The text between the arrows (see <a href="#navigation">Navigation</a>) for this preset: a <a href="https://momentjs.com/docs/#/displaying/format/">moment.js format</a> of the start of the period (eg. <code>YYYY</code>, or <code>[Week] W</code>), or <a href="../../advanced/javascript/"><code>[[[ ]]]</code> code</a> with the <code>start</code> and the <code>end</code> of the period (two <code>Date</code>) and <code>hass</code>, eg. <code>[[[ return start.toLocaleDateString(); ]]]</code></td>
+<td>The text between the arrows (see <a href="#navigation">Navigation</a>) for this preset: a <a href="https://momentjs.com/docs/#/displaying/format/">moment.js format</a> of the start of the period (eg. <code>YYYY</code>, or <code>[Week] W</code>; for weeks that start on Sunday, <code>[Week] w</code>), or <a href="../../advanced/javascript/"><code>[[[ ]]]</code> code</a> with the <code>start</code> and the <code>end</code> of the period (two <code>Date</code>) and <code>hass</code>, eg. <code>[[[ return start.toLocaleDateString(); ]]]</code></td>
 </tr>
 <tr>
 <td><code>step</code></td>

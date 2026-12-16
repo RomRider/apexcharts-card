@@ -1838,11 +1838,11 @@
 <tbody>
 <tr>
 <td><code>start</code></td>
-<td>Display the graph from the beginning of the <code>minute</code>, <code>day</code>, <code>hour</code>, <code>week</code>, <code>month</code>, <code>year</code>, <code>isoWeek</code>. <code>isoWeek</code> is the start of the week according to ISO 8601</td>
+<td>Display the graph from the beginning of the <code>minute</code>, <code>day</code>, <code>hour</code>, <code>week</code>, <code>month</code>, <code>year</code>, <code>isoWeek</code>. <code>week</code> starts on the first day of the week of your Home Assistant profile, <code>isoWeek</code> always on Monday</td>
 </tr>
 <tr>
 <td><code>end</code></td>
-<td>Display the graph from the end of the <code>minute</code>, <code>day</code>, <code>hour</code>, <code>week</code>, <code>month</code>, <code>year</code>, <code>isoWeek</code>. <code>isoWeek</code> is the end of the week according to ISO 8601</td>
+<td>Display the graph from the end of the <code>minute</code>, <code>day</code>, <code>hour</code>, <code>week</code>, <code>month</code>, <code>year</code>, <code>isoWeek</code>. <code>week</code> ends the day before the first day of the week of your Home Assistant profile, <code>isoWeek</code> always on Sunday</td>
 </tr>
 <tr>
 <td><code>offset</code></td>
@@ -1857,6 +1857,8 @@
 <li><code>end</code>: Display the graph from the end of the <code>minute</code>, <code>day</code>, <code>hour</code>, <code>week</code>, <code>month</code>, <code>year</code></li>
 <li>Combined with <code>group_by</code> in a series, the group will begin at the tick of the <code>start</code> unit (+/- <code>offset</code> if defined)</li>
 <li>Only one of <code>start</code> or <code>end</code> is supported at the same time</li>
+<li>With the Home Assistant setting on <em>Auto</em>, the first day of the week comes from the language of your profile: Sunday for English, Monday for English (GB) or French...</li>
+<li>Home Assistant's weekly statistics (<code>statistics: { period: week }</code>) always run from Monday to Sunday: use <code>isoWeek</code> with them, or <code>period: day</code></li>
 </ul>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">graph_span</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">If start is defined, it should be &lt;= to 1 unit of the one defined in `start`</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nt">span</span><span class="p">:</span>
