@@ -286,6 +286,14 @@ describe('offsetData', () => {
     ]);
   });
 
+  it('leaves the points it was given as they are: the history keeps them', () => {
+    const history: [number, number][] = [[1000, 5]];
+    const [point] = invertData(offsetData(history, (ts) => ts));
+    point[1] = 99;
+    expect(point).not.toBe(history[0]);
+    expect(history).toEqual([[1000, 5]]);
+  });
+
   it('drops a point drawnAt places nowhere', () => {
     expect(offsetData([[1000, 5], [2000, 6]], (ts) => (ts === 1000 ? undefined : ts))).toEqual([[2000, 6]]);
   });

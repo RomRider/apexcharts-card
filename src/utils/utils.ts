@@ -197,14 +197,23 @@ export function objectPoints<T extends unknown[]>(data: T[]): (T | Record<string
 // `data` moved to where each point is drawn, without the points `drawnAt` has no date for
 // Points keep what follows their value: a data_generator may add data there for a tooltip or formatter (#1237)
 export function offsetData<T = number | null>(data: [number, T][], drawnAt: (ts: number) => number | undefined): [number, T][] {
-  return data.flatMap(([ts, ...rest]) => {
-    const x = drawnAt(ts);
-    return x === undefined ? [] : [[x, ...rest] as [number, T]];
+  return data.flatMap((point) => {
+    const x = drawnAt(point[0]);
+    return x === undefined ? [] : [movedPoint(point, x, point[1])];
   });
 }
 
+// A copy, not the point itself: it may be one of the history, kept for the next updates. With slice(): `[x, ...rest]`
+// takes three times the memory, and the chart keeps every point
+function movedPoint<P extends [number, unknown]>(point: P, x: P[0], y: P[1]): P {
+  const copy = point.slice() as P;
+  copy[0] = x;
+  copy[1] = y;
+  return copy;
+}
+
 export function invertData(data: EntityCachePoints): EntityCachePoints {
-  return data.map((item) => (item[1] === null ? item : ([item[0], -item[1], ...item.slice(2)] as typeof item)));
+  return data.map((item) => (item[1] === null ? item : movedPoint(item, item[0], -item[1])));
 }
 
 const DURATION_UNITS = [
