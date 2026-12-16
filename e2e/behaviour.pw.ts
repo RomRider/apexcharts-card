@@ -274,6 +274,33 @@ test.describe('a sync group whose charts keep their own arrows', () => {
     await quiet(page);
     expect(await page.evaluate(() => (window as any).cards[2].shown)).toBe(1);
   });
+
+  // The range bar has no chart: its own zoom is never set
+  for (const [picker, index] of [['a chart', 2], ['the range bar', 0]] as const) {
+    test(`another preset picked on ${picker} resets the zoom of the group`, async ({ page }) => {
+      await openHarness(page);
+      await fakeHistory(page);
+      await add(page, bar, chart('sensor.temperature'), chart('sensor.humidity'));
+      await expect.poll(() => drawnBars(page)).toBeGreaterThan(0);
+      /** How many hours each chart draws */
+      const hours = () =>
+        page.evaluate(
+          (HOUR) =>
+            (window as any).cards.slice(1).map((card: any) => {
+              const { minX, maxX } = card._apexChart?.getState() ?? {};
+              return (maxX - minX) / HOUR;
+            }),
+          HOUR,
+        );
+      await page.evaluate(([min, max]) => (window as any).cards[1]._apexChart.zoomX(min, max), [NOW - 6 * HOUR, NOW - 3 * HOUR]);
+      await expect.poll(hours).toEqual([3, 3]);
+      await page.evaluate((index) => (window as any).cards[index]._pickRange('this_month'), index);
+      // June
+      await expect.poll(hours).toEqual([30 * 24, 30 * 24]);
+      await quiet(page);
+      expect(await hours()).toEqual([30 * 24, 30 * 24]);
+    });
+  }
 });
 
 test.describe('actions of the header', () => {

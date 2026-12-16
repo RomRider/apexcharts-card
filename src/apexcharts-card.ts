@@ -80,7 +80,7 @@ import { headerForStates, sideStatesFitAgain, sideStatesFitAgainInHeight, sideSt
 import { applyZIndex } from './card/z-index';
 import { hoverAt, listenPointer, listenTouch } from './interaction/chart-listeners';
 import { joinCommands, SeriesChart } from './interaction/series-command';
-import { joinSync, syncSend, SyncMember, SyncWindow } from './interaction/sync';
+import { joinSync, syncDropZoom, syncSend, SyncMember, SyncWindow } from './interaction/sync';
 import { headerShowsDots } from './layouts/modern';
 import { applyAllSeriesConfig, configError, fillSeries, withCardDefaults } from './card/card-defaults';
 import { onlyHeaderChanged } from './card/header-change';
@@ -1030,6 +1030,9 @@ class ChartsCard extends LitElement {
   private _showNew(shown: ReturnType<ChartsCard['_shownData']>, keepData: boolean, picked: boolean) {
     // The chart left the page when a mistake or a warning is shown instead
     const inPage = this.isConnected && !!this.shadowRoot?.querySelector('#graph .apexcharts-svg');
+    // A pick shows another window: the sync group would give the zoom into the old one back to the new chart
+    const group = this._config?.sync?.group;
+    if (picked && !keepData && group) syncDropZoom(group, this._syncMember);
     if (keepData) this._rebuild({ zoom: this._zoom, ...this._missed() });
     else if (this._drawn && !this._warning && inPage) this._swapOnceLoaded(shown.config, picked);
     else this._rebuild();

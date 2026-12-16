@@ -75,3 +75,10 @@ export function syncSend<K extends Kind>(group: string, from: SyncMember, kind: 
     if (member !== from) relay(() => (member[kind] as (v: Value<K>) => void)(value));
   });
 }
+
+// A card shows another window: the zoom the group got last was into the old one, and the cards that join, as this one
+// does with its new chart, don't get it. The cards that stay keep theirs. Not from a follower, as in syncSend
+export function syncDropZoom(group: string, from: SyncMember): void {
+  const entry = groups.get(group);
+  if (entry && !entry.followers.has(from)) entry.last.zoom = undefined;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { joinSync, syncSend, SyncMember } from './sync';
+import { joinSync, syncDropZoom, syncSend, SyncMember } from './sync';
 
 const member = () => ({
   hover: vi.fn<SyncMember['hover']>(),
@@ -92,6 +92,25 @@ describe('sync', () => {
     syncSend('reset', a, 'zoom', undefined);
     leave.push(joinSync('reset', b));
     expect(b.zoom).not.toHaveBeenCalled();
+    leave.forEach((l) => l());
+  });
+
+  it('does not give a dropped zoom to a card joining, and leaves it on the others', () => {
+    const [a, b, follower, late] = [member(), member(), member(), member()];
+    const leave = [joinSync('drop', a), joinSync('drop', b), joinSync('drop', follower, true)];
+    syncSend('drop', a, 'zoom', { min: 1, max: 2 });
+    // a follower shows another window: the group keeps its zoom
+    syncDropZoom('drop', follower);
+    leave.push(joinSync('drop', late));
+    expect(late.zoom).toHaveBeenCalledWith({ min: 1, max: 2 });
+    syncDropZoom('drop', a);
+    expect(b.zoom).toHaveBeenCalledTimes(1);
+    const later = member();
+    leave.push(joinSync('drop', later));
+    expect(later.zoom).not.toHaveBeenCalled();
+    // the same zoom again is a new one
+    syncSend('drop', b, 'zoom', { min: 1, max: 2 });
+    expect(a.zoom).toHaveBeenCalledWith({ min: 1, max: 2 });
     leave.forEach((l) => l());
   });
 
