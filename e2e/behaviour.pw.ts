@@ -85,6 +85,53 @@ test.describe('updates', () => {
     expect(await requests(page)).toBe(before + 1);
   });
 
+  // Hidden for a single series by default
+  const LEGEND = { layout: 'classic', apex_config: { legend: { showForSingleSeries: true } } };
+  const legend = (page: Page) => page.locator('#graph .apexcharts-legend');
+
+  const COLUMN = { ...SENSOR, type: 'column' };
+  for (const [name, series] of Object.entries({
+    line: SENSOR,
+    column: COLUMN,
+    'column with a color_threshold': { ...COLUMN, color_threshold: [{ value: 0, color: 'red' }] },
+    'line with the value before now in the legend': { ...SENSOR, show: { legend_value: 'before_now' } },
+  })) {
+    test(`an update draws the chart once: ${name}`, async ({ page }) => {
+      await open(page, { ...LEGEND, series: [series] });
+      const before = { legend: await legend(page).textContent(), requests: await requests(page) };
+      await page.evaluate(() => {
+        const w = window as any;
+        const chart = document.querySelector<any>('apexcharts-card')!._apexChart;
+        const mount = chart.mount;
+        w.draws = 0;
+        chart.mount = function (...args: unknown[]) {
+          w.draws++;
+          return mount.apply(this, args);
+        };
+        // Other values in the history, so in the legend too
+        const callApi = w.testHass.callApi;
+        w.testHass.callApi = async (...args: unknown[]) =>
+          (await callApi(...args)).map((rows: any[]) => rows.map((row) => ({ ...row, state: String(Number(row.state) + 5) })));
+      });
+      await setState(page, '22');
+      await expect.poll(() => requests(page)).toBe(before.requests + 1);
+      await quiet(page);
+      expect(await page.evaluate(() => (window as any).draws)).toBe(1);
+      expect(await legend(page).textContent()).not.toBe(before.legend);
+    });
+  }
+
+  // #828: ApexCharts skips an update with the same data, and would keep the legend as it was
+  test('the legend follows the state when the data is the same', async ({ page }) => {
+    await open(page, { ...LEGEND, series: [{ ...SENSOR, show: { legend_value: 'raw' } }] });
+    await expect(legend(page)).toContainText('21.4');
+    // The data is the same as the last update's from the second one on
+    for (const state of ['22', '23', '24']) {
+      await setState(page, state);
+      await expect(legend(page)).toContainText(state);
+    }
+  });
+
   test('with update_interval, the data follows the interval, not the states', async ({ page }) => {
     await open(page, { update_interval: '300ms', series: [SENSOR] });
     const before = await requests(page);

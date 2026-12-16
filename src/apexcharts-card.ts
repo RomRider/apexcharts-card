@@ -531,6 +531,9 @@ class ChartsCard extends LitElement {
   // The chart must load its data again after the update that runs: the arrows moved it meanwhile
   private _rerunUpdate = false;
 
+  // ApexCharts drew the chart, legend included, since the last update was sent to it
+  private _redrawn = false;
+
   // An entity changed state while an update ran: update again once it is over
   private _stateChanged = false;
 
@@ -2224,6 +2227,7 @@ class ChartsCard extends LitElement {
       this._apexChart = apexChart;
       // Hiding or showing a series from the legend changes the automatic range of its y-axis
       apexChart.addEventListener('updated', () => {
+        this._redrawn = true;
         this._applyZIndex(graph, this._config?.series_in_graph);
         this._onChartUpdated(apexChart);
       });
@@ -2436,14 +2440,15 @@ class ChartsCard extends LitElement {
       const legendChanged = legendState.some((v) => v !== undefined) && !deepEqual(legendState, this._legendState);
       this._legendState = legendState;
       const animate = data !== 'loaded' && !TIMESERIES_TYPES.includes(this._config.chart_type) && this._config.chart_type !== 'timeline';
+      this._redrawn = false;
       await Promise.all([
         chart.updateOptions(graphData, false, animate),
         this._apexBrush?.updateOptions(brushData, false, false),
       ]);
       if (!current()) return;
       this._drawn = true;
-      // The legend only changes with the chart's options: draw it again when its values don't come from them (#828)
-      if (legendChanged) await redrawChart(chart);
+      // ApexCharts skips an update with the same options, but the legend's values don't come from them (#828)
+      if (legendChanged && !this._redrawn) await redrawChart(chart);
       if (this._zoom && current()) chart.zoomX(this._zoom.min, this._zoom.max);
       if (current()) await this._redrawGradientFills(graphData, brushData);
       if (current() && annotationsNow) await this._redrawExtremaLabels(graphData, start, end, annotationsNow);
