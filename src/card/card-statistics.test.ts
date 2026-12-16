@@ -41,10 +41,10 @@ function cardWith(...series: Record<string, unknown>[]) {
   Object.defineProperty(c, 'isConnected', { value: true });
   c.setConfig({ type: 'custom:apexcharts-card', series });
   c._dataLoaded = true;
-  c._updateAfterDelay = vi.fn();
+  c._updateSoon = vi.fn();
   c.hass = hassWith('1');
-  c._updateAfterDelay.mockClear();
-  return { c, updates: c._updateAfterDelay as ReturnType<typeof vi.fn> };
+  c._updateSoon.mockClear();
+  return { c, updates: c._updateSoon as ReturnType<typeof vi.fn> };
 }
 
 describe('a series with statistics', () => {

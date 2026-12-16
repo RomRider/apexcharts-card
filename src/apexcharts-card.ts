@@ -168,10 +168,11 @@ import {
 import {
   DEFAULT_COLORS,
   DEFAULT_GRAPH_SPAN,
-  DEFAULT_UPDATE_DELAY,
   HOUR_24,
   NO_VALUE,
   TIMESERIES_TYPES,
+  UPDATE_SPACING,
+  UPDATE_WAIT,
 } from './card/const';
 import { actionHandler } from './card/action-handler-directive';
 import { getEntitySuggestion } from './editor/entity-suggestion';
@@ -330,10 +331,10 @@ class ChartsCard extends LitElement {
   private _intervalTimeout?: ReturnType<typeof setTimeout>;
   private _intervalLength?: number;
 
-  // The update waiting for update_delay: it goes on when the chart is built again
+  // The update that waits for its time (see _updateSoon): it goes on when the chart is built again
   private _delayTimeout?: ReturnType<typeof setTimeout>;
 
-  // _updating is only the wait for update_delay: nothing loads yet
+  // _updating is only the wait of _updateSoon: nothing loads yet
   private _waitsForDelay = false;
 
   // The chart was replaced while its data loaded: the new one takes that data once it is there
@@ -397,8 +398,6 @@ class ChartsCard extends LitElement {
   private _seriesOffsetEnd: (number | undefined)[] = [];
 
   private _seriesTimeDelta: number[] = [];
-
-  private _updateDelay: number = DEFAULT_UPDATE_DELAY;
 
   private _brushInit = false;
 
@@ -603,8 +602,11 @@ class ChartsCard extends LitElement {
     this._energyKey = undefined;
     this._statisticsUnsub?.();
     this._statisticsUnsub = undefined;
-    // New ones may come meanwhile
-    this._graphs?.forEach((graph) => graph?.newStatistics(true));
+    this._graphs?.forEach((graph) => {
+      graph?.close();
+      // New ones may come meanwhile
+      graph?.newStatistics(true);
+    });
     this._updating = false;
     // ApexCharts adds a window resize listener that only destroy() removes, so a chart left
     // alive here keeps the whole card in memory after HA discards it (dashboard save or
@@ -836,12 +838,12 @@ class ChartsCard extends LitElement {
     if (this._config?.update_interval) {
       // The interval updates the data
     } else if (this._updating) {
-      // The update that runs may have fetched the data before this change
-      this._stateChanged = true;
+      // The update that runs may have read the data before this change. One that waits will have it
+      if (!this._delayTimeout) this._stateChanged = true;
     } else if (!this._dataLoaded) {
       this._firstDataLoad();
     } else if (!this._rangeEnded()) {
-      this._updateAfterDelay();
+      this._updateSoon();
     }
   }
 
@@ -1085,6 +1087,7 @@ class ChartsCard extends LitElement {
       // Shows the mistake, not the card as it was
       if (this._swap) this._updating = false;
       this._endSwap();
+      this._closeReplaced(shown.graphs);
       throw new Error(`apexcharts-card v${pjson.version}: ${e instanceof Error ? e.message : e}`);
     }
     // Statistics without an entity are looked up again: one may have been imported since. Not when they have data: the
@@ -1116,8 +1119,14 @@ class ChartsCard extends LitElement {
     this._showNew(shown, sameWindow(shown, next) && this._keepLoaded(shown), true);
   }
 
+  // The series that are no longer there stop following their history
+  private _closeReplaced(graphs: typeof this._graphs) {
+    graphs?.forEach((graph) => !this._graphs?.includes(graph) && graph?.close());
+  }
+
   // Shows the new config: at once when the data is there, else the old chart stays until it is
   private _showNew(shown: ReturnType<ChartsCard['_shownData']>, keepData: boolean, picked: boolean) {
+    this._closeReplaced(shown.graphs);
     // The chart left the page when a mistake or a warning is shown instead
     const inPage = this.isConnected && !!this.shadowRoot?.querySelector('#graph .apexcharts-svg');
     if (keepData) this._rebuild({ zoom: this._zoom, ...this._missed() });
@@ -1203,8 +1212,10 @@ class ChartsCard extends LitElement {
         if (!graph) return true;
         graph.cache = caching;
         const [from, to] = this._seriesWindow(index, start, end).map((ts) => new Date(ts));
+        // `now` is read just after the window
+        const live = from.getTime() <= now && to.getTime() >= now - 1000;
         try {
-          await (once ? graph.loadOnce(from, to) : graph._updateHistory(from, to));
+          await (once ? graph.loadOnce(from, to, live) : graph._updateHistory(from, to, live));
           return true;
         } catch (e) {
           log(e);
@@ -1321,10 +1332,6 @@ class ChartsCard extends LitElement {
         this._seriesTimeDelta[index] = validateOffset(serie.time_delta, `series[${index}].time_delta`);
       }
     });
-    this._updateDelay = configDup.update_delay
-      ? validateInterval(configDup.update_delay, `update_delay`)
-      : DEFAULT_UPDATE_DELAY;
-
     const config = withCardDefaults(configDup);
     config.section_mode = sectionMode(configDup.section_mode, this._layout, configDup.grid_options);
     this._config = config;
@@ -1337,6 +1344,7 @@ class ChartsCard extends LitElement {
       this._headerColors[index] = haColor(serie.color || defColors[index % defColors.length]);
       if (!serie.entity) return undefined;
       const graphEntry = new GraphEntry(index, this._graphSpan, caching, serie, config.span, this._codeScope(config));
+      graphEntry.onNewStates = () => this._dataChanged();
       if (this._hass) graphEntry.hass = this._hass;
       return graphEntry;
     });
@@ -2581,7 +2589,7 @@ class ChartsCard extends LitElement {
           this._stateChanged = false;
           // That update refreshes the data for the `EVAL:` code too: only the redraw is left
           if (this._evalPending) this._evalPending = 'redraw';
-          this._updateAfterDelay();
+          this._updateSoon();
         } else if (next) {
           this._refreshForEval(next);
         }
@@ -2590,15 +2598,12 @@ class ChartsCard extends LitElement {
     }
   }
 
-  // An entity changed state: update the data once Home Assistant's recorder has written it in the history
-  private _updateAfterDelay() {
+  // New data: the update takes what else changes in the next moment, and leaves some time after the one before
+  private _updateSoon() {
     this._updating = true;
     this._waitsForDelay = true;
-    if (this._delayTimeout) {
-      // Too soon for this change: another update after that one
-      this._stateChanged = true;
-      return;
-    }
+    if (this._delayTimeout) return;
+    const sinceLast = Date.now() - this._lastUpdated.getTime();
     this._delayTimeout = setTimeout(() => {
       this._delayTimeout = undefined;
       if (this._swap || this._drawLoaded) {
@@ -2614,7 +2619,8 @@ class ChartsCard extends LitElement {
       }
       this._updating = true;
       this._updateData();
-    }, this._updateDelay);
+      // A clock set back must not make it wait longer
+    }, Math.min(Math.max(UPDATE_WAIT, UPDATE_SPACING - sinceLast), UPDATE_SPACING));
   }
 
   private _chartTime(ts: number): number {

@@ -53,7 +53,7 @@ describe('missedUpdates: what is left to load after a chart drawn with the data 
     expect(missedUpdates({ ...idle, moved: true })).toEqual({ ...nothing, moved: true });
   });
 
-  it('the load that runs, not the wait for update_delay', () => {
+  it('the load that runs, not the wait before an update', () => {
     expect(missedUpdates({ ...idle, updating: true })).toEqual({ ...nothing, loadRuns: true });
     expect(missedUpdates({ ...idle, updating: true, updateDue: true })).toEqual(nothing);
     // Not taken yet by the chart that is replaced in its turn

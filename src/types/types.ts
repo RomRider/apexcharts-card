@@ -100,6 +100,7 @@ export interface StatisticValue {
 export type HassHistory = Array<[HassHistoryEntry] | undefined>;
 
 export interface HassHistoryEntry {
+  entity_id?: string;
   last_updated: string;
   state: string;
   last_changed: string;

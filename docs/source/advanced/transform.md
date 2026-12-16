@@ -23,7 +23,6 @@ Some examples:
 
     ```yaml
     type: custom:apexcharts-card
-    update_delay: 3s
     update_interval: 1min
     series:
       - entity: binary_sensor.heating
@@ -34,7 +33,6 @@ Some examples:
 
     ```yaml
     type: custom:apexcharts-card
-    update_delay: 3s
     update_interval: 1min
     series:
       - entity: sensor.bandwidth

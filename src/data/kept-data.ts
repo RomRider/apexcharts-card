@@ -27,7 +27,7 @@ export function missedUpdates(o: {
   moved: boolean;
   loadRuns: boolean;
   updating: boolean;
-  // An update waits for update_delay: it goes on with the new chart
+  // An update waits for its time: it goes on with the new chart
   updateDue: boolean;
   stateChanged: boolean;
   // update_interval: the states don't update the data

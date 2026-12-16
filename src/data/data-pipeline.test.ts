@@ -120,9 +120,58 @@ function fakeHass(rows: Row[], clock: { now: number }) {
       }
       return result.length > 0 ? [result] : [];
     },
+    // Home Assistant's `history/stream`, as checked against HA 2026.12: the states saved since the start, led by the one
+    // in effect there, then those it saves at once (the last 5 seconds'), then each new one as it comes (see `tell`)
+    opened: 0,
+    feeds: new Set<{ send: (message: unknown) => void; sent: number; noAttributes: boolean }>(),
+    connection: {
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      subscribeMessage: async (
+        send: (message: unknown) => void,
+        msg: { type: string; start_time: string; entity_ids: string[]; no_attributes: boolean },
+      ) => {
+        expect(msg).toMatchObject({ type: 'history/stream', entity_ids: [ENTITY], include_start_time_state: true });
+        const start = Date.parse(msg.start_time);
+        const now = clock.now;
+        const all = known();
+        const initial = last(all.filter((row) => row.updated < start));
+        const since = all.filter((row) => row.updated >= start);
+        const states = (some: Row[]) => (some.length ? { [ENTITY]: some.map((row) => compressed(row, msg.no_attributes)) } : {});
+        const saved = [
+          ...(initial ? [{ ...initial, updated: start, changed: start }] : []),
+          ...since.filter((row) => row.updated <= now - 5000),
+        ];
+        // After the last one it sent
+        const pending = since.filter((row) => row.updated > now - 5000 && row.updated > (last(saved)?.updated ?? 0));
+        const feed = { send, sent: now, noAttributes: msg.no_attributes };
+        queueMicrotask(() => {
+          send({ states: states(saved), start_time: start / 1000, end_time: now / 1000 });
+          if (pending.length || !saved.length) send({ states: states(pending), start_time: start / 1000, end_time: now / 1000 });
+        });
+        hass.feeds.add(feed);
+        hass.opened++;
+        return async () => void hass.feeds.delete(feed);
+      },
+    },
+    // The states since the last time, to each feed
+    tell: () =>
+      hass.feeds.forEach((feed) => {
+        const news = known().filter((row) => row.updated > feed.sent);
+        feed.sent = clock.now;
+        if (news.length) feed.send({ states: { [ENTITY]: news.map((row) => compressed(row, feed.noAttributes)) } });
+      }),
   };
   return hass;
 }
+
+// A row as the feed sends it, times in seconds
+const compressed = (row: Row, noAttributes: boolean) => ({
+  s: row.state,
+  a: noAttributes ? {} : row.attributes,
+  lu: row.updated / 1000,
+  ...(row.changed === row.updated ? {} : { lc: row.changed / 1000 }),
+});
 
 function last<T>(items: T[]): T | undefined {
   return items[items.length - 1];
@@ -194,12 +243,15 @@ async function run(
   const hass = fakeHass(rows, clock);
   const duration = parseDuration(graphSpan, 'graph_span');
   const offset = span?.offset ? parseOffset(span.offset, 'span.offset') : undefined;
-  const entry = (cache: boolean) => {
-    const series = makeEntry(cache, extra, duration.ms, span);
+  const entry = (cache: boolean, follows = false) => {
+    // Another config: its own browser cache entry
+    const series = makeEntry(cache, follows ? { ...extra, follows } : extra, duration.ms, span);
     series.hass = hass as any;
     return series;
   };
   let cached = entry(true);
+  // The same with Home Assistant's live feed, like a chart that shows now: with the browser cache and without
+  const live = [entry(true, true), entry(false, true)];
   let i = 0;
   for (clock.now = T0; clock.now < until; clock.now += step, i++) {
     vi.setSystemTime(clock.now);
@@ -214,7 +266,25 @@ async function run(
     await cached._updateHistory(start, end);
     await fresh._updateHistory(start, end);
     check(cached, fresh, start.getTime(), end.getTime(), rows, clock.now);
+    if (i % reloadEvery === reloadEvery - 1) {
+      live.forEach((series) => series.close());
+      live.splice(0, 2, entry(true, true), entry(false, true));
+    }
+    hass.tell();
+    const shown = start.getTime() <= clock.now && end.getTime() >= clock.now;
+    for (const [index, series] of live.entries()) {
+      series.hass = hass as any;
+      series.cache = index === 0 && !pause;
+      const asked = hass.requests.length;
+      await series._updateHistory(start, end, shown);
+      if (shown) expect(hass.requests.length).toBe(asked);
+      check(series, fresh, start.getTime(), end.getTime(), rows, clock.now);
+    }
   }
+  live.forEach((series) => series.close());
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(hass.feeds.size).toBe(0);
   return hass;
 }
 
@@ -361,9 +431,15 @@ describe('data pipeline: browser cache', () => {
         reloadEvery: 1000,
         rows: busyRows(10 * SEC, T0 + 10 * MIN),
       });
-      expect(reads).toHaveBeenCalledTimes(1);
-      expect(writes.mock.calls.length).toBeGreaterThanOrEqual(10);
-      expect(writes.mock.calls.length).toBeLessThanOrEqual(11);
+      // The series that asks for its history and the one that follows the live feed
+      const keys = [...new Set(writes.mock.calls.map(([key]) => key))];
+      expect(keys.length).toBe(2);
+      for (const key of keys) {
+        expect(reads.mock.calls.filter((call) => call[0] === key).length).toBe(1);
+        const written = writes.mock.calls.filter((call) => call[0] === key).length;
+        expect(written).toBeGreaterThanOrEqual(10);
+        expect(written).toBeLessThanOrEqual(11);
+      }
       reads.mockRestore();
       writes.mockRestore();
     });
@@ -422,6 +498,72 @@ describe('data pipeline: browser cache', () => {
       sameAt(samples(start, end), (t) => drawnAt(fresh.states, t), truth, 'fresh');
       sameAt(samples(start, end), (t) => drawnAt(cached.states, t), truth, 'cached');
     }, { step: 10 * SEC, until: T0 + 20 * MIN, reloadEvery: 5, rows: busyRows(10 * SEC, T0 + 20 * MIN) });
+  });
+});
+
+describe('data pipeline: the live feed', () => {
+  const now = T0 + 3 * HOUR;
+  const follow = (states: Row[]) => {
+    const clock = { now };
+    vi.setSystemTime(now);
+    const hass = fakeHass(states, clock);
+    const series = makeEntry(false, {});
+    series.hass = hass as any;
+    return { hass, clock, series, load: () => series._updateHistory(new Date(clock.now - DAY), new Date(clock.now), true) };
+  };
+  const row = (updated: number, state: string): Row => ({ updated, changed: updated, state, attributes: {} });
+
+  it('tells of new states, of the edges of a range too', async () => {
+    const rows = [row(now - HOUR, '1'), row(now + MIN, '2')];
+    const { hass, clock, series, load } = follow(rows);
+    const told = vi.fn();
+    series.onNewStates = told;
+    await load();
+    expect(told).not.toHaveBeenCalled();
+    clock.now += 2 * MIN;
+    hass.tell();
+    expect(told).toHaveBeenCalledTimes(1);
+    const band = makeEntry(false, { type: 'rangeArea', range: { low: {}, high: {} } });
+    band.onNewStates = told;
+    band.hass = hass as any;
+    await band._updateHistory(new Date(clock.now - DAY), new Date(clock.now), true);
+    // The series and its two edges, beside the one above
+    expect(hass.feeds.size).toBe(4);
+    band.close();
+    await Promise.resolve();
+    expect(hass.feeds.size).toBe(1);
+  });
+
+  for (const cache of [true, false])
+    it(`is opened once while the window moves on, cache: ${cache}`, async () => {
+      const { hass, clock, series, load } = follow(busyRows(MIN, now + HOUR));
+      series.cache = cache;
+      for (let i = 0; i < 10; i++) {
+        await load();
+        clock.now += 2 * MIN;
+        hass.tell();
+      }
+      expect(hass.opened).toBe(1);
+      expect(series.history.length).toBeGreaterThan(DAY / MIN);
+    });
+
+  // The arrows of the range selector, by a step smaller than the window
+  it('draws the state in effect at every moment of a window moved back that still holds now', async () => {
+    const paused = (i: number) => (i % 9 > 5 ? { shift: -3 * HOUR } : undefined);
+    await run(16, {}, drawsTheTruth, { span: { end: 'day' }, paused });
+  });
+
+  // Home Assistant doesn't send the first state of an entity that was gone
+  it('is opened again for an entity that was gone', async () => {
+    const { hass, series, load } = follow([row(now - HOUR, '1')]);
+    await load();
+    const first = [...hass.feeds][0];
+    series.hass = { ...hass, states: {} } as any;
+    series.hass = hass as any;
+    await load();
+    expect(hass.feeds.size).toBe(1);
+    expect(hass.feeds.has(first)).toBe(false);
+    expect(series.lastState).toBe(1);
   });
 });
 

@@ -19,6 +19,7 @@ import { addDuration, bucketStarts, Duration, historyStart, parseDuration, subtr
 import { periodStart, pointsToDate, sumToDate } from './to-date';
 import { statisticsPeriodDuration } from './column-buckets';
 import { historyCache, isStale } from './history-cache';
+import { HistoryFeed } from './history-feed';
 import { canReadOlder, olderPoints, olderWindow } from './older-statistics';
 import { HassEntityState } from 'home-assistant-js-websocket';
 import { DEFAULT_STATISTICS_PERIOD, DEFAULT_STATISTICS_TYPE, moment } from '../card/const';
@@ -154,7 +155,14 @@ export default class GraphEntry {
   private _running = false;
 
   // The update that waits for the one that runs, with the window it will load
-  private _waiting?: { window: [Date, Date]; update: Promise<boolean> };
+  private _waiting?: { window: [Date, Date, boolean]; update: Promise<boolean> };
+
+  // The window being loaded is up to now: its history comes from Home Assistant's live feed
+  private _live = false;
+
+  private _feed?: HistoryFeed;
+
+  private _onNewStates?: () => void;
 
   private _cache: boolean;
 
@@ -244,7 +252,26 @@ export default class GraphEntry {
   set hass(hass: HomeAssistant) {
     this._hass = hass;
     this._entityState = this._hass.states[this._entityID];
+    // Home Assistant's feed leaves out the first state of an entity that comes back: opened again then
+    if (!this._entityState) this._closeFeed();
     this._edges?.forEach((edge) => (edge.hass = hass));
+  }
+
+  /** Called when the history has new states, for the next update */
+  set onNewStates(callback: () => void) {
+    this._onNewStates = callback;
+    this._edges?.forEach((edge) => (edge.onNewStates = callback));
+  }
+
+  /** Stops following the history: the next update of a live window follows it again */
+  public close(): void {
+    this._closeFeed();
+    this._edges?.forEach((edge) => edge.close());
+  }
+
+  private _closeFeed(): void {
+    this._feed?.close();
+    this._feed = undefined;
   }
 
   // The time zone calendar group_by durations (days, months...) follow: the one the chart is shown in.
@@ -454,9 +481,9 @@ export default class GraphEntry {
   }
 
   // Loads the data when it isn't there yet: several calls meanwhile are one load
-  public async loadOnce(start: Date, end: Date): Promise<void> {
+  public async loadOnce(start: Date, end: Date, live = false): Promise<void> {
     if (this._running) await this.settled();
-    if (!this.loaded) await this._updateHistory(start, end);
+    if (!this.loaded) await this._updateHistory(start, end, live);
   }
 
   /** Home Assistant has new statistics, the `hourly` ones too or only those of 5 minutes: the next update asks for them */
@@ -470,17 +497,18 @@ export default class GraphEntry {
     await this._queue.catch(() => undefined);
   }
 
-  public async _updateHistory(start: Date, end: Date): Promise<boolean> {
+  // `live`: the window is up to now, see HistoryFeed
+  public async _updateHistory(start: Date, end: Date, live = false): Promise<boolean> {
     if (!this._entityState) return false;
     // An update asked for while another one runs (the card rebuilt while loading) waits for it, then loads its own
     // data: two at once would mix their results, and one turned away would leave its chart without data.
     // Only one waits, for the last window asked for: they would pile up when they are asked for faster than they load.
     // A failed update (network drop, HA restart...) doesn't stop the next ones.
     if (this._waiting) {
-      this._waiting.window = [start, end];
+      this._waiting.window = [start, end, live];
       return this._waiting.update;
     }
-    const waiting = { window: [start, end] as [Date, Date], update: Promise.resolve(false) };
+    const waiting = { window: [start, end, live] as [Date, Date, boolean], update: Promise.resolve(false) };
     if (this._running) this._waiting = waiting;
     this._running = true;
     waiting.update = this._queue
@@ -488,7 +516,8 @@ export default class GraphEntry {
       .then(() => {
         if (this._waiting === waiting) this._waiting = undefined;
         this._running = true;
-        const [from, to] = waiting.window;
+        const [from, to, isLive] = waiting.window;
+        this._live = isLive;
         if (this._config.timeline) return this._fetchStates(from, to);
         return this._edges ? this._fetchBand(this._edges, from, to) : this._fetchAndComputeHistory(from, to);
       })
@@ -505,7 +534,7 @@ export default class GraphEntry {
   private async _fetchBand(edges: [GraphEntry, GraphEntry], start: Date, end: Date): Promise<boolean> {
     const [hasValue] = await Promise.all([
       this._config.band_only ? false : this._fetchAndComputeHistory(start, end),
-      ...edges.map((edge) => edge._updateHistory(start, end)),
+      ...edges.map((edge) => edge._updateHistory(start, end, this._live)),
     ]);
     const band = mergeEdges(edges[0].history, edges[1].history);
     this._computedLow = band.low;
@@ -855,6 +884,17 @@ export default class GraphEntry {
     end: Date | undefined,
     skipInitialState: boolean,
   ): Promise<HassHistory | undefined> {
+    const attributes = !!(this._config.attribute || this._config.transform);
+    if (this._live && this._hass && start) {
+      this._feed ??= new HistoryFeed(this._hass.connection, this._entityID, attributes, () => this._onNewStates?.());
+      const states = await this._feed.since(start.getTime(), {
+        initial: !skipInitialState,
+        // The cache has what came before: the next updates only ask for what comes after it
+        keep: !this._cache,
+        current: new Date(this._entityState?.last_updated ?? 0).getTime(),
+      });
+      return states.length ? [states as [HassHistoryEntry]] : [];
+    }
     let url = 'history/period';
     if (start) url += `/${start.toISOString()}`;
     url += `?filter_entity_id=${this._entityID}`;
@@ -864,7 +904,7 @@ export default class GraphEntry {
     // The attributes are only read for an attribute or by the transform (which gets the whole entry): they can be
     // large (lists of prices, forecasts) and come with every state. Not `minimal_response`: it drops the entries
     // that repeat the same state, which the lines and `group_by` count.
-    if (!this._config.attribute && !this._config.transform) url += '&no_attributes';
+    if (!attributes) url += '&no_attributes';
     return this._hass?.callApi('GET', url);
   }
 
