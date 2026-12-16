@@ -1,10 +1,12 @@
-// The order in which the cards of the page draw their first chart: those on the screen or near it at once, the others
-// once those are drawn, one by one while the browser has nothing else to do.
+// Which cards are on the screen or near it. They draw their first chart at once, the others once those are drawn, one by
+// one while the browser has nothing else to do. Away from the screen, a card doesn't update: it catches up when back.
 
 // How far from the screen a card is near it: about a card's height
 const MARGIN = '300px';
 // How long a card holds the others back at most: its data may be slow, or it may never have a chart
 const MAX_HOLD = 3000;
+// How long a card that comes back near the screen must stay there to count: not scrolled past
+const STAY = 100;
 
 const watched = new WeakMap<Element, NearScreen>();
 // The cards that hold the others back, and those that wait, in the order of the page
@@ -43,6 +45,15 @@ export class NearScreen {
   private _turn?: Promise<void>;
   private _resolve?: () => void;
   private _hold?: ReturnType<typeof setTimeout>;
+  private _stay?: ReturnType<typeof setTimeout>;
+
+  /** `_back`: what to do when the card comes back near the screen */
+  constructor(private _back?: () => void) {}
+
+  /** Known to be far from the screen, or hidden */
+  public get away(): boolean {
+    return this._near === false;
+  }
 
   public watch(element: Element): void {
     this._unwatch();
@@ -78,12 +89,15 @@ export class NearScreen {
   public leave(): void {
     this._unwatch();
     this._near = undefined;
+    clearTimeout(this._stay);
     this.start();
     this.done();
   }
 
   /** The browser told whether the card is near the screen */
   public moved(near: boolean): void {
+    clearTimeout(this._stay);
+    if (near && this.away) this._stay = setTimeout(() => this._back?.(), STAY);
     this._near = near;
     if (!this._turn) return;
     if (near) {

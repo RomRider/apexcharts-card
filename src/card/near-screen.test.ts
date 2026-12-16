@@ -113,6 +113,35 @@ describe('NearScreen', () => {
     expect(started).toEqual(['below']);
   });
 
+  it('tells when a card comes back near the screen, once it stays there', async () => {
+    const back = vi.fn();
+    const element = {} as Element;
+    const screen = new NearScreen(back);
+    screen.watch(element);
+    expect(screen.away).toBe(false);
+    const see = (isIntersecting: boolean) => tell([{ target: element, isIntersecting }]);
+    see(true);
+    await vi.advanceTimersByTimeAsync(200);
+    see(false);
+    expect(screen.away).toBe(true);
+    // Scrolled past
+    see(true);
+    await vi.advanceTimersByTimeAsync(50);
+    see(false);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(back).not.toHaveBeenCalled();
+    see(true);
+    expect(screen.away).toBe(false);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(back).toHaveBeenCalledTimes(1);
+    // Nor once it has left the page
+    see(false);
+    see(true);
+    screen.leave();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(back).toHaveBeenCalledTimes(1);
+  });
+
   it('starts every card at once in a browser that can not tell', async () => {
     vi.stubGlobal('IntersectionObserver', undefined);
     vi.resetModules();

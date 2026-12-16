@@ -489,8 +489,10 @@ class ChartsCard extends LitElement {
   private _sideStatesHeightTried = 0;
   private _resizeObserver?: ResizeObserver;
   private _observedCard?: Element;
-  // Whether the card is near the screen: the first charts to draw are
-  private _nearScreen = new NearScreen();
+  // Whether the card is near the screen: the first charts to draw are, and only those update
+  private _nearScreen = new NearScreen(() => this._catchUp());
+  // An update was due while the card was away from the screen
+  private _missedUpdate = false;
 
   // Set when the user shows times in the server's time zone: see serverTimeToChartTime.
   private _toChartTime?: (ts: number) => number;
@@ -624,8 +626,23 @@ class ChartsCard extends LitElement {
       // Once the chart being built is drawn
       this._stateChanged = true;
     } else if (!this._updating && this._hass && !this._rangeEnded()) {
+      if (this._nearScreen.away) {
+        this._missedUpdate = true;
+        return;
+      }
       this._updating = true;
       this._updateData();
+    }
+  }
+
+  // Back near the screen: what was due while the card was away
+  private _catchUp(): void {
+    if (this._missedUpdate) {
+      // The update refreshes the data for the `EVAL:` code too: only the redraw is left
+      if (this._evalPending) this._evalPending = 'redraw';
+      this._updateNow();
+    } else if (this._evalPending && !this._updating) {
+      this._refreshForEval(this._evalPending);
     }
   }
 
@@ -814,7 +831,7 @@ class ChartsCard extends LitElement {
   // an update of the data when a y-axis `min` or `max` depends on the states. Not during an update: after it.
   private _refreshForEval(refresh: 'redraw' | 'update') {
     if (!this._apexChart) return;
-    if (this._updating) {
+    if (this._updating || this._nearScreen.away) {
       this._evalPending = refresh;
       return;
     }
@@ -1591,8 +1608,12 @@ class ChartsCard extends LitElement {
     // The brush selection starts again at the end of the new window
     this._brushInit = false;
     if (this._reconfigure(this._shownData(), true)) return;
+    this._updateNow();
+  }
+
+  private _updateNow() {
     if (this._updating && this._waitsForDelay && !this._swap) {
-      // The new window doesn't wait: the state that changed is loaded after it
+      // This update doesn't wait: the state that changed is loaded after it
       clearTimeout(this._delayTimeout);
       this._delayTimeout = undefined;
       this._stateChanged = true;
@@ -2355,6 +2376,7 @@ class ChartsCard extends LitElement {
       // Moved by the arrows of the range_selector, like the window: for the values "at now" of the header and legend
       const viewNow = this._viewNow(now.getTime());
       this._lastUpdated = now;
+      if (data === 'load') this._missedUpdate = false;
       if (data === 'load') await this._loadSeries(start, end, now.getTime());
       else if (data === 'running') await Promise.all(this._graphs.map((graph) => graph?.settled()));
       // The chart was destroyed (card disconnected) while history loaded, and maybe already
@@ -2549,6 +2571,12 @@ class ChartsCard extends LitElement {
       if (this._swap || this._drawLoaded) {
         // Once the chart being built is drawn
         this._stateChanged = true;
+        return;
+      }
+      if (this._nearScreen.away) {
+        this._missedUpdate = true;
+        this._waitsForDelay = false;
+        this._updating = false;
         return;
       }
       this._updating = true;
