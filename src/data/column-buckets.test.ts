@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chartBuckets, columnBucketDuration, padColumnBuckets, MAX_PADDED_BUCKETS } from './column-buckets';
+import { chartBuckets, columnBucketDuration, padColumnBuckets, statisticsEnds, MAX_PADDED_BUCKETS } from './column-buckets';
 import { ChartCardSeriesConfig } from '../types/types';
 import { EntityCachePoints } from '../types/types';
 import { Duration, parseDuration } from './duration';
@@ -92,6 +92,51 @@ describe('chartBuckets', () => {
       [DAY, 'start'],
       [DAY, 'middle'],
     ]);
+  });
+
+  it('tells where the statistics are drawn, and which ones are columns', () => {
+    const statistics = { period: 'day', align: 'end' };
+    const buckets = chartBuckets(
+      [serie({ statistics }), serie({ statistics, type: 'line' }), serie(daily)],
+      true,
+      undefined,
+      () => [1, 2],
+    );
+    expect(buckets?.map((b) => [b.ends, b.column])).toEqual([
+      [[1, 2], true],
+      [[1, 2], false],
+      [undefined, undefined],
+    ]);
+  });
+});
+
+describe('statisticsEnds, where the first and the last statistics of a window are drawn', () => {
+  const time = (ts: number) => moment.tz(ts, TZ).format('YYYY-MM-DD HH:mm');
+  const ends = (from: string, to: string, period: 'hour' | 'day' | 'week' | 'month', align: 'start' | 'middle' | 'end') =>
+    statisticsEnds(paris(from), paris(to), period, align, TZ).map(time);
+
+  it('is the period holding the end of the window, not one period before it (#1355)', () => {
+    expect(ends('2025-12-01 00:00', '2026-12-16 00:00', 'month', 'start')).toEqual(['2025-12-01 00:00', '2026-12-01 00:00']);
+    expect(ends('2026-12-07 00:00', '2026-12-20 12:00', 'day', 'start')).toEqual(['2026-12-07 00:00', '2026-12-20 00:00']);
+  });
+
+  it('is the period before when the window ends right on one', () => {
+    expect(ends('2026-01-01 00:00', '2027-01-01 00:00', 'month', 'start')).toEqual(['2026-01-01 00:00', '2026-12-01 00:00']);
+  });
+
+  it('follows the align', () => {
+    expect(ends('2026-12-09 06:00', '2026-12-16 06:00', 'day', 'end')).toEqual(['2026-12-10 00:00', '2026-12-17 00:00']);
+    expect(ends('2026-12-09 06:00', '2026-12-16 06:00', 'day', 'middle')).toEqual(['2026-12-09 12:00', '2026-12-16 12:00']);
+  });
+
+  it('starts weeks on Monday, and follows days of 23 hours', () => {
+    expect(ends('2026-12-02 00:00', '2026-12-16 06:00', 'week', 'start')).toEqual(['2026-11-30 00:00', '2026-12-14 00:00']);
+    expect(ends('2026-03-28 06:00', '2026-03-29 12:00', 'day', 'end')).toEqual(['2026-03-29 00:00', '2026-03-30 00:00']);
+  });
+
+  it('leaves out an hour already started at the start of the window: Home Assistant does not give it', () => {
+    expect(ends('2026-12-15 22:10', '2026-12-16 10:10', 'hour', 'start')).toEqual(['2026-12-15 23:00', '2026-12-16 10:00']);
+    expect(ends('2026-12-15 22:00', '2026-12-16 10:00', 'hour', 'start')).toEqual(['2026-12-15 22:00', '2026-12-16 09:00']);
   });
 });
 

@@ -1,7 +1,9 @@
-import { ChartCardSeriesConfig, EntityCachePoints } from '../types/types';
-import { GroupByAlign, StatisticsPeriod } from '../types/types-config';
+import { ChartCardSeriesConfig, EntityCachePoints, StatisticValue } from '../types/types';
+import { StatisticsPeriod } from '../types/types-config';
 import { DEFAULT_STATISTICS_PERIOD } from '../card/const';
-import { Duration, parseDuration, subtractDuration } from './duration';
+import { ChartBuckets } from './bucket-align';
+import { addDuration, Duration, parseDuration, subtractDuration } from './duration';
+import { periodStart } from './to-date';
 
 // Above this many buckets in the chart, the columns are thin anyway and padding would only cost time.
 export const MAX_PADDED_BUCKETS = 10000;
@@ -17,6 +19,40 @@ const STATISTICS_PERIOD_DURATION: Record<StatisticsPeriod, string> = {
 /** How long one statistics period lasts. */
 export function statisticsPeriodDuration(period: StatisticsPeriod | undefined): Duration {
   return parseDuration(STATISTICS_PERIOD_DURATION[period || DEFAULT_STATISTICS_PERIOD], '');
+}
+
+// Where a statistic is drawn with `align: middle` (the default), in ms from the start of its period
+const STATISTICS_MIDDLE: Record<StatisticsPeriod, number> = {
+  '5minute': 150000, // 2min30s
+  hour: 1800000, // 30min
+  day: 43200000, // 12h
+  week: 259200000, // 3.5d
+  month: 1296000000, // 15d
+};
+
+/** Where a row of statistics is drawn, after its `align` */
+export function drawnAt(row: Pick<StatisticValue, 'start' | 'end'>, period: StatisticsPeriod | undefined, align?: string): number {
+  if (align === 'start') return row.start;
+  if (align === 'end') return row.end;
+  return row.start + STATISTICS_MIDDLE[period || DEFAULT_STATISTICS_PERIOD];
+}
+
+/**
+ * Where the first and the last statistics of the window `from`..`to` are drawn, whether they have a value or not.
+ * Their periods follow the calendar of Home Assistant, in its `timezone`, wherever the window starts and ends (#1355).
+ */
+export function statisticsEnds(
+  from: number,
+  to: number,
+  period: StatisticsPeriod = DEFAULT_STATISTICS_PERIOD,
+  align?: string,
+  timezone?: string,
+): [number, number] {
+  const length = statisticsPeriodDuration(period);
+  // Home Assistant gives the day, week or month already started at `from`, but not the hour nor the 5 minutes
+  const first = length.calendar ? periodStart(from + 1, period, timezone) : addDuration(periodStart(from, period), length);
+  const drawn = (start: number) => drawnAt({ start, end: addDuration(start, length, timezone) }, period, align);
+  return [drawn(first), drawn(periodStart(to, period, timezone))];
 }
 
 /**
@@ -35,21 +71,27 @@ export function columnBucketDuration(
 }
 
 /**
- * Each series' buckets and where they are drawn, for where the chart ends ([[groupedChartEnd]]); undefined unless
- * every series is grouped or from statistics. Group_by buckets are aligned after the padding, so `aligned` false leaves
- * their align out; statistics are already drawn where their `align` says.
+ * Each series' buckets and where they are drawn, for where the chart starts and ends ([[groupedAxis]]); undefined
+ * unless every series is grouped or from statistics. Group_by buckets are aligned after the padding, so `aligned` false
+ * leaves their align out; statistics are already drawn where their `align` says, the first and the last at `ends`.
  */
 export function chartBuckets(
   series: ChartCardSeriesConfig[],
   aligned: boolean,
   loaded = (serie: ChartCardSeriesConfig) => serie.statistics?.period,
-): { duration: Duration; align?: GroupByAlign }[] | undefined {
+  ends?: (serie: ChartCardSeriesConfig) => ChartBuckets['ends'],
+): ChartBuckets[] | undefined {
   if (series.length === 0) return undefined;
   if (!series.every((serie) => serie.group_by.func !== 'raw' || serie.statistics)) return undefined;
   return series.map((serie) =>
     serie.group_by.func !== 'raw'
       ? { duration: parseDuration(serie.group_by.duration, 'group_by.duration'), align: aligned ? serie.group_by.align : undefined }
-      : { duration: statisticsPeriodDuration(loaded(serie)), align: serie.statistics?.align || 'middle' },
+      : {
+          duration: statisticsPeriodDuration(loaded(serie)),
+          align: serie.statistics?.align || 'middle',
+          ends: ends?.(serie),
+          column: serie.type === 'column',
+        },
   );
 }
 

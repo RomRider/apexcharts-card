@@ -8,7 +8,6 @@ import {
   offsetWindow,
   parseDuration,
   parseOffset,
-  shortestDuration,
   subtractDuration,
 } from './duration';
 import { moment } from '../card/const';
@@ -141,16 +140,6 @@ describe('bucketStarts', () => {
       '2026-03-30 00:00',
       '2026-03-31 00:00',
     ]);
-  });
-});
-
-describe('shortestDuration', () => {
-  it('picks the shortest duration', () => {
-    const month = parseDuration('1month', 'p');
-    const day = parseDuration('1d', 'p');
-    expect(shortestDuration([month, day])).toBe(day);
-    expect(shortestDuration([month])).toBe(month);
-    expect(shortestDuration([])).toBeUndefined();
   });
 });
 

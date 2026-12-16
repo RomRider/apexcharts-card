@@ -94,8 +94,8 @@ import {
   updateYAxisRanges,
   withSeriesNames,
 } from './series/yaxis';
-import { chartBuckets } from './data/column-buckets';
-import { groupedChartEnd } from './data/bucket-align';
+import { chartBuckets, statisticsEnds } from './data/column-buckets';
+import { groupedAxis } from './data/bucket-align';
 import { ChartPoints, chartPoints } from './data/chart-points';
 import { addDuration, Duration, offsetPointTime, offsetWindow, parseDuration, parseOffset } from './data/duration';
 import { firstWeekday } from './data/first-weekday';
@@ -2449,7 +2449,7 @@ class ChartsCard extends LitElement {
         const chartStart = this._chartTime(start.getTime());
         const chartEnd = this._chartTime(end.getTime());
         const chartNow = this._chartTime(now.getTime());
-        const lastBucket = this._findEndOfChart(new Date(chartEnd), false, false);
+        const lastBucket = this._chartAxis(start, end, false, false).max;
         this._graphs.forEach((graph, index) => {
           const serie = this._config?.series[index];
           if (!graph || !serie) return;
@@ -2477,7 +2477,7 @@ class ChartsCard extends LitElement {
           graphData.yaxis = this._computeYAxisAutoMinMax(start, end, names);
         }
         if (!this._apexBrush) {
-          graphData.xaxis = { min: chartStart, max: this._findEndOfChart(new Date(chartEnd), false) };
+          graphData.xaxis = this._chartAxis(start, end, false);
         }
       } else {
         // No timeline charts
@@ -2521,8 +2521,7 @@ class ChartsCard extends LitElement {
       this._comparedValues = this._comparedAt(Math.min(viewNow, now.getTime()), viewNow >= now.getTime());
       this._headerState = [...this._headerState];
       if (this._apexBrush) {
-        const newMin = this._chartTime(start.getTime());
-        const newMax = this._findEndOfChart(new Date(this._chartTime(end.getTime())), true);
+        const { min: newMin, max: newMax } = this._chartAxis(start, end, true);
         brushData.xaxis = { min: newMin, max: newMax };
         const selectionXAxis = brushSelection(
           this._config.brush?.selection_position,
@@ -3085,16 +3084,22 @@ class ChartsCard extends LitElement {
   }
 
   /*
-    Makes the chart end at the last timestamp of the data when everything displayed is a
-    column and group_by is enabled for every serie, unless a serie is drawn at the middle or
-    the end of its buckets (group_by.align). With `aligned: false`, the start of the last
-    bucket whatever the align, which is where column padding stops.
+    Where the x-axis starts and ends: at the first and last columns when every serie is grouped or from statistics (see
+    groupedAxis). With `aligned: false`, the start of the last group_by bucket whatever its align, which is where column
+    padding stops.
   */
-  private _findEndOfChart(end: Date, brush: boolean, aligned = true): number {
+  private _chartAxis(start: Date, end: Date, brush: boolean, aligned = true): { min: number; max: number } {
     const series = (brush ? this._config?.series_in_brush : this._config?.series_in_graph) || [];
-    // `end` is in chart time, which the browser's time zone shows: calendar durations are counted there.
     const loaded = (serie: ChartCardSeriesConfig) => this._graphs?.[serie.index]?.statisticsPeriod;
-    return groupedChartEnd(end.getTime(), chartBuckets(series, aligned, loaded));
+    const ends = (serie: ChartCardSeriesConfig): [number | undefined, number | undefined] => {
+      const [from, to] = this._seriesWindow(serie.index, start, end);
+      const drawnAt = this._drawnAt(serie.index);
+      const [first, last] = statisticsEnds(from, to, loaded(serie), serie.statistics?.align, this._hass?.config.time_zone);
+      return [drawnAt(first), drawnAt(last)];
+    };
+    // In chart time, which the browser's time zone shows: calendar durations are counted there.
+    const [min, max] = [start, end].map((date) => this._chartTime(date.getTime()));
+    return groupedAxis(min, max, chartBuckets(series, aligned, loaded, ends));
   }
 
   private _chartHiddenSeries(names: string[]): number[] {

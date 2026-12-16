@@ -17,7 +17,7 @@ import {
 import { isUsingServerTimezone, log, pointFromObject } from '../utils/utils';
 import { addDuration, bucketStarts, Duration, historyStart, parseDuration, subtractDuration } from './duration';
 import { periodStart, pointsToDate, sumToDate } from './to-date';
-import { statisticsPeriodDuration } from './column-buckets';
+import { drawnAt, statisticsPeriodDuration } from './column-buckets';
 import { historyCache, isStale } from './history-cache';
 import { HistoryFeed } from './history-feed';
 import { canReadOlder, olderPoints, olderWindow } from './older-statistics';
@@ -44,21 +44,6 @@ interface StateEntryCache {
 // A series' `transform` code: the state, hass and the history entry give the value
 type Transform = (x: unknown, hass: HomeAssistant | undefined, entity: HassHistoryEntry | StatisticValue | HassEntityState, variables: Record<string, unknown>) => number | null;
 
-// Where a statistic is drawn with `align: middle` (the default): the middle of its period, in ms
-/** Where a row of statistics is drawn, after its `align` */
-function drawnAt(row: StatisticValue, period: StatisticsPeriod | undefined, align?: string): number {
-  if (align === 'start') return row.start;
-  if (align === 'end') return row.end;
-  return row.start + (STATISTICS_MIDDLE[period || 'hour'] ?? STATISTICS_MIDDLE_MONTH);
-}
-
-const STATISTICS_MIDDLE: Partial<Record<StatisticsPeriod, number>> = {
-  '5minute': 150000, // 2min30s
-  hour: 1800000, // 30min
-  day: 43200000, // 12h
-  week: 259200000, // 3.5d
-};
-const STATISTICS_MIDDLE_MONTH = 1296000000; // 15d
 // How often a series writes its history to the browser cache at most
 const CACHE_WRITE_EVERY = 60 * 1000;
 
@@ -992,11 +977,7 @@ export default class GraphEntry {
   // _fetchPeriod, asked only once while the window holds the same periods and Home Assistant has no new ones
   private _fetchPeriodOnce(start: Date, end: Date, leadIn: boolean): Promise<StatisticValue[] | undefined> {
     const period = this._config.statistics?.period ?? DEFAULT_STATISTICS_PERIOD;
-    // Those of 5 minutes and an hour start on a multiple of them in UTC, the others at midnight in Home Assistant's zone
-    const length = { '5minute': 5 * 60 * 1000, hour: 60 * 60 * 1000 }[period as string];
-    const key = [start, end]
-      .map((date) => (length ? Math.ceil(date.getTime() / length) : periodStart(date.getTime(), period, this._hass?.config.time_zone)))
-      .join();
+    const key = [start, end].map((date) => periodStart(date.getTime(), period, this._hass?.config.time_zone)).join();
     if (this._asked?.key === key) return this._asked.rows;
     const asked = { key, rows: this._fetchPeriod(start, end, leadIn) };
     this._asked = asked;
