@@ -8,22 +8,30 @@ localForage.config({
   description: 'ApexCharts-card uses caching for the entity history',
 });
 
-/** Removes the entries old versions of the card wrote (compressed ones too) and the ones older than their span. */
+/** The history cache. An entry read from it may be stale: the purge only runs later (see purgeLater). */
+export const historyCache = localForage;
+
+/** Whether an entry was written by another version of the card, or is older than its span: the history replaces it. */
+export function isStale(entry: { card_version?: string; span: number; last_fetched: Date }, version: string, now: number): boolean {
+  return entry.card_version !== version || new Date(entry.last_fetched).getTime() < now - entry.span;
+}
+
+/** Removes the stale entries, and the ones old versions of the card wrote compressed, without the '-raw' suffix. */
 export async function purgeCache(version: string, now: number): Promise<void> {
   const stale: string[] = [];
   await localForage.iterate((data, key) => {
-    const value = data as { card_version?: string; span: number; last_fetched: Date };
-    // Entries without the '-raw' suffix were written compressed by old versions of the card
-    const old = !key.endsWith('-raw') || value.card_version !== version;
-    if (old || new Date(value.last_fetched).getTime() < now - value.span) stale.push(key);
+    if (!key.endsWith('-raw') || isStale(data as Parameters<typeof isStale>[0], version, now)) stale.push(key);
   });
   await Promise.all(stale.map((key) => localForage.removeItem(key)));
 }
 
-let purged: Promise<void> | undefined;
+// Time for the charts of the dashboard to load
+const PURGE_AFTER = 10000;
 
-/** The history cache, once purged: a series never reads an entry the purge is about to remove. */
-export function historyCache(): Promise<typeof localForage> {
-  purged ??= purgeCache(pjson.version, Date.now()).catch((err) => console.warn('Purging has errored: ', err));
-  return purged.then(() => localForage);
+/** Purges the cache once the charts are there: it reads every entry, whole histories, which would slow them down. */
+export function purgeLater(): void {
+  setTimeout(
+    () => purgeCache(pjson.version, Date.now()).catch((err) => console.warn('Purging has errored: ', err)),
+    PURGE_AFTER,
+  );
 }
