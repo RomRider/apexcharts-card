@@ -99,6 +99,7 @@ import { ChartPoints, chartPoints } from './data/chart-points';
 import { addDuration, Duration, offsetPointTime, offsetWindow, parseDuration, parseOffset } from './data/duration';
 import { firstWeekday } from './data/first-weekday';
 import { spanDates } from './data/span';
+import { brushHeight, chartHeight } from './card/reserved-height';
 import { chartBottomSpace, contentMinRows, sectionGridOptions, sectionMode, wrapperStyle } from './card/section-mode';
 import { checkRangeBar, isRangeBar } from './series/range-bar';
 import { compareConfigError, compareSeries, spanOffsets } from './data/compare';
@@ -1669,8 +1670,8 @@ class ChartsCard extends LitElement {
           ${rangeBar
             ? html``
             : html`<div id="graph-wrapper">
-                  <div id="graph-box"><div id="graph"></div></div>
-                  ${config.series_in_brush.length ? html`<div id="brush"></div>` : ``}
+                  <div id="graph-box"><div id="graph" style="--ac-height: ${chartHeight(config)}"></div></div>
+                  ${config.series_in_brush.length ? html`<div id="brush" style="--ac-height: ${brushHeight(config)}"></div>` : ``}
                 </div>
                 ${statesAt !== 'top'
                   ? html`<div id="states-box" class=${range.header ? 'with-range' : ''}>${this._renderRange(range, 'header', frozen ? noChange : this._renderStates())}</div>`

@@ -324,6 +324,43 @@ test.describe('actions of the header', () => {
   });
 });
 
+// Outside a section the card is as high as its chart: without room kept for it, the cards below jump once it is drawn
+test.describe('before its chart is drawn, the card is already as high', () => {
+  const LINE = { ...SENSOR, data_generator: 'return [[start.getTime(), 1], [end.getTime(), 2]]' };
+  const DOOR = { entity: 'binary_sensor.door' };
+  const heights = (chart: object) => ({ series: [LINE], apex_config: { chart } });
+  for (const [name, config] of Object.entries({
+    line: { series: [LINE] },
+    'line, classic layout': { layout: 'classic', series: [LINE] },
+    'line, minimal layout': { layout: 'minimal', series: [LINE] },
+    'height in pixels': heights({ height: 250 }),
+    sparkline: heights({ sparkline: { enabled: true } }),
+    pie: { chart_type: 'pie', series: [SENSOR, { entity: 'sensor.humidity' }] },
+    radialBar: { chart_type: 'radialBar', series: [SENSOR] },
+    timeline: { chart_type: 'timeline', series: [DOOR, DOOR] },
+    brush: { experimental: { brush: true }, series: [{ ...LINE, show: { in_brush: true } }] },
+    'brush, minimal layout': { layout: 'minimal', experimental: { brush: true }, series: [{ ...LINE, show: { in_brush: true } }] },
+  }))
+    test(name, async ({ page }) => {
+      await openHarness(page);
+      for (const width of [500, 340]) {
+        await mountCard(page, { ...FAST, ...config }, { kind: 'masonry', width });
+        const [before, after] = await page.evaluate(async () => {
+          const old = document.querySelector<any>('apexcharts-card')!;
+          const height = (card: any) => card.shadowRoot.querySelector('ha-card').getBoundingClientRect().height;
+          const card = document.createElement('apexcharts-card') as any;
+          card.setConfig(old._givenConfig);
+          card.hass = (window as any).testHass;
+          old.parentElement!.append(card);
+          await card.updateComplete;
+          return [height(card), height(old)];
+        });
+        // A round chart sizes itself to its content: a few pixels
+        expect(Math.abs(after - before)).toBeLessThanOrEqual(['pie', 'radialBar'].includes(name) ? 3 : 0.5);
+      }
+    });
+});
+
 test.describe('what is drawn', () => {
   const points = (values: number[]) => `return ${JSON.stringify(values)}.map((v, i) => [start.getTime() + (i + 1) * 4 * ${HOUR}, v]);`;
 
