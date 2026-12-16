@@ -19,9 +19,12 @@ module.exports = {
           types: [
             { type: 'feat', section: 'Features' },
             { type: 'fix', section: 'Bug Fixes' },
+            { type: 'perf', section: 'Performance' },
             { type: 'doc', hidden: false, section: 'Documentation' },
             { type: 'docs', hidden: false, section: 'Documentation' },
-            { type: 'chore', hidden: true, section: 'Chores' },
+            // The version commits of semantic-release: the first match wins, so before the other chores
+            { type: 'chore', scope: 'release', hidden: true },
+            { type: 'chore', section: 'Chores' },
           ],
         },
       },

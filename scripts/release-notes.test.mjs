@@ -62,4 +62,15 @@ describe('release notes', () => {
     expect(md).toContain(`no more freeze ([#1241](${url}/issues/1241)) ([#1242](${url}/pull/1242)) (`);
     expect(md).toContain(`closes [#1240](${url}/issues/1240)`);
   });
+
+  it('lists performance and chores, without the version commits of semantic-release', async () => {
+    const md = await notes([
+      'perf(cache): charts load sooner',
+      'chore(deps): update a dependency',
+      'chore(release): 3.1.0-dev.5 [skip ci]',
+    ]);
+    expect(md).toMatch(/### Performance\n\n\* \*\*cache:\*\* charts load sooner/);
+    expect(md).toMatch(/### Chores\n\n\* \*\*deps:\*\* update a dependency/);
+    expect(md).not.toContain('3.1.0-dev.5');
+  });
 });
