@@ -200,6 +200,8 @@ export default class GraphEntry {
 
   // Whether the data came once
   public loaded = false;
+  // The end of the window it came for
+  private _loadedTo?: number;
 
   // The series' `transform`, compiled once: it runs for every point of the history
   private _transform?: Transform;
@@ -480,10 +482,12 @@ export default class GraphEntry {
     return new Date(this._config.attribute || this._config.transform ? item.last_updated : item.last_changed).getTime();
   }
 
-  // Loads the data when it isn't there yet: several calls meanwhile are one load
+  // Loads the data when it isn't there yet: several calls meanwhile are one load. Buckets are counted from the end of
+  // the window: grouped again for another one, else they don't line up with those of the series that load now
   public async loadOnce(start: Date, end: Date, live = false): Promise<void> {
     if (this._running) await this.settled();
-    if (!this.loaded) await this._updateHistory(start, end, live);
+    const regroup = this._config.group_by.func !== 'raw' && this._loadedTo !== end.getTime();
+    if (!this.loaded || regroup) await this._updateHistory(start, end, live);
   }
 
   /** Home Assistant has new statistics, the `hourly` ones too or only those of 5 minutes: the next update asks for them */
@@ -523,6 +527,7 @@ export default class GraphEntry {
       })
       .then((hasData) => {
         this.loaded = true;
+        this._loadedTo = waiting.window[1].getTime();
         return hasData;
       })
       .finally(() => (this._running = false));
