@@ -2,7 +2,7 @@
  * What the card does once an update of its data is over, for what happened while it ran:
  * - `now`: the range_selector arrows moved the chart, load its new period
  * - `running`: the chart was replaced while its data loaded, wait for that load and draw it
- * - `delayed`: an entity changed state, update again after `update_delay`, so that the recorder has written it
+ * - `delayed`: the series have new data, update again a moment later
  * - `update` / `redraw`: an entity read by `EVAL:` code changed (see _refreshForEval)
  * A state change left for later stays pending: it runs after the `now` or `running` update.
  */

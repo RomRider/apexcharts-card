@@ -132,7 +132,33 @@ const HA_CARD = () => {
       }
       return [rows];
     },
-    connection: { subscribeMessage: async () => () => undefined, subscribeEvents: async () => () => undefined },
+    // `events`: what the cards do when Home Assistant fires each one. `feeds`: the live histories they follow, with the
+    // states of `callApi` first
+    connection: {
+      events: {} as Record<string, () => void>,
+      feeds: new Set<{ entity: string; send: (message: unknown) => void }>(),
+      subscribeMessage: async (send: (message: unknown) => void, message: any) => {
+        if (message.type !== 'history/stream') return () => undefined;
+        const hass = (window as any).testHass;
+        const entity = message.entity_ids[0];
+        const now = new Date().toISOString();
+        const [rows = []] = await hass.callApi('GET', `history/period/${message.start_time}?filter_entity_id=${entity}&end_time=${now}`);
+        const states = rows.map((row: any) => ({ s: row.state, a: row.attributes ?? {}, lu: Date.parse(row.last_updated) / 1000 }));
+        const feed = { entity, send };
+        hass.connection.feeds.add(feed);
+        setTimeout(() => {
+          send({ states: { [entity]: states }, start_time: 1 });
+          send({ states: {}, start_time: 1 });
+        });
+        return () => hass.connection.feeds.delete(feed);
+      },
+      subscribeEvents: async (callback: () => void, event: string) => {
+        (window as any).testHass.connection.events[event] = callback;
+        return () => undefined;
+      },
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    },
   };
 };
 

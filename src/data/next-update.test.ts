@@ -8,7 +8,7 @@ describe('nextUpdate', () => {
     expect(nextUpdate(idle)).toBeUndefined();
   });
 
-  it('updates again after update_delay when a state changed during the update', () => {
+  it('updates again a moment later when a state changed during the update', () => {
     expect(nextUpdate({ ...idle, stateChanged: true })).toBe('delayed');
   });
 

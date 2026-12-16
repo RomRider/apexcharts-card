@@ -7,20 +7,33 @@ import { mountCard, openHarness } from './harness';
 const HOUR = 3600 * 1000;
 const NOW = Date.parse('2026-06-15T12:00:00Z');
 const MASONRY = { kind: 'masonry', width: 500 } as const;
-// Quick updates, and no browser cache: each load asks Home Assistant for its whole window
-const FAST = { graph_span: '24h', update_delay: '50ms', cache: false };
+// No browser cache, where the other tests would leave their data
+const FAST = { graph_span: '24h', cache: false };
 const SENSOR = { entity: 'sensor.temperature' };
 const NAVIGATION = { range_selector: { presets: ['last_24h'], navigation: true } };
 
-/** Home Assistant's history: a value every hour. `down`: the entities whose requests fail. Lists the requests. */
+/**
+ * Home Assistant's history: a value every hour. `down`: the entities whose requests fail. `loads`: the entities whose
+ * data a card loaded, in order, from the history or from the live feed it already follows.
+ */
 async function fakeHistory(page: Page) {
   await page.evaluate((HOUR) => {
     const w = window as any;
-    w.requests = [];
+    w.loads = [];
     w.down = [];
+    const card = document.createElement('apexcharts-card') as any;
+    card.setConfig({ type: 'custom:apexcharts-card', series: [{ entity: 'sensor.temperature' }] });
+    const series = card._graphs[0].constructor.prototype;
+    const load = series._updateHistory;
+    series._updateHistory = function (...args: unknown[]) {
+      w.loads.push(this._entityID);
+      return load.apply(this, args);
+    };
+    // Quick updates: a card leaves 1.5 seconds between two. `steady`: as it does
+    const { setTimeout } = window;
+    w.setTimeout = (run: () => void, time?: number) => setTimeout(run, time === 1500 && !w.steady ? 50 : time);
     w.testHass.callApi = async (_method: string, url: string) => {
       const entity = url.match(/filter_entity_id=([^&]+)/)![1];
-      w.requests.push(entity);
       if (w.down.includes(entity)) throw new Error('connection lost');
       const start = new Date(decodeURIComponent(url.match(/period\/([^?]+)/)![1])).getTime();
       const end = new Date(decodeURIComponent(url.match(/end_time=([^&]+)/)![1])).getTime();
@@ -34,20 +47,26 @@ async function fakeHistory(page: Page) {
   }, HOUR);
 }
 
-/** An entity changes state, as Home Assistant tells its cards */
-const setState = (page: Page, value: string, entity = 'sensor.temperature') =>
+/** Entities change state, as Home Assistant tells its cards, then the live feed of their history */
+const setStates = (page: Page, value: string, ...entities: string[]) =>
   page.evaluate(
-    ([entity, value]) => {
+    ({ value, entities }) => {
       const w = window as any;
-      const state = { ...w.testHass.states[entity], state: value };
-      w.testHass = { ...w.testHass, states: { ...w.testHass.states, [entity]: state } };
-      document.querySelector<any>('apexcharts-card')!.hass = w.testHass;
+      const changed = entities.map((entity) => [entity, { ...w.testHass.states[entity], state: value }]);
+      w.testHass = { ...w.testHass, states: { ...w.testHass.states, ...Object.fromEntries(changed) } };
+      document.querySelectorAll<any>('apexcharts-card').forEach((card) => (card.hass = w.testHass));
+      setTimeout(() =>
+        w.testHass.connection.feeds.forEach(({ entity, send }: any) => {
+          if (entities.includes(entity)) send({ states: { [entity]: [{ s: value, a: {}, lu: Date.now() / 1000 }] } });
+        }),
+      );
     },
-    [entity, value],
+    { value, entities },
   );
+const setState = (page: Page, value: string, entity = 'sensor.temperature') => setStates(page, value, entity);
 
 const setDown = (page: Page, ...entities: string[]) => page.evaluate((entities) => ((window as any).down = entities), entities);
-const requests = (page: Page): Promise<number> => page.evaluate(() => (window as any).requests.length);
+const loads = (page: Page): Promise<number> => page.evaluate(() => (window as any).loads.length);
 /** Time for updates that must not come */
 const quiet = (page: Page) => page.waitForTimeout(400);
 
@@ -75,15 +94,25 @@ async function open(page: Page, config: Record<string, unknown>) {
 }
 
 test.describe('updates', () => {
-  test('a new state loads the data again', async ({ page }) => {
+  // #1354: Home Assistant saves the states every 5 seconds, its history doesn't have the last one before
+  test('a new state is drawn right after it changed, though it is not saved yet', async ({ page }) => {
+    await open(page, { series: [SENSOR], header: { show: true, show_states: true } });
+    await setState(page, '99');
+    const last = () =>
+      page.evaluate(() => (document.querySelector('apexcharts-card') as any)._apexChart.w.config.series[0].data.at(-1)[1]);
+    await expect.poll(last).toBe(99);
+    await expect(page.locator('#states__state')).toContainText('99');
+  });
+
+  test('a new state updates the chart', async ({ page }) => {
     await open(page, { series: [SENSOR] });
-    const before = await requests(page);
+    const before = await loads(page);
     await setState(page, '22');
-    await expect.poll(() => requests(page)).toBe(before + 1);
+    await expect.poll(() => loads(page)).toBe(before + 1);
     // Another entity changes nothing
     await setState(page, '60', 'sensor.humidity');
     await quiet(page);
-    expect(await requests(page)).toBe(before + 1);
+    expect(await loads(page)).toBe(before + 1);
   });
 
   // Hidden for a single series by default
@@ -99,7 +128,7 @@ test.describe('updates', () => {
   })) {
     test(`an update draws the chart once: ${name}`, async ({ page }) => {
       await open(page, { ...LEGEND, series: [series] });
-      const before = { legend: await legend(page).textContent(), requests: await requests(page) };
+      const before = { legend: await legend(page).textContent(), loads: await loads(page) };
       await page.evaluate(() => {
         const w = window as any;
         const chart = document.querySelector<any>('apexcharts-card')!._apexChart;
@@ -109,13 +138,9 @@ test.describe('updates', () => {
           w.draws++;
           return mount.apply(this, args);
         };
-        // Other values in the history, so in the legend too
-        const callApi = w.testHass.callApi;
-        w.testHass.callApi = async (...args: unknown[]) =>
-          (await callApi(...args)).map((rows: any[]) => rows.map((row) => ({ ...row, state: String(Number(row.state) + 5) })));
       });
       await setState(page, '22');
-      await expect.poll(() => requests(page)).toBe(before.requests + 1);
+      await expect.poll(() => loads(page)).toBe(before.loads + 1);
       await quiet(page);
       expect(await page.evaluate(() => (window as any).draws)).toBe(1);
       expect(await legend(page).textContent()).not.toBe(before.legend);
@@ -133,10 +158,45 @@ test.describe('updates', () => {
     }
   });
 
+  test('statistics are loaded again when Home Assistant has new ones, not with the states', async ({ page }) => {
+    await openHarness(page);
+    await page.evaluate(
+      ([NOW, HOUR]) => {
+        const w = window as any;
+        w.asked = 0;
+        // The last hour has none yet
+        w.known = NOW - HOUR;
+        w.testHass.callWS = async (msg: any) => {
+          if (msg.type !== 'recorder/statistics_during_period') return [];
+          w.asked++;
+          const rows = [];
+          for (let start = Math.ceil(Date.parse(msg.start_time) / HOUR) * HOUR; start < w.known; start += HOUR)
+            rows.push({ start, end: start + HOUR, mean: (start / HOUR) % 24, min: 0, max: 24, sum: null, state: null, change: null });
+          return { [msg.statistic_ids[0]]: rows };
+        };
+      },
+      [NOW, HOUR],
+    );
+    await mountCard(page, { ...FAST, series: [{ ...SENSOR, type: 'column', statistics: { type: 'mean', period: 'hour' } }] }, MASONRY);
+    const asked = () => page.evaluate(() => (window as any).asked);
+    const fire = (event: string) => page.evaluate((event) => (window as any).testHass.connection.events[event](), event);
+    const lastValue = () =>
+      page.evaluate(() => (document.querySelector('apexcharts-card') as any)._apexChart.w.config.series[0].data.at(-1)[1]);
+    const before = await asked();
+    expect(await lastValue()).not.toBe(11);
+    await setState(page, '22');
+    await quiet(page);
+    expect(await asked()).toBe(before);
+    await page.evaluate((NOW) => ((window as any).known = NOW), NOW);
+    await fire('recorder_hourly_statistics_generated');
+    await expect.poll(lastValue).toBe(11);
+    expect(await asked()).toBe(before + 1);
+  });
+
   test('with update_interval, the data follows the interval, not the states', async ({ page }) => {
     await open(page, { update_interval: '300ms', series: [SENSOR] });
-    const before = await requests(page);
-    await expect.poll(() => requests(page)).toBeGreaterThan(before + 1);
+    const before = await loads(page);
+    await expect.poll(() => loads(page)).toBeGreaterThan(before + 1);
   });
 
   test('an entity that was missing is drawn once it is there', async ({ page }) => {
@@ -196,8 +256,8 @@ async function openPage(page: Page, { held = [] as string[], configs = {} as Rec
     { held, configs, missing, down, limit, FAST, COUNT },
   );
 }
-/** The entities whose history was asked, in order */
-const asked = (page: Page): Promise<string[]> => page.evaluate(() => (window as any).requests.map((id: string) => id.replace('sensor.', '')));
+/** The entities whose data was loaded, in order */
+const asked = (page: Page): Promise<string[]> => page.evaluate(() => (window as any).loads.map((id: string) => id.replace('sensor.', '')));
 
 // A dashboard draws the charts on the screen first, then the others without waiting for a scroll
 test.describe('a page higher than the screen', () => {
@@ -290,34 +350,23 @@ test.describe('a chart away from the screen', () => {
     await openPage(page, { configs: { 0: first, [LAST]: last } });
     await expect.poll(() => drawnLines(page)).toBe(COUNT);
     await quiet(page);
-    await page.evaluate(() => ((window as any).requests.length = 0));
+    await page.evaluate(() => ((window as any).loads.length = 0));
   };
-  /** Every card gets the new state of these entities, as in Home Assistant */
-  const change = (page: Page, value: string, ...entities: string[]) =>
-    page.evaluate(
-      ({ value, entities }) => {
-        const w = window as any;
-        const changed = entities.map((entity) => [entity, { ...w.testHass.states[entity], state: value }]);
-        w.testHass = { ...w.testHass, states: { ...w.testHass.states, ...Object.fromEntries(changed) } };
-        w.cards.forEach((card: any) => (card.hass = w.testHass));
-      },
-      { value, entities },
-    );
   const scrollTo = (page: Page, card: number) => page.evaluate((card) => (window as any).cards[card].scrollIntoView(), card);
   const last = `s${LAST}`;
 
   test('loads its new states once it is seen, the others at once', async ({ page }) => {
     await openDrawn(page);
-    await change(page, '7', 'sensor.s0', `sensor.${last}`);
+    await setStates(page, '7', 'sensor.s0', `sensor.${last}`);
     await expect.poll(() => asked(page)).toEqual(['s0']);
-    await change(page, '8', `sensor.${last}`);
+    await setStates(page, '8', `sensor.${last}`);
     await quiet(page);
     expect(await asked(page)).toEqual(['s0']);
     await scrollTo(page, LAST);
     await expect.poll(() => asked(page)).toEqual(['s0', last]);
     await quiet(page);
     // Then as usual
-    await change(page, '9', `sensor.${last}`);
+    await setStates(page, '9', `sensor.${last}`);
     await expect.poll(() => asked(page)).toEqual(['s0', last, last]);
   });
 
@@ -345,7 +394,7 @@ test.describe('a chart away from the screen', () => {
     const label = () => page.evaluate((LAST) => (window as any).cards[LAST].shadowRoot.querySelector('.apexcharts-yaxis-label').textContent, LAST);
     const before = await label();
     expect(before).toContain('at 58');
-    await change(page, '61', 'sensor.humidity');
+    await setStates(page, '61', 'sensor.humidity');
     await quiet(page);
     expect(await label()).toBe(before);
     await scrollTo(page, LAST);
@@ -358,7 +407,7 @@ test.describe('a chart away from the screen', () => {
     const show = (display: string) => page.evaluate((display) => ((window as any).cards[0].style.display = display), display);
     await show('none');
     await quiet(page);
-    await change(page, '7', 'sensor.s0');
+    await setStates(page, '7', 'sensor.s0');
     await quiet(page);
     expect(await asked(page)).toEqual([]);
     await show('');
@@ -381,7 +430,7 @@ test.describe('a chart away from the screen', () => {
     test('still follows the presets, the arrows and the zoom of the others', async ({ page }) => {
       await openDrawn(page, group, group);
       // With something to catch up with
-      await change(page, '7', `sensor.${last}`);
+      await setStates(page, '7', `sensor.${last}`);
       await quiet(page);
       expect(await asked(page)).toEqual([]);
       await page.evaluate(() => (window as any).cards[0]._moveRange(-1));
@@ -397,12 +446,12 @@ test.describe('a chart away from the screen', () => {
     });
 
     test('comes back while the preset of another card loads: it shows it, then updates as usual', async ({ page }) => {
-      const columns = { ...group, range_selector: { presets: ['today', 'this_year'] }, update_delay: '50ms' };
+      const columns = { ...group, range_selector: { presets: ['today', 'this_year'] } };
       const serie = (entity: string) => ({ series: [{ entity, type: 'column', group_by: { func: 'avg', duration: '1h' } }] });
       await openPage(page, { configs: { 0: { ...columns, ...serie('sensor.s0') }, [LAST]: { ...columns, ...serie(`sensor.${last}`) } } });
       await expect.poll(() => page.evaluate((LAST) => (window as any).cards[LAST]._dataLoaded, LAST)).toBe(true);
       await quiet(page);
-      await change(page, '7', `sensor.${last}`);
+      await setStates(page, '7', `sensor.${last}`);
       await quiet(page);
       await page.evaluate((last) => ((window as any).held = [`sensor.${last}`]), last);
       await page.evaluate(() => (window as any).cards[0]._selectRangePreset('this_year'));
@@ -413,8 +462,8 @@ test.describe('a chart away from the screen', () => {
       await page.evaluate(() => ((window as any).held = []));
       await expect.poll(async () => (await windows(page))[1][1] - (await windows(page))[1][0]).toBeGreaterThan(300 * 24);
       await quiet(page);
-      await page.evaluate(() => ((window as any).requests.length = 0));
-      await change(page, '8', `sensor.${last}`);
+      await page.evaluate(() => ((window as any).loads.length = 0));
+      await setStates(page, '8', `sensor.${last}`);
       await expect.poll(() => asked(page)).toEqual([last]);
     });
 
@@ -429,7 +478,7 @@ test.describe('a chart away from the screen', () => {
       await expect.poll(async () => (await windows(page))[1][1]).toBeLessThan(-3);
       const zoomed = await windows(page);
       expect(zoomed[1]).toEqual(zoomed[0]);
-      await change(page, '7', `sensor.${last}`);
+      await setStates(page, '7', `sensor.${last}`);
       await quiet(page);
       expect(await asked(page)).toEqual([]);
       await scrollTo(page, LAST);
@@ -470,28 +519,28 @@ test.describe('a card moved in the page', () => {
   test('keeps its chart and its data, and follows the next states', async ({ page }) => {
     await open(page, { series: [SENSOR] });
     await mark(page);
-    const before = await requests(page);
+    const before = await loads(page);
     await move(page);
     expect(await marked(page)).toEqual([true]);
     await quiet(page);
     expect(await marked(page)).toEqual([true]);
     expect(await drawnLines(page)).toBe(1);
-    expect(await requests(page)).toBe(before);
+    expect(await loads(page)).toBe(before);
     await setState(page, '22');
-    await expect.poll(() => requests(page)).toBe(before + 1);
+    await expect.poll(() => loads(page)).toBe(before + 1);
     await quiet(page);
     expect(await drawnLines(page)).toBe(1);
-    expect(await requests(page)).toBe(before + 1);
+    expect(await loads(page)).toBe(before + 1);
   });
 
   test('keeps it when it comes back some frames later', async ({ page }) => {
     await open(page, { series: [SENSOR] });
     await mark(page);
-    const before = await requests(page);
+    const before = await loads(page);
     await move(page, { away: 'await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))' });
     await quiet(page);
     expect(await marked(page)).toEqual([true]);
-    expect(await requests(page)).toBe(before);
+    expect(await loads(page)).toBe(before);
   });
 
   test('takes the width of its new column', async ({ page }) => {
@@ -512,7 +561,8 @@ test.describe('a card moved in the page', () => {
   });
 
   test('is drawn when it moves while its data loads', async ({ page }) => {
-    await open(page, { series: [SENSOR] });
+    // With an offset, it asks for its history at each update
+    await open(page, { series: [{ ...SENSOR, offset: '-1d' }] });
     await page.evaluate(() => {
       const w = window as any;
       const callApi = w.testHass.callApi;
@@ -521,25 +571,25 @@ test.describe('a card moved in the page', () => {
         return callApi(...args);
       };
     });
-    const before = await requests(page);
+    const before = await loads(page);
     await setState(page, '22');
     await page.waitForTimeout(100);
     await move(page);
-    await expect.poll(() => requests(page)).toBe(before + 1);
+    await expect.poll(() => loads(page)).toBe(before + 1);
     await expect.poll(() => page.evaluate(() => (document.querySelector('apexcharts-card') as any)._updating)).toBe(false);
     expect(await drawnLines(page)).toBe(1);
   });
 
   test('keeps the time of its next update_interval', async ({ page }) => {
     await open(page, { update_interval: '600ms', series: [SENSOR] });
-    const before = await requests(page);
+    const before = await loads(page);
     // Moved more often than the interval: it would never update if each move started it again
     for (let i = 0; i < 6; i++) {
       await move(page);
       await page.waitForTimeout(200);
     }
-    expect(await requests(page)).toBeGreaterThan(before);
-    expect(await requests(page)).toBeLessThan(before + 4);
+    expect(await loads(page)).toBeGreaterThan(before);
+    expect(await loads(page)).toBeLessThan(before + 4);
   });
 
   test('still follows the energy date picker, once', async ({ page }) => {
@@ -613,11 +663,11 @@ test.describe('a card moved in the page', () => {
     test('shares the hover, the zoom, the presets and the arrows as before', async ({ page }) => {
       await openGroup(page);
       await mark(page);
-      const before = await requests(page);
+      const before = await loads(page);
       await move(page);
       await quiet(page);
       expect(await marked(page)).toEqual([true, true]);
-      expect(await requests(page)).toBe(before);
+      expect(await loads(page)).toBe(before);
 
       const plot = (await page.locator('#graph .apexcharts-grid').first().boundingBox())!;
       const y = plot.y + plot.height / 2;
@@ -647,10 +697,10 @@ test.describe('a card moved in the page', () => {
       await openGroup(page);
       await page.evaluate(() => (window as any).cards[1].remove());
       await quiet(page);
-      const before = await page.evaluate(() => (window as any).requests.filter((id: string) => id === 'sensor.humidity').length);
+      const before = await page.evaluate(() => (window as any).loads.filter((id: string) => id === 'sensor.humidity').length);
       await page.evaluate(() => (window as any).cards[0]._selectRangePreset('last_7d'));
       await quiet(page);
-      expect(await page.evaluate(() => (window as any).requests.filter((id: string) => id === 'sensor.humidity').length)).toBe(before);
+      expect(await page.evaluate(() => (window as any).loads.filter((id: string) => id === 'sensor.humidity').length)).toBe(before);
       await page.evaluate(() => document.getElementById('root')!.lastElementChild!.append((window as any).cards[1]));
       await expect.poll(() => drawnLines(page)).toBe(2);
       await expect.poll(() => windows(page)).toEqual([[-168, 0], [-168, 0]]);
@@ -673,9 +723,9 @@ test.describe('a card moved in the page', () => {
     expect(await kept()).toEqual([true, true, true]);
     await page.evaluate(() => (window as any).card.remove());
     await expect.poll(kept).toEqual([false, false, false]);
-    const before = await requests(page);
+    const before = await loads(page);
     await quiet(page);
-    expect(await requests(page)).toBe(before);
+    expect(await loads(page)).toBe(before);
     // Back later, like on another view: drawn again
     await page.evaluate(() => document.getElementById('root')!.append((window as any).card));
     await expect.poll(() => drawnLines(page)).toBe(1);
@@ -700,13 +750,13 @@ test.describe('failed loads', () => {
     await page.getByRole('button', { name: 'Previous' }).click();
     await expect.poll(() => shownWindow(page)).toEqual([-48, -24]);
     await setDown(page);
-    const before = await requests(page);
+    const before = await loads(page);
     await setState(page, '22');
-    await expect.poll(() => requests(page)).toBe(before + 1);
+    await expect.poll(() => loads(page)).toBe(before + 1);
     await expect.poll(() => drawnLines(page)).toBe(1);
     await setState(page, '23');
     await quiet(page);
-    expect(await requests(page)).toBe(before + 1);
+    expect(await loads(page)).toBe(before + 1);
   });
 });
 
@@ -720,24 +770,25 @@ test.describe('the window shown', () => {
     await expect.poll(() => shownWindow(page)).toEqual([-24, 0]);
   });
 
-  test("the arrows don't wait for update_delay after a new state, which is still loaded afterwards", async ({ page }) => {
-    await open(page, { ...NAVIGATION, update_delay: '2s', series: [SENSOR] });
-    const before = await requests(page);
+  test("the arrows don't wait for the update of a new state, which still comes afterwards", async ({ page }) => {
+    await open(page, { ...NAVIGATION, series: [SENSOR] });
+    await page.evaluate(() => ((window as any).steady = true));
+    const before = await loads(page);
     await setState(page, '22');
     await page.getByRole('button', { name: 'Previous' }).click();
     await expect.poll(() => shownWindow(page), { timeout: 1000 }).toEqual([-48, -24]);
     await page.waitForTimeout(2500);
     // A past window has nothing new to load
-    expect(await requests(page)).toBe(before + 1);
+    expect(await loads(page)).toBe(before + 1);
     await page.getByRole('button', { name: 'Next' }).click();
-    await expect.poll(() => requests(page)).toBe(before + 2);
+    await expect.poll(() => loads(page)).toBe(before + 2);
     await setState(page, '23');
     await page.getByRole('button', { name: 'Previous' }).click();
     await page.getByRole('button', { name: 'Next' }).click();
     await expect.poll(() => shownWindow(page), { timeout: 1000 }).toEqual([-24, 0]);
-    // Back at now, the new state is loaded once Home Assistant has written it
-    const back = await requests(page);
-    await expect.poll(() => requests(page)).toBe(back + 1);
+    // Back at now, the new state is drawn after its time
+    const back = await loads(page);
+    await expect.poll(() => loads(page)).toBe(back + 1);
   });
 
   test('a zoom stays after an update', async ({ page }) => {
@@ -750,9 +801,9 @@ test.describe('the window shown', () => {
     await page.mouse.up();
     await expect.poll(async () => (await shownWindow(page))[1]).toBeLessThan(-6);
     const zoomed = await shownWindow(page);
-    const before = await requests(page);
+    const before = await loads(page);
     await setState(page, '22');
-    await expect.poll(() => requests(page)).toBe(before + 1);
+    await expect.poll(() => loads(page)).toBe(before + 1);
     await quiet(page);
     expect(await shownWindow(page)).toEqual(zoomed);
   });
@@ -764,9 +815,9 @@ test.describe('the window shown', () => {
       series: [{ ...SENSOR, show: { in_brush: true } }],
     });
     await expect.poll(() => shownWindow(page)).toEqual([-6, 0]);
-    const before = await requests(page);
+    const before = await loads(page);
     await setState(page, '22');
-    await expect.poll(() => requests(page)).toBe(before + 1);
+    await expect.poll(() => loads(page)).toBe(before + 1);
     await quiet(page);
     expect(await shownWindow(page)).toEqual([-6, 0]);
   });

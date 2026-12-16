@@ -6,6 +6,10 @@
 | `period` | string | `hour` | Period of statistics to pull. Can be one of `5minute`, `hour`, `day`, `week` or `month` |
 | `align` | string | `middle` | Align the data points to the `start`, `end` or `middle` of the period of the statistics |
 
+## When the chart updates
+
+Home Assistant computes statistics at its own pace, not when a state changes: every 5 minutes for `period: 5minute`, and every hour for the other periods. The chart updates when they are ready. Set [`update_interval`](main.md) to update at another pace.
+
 ## Older than the history
 
 You don't need `statistics` to go far back. Home Assistant deletes the history of your entities after 10 days by default ([`purge_keep_days`](https://www.home-assistant.io/integrations/recorder/#purge_keep_days)), but keeps their hourly statistics forever. When a chart starts before the history does, the card shows the hourly statistics up to there, like Home Assistant's History page: with a `graph_span` of 30 days, with an `offset`, with `compare`, or when you go back with the arrows of the [range selector](range-selector.md).

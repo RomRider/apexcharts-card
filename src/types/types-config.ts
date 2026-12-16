@@ -5,6 +5,7 @@ export interface ChartCardOptionsExternalConfig {
   hours_12?: boolean;
   chart_type?: ChartCardChartType;
   update_interval?: string;
+  // Does nothing any more, accepted for the configs that have it
   update_delay?: string;
   all_series_config?: ChartCardAllSeriesExternalConfig;
   graph_span?: string;

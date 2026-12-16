@@ -120,9 +120,58 @@ function fakeHass(rows: Row[], clock: { now: number }) {
       }
       return result.length > 0 ? [result] : [];
     },
+    // Home Assistant's `history/stream`, as checked against HA 2026.12: the states saved since the start, led by the one
+    // in effect there, then those it saves at once (the last 5 seconds'), then each new one as it comes (see `tell`)
+    opened: 0,
+    feeds: new Set<{ send: (message: unknown) => void; sent: number; noAttributes: boolean }>(),
+    connection: {
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      subscribeMessage: async (
+        send: (message: unknown) => void,
+        msg: { type: string; start_time: string; entity_ids: string[]; no_attributes: boolean },
+      ) => {
+        expect(msg).toMatchObject({ type: 'history/stream', entity_ids: [ENTITY], include_start_time_state: true });
+        const start = Date.parse(msg.start_time);
+        const now = clock.now;
+        const all = known();
+        const initial = last(all.filter((row) => row.updated < start));
+        const since = all.filter((row) => row.updated >= start);
+        const states = (some: Row[]) => (some.length ? { [ENTITY]: some.map((row) => compressed(row, msg.no_attributes)) } : {});
+        const saved = [
+          ...(initial ? [{ ...initial, updated: start, changed: start }] : []),
+          ...since.filter((row) => row.updated <= now - 5000),
+        ];
+        // After the last one it sent
+        const pending = since.filter((row) => row.updated > now - 5000 && row.updated > (last(saved)?.updated ?? 0));
+        const feed = { send, sent: now, noAttributes: msg.no_attributes };
+        queueMicrotask(() => {
+          send({ states: states(saved), start_time: start / 1000, end_time: now / 1000 });
+          if (pending.length || !saved.length) send({ states: states(pending), start_time: start / 1000, end_time: now / 1000 });
+        });
+        hass.feeds.add(feed);
+        hass.opened++;
+        return async () => void hass.feeds.delete(feed);
+      },
+    },
+    // The states since the last time, to each feed
+    tell: () =>
+      hass.feeds.forEach((feed) => {
+        const news = known().filter((row) => row.updated > feed.sent);
+        feed.sent = clock.now;
+        if (news.length) feed.send({ states: { [ENTITY]: news.map((row) => compressed(row, feed.noAttributes)) } });
+      }),
   };
   return hass;
 }
+
+// A row as the feed sends it, times in seconds
+const compressed = (row: Row, noAttributes: boolean) => ({
+  s: row.state,
+  a: noAttributes ? {} : row.attributes,
+  lu: row.updated / 1000,
+  ...(row.changed === row.updated ? {} : { lc: row.changed / 1000 }),
+});
 
 function last<T>(items: T[]): T | undefined {
   return items[items.length - 1];
@@ -194,12 +243,15 @@ async function run(
   const hass = fakeHass(rows, clock);
   const duration = parseDuration(graphSpan, 'graph_span');
   const offset = span?.offset ? parseOffset(span.offset, 'span.offset') : undefined;
-  const entry = (cache: boolean) => {
-    const series = makeEntry(cache, extra, duration.ms, span);
+  const entry = (cache: boolean, follows = false) => {
+    // Another config: its own browser cache entry
+    const series = makeEntry(cache, follows ? { ...extra, follows } : extra, duration.ms, span);
     series.hass = hass as any;
     return series;
   };
   let cached = entry(true);
+  // The same with Home Assistant's live feed, like a chart that shows now: with the browser cache and without
+  const live = [entry(true, true), entry(false, true)];
   let i = 0;
   for (clock.now = T0; clock.now < until; clock.now += step, i++) {
     vi.setSystemTime(clock.now);
@@ -214,7 +266,25 @@ async function run(
     await cached._updateHistory(start, end);
     await fresh._updateHistory(start, end);
     check(cached, fresh, start.getTime(), end.getTime(), rows, clock.now);
+    if (i % reloadEvery === reloadEvery - 1) {
+      live.forEach((series) => series.close());
+      live.splice(0, 2, entry(true, true), entry(false, true));
+    }
+    hass.tell();
+    const shown = start.getTime() <= clock.now && end.getTime() >= clock.now;
+    for (const [index, series] of live.entries()) {
+      series.hass = hass as any;
+      series.cache = index === 0 && !pause;
+      const asked = hass.requests.length;
+      await series._updateHistory(start, end, shown);
+      if (shown) expect(hass.requests.length).toBe(asked);
+      check(series, fresh, start.getTime(), end.getTime(), rows, clock.now);
+    }
   }
+  live.forEach((series) => series.close());
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(hass.feeds.size).toBe(0);
   return hass;
 }
 
@@ -361,9 +431,15 @@ describe('data pipeline: browser cache', () => {
         reloadEvery: 1000,
         rows: busyRows(10 * SEC, T0 + 10 * MIN),
       });
-      expect(reads).toHaveBeenCalledTimes(1);
-      expect(writes.mock.calls.length).toBeGreaterThanOrEqual(10);
-      expect(writes.mock.calls.length).toBeLessThanOrEqual(11);
+      // The series that asks for its history and the one that follows the live feed
+      const keys = [...new Set(writes.mock.calls.map(([key]) => key))];
+      expect(keys.length).toBe(2);
+      for (const key of keys) {
+        expect(reads.mock.calls.filter((call) => call[0] === key).length).toBe(1);
+        const written = writes.mock.calls.filter((call) => call[0] === key).length;
+        expect(written).toBeGreaterThanOrEqual(10);
+        expect(written).toBeLessThanOrEqual(11);
+      }
       reads.mockRestore();
       writes.mockRestore();
     });
@@ -422,6 +498,72 @@ describe('data pipeline: browser cache', () => {
       sameAt(samples(start, end), (t) => drawnAt(fresh.states, t), truth, 'fresh');
       sameAt(samples(start, end), (t) => drawnAt(cached.states, t), truth, 'cached');
     }, { step: 10 * SEC, until: T0 + 20 * MIN, reloadEvery: 5, rows: busyRows(10 * SEC, T0 + 20 * MIN) });
+  });
+});
+
+describe('data pipeline: the live feed', () => {
+  const now = T0 + 3 * HOUR;
+  const follow = (states: Row[]) => {
+    const clock = { now };
+    vi.setSystemTime(now);
+    const hass = fakeHass(states, clock);
+    const series = makeEntry(false, {});
+    series.hass = hass as any;
+    return { hass, clock, series, load: () => series._updateHistory(new Date(clock.now - DAY), new Date(clock.now), true) };
+  };
+  const row = (updated: number, state: string): Row => ({ updated, changed: updated, state, attributes: {} });
+
+  it('tells of new states, of the edges of a range too', async () => {
+    const rows = [row(now - HOUR, '1'), row(now + MIN, '2')];
+    const { hass, clock, series, load } = follow(rows);
+    const told = vi.fn();
+    series.onNewStates = told;
+    await load();
+    expect(told).not.toHaveBeenCalled();
+    clock.now += 2 * MIN;
+    hass.tell();
+    expect(told).toHaveBeenCalledTimes(1);
+    const band = makeEntry(false, { type: 'rangeArea', range: { low: {}, high: {} } });
+    band.onNewStates = told;
+    band.hass = hass as any;
+    await band._updateHistory(new Date(clock.now - DAY), new Date(clock.now), true);
+    // The series and its two edges, beside the one above
+    expect(hass.feeds.size).toBe(4);
+    band.close();
+    await Promise.resolve();
+    expect(hass.feeds.size).toBe(1);
+  });
+
+  for (const cache of [true, false])
+    it(`is opened once while the window moves on, cache: ${cache}`, async () => {
+      const { hass, clock, series, load } = follow(busyRows(MIN, now + HOUR));
+      series.cache = cache;
+      for (let i = 0; i < 10; i++) {
+        await load();
+        clock.now += 2 * MIN;
+        hass.tell();
+      }
+      expect(hass.opened).toBe(1);
+      expect(series.history.length).toBeGreaterThan(DAY / MIN);
+    });
+
+  // The arrows of the range selector, by a step smaller than the window
+  it('draws the state in effect at every moment of a window moved back that still holds now', async () => {
+    const paused = (i: number) => (i % 9 > 5 ? { shift: -3 * HOUR } : undefined);
+    await run(16, {}, drawsTheTruth, { span: { end: 'day' }, paused });
+  });
+
+  // Home Assistant doesn't send the first state of an entity that was gone
+  it('is opened again for an entity that was gone', async () => {
+    const { hass, series, load } = follow([row(now - HOUR, '1')]);
+    await load();
+    const first = [...hass.feeds][0];
+    series.hass = { ...hass, states: {} } as any;
+    series.hass = hass as any;
+    await load();
+    expect(hass.feeds.size).toBe(1);
+    expect(hass.feeds.has(first)).toBe(false);
+    expect(series.lastState).toBe(1);
   });
 });
 
@@ -832,5 +974,96 @@ describe('data pipeline: statistics', () => {
     const startHour = start - (start % HOUR);
     expect(series.history[0][0]).toBe(startHour);
     expect(series.range[0][0]).toBe(startHour);
+  });
+
+  describe('asked once until Home Assistant has new ones', () => {
+    const slide = {} as ChartCardSpanExtConfig;
+    // A series whose requests are counted, by period
+    const counted = (statistics: Record<string, unknown>, extra = {}) => {
+      const series = statsEntry({ align: 'start', ...statistics }, slide, '6h', extra);
+      const hass = (series as any)._hass;
+      const answer = hass.callWS;
+      const asked: string[] = [];
+      hass.callWS = async (msg: any) => {
+        asked.push(msg.period);
+        return answer(msg);
+      };
+      return { series, asked, hass };
+    };
+
+    for (const period of ['hour', 'day', 'week', 'month']) {
+      it(`${period}: not again while the window holds the same ones, with what a new request would give`, async () => {
+        const { series, asked } = counted({ type: 'mean', period });
+        for (let t = now; t < now + 50 * MIN; t += 10 * MIN) {
+          await load(series, t, '6h', slide);
+          const fresh = statsEntry({ align: 'start', type: 'mean', period }, slide, '6h');
+          await load(fresh, t, '6h', slide);
+          expect(series.history).toEqual(fresh.history);
+          expect(series.historyInside).toEqual(fresh.historyInside);
+        }
+        expect(asked).toEqual([period]);
+      });
+    }
+
+    it('again when the window moves on to other ones', async () => {
+      const { series, asked } = counted({ type: 'mean', period: 'hour' });
+      await load(series, now, '6h', slide);
+      await load(series, now + HOUR, '6h', slide);
+      expect(asked).toEqual(['hour', 'hour']);
+      expect(last(series.historyInside)?.[0]).toBe(now - (now % HOUR) + HOUR);
+    });
+
+    it('again once there are new ones: hourly ones only for a period they make', async () => {
+      const hourly = counted({ type: 'mean', period: 'hour' });
+      const fine = counted({ type: 'mean', period: '5minute' });
+      for (const { series } of [hourly, fine]) await load(series, now, '6h', slide);
+      const before = [hourly.asked.length, fine.asked.length];
+      for (const { series } of [hourly, fine]) {
+        series.newStatistics(false);
+        await load(series, now, '6h', slide);
+      }
+      expect(hourly.asked.length).toBe(before[0]);
+      expect(fine.asked.length).toBeGreaterThan(before[1]);
+      hourly.series.newStatistics(true);
+      await load(hourly.series, now, '6h', slide);
+      expect(hourly.asked.length).toBe(before[0] + 1);
+    });
+
+    it('again after a request that failed', async () => {
+      const { series, hass } = counted({ type: 'mean', period: 'hour' });
+      const works = hass.callWS;
+      hass.callWS = async () => {
+        throw new Error('connection lost');
+      };
+      await expect(load(series, now, '6h', slide)).rejects.toThrow('connection lost');
+      hass.callWS = works;
+      await load(series, now, '6h', slide);
+      expect(series.history.length).toBeGreaterThan(0);
+    });
+
+    it('again when there were new ones while the request ran', async () => {
+      const { series, asked, hass } = counted({ type: 'mean', period: 'hour' });
+      const answer = hass.callWS;
+      hass.callWS = async (msg: any) => {
+        const rows = await answer(msg);
+        series.newStatistics(true);
+        hass.callWS = answer;
+        return rows;
+      };
+      await load(series, now, '6h', slide);
+      await load(series, now, '6h', slide);
+      expect(asked).toEqual(['hour', 'hour']);
+    });
+
+    it('for the edges of a range too', async () => {
+      const range = { low: { statistics: { type: 'min' } }, high: { statistics: { type: 'max' } } };
+      const { series, asked } = counted({ type: 'mean', period: 'hour' }, { type: 'rangeArea', range });
+      await load(series, now, '6h', slide);
+      await load(series, now, '6h', slide);
+      expect(asked.length).toBe(3);
+      series.newStatistics(true);
+      await load(series, now, '6h', slide);
+      expect(asked.length).toBe(6);
+    });
   });
 });
