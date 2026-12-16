@@ -875,6 +875,124 @@ test.describe('a sync group whose charts keep their own arrows', () => {
     await quiet(page);
     expect(await page.evaluate(() => (window as any).cards[2].shown)).toBe(1);
   });
+
+  // #1356
+  test.describe('zoomed', () => {
+    const [DAY, WEEK, MONTH] = [24, 7 * 24, 30 * 24];
+    const moving = { range_selector: { presets, navigation: true } };
+    const plain = { ...FAST, series: [{ entity: 'sensor.humidity', type: 'column' }] };
+    const zoom = (page: Page) =>
+      page.evaluate(([min, max]) => (window as any).cards.find((card: any) => card._apexChart)._apexChart.zoomX(min, max), [NOW - 6 * HOUR, NOW - 3 * HOUR]);
+    /** How many hours each chart draws */
+    const hours = (page: Page) =>
+      page.evaluate(
+        (HOUR) =>
+          (window as any).cards
+            .filter((card: any) => card._config.series.length)
+            .map((card: any) => {
+              const { minX, maxX } = card._apexChart?.getState() ?? {};
+              return Math.round((maxX - minX) / HOUR);
+            }),
+        HOUR,
+      );
+    /** Once nothing changes any more */
+    const settled = async (page: Page, expected: number[]) => {
+      await expect.poll(() => hours(page)).toEqual(expected);
+      await quiet(page);
+      expect(await hours(page)).toEqual(expected);
+    };
+    const start = async (page: Page, expected: number[], ...configs: Record<string, unknown>[]) => {
+      await openHarness(page);
+      await fakeHistory(page);
+      await add(page, ...configs);
+      await settled(page, expected);
+    };
+
+    // The range bar has no chart: its own zoom is never set
+    for (const [picker, index] of [['a chart', 1], ['the range bar', 0]] as const) {
+      test(`another preset picked on ${picker} resets the zoom of the group`, async ({ page }) => {
+        await start(page, [WEEK, WEEK, DAY], bar, chart('sensor.temperature'), chart('sensor.temperature'), plain);
+        await zoom(page);
+        await settled(page, [3, 3, 3]);
+        // The chart shown until the new one is loaded stays as it is
+        await page.evaluate(() => {
+          const w = window as any;
+          const old = w.cards[2]._apexChart;
+          const { zoomX } = old;
+          w.reset = 0;
+          old.zoomX = (...args: unknown[]) => (w.reset++, zoomX.apply(old, args));
+        });
+        await page.evaluate((index) => (window as any).cards[index]._pickRange('this_month'), index);
+        await settled(page, [MONTH, MONTH, DAY]);
+        expect(await page.evaluate(() => (window as any).reset)).toBe(0);
+        // A chart without presets puts its zoom back after an update, and would send it to the others
+        await setState(page, '60', 'sensor.humidity');
+        await settled(page, [MONTH, MONTH, DAY]);
+      });
+    }
+
+    test('the arrows of the range bar reset the zoom, also for a chart that comes later', async ({ page }) => {
+      await start(page, [WEEK], moving, chart('sensor.temperature'));
+      await zoom(page);
+      await settled(page, [3]);
+      await page.evaluate(() => (window as any).cards[0]._moveRange(-1));
+      await settled(page, [WEEK]);
+      await add(page, chart('sensor.humidity'));
+      await settled(page, [WEEK, WEEK]);
+    });
+
+    test('other dates of the energy date picker reset the zoom of the group', async ({ page }) => {
+      await openHarness(page);
+      await fakeHistory(page);
+      await page.evaluate(
+        ([NOW, HOUR]) => {
+          const w = window as any;
+          const followers: ((state: unknown) => void)[] = [];
+          w.energy = (days: number) => ({ start: new Date(NOW - days * 24 * HOUR), end: new Date(NOW - 1) });
+          w.pickDates = (days: number) => followers.forEach((follower) => follower(w.energy(days)));
+          w.testHass.connection._energy = {
+            subscribe: (follower: (state: unknown) => void) => {
+              followers.push(follower);
+              setTimeout(() => follower(w.energy(1)));
+              return () => undefined;
+            },
+          };
+        },
+        [NOW, HOUR],
+      );
+      const energy = (entity: string) => ({ ...FAST, energy_date_selection: true, series: [{ entity, type: 'column' }] });
+      await add(page, energy('sensor.temperature'), energy('sensor.humidity'));
+      await settled(page, [DAY, DAY]);
+      await zoom(page);
+      await settled(page, [3, 3]);
+      await page.evaluate(() => (window as any).pickDates(3));
+      await settled(page, [3 * DAY, 3 * DAY]);
+      // The first dates of a card that comes later are not a pick
+      await zoom(page);
+      await settled(page, [3, 3]);
+      await add(page, energy('sensor.temperature'));
+      await settled(page, [3, 3, 3]);
+    });
+
+    test('a comparison keeps the zoom', async ({ page }) => {
+      await start(page, [WEEK, WEEK], bar, chart('sensor.temperature'), chart('sensor.humidity'));
+      await zoom(page);
+      await settled(page, [3, 3]);
+      await pick(page, ['-1span']);
+      await expect.poll(() => series(page)).toEqual([0, 2, 2]);
+      await settled(page, [3, 3]);
+    });
+
+    test('a chart that comes later gets the preset of the group and its zoom', async ({ page }) => {
+      await start(page, [WEEK], bar, chart('sensor.temperature'));
+      await page.evaluate(() => (window as any).cards[0]._pickRange('this_month'));
+      await settled(page, [MONTH]);
+      await zoom(page);
+      await settled(page, [3]);
+      await add(page, chart('sensor.humidity'));
+      await settled(page, [3, 3]);
+    });
+  });
 });
 
 test.describe('actions of the header', () => {

@@ -69,7 +69,7 @@ export function joinSync(group: string, member: SyncMember, follower = false, ra
 export function syncSend<K extends Kind>(group: string, from: SyncMember, kind: K, value: Value<K>): void {
   const entry = groups.get(group);
   if (relaying || !entry || (kind !== 'hover' && entry.followers.has(from))) return;
-  if (kind in entry.last && deepEqual(entry.last[kind], value)) return;
+  if (deepEqual(entry.last[kind], value)) return;
   entry.last[kind] = value;
   entry.members.forEach((member) => {
     if (member !== from) relay(() => (member[kind] as (v: Value<K>) => void)(value));
