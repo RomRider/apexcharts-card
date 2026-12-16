@@ -1,3 +1,33 @@
+## [3.1.0-dev.6](https://github.com/RomRider/apexcharts-card/compare/v3.1.0-dev.5...v3.1.0-dev.6) (2026-12-16)
+
+### Bug Fixes
+
+* charts no longer go blank and load again when the screen is rotated or the sidebar opened ([#1361](https://github.com/RomRider/apexcharts-card/pull/1361)) ([7d5ef60](https://github.com/RomRider/apexcharts-card/commit/7d5ef6078e702a5b6e42e08baad8c0eca81e9500))
+* **compare:** columns no longer turn thin when you add a comparison ([#1371](https://github.com/RomRider/apexcharts-card/pull/1371)) ([a3d672f](https://github.com/RomRider/apexcharts-card/commit/a3d672f9aee0ab23962dc1b582d575a1cf6a719f))
+* in a section, the chart no longer shrinks just after it is drawn ([#1366](https://github.com/RomRider/apexcharts-card/pull/1366)) ([645fece](https://github.com/RomRider/apexcharts-card/commit/645fecef7ac552ca8b35c832e927e616f3d581b7))
+* **statistics:** the last column is no longer cut or missing when the chart ends inside a period ([#1373](https://github.com/RomRider/apexcharts-card/pull/1373)) ([53dd6f0](https://github.com/RomRider/apexcharts-card/commit/53dd6f0c46bad5347bcbe2c449f2b2ccee3d218a)), closes [#1355](https://github.com/RomRider/apexcharts-card/issues/1355)
+* **sync:** charts that follow a range bar share their zoom ([#1374](https://github.com/RomRider/apexcharts-card/pull/1374)) ([6e47414](https://github.com/RomRider/apexcharts-card/commit/6e474142d15ad9be35063b44ed9ab09b698e4258)), closes [#1372](https://github.com/RomRider/apexcharts-card/issues/1372)
+* **sync:** showing another period resets the zoom of the whole group ([#1370](https://github.com/RomRider/apexcharts-card/pull/1370)) ([0dba355](https://github.com/RomRider/apexcharts-card/commit/0dba3557ab0b87680d3327aea2936bfde8d62f45)), closes [#1356](https://github.com/RomRider/apexcharts-card/issues/1356)
+* the cards below no longer jump down when a chart is drawn ([#1363](https://github.com/RomRider/apexcharts-card/pull/1363)) ([58a5290](https://github.com/RomRider/apexcharts-card/commit/58a529092f205826a2283b6bbcce7962b6c016ff))
+* the chart shows the last state right after it changes ([#1369](https://github.com/RomRider/apexcharts-card/pull/1369)) ([e089907](https://github.com/RomRider/apexcharts-card/commit/e08990718a5b695ccd344b030c85dc267ffec5c0)), closes [#1354](https://github.com/RomRider/apexcharts-card/issues/1354)
+
+### Performance
+
+* **cache:** charts load sooner: old browser cache entries are cleaned up after them, not before ([#1362](https://github.com/RomRider/apexcharts-card/pull/1362)) ([f5f2606](https://github.com/RomRider/apexcharts-card/commit/f5f26061f63ca71e7b673316fe832a942c715def))
+* charts that aren't on the screen update once you scroll to them ([#1365](https://github.com/RomRider/apexcharts-card/pull/1365)) ([f3f43dc](https://github.com/RomRider/apexcharts-card/commit/f3f43dc6fc896a3ccdfaca7140b04d929bb86e64))
+* charts use less memory, up to 40% less with a lot of points ([#1360](https://github.com/RomRider/apexcharts-card/pull/1360)) ([030b4cd](https://github.com/RomRider/apexcharts-card/commit/030b4cd29cb3d7c616abde713071d386934e8a14))
+* columns, range areas and candlesticks update faster: they are no longer drawn twice ([#1359](https://github.com/RomRider/apexcharts-card/pull/1359)) ([92df532](https://github.com/RomRider/apexcharts-card/commit/92df5329c880ac01b8828ca00f532d3953b1c590))
+* the charts on the screen are drawn first, the others right after ([#1364](https://github.com/RomRider/apexcharts-card/pull/1364)) ([a4ca714](https://github.com/RomRider/apexcharts-card/commit/a4ca7149d3063262b2a0c959af82e62a9026273d))
+* the first chart shows sooner in Chrome and Edge, on a first visit and after an update of the card ([#1358](https://github.com/RomRider/apexcharts-card/pull/1358)) ([114af49](https://github.com/RomRider/apexcharts-card/commit/114af49f29d6a4bb00d1c62fce6192e70bc0870e))
+
+### Documentation
+
+* home page picture with more chart types and the new line curve ([#1368](https://github.com/RomRider/apexcharts-card/pull/1368)) ([8326fb1](https://github.com/RomRider/apexcharts-card/commit/8326fb148a5c67664e8f633c3c2651810b1be0b1))
+
+### Chores
+
+* list performance improvements and chores in the release notes ([#1367](https://github.com/RomRider/apexcharts-card/pull/1367)) ([d7126d1](https://github.com/RomRider/apexcharts-card/commit/d7126d16f59cdf4aa64dee90e320c19b9f5929bc))
+
 ## [3.1.0-dev.5](https://github.com/RomRider/apexcharts-card/compare/v3.1.0-dev.4...v3.1.0-dev.5) (2026-12-16)
 
 ### Features
