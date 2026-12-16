@@ -845,6 +845,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#when-the-chart-updates" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        When the chart updates
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#older-than-the-history" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1861,6 +1872,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#when-the-chart-updates" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        When the chart updates
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#older-than-the-history" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1952,6 +1974,8 @@
 </tr>
 </tbody>
 </table>
+<h2 id="when-the-chart-updates">When the chart updates<a class="headerlink" href="#when-the-chart-updates" title="Permanent link">&para;</a></h2>
+<p>Home Assistant computes statistics at its own pace, not when a state changes: every 5 minutes for <code>period: 5minute</code>, and every hour for the other periods. The chart updates when they are ready. Set <a href="../main/"><code>update_interval</code></a> to update at another pace.</p>
 <h2 id="older-than-the-history">Older than the history<a class="headerlink" href="#older-than-the-history" title="Permanent link">&para;</a></h2>
 <p>You don't need <code>statistics</code> to go far back. Home Assistant deletes the history of your entities after 10 days by default (<a href="https://www.home-assistant.io/integrations/recorder/#purge_keep_days"><code>purge_keep_days</code></a>), but keeps their hourly statistics forever. When a chart starts before the history does, the card shows the hourly statistics up to there, like Home Assistant's History page: with a <code>graph_span</code> of 30 days, with an <code>offset</code>, with <code>compare</code>, or when you go back with the arrows of the <a href="../range-selector/">range selector</a>.</p>
 <p>That part of the chart shows one value per hour: the average of the hour, or the reading of a meter. With a <a href="../group-by/"><code>group_by</code></a>, <code>min</code>, <code>max</code> and <code>delta</code> use the lowest and the highest value of each hour.</p>

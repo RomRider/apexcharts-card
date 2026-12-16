@@ -1988,13 +1988,13 @@
 <td><code>update_interval</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"></td>
-<td>By default the card updates on every state change. Setting this overrides the behaviour. Valid values are any time string, eg: <code>1h</code>, <code>12min</code>, <code>1d</code>, <code>1h25</code>, <code>10sec</code>, ...</td>
+<td>By default the card updates on every state change, and when Home Assistant has new <a href="../statistics/#when-the-chart-updates">statistics</a> for the series that use them. Setting this overrides the behaviour. Valid values are any time string, eg: <code>1h</code>, <code>12min</code>, <code>1d</code>, <code>1h25</code>, <code>10sec</code>, ... A chart that isn't on the screen waits: it updates when you scroll to it.</td>
 </tr>
 <tr>
 <td><code>update_delay</code></td>
 <td style="text-align: center;">string</td>
-<td style="text-align: center;"><code>1500ms</code></td>
-<td>If the chart doesn't display the last state but the one before, you'll want to increase this value, don't go over <code>10s</code>, it's not necessary. You'll also want to increase this value if you are using <code>attribute</code> in the <code>series</code>. Valid values are any time strings. This is because of how Home-Assistant works with history, see <a href="https://www.home-assistant.io/integrations/recorder/#commit_interval">here</a></td>
+<td style="text-align: center;"></td>
+<td>No longer needed: it does nothing, you can remove it. The chart shows the new states and attributes right after they change, without waiting for Home Assistant to save them</td>
 </tr>
 <tr>
 <td><code>graph_span</code></td>
