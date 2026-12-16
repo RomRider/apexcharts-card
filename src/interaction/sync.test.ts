@@ -95,6 +95,14 @@ describe('sync', () => {
     leave.forEach((l) => l());
   });
 
+  it('does not reset the zoom of a group that has none', () => {
+    const [a, b] = [member(), member()];
+    const leave = [joinSync('unzoomed', a), joinSync('unzoomed', b)];
+    syncSend('unzoomed', a, 'zoom', undefined);
+    expect(b.zoom).not.toHaveBeenCalled();
+    leave.forEach((l) => l());
+  });
+
   it('a follower takes the range and zoom of the others, and sends only its hover', () => {
     const [main, follower, other] = [member(), member(), member()];
     const leave = [joinSync('f', main), joinSync('f', follower, true), joinSync('f', other, true)];
