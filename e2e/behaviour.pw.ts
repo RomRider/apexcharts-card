@@ -1130,7 +1130,7 @@ test.describe('the axis of statistics columns', () => {
   // In hours from now, Monday June 15th at 12:00. Last midnight: -12, the next one: 12
   for (const [name, config, shown] of [
     ['align: start, up to the day in progress', { series: by('day', 'start') }, [-168, -12]],
-    ['align: end, up to the next midnight', { series: by('day', 'end') }, [-168, 12]],
+    ['align: end, from the first midnight to the next one', { series: by('day', 'end') }, [-156, 12]],
     ['align: middle, up to the noon of the last day', { span: { offset: '-6h' }, series: by('day') }, [-174, 0]],
     ['align: start, ending at midnight', { span: { end: 'day' }, series: by('day', 'start') }, [-156, -12]],
     // A day later in the week a year before: its last Monday is a Tuesday in this year
@@ -1159,7 +1159,7 @@ test.describe('the axis of statistics columns', () => {
       },
       [NOW, HOUR],
     );
-    expect(brush).toEqual([-168, 12]);
+    expect(brush).toEqual([-156, 12]);
     // Its selection ends with it
     expect(await shownWindow(page)).toEqual([-36, 12]);
   });

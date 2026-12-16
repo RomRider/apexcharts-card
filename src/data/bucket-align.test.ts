@@ -107,9 +107,27 @@ describe('groupedAxis', () => {
       expect(groupedAxis(start, end, [{ ...days, align: 'middle', ends: [start, end - 2 * HOUR] }]).max).toBe(end);
     });
 
+    it('starts at the first column when it is drawn at the start or the end of its period', () => {
+      const ends: [number, number] = [start + 9 * HOUR, end];
+      expect(groupedAxis(start, end, [{ ...days, align: 'end', ends }]).min).toBe(start + 9 * HOUR);
+      expect(groupedAxis(start, end, [{ ...days, align: 'start', ends }]).min).toBe(start + 9 * HOUR);
+      // The earliest of the series
+      expect(groupedAxis(start, end, [{ ...days, align: 'end', ends }, { ...days, align: 'end', ends: [start + HOUR, end] }]).min).toBe(start + HOUR);
+    });
+
+    it('keeps its start with the default align, or with a series that draws something else there', () => {
+      const ends: [number, number] = [start + 9 * HOUR, end];
+      expect(groupedAxis(start, end, [{ ...days, align: 'middle', ends }]).min).toBe(start);
+      expect(groupedAxis(start, end, [{ ...days, align: 'end', ends }, hours]).min).toBe(start);
+    });
+
     it('is not moved by a line, which reaches both edges', () => {
       const line = { ...days, column: false, align: 'end' as const, ends: [start + 9 * HOUR, end + 9 * HOUR] as [number, number] };
       expect(groupedAxis(start, end, [line])).toEqual({ min: start, max: end });
+    });
+
+    it('is never empty: ApexCharts makes up an axis of several days', () => {
+      expect(groupedAxis(start, end, [{ ...days, align: 'end', ends: [end + HOUR, end + HOUR] }])).toEqual({ min: start, max: end + HOUR });
     });
 
     it('is on the only column of a chart shorter than its period, which started before it', () => {
