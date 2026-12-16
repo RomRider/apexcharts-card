@@ -55,7 +55,8 @@ const quiet = (page: Page) => page.waitForTimeout(400);
 const shownWindow = (page: Page) =>
   page.evaluate(
     ([NOW, HOUR]) => {
-      const { minX, maxX } = (document.querySelector('apexcharts-card') as any)._apexChart.getState();
+      // None while a new one is built
+      const { minX, maxX } = (document.querySelector('apexcharts-card') as any)._apexChart?.getState() ?? {};
       return [(minX - NOW) / HOUR, (maxX - NOW) / HOUR].map((hours) => Math.round(hours * 10) / 10);
     },
     [NOW, HOUR],
@@ -91,31 +92,6 @@ test.describe('updates', () => {
     await expect.poll(() => requests(page)).toBeGreaterThan(before + 1);
   });
 
-  test('a card that leaves the page keeps neither its timer nor its chart', async ({ page }) => {
-    await open(page, { update_interval: '300ms', series: [SENSOR] });
-    // Nothing shows them once the card is gone: they would keep it in memory
-    const left = await page.evaluate(() => {
-      const card = document.querySelector('apexcharts-card') as any;
-      const kept = () => [card._intervalTimeout, card._apexChart].map((item) => item !== undefined);
-      const before = kept();
-      card.remove();
-      return { before, after: kept() };
-    });
-    expect(left).toEqual({ before: [true, true], after: [false, false] });
-  });
-
-  test('a card moved in the page is drawn again', async ({ page }) => {
-    await open(page, { series: [SENSOR] });
-    await page.evaluate(() => {
-      const card = document.querySelector('apexcharts-card')!;
-      const cell = card.parentElement!;
-      card.remove();
-      cell.append(card);
-    });
-    await expect.poll(() => drawnLines(page)).toBe(1);
-    await expect(page.locator('#graph svg.apexcharts-svg')).toHaveCount(1);
-  });
-
   test('an entity that was missing is drawn once it is there', async ({ page }) => {
     await openHarness(page);
     await fakeHistory(page);
@@ -128,6 +104,245 @@ test.describe('updates', () => {
     await expect(page.locator('#graph svg.apexcharts-svg')).toHaveCount(0);
     await page.evaluate(() => ((window as any).testHass.states['sensor.temperature'] = (window as any).temperature));
     await setState(page, '20');
+    await expect.poll(() => drawnLines(page)).toBe(1);
+  });
+});
+
+// Home Assistant takes its cards out of the page and puts them back in when the number of columns changes: the screen is
+// rotated, the sidebar opened. The chart must not go blank, nor load its data again.
+test.describe('a card moved in the page', () => {
+  const chart = (page: Page) => page.locator('#graph svg.apexcharts-svg');
+  /** Moves the cards (all by default) in another cell, `width` wide, with what happens meanwhile */
+  const move = (page: Page, { width = 500, away = '' }: { width?: number; away?: string } = {}) =>
+    page.evaluate(
+      async ({ width, away }) => {
+        const cards = [...document.querySelectorAll<any>('apexcharts-card')];
+        cards.forEach((card) => card.remove());
+        if (away) await new Function('card', `return (async () => { ${away} })()`)(cards[0]);
+        cards.forEach((card) => {
+          const cell = document.createElement('div');
+          cell.style.width = `${width}px`;
+          cell.append(card);
+          document.getElementById('root')!.append(cell);
+        });
+      },
+      { width, away },
+    );
+  /** Marks the charts drawn now: one built again has no mark */
+  const mark = (page: Page) => chart(page).evaluateAll((charts) => charts.forEach((svg) => ((svg as any).marked = true)));
+  const marked = (page: Page) => chart(page).evaluateAll((charts) => charts.map((svg) => !!(svg as any).marked));
+
+  test('keeps its chart and its data, and follows the next states', async ({ page }) => {
+    await open(page, { series: [SENSOR] });
+    await mark(page);
+    const before = await requests(page);
+    await move(page);
+    expect(await marked(page)).toEqual([true]);
+    await quiet(page);
+    expect(await marked(page)).toEqual([true]);
+    expect(await drawnLines(page)).toBe(1);
+    expect(await requests(page)).toBe(before);
+    await setState(page, '22');
+    await expect.poll(() => requests(page)).toBe(before + 1);
+    await quiet(page);
+    expect(await drawnLines(page)).toBe(1);
+    expect(await requests(page)).toBe(before + 1);
+  });
+
+  test('keeps it when it comes back some frames later', async ({ page }) => {
+    await open(page, { series: [SENSOR] });
+    await mark(page);
+    const before = await requests(page);
+    await move(page, { away: 'await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))' });
+    await quiet(page);
+    expect(await marked(page)).toEqual([true]);
+    expect(await requests(page)).toBe(before);
+  });
+
+  test('takes the width of its new column', async ({ page }) => {
+    await open(page, { series: [SENSOR] });
+    const width = async () => Math.round((await chart(page).boundingBox())?.width ?? 0);
+    const before = await width();
+    await move(page, { width: 400 });
+    await expect.poll(width).toBe(before - 100);
+    expect(await drawnLines(page)).toBe(1);
+  });
+
+  test('is drawn when an update ends while it is out of the page', async ({ page }) => {
+    await open(page, { series: [SENSOR] });
+    // ApexCharts empties a chart that it draws out of the page
+    await move(page, { away: 'await card._apexChart.update()' });
+    await expect.poll(() => drawnLines(page)).toBe(1);
+    await expect(chart(page)).toHaveCount(1);
+  });
+
+  test('is drawn when it moves while its data loads', async ({ page }) => {
+    await open(page, { series: [SENSOR] });
+    await page.evaluate(() => {
+      const w = window as any;
+      const callApi = w.testHass.callApi;
+      w.testHass.callApi = async (...args: unknown[]) => {
+        await new Promise((done) => setTimeout(done, 150));
+        return callApi(...args);
+      };
+    });
+    const before = await requests(page);
+    await setState(page, '22');
+    await page.waitForTimeout(100);
+    await move(page);
+    await expect.poll(() => requests(page)).toBe(before + 1);
+    await expect.poll(() => page.evaluate(() => (document.querySelector('apexcharts-card') as any)._updating)).toBe(false);
+    expect(await drawnLines(page)).toBe(1);
+  });
+
+  test('keeps the time of its next update_interval', async ({ page }) => {
+    await open(page, { update_interval: '600ms', series: [SENSOR] });
+    const before = await requests(page);
+    // Moved more often than the interval: it would never update if each move started it again
+    for (let i = 0; i < 6; i++) {
+      await move(page);
+      await page.waitForTimeout(200);
+    }
+    expect(await requests(page)).toBeGreaterThan(before);
+    expect(await requests(page)).toBeLessThan(before + 4);
+  });
+
+  test('still follows the energy date picker, once', async ({ page }) => {
+    await openHarness(page);
+    await fakeHistory(page);
+    await page.evaluate((NOW) => {
+      const w = window as any;
+      w.followers = new Set();
+      w.energy = (days: number) => ({ start: new Date(NOW - days * 24 * 3600 * 1000), end: new Date(NOW) });
+      w.testHass.connection._energy = {
+        subscribe: (follower: (state: unknown) => void) => {
+          w.followers.add(follower);
+          // Not right away, like Home Assistant's collections
+          setTimeout(() => follower(w.energy(1)));
+          return () => w.followers.delete(follower);
+        },
+      };
+    }, NOW);
+    await mountCard(page, { ...FAST, energy_date_selection: true, series: [SENSOR] }, MASONRY);
+    await mark(page);
+    await move(page);
+    await quiet(page);
+    expect(await marked(page)).toEqual([true]);
+    expect(await page.evaluate(() => (window as any).followers.size)).toBe(1);
+    await page.evaluate(() => (window as any).followers.forEach((follower: any) => follower((window as any).energy(3))));
+    await expect.poll(async () => (await shownWindow(page))[0]).toBe(-72);
+  });
+
+  test.describe('in a sync group', () => {
+    const presets = ['last_24h', 'last_7d'];
+    /** Two cards of a group, side by side */
+    const openGroup = async (page: Page) => {
+      await openHarness(page);
+      await fakeHistory(page);
+      await page.evaluate(
+        ({ config, presets }) => {
+          const w = window as any;
+          w.cards = ['sensor.temperature', 'sensor.humidity'].map((entity) => {
+            const card = document.createElement('apexcharts-card') as any;
+            card.setConfig({
+              type: 'custom:apexcharts-card',
+              ...config,
+              sync: { group: 'moved' },
+              range_selector: { presets, navigation: true },
+              apex_config: { chart: { animations: { enabled: false } } },
+              series: [{ entity }],
+            });
+            card.hass = w.testHass;
+            const cell = document.createElement('div');
+            cell.style.width = '500px';
+            cell.append(card);
+            document.getElementById('root')!.append(cell);
+            return card;
+          });
+        },
+        { config: FAST, presets },
+      );
+      await expect.poll(() => drawnLines(page)).toBe(2);
+      await quiet(page);
+    };
+    const windows = (page: Page) =>
+      page.evaluate(
+        ([NOW, HOUR]) =>
+          (window as any).cards.map((card: any) => {
+            const { minX, maxX } = card._apexChart?.getState() ?? {};
+            return [minX, maxX].map((ts) => Math.round((ts - NOW) / HOUR));
+          }),
+        [NOW, HOUR],
+      );
+
+    test('shares the hover, the zoom, the presets and the arrows as before', async ({ page }) => {
+      await openGroup(page);
+      await mark(page);
+      const before = await requests(page);
+      await move(page);
+      await quiet(page);
+      expect(await marked(page)).toEqual([true, true]);
+      expect(await requests(page)).toBe(before);
+
+      const plot = (await page.locator('#graph .apexcharts-grid').first().boundingBox())!;
+      const y = plot.y + plot.height / 2;
+      await page.mouse.move(plot.x + plot.width * 0.3, y);
+      await page.mouse.move(plot.x + plot.width * 0.4, y, { steps: 3 });
+      await expect(page.locator('.apexcharts-xcrosshairs.apexcharts-active')).toHaveCount(2);
+
+      await page.mouse.down();
+      await page.mouse.move(plot.x + plot.width * 0.7, y, { steps: 8 });
+      await page.mouse.up();
+      await expect.poll(async () => (await windows(page))[1][1]).toBeLessThan(-3);
+      const zoomed = await windows(page);
+      expect(zoomed[1]).toEqual(zoomed[0]);
+
+      // Moved while zoomed: the zoom stays
+      await move(page);
+      await quiet(page);
+      expect(await windows(page)).toEqual(zoomed);
+
+      await page.evaluate(() => (window as any).cards[0]._moveRange(-1));
+      await expect.poll(() => windows(page)).toEqual([[-48, -24], [-48, -24]]);
+      await page.evaluate(() => (window as any).cards[1]._selectRangePreset('last_7d'));
+      await expect.poll(() => windows(page)).toEqual([[-168, 0], [-168, 0]]);
+    });
+
+    test('one that is gone leaves the group, and finds its range when it comes back', async ({ page }) => {
+      await openGroup(page);
+      await page.evaluate(() => (window as any).cards[1].remove());
+      await quiet(page);
+      const before = await page.evaluate(() => (window as any).requests.filter((id: string) => id === 'sensor.humidity').length);
+      await page.evaluate(() => (window as any).cards[0]._selectRangePreset('last_7d'));
+      await quiet(page);
+      expect(await page.evaluate(() => (window as any).requests.filter((id: string) => id === 'sensor.humidity').length)).toBe(before);
+      await page.evaluate(() => document.getElementById('root')!.lastElementChild!.append((window as any).cards[1]));
+      await expect.poll(() => drawnLines(page)).toBe(2);
+      await expect.poll(() => windows(page)).toEqual([[-168, 0], [-168, 0]]);
+    });
+  });
+
+  // Nothing shows them once the card is gone: they would keep it in memory
+  test('one that leaves the page for good keeps neither its timer nor its chart', async ({ page }) => {
+    await open(page, { update_interval: '300ms', series: [SENSOR] });
+    await page.evaluate(() => {
+      const w = window as any;
+      w.card = document.querySelector('apexcharts-card');
+      w.chart = w.card._apexChart;
+    });
+    const kept = () =>
+      page.evaluate(() => {
+        const { card, chart } = window as any;
+        return [card._intervalTimeout !== undefined, card._apexChart !== undefined, !chart.w.globals.isDestroyed];
+      });
+    expect(await kept()).toEqual([true, true, true]);
+    await page.evaluate(() => (window as any).card.remove());
+    await expect.poll(kept).toEqual([false, false, false]);
+    const before = await requests(page);
+    await quiet(page);
+    expect(await requests(page)).toBe(before);
+    // Back later, like on another view: drawn again
+    await page.evaluate(() => document.getElementById('root')!.append((window as any).card));
     await expect.poll(() => drawnLines(page)).toBe(1);
   });
 });
