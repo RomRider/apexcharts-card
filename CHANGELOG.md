@@ -1,3 +1,91 @@
+## [3.1.0](https://github.com/RomRider/apexcharts-card/compare/v3.0.0...v3.1.0) (2026-12-16)
+
+### Features
+
+* **brush:** `selection_position` to start the selection at the start of the brush or at the current time ([#1321](https://github.com/RomRider/apexcharts-card/pull/1321)) ([c3608d4](https://github.com/RomRider/apexcharts-card/commit/c3608d41805aa5171a71a4659d2dfa7d7e96358a)), closes [#1316](https://github.com/RomRider/apexcharts-card/issues/1316)
+* **energy:** `today: graph_span` to show the card's own graph_span when the energy picker is on today ([#1326](https://github.com/RomRider/apexcharts-card/pull/1326)) ([a5656f7](https://github.com/RomRider/apexcharts-card/commit/a5656f722c042c64fcfee4febb091d959b19accc)), closes [#1323](https://github.com/RomRider/apexcharts-card/issues/1323)
+* **header:** `show_dots: false` hides the dots before the names ([#1331](https://github.com/RomRider/apexcharts-card/pull/1331)) ([94b888c](https://github.com/RomRider/apexcharts-card/commit/94b888c013ed445a27a0bae76455a32153706673))
+* Home Assistant's color names, like `light-green`, and its color picker in the editor ([#1351](https://github.com/RomRider/apexcharts-card/pull/1351)) ([e5de80e](https://github.com/RomRider/apexcharts-card/commit/e5de80ebab1deb5ed305c2ce36ece8476e130018)), closes [#ff0000](https://github.com/RomRider/apexcharts-card/issues/ff0000) [#1348](https://github.com/RomRider/apexcharts-card/issues/1348)
+
+  The card's colors take the names of Home Assistant's own cards: `light-green`, `deep-orange`, `primary`... They
+  follow your theme. The editor has Home Assistant's color picker (from Home Assistant 2026.1).
+
+  Names that are also CSS colors, like `red`, `green` or `blue`, are now the ones of your theme: their shade changes a
+
+  little. To keep the previous one, write its code: `color: '#ff0000'` for `red`.
+
+* **range_selector:** `layout` places the arrows, presets and compare each where you want them ([#1332](https://github.com/RomRider/apexcharts-card/pull/1332)) ([736ff65](https://github.com/RomRider/apexcharts-card/commit/736ff6541211dedb0bcaca96b13d90730d8af33a)), closes [#1328](https://github.com/RomRider/apexcharts-card/issues/1328)
+
+  The range selector's arrows, presets and compare control can each go their own way with `layout`: beside the
+  header states, beside the title, above or under the chart, at the start, center or end of the line.
+
+  ```yaml
+  range_selector:
+    navigation: true
+    compare: true
+    layout:
+      header:
+        end: [navigation]
+      bottom:
+        center: [presets, compare]
+    presets: [this_week, this_month, this_year]
+  ```
+
+* **series:** `curve: monotoneCubic` is the new default, and draws gaps and irregular points correctly ([#1338](https://github.com/RomRider/apexcharts-card/pull/1338)) ([bfa7b5b](https://github.com/RomRider/apexcharts-card/commit/bfa7b5b8a3eab650669eaa146ffbba867ca2ccab)), closes [#1337](https://github.com/RomRider/apexcharts-card/issues/1337)
+* **span:** weeks start on the first day of the week of your Home Assistant profile ([#1350](https://github.com/RomRider/apexcharts-card/pull/1350)) ([fbffb3e](https://github.com/RomRider/apexcharts-card/commit/fbffb3e19f3b4d21681574fc82b51d220e93d17a))
+* **templates:** `variables` and `this` in JavaScript code ([#1320](https://github.com/RomRider/apexcharts-card/pull/1320)) ([5721e92](https://github.com/RomRider/apexcharts-card/commit/5721e92f9f91ef0f9e95db03bc573e8342dc0a33)), closes [#1315](https://github.com/RomRider/apexcharts-card/issues/1315)
+
+  Write the code once in a config template, and give each card its own values
+  with `variables`. See the JavaScript code page of the docs.
+
+
+### Bug Fixes
+
+* **card picker:** adding a card no longer freezes the browser when a sensor updates very often ([#1334](https://github.com/RomRider/apexcharts-card/pull/1334)) ([5c0107d](https://github.com/RomRider/apexcharts-card/commit/5c0107d8028603d200ac9994953cbf3d67cca4dc)), closes [#1333](https://github.com/RomRider/apexcharts-card/issues/1333)
+* charts no longer clash with another copy of ApexCharts on the page ([#1312](https://github.com/RomRider/apexcharts-card/pull/1312)) ([8d4b1dc](https://github.com/RomRider/apexcharts-card/commit/8d4b1dc520be5417d2fcaf0ddfcdfa5618e9645b)), closes [#1308](https://github.com/RomRider/apexcharts-card/issues/1308)
+* charts no longer go blank and load again when the screen is rotated or the sidebar opened ([#1361](https://github.com/RomRider/apexcharts-card/pull/1361)) ([7d5ef60](https://github.com/RomRider/apexcharts-card/commit/7d5ef6078e702a5b6e42e08baad8c0eca81e9500))
+* charts with thresholds, stacked comparisons, variables and failed loads ([#1341](https://github.com/RomRider/apexcharts-card/pull/1341)) ([f47a78d](https://github.com/RomRider/apexcharts-card/commit/f47a78da0156f870660dedd3178db5266ae0f111))
+* **compare:** columns no longer turn thin when you add a comparison ([#1371](https://github.com/RomRider/apexcharts-card/pull/1371)) ([a3d672f](https://github.com/RomRider/apexcharts-card/commit/a3d672f9aee0ab23962dc1b582d575a1cf6a719f))
+* **compare:** the header compares a forecast's value with the same moment of the compared period ([#1311](https://github.com/RomRider/apexcharts-card/pull/1311)) ([d90f800](https://github.com/RomRider/apexcharts-card/commit/d90f8006c80adfdb463196bd0939ea54a2792456))
+* **editor:** a threshold at 0 can be edited, and a y-axis `min` or `max` of 0 is shown ([#1352](https://github.com/RomRider/apexcharts-card/pull/1352)) ([e271312](https://github.com/RomRider/apexcharts-card/commit/e2713129301d21f963cf064567142f62971b615a))
+* in a section, the chart no longer shrinks just after it is drawn ([#1366](https://github.com/RomRider/apexcharts-card/pull/1366)) ([645fece](https://github.com/RomRider/apexcharts-card/commit/645fecef7ac552ca8b35c832e927e616f3d581b7))
+* **layout:** charts take the whole main column again in a sidebar view with an empty sidebar ([#1310](https://github.com/RomRider/apexcharts-card/pull/1310)) ([19220cc](https://github.com/RomRider/apexcharts-card/commit/19220ccf0d4cca1bad2414698aa4c5021240586b)), closes [#1309](https://github.com/RomRider/apexcharts-card/issues/1309)
+* **layout:** even spacing under the chart, side states that don't fit, rows for what the card shows ([#1319](https://github.com/RomRider/apexcharts-card/pull/1319)) ([3581c0c](https://github.com/RomRider/apexcharts-card/commit/3581c0c524ceea884be63581745a03e1b49dfd21))
+* **layout:** the same space above the states under the chart in every mode ([#1335](https://github.com/RomRider/apexcharts-card/pull/1335)) ([38b06b6](https://github.com/RomRider/apexcharts-card/commit/38b06b65a2890ccda6c7875ed7b502c6283871f7))
+* **modern:** areas fade towards zero, also below it ([#1336](https://github.com/RomRider/apexcharts-card/pull/1336)) ([e12bd78](https://github.com/RomRider/apexcharts-card/commit/e12bd785d5d56e0605aa0626afa00a5e4b09763f))
+* **modern:** areas no longer disappear next to a color_threshold, and `fade: false` for flat areas ([#1324](https://github.com/RomRider/apexcharts-card/pull/1324)) ([ba1e2a8](https://github.com/RomRider/apexcharts-card/commit/ba1e2a898575ced932480fa1744e447654f1fc80))
+* **modern:** the hovered column brightens on iOS and in Safari ([#1330](https://github.com/RomRider/apexcharts-card/pull/1330)) ([aa3dea9](https://github.com/RomRider/apexcharts-card/commit/aa3dea9f0818a80a563fe3f1fae5735642b2acb9)), closes [#1329](https://github.com/RomRider/apexcharts-card/issues/1329)
+* range selector dates, axis bounds, candlestick colors and single-point labels ([#1345](https://github.com/RomRider/apexcharts-card/pull/1345)) ([b62e23e](https://github.com/RomRider/apexcharts-card/commit/b62e23ee9e22c939370018d4b4dd9e1d58fba646))
+* **range_selector:** the arrows stay in place from one period to the next ([#1346](https://github.com/RomRider/apexcharts-card/pull/1346)) ([812ad48](https://github.com/RomRider/apexcharts-card/commit/812ad4855b1488bcc54309aac5486fddaf472007))
+* **sections:** charts fit their cell, rows: auto in Safari, even spacing ([#1318](https://github.com/RomRider/apexcharts-card/pull/1318)) ([14b7080](https://github.com/RomRider/apexcharts-card/commit/14b7080fc4cdfab1c9d0492b8be1736edecdaaba)), closes [#1314](https://github.com/RomRider/apexcharts-card/issues/1314) [#1313](https://github.com/RomRider/apexcharts-card/issues/1313)
+* **statistics:** the last column is no longer cut or missing when the chart ends inside a period ([#1373](https://github.com/RomRider/apexcharts-card/pull/1373)) ([53dd6f0](https://github.com/RomRider/apexcharts-card/commit/53dd6f0c46bad5347bcbe2c449f2b2ccee3d218a)), closes [#1355](https://github.com/RomRider/apexcharts-card/issues/1355)
+* **sync:** charts that follow a range bar share their zoom ([#1374](https://github.com/RomRider/apexcharts-card/pull/1374)) ([6e47414](https://github.com/RomRider/apexcharts-card/commit/6e474142d15ad9be35063b44ed9ab09b698e4258)), closes [#1372](https://github.com/RomRider/apexcharts-card/issues/1372)
+* **sync:** comparing with the previous period no longer freezes the page in a group without `follow` ([#1343](https://github.com/RomRider/apexcharts-card/pull/1343)) ([73d7295](https://github.com/RomRider/apexcharts-card/commit/73d729502e0affaf4028adc71488aa422f86e240)), closes [#1340](https://github.com/RomRider/apexcharts-card/issues/1340)
+* **sync:** showing another period resets the zoom of the whole group ([#1370](https://github.com/RomRider/apexcharts-card/pull/1370)) ([0dba355](https://github.com/RomRider/apexcharts-card/commit/0dba3557ab0b87680d3327aea2936bfde8d62f45)), closes [#1356](https://github.com/RomRider/apexcharts-card/issues/1356)
+* **templates:** code runs again when the card shows another period ([#1325](https://github.com/RomRider/apexcharts-card/pull/1325)) ([b1d89e9](https://github.com/RomRider/apexcharts-card/commit/b1d89e9fb9abd2f14dee95d26875ee58849ec7bb)), closes [#1317](https://github.com/RomRider/apexcharts-card/issues/1317)
+* the cards below no longer jump down when a chart is drawn ([#1363](https://github.com/RomRider/apexcharts-card/pull/1363)) ([58a5290](https://github.com/RomRider/apexcharts-card/commit/58a529092f205826a2283b6bbcce7962b6c016ff))
+* the chart shows the last state right after it changes ([#1369](https://github.com/RomRider/apexcharts-card/pull/1369)) ([e089907](https://github.com/RomRider/apexcharts-card/commit/e08990718a5b695ccd344b030c85dc267ffec5c0)), closes [#1354](https://github.com/RomRider/apexcharts-card/issues/1354)
+* **yaxis:** labels with the decimals they need, no more missing or repeated values ([#1322](https://github.com/RomRider/apexcharts-card/pull/1322)) ([5f7ef3d](https://github.com/RomRider/apexcharts-card/commit/5f7ef3d05a363352d7c401316486734c4e8f87c0))
+
+### Performance
+
+* **cache:** charts load sooner: old browser cache entries are cleaned up after them, not before ([#1362](https://github.com/RomRider/apexcharts-card/pull/1362)) ([f5f2606](https://github.com/RomRider/apexcharts-card/commit/f5f26061f63ca71e7b673316fe832a942c715def))
+* charts that aren't on the screen update once you scroll to them ([#1365](https://github.com/RomRider/apexcharts-card/pull/1365)) ([f3f43dc](https://github.com/RomRider/apexcharts-card/commit/f3f43dc6fc896a3ccdfaca7140b04d929bb86e64))
+* charts use less memory, up to 40% less with a lot of points ([#1360](https://github.com/RomRider/apexcharts-card/pull/1360)) ([030b4cd](https://github.com/RomRider/apexcharts-card/commit/030b4cd29cb3d7c616abde713071d386934e8a14))
+* columns, range areas and candlesticks update faster: they are no longer drawn twice ([#1359](https://github.com/RomRider/apexcharts-card/pull/1359)) ([92df532](https://github.com/RomRider/apexcharts-card/commit/92df5329c880ac01b8828ca00f532d3953b1c590))
+* the card is 30% smaller and loads faster ([#1349](https://github.com/RomRider/apexcharts-card/pull/1349)) ([66a75ac](https://github.com/RomRider/apexcharts-card/commit/66a75ac108964465730eaa2a87deac3f6c5ed231))
+* the charts on the screen are drawn first, the others right after ([#1364](https://github.com/RomRider/apexcharts-card/pull/1364)) ([a4ca714](https://github.com/RomRider/apexcharts-card/commit/a4ca7149d3063262b2a0c959af82e62a9026273d))
+* the first chart shows sooner in Chrome and Edge, on a first visit and after an update of the card ([#1358](https://github.com/RomRider/apexcharts-card/pull/1358)) ([114af49](https://github.com/RomRider/apexcharts-card/commit/114af49f29d6a4bb00d1c62fce6192e70bc0870e))
+
+### Documentation
+
+* home page picture with every column inside the chart ([#1327](https://github.com/RomRider/apexcharts-card/pull/1327)) ([3961073](https://github.com/RomRider/apexcharts-card/commit/3961073d84776b2cab84a436761d1eb4917ff7a6)), closes [apexcharts/apexcharts.js#5479](https://github.com/apexcharts/apexcharts.js/issues/5479)
+* home page picture with more chart types and the new line curve ([#1368](https://github.com/RomRider/apexcharts-card/pull/1368)) ([8326fb1](https://github.com/RomRider/apexcharts-card/commit/8326fb148a5c67664e8f633c3c2651810b1be0b1))
+
+### Chores
+
+* list performance improvements and chores in the release notes ([#1367](https://github.com/RomRider/apexcharts-card/pull/1367)) ([d7126d1](https://github.com/RomRider/apexcharts-card/commit/d7126d16f59cdf4aa64dee90e320c19b9f5929bc))
+
 ## [3.1.0-dev.6](https://github.com/RomRider/apexcharts-card/compare/v3.1.0-dev.5...v3.1.0-dev.6) (2026-12-16)
 
 ### Bug Fixes
