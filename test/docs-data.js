@@ -13,7 +13,15 @@ async (page) => {
       hass.callApi('POST', `states/${entity}`, { state: String(state), attributes });
 
     // The current state of the entities test/docs-data.py wrote a history for: their last state
-    const backfilled = ['sensor.living_room_temperature', 'sensor.bedroom_temperature', 'sensor.office_temperature', 'climate.living_room'];
+    const backfilled = [
+      'sensor.living_room_temperature',
+      'sensor.bedroom_temperature',
+      'sensor.office_temperature',
+      'climate.living_room',
+      'binary_sensor.front_door',
+      'binary_sensor.living_room_window',
+      'sensor.washing_machine',
+    ];
     const history = await hass.callWS({
       type: 'history/history_during_period',
       start_time: new Date(Date.now() - 3 * 3600 * 1000).toISOString(),

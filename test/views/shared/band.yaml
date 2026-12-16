@@ -1,6 +1,7 @@
 |
   const pts = [];
-  const last = Math.min(end.getTime(), Date.now());
+  // one hour more, so the line goes on to the edge instead of staying flat after the last full hour
+  const last = Math.min(end.getTime(), Date.now()) + 3600 * 1000;
   for (let t = moment(start).startOf('hour').valueOf(); t <= last; t += 3600 * 1000) {
     const h = new Date(t).getHours();
     const mean = 4 + 6 * Math.sin(((h - 9) / 24) * 2 * Math.PI) + 2 * Math.sin(t / 1.1e8);
