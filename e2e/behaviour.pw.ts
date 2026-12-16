@@ -155,6 +155,133 @@ test.describe('updates', () => {
   });
 });
 
+const COUNT = 10;
+/** A page higher than the screen: cards in a column, `sensor.s0` at the top. `held`: the entities whose history doesn't come until `release`. `limit`: with the 3 seconds a card holds the others back at most */
+async function openPage(page: Page, { held = [] as string[], configs = {} as Record<number, object>, missing = [] as string[], down = [] as string[], limit = false } = {}) {
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await openHarness(page);
+  await fakeHistory(page);
+  await page.evaluate(
+    ({ held, configs, missing, down, limit, FAST, COUNT }) => {
+      const w = window as any;
+      const { setTimeout } = window;
+      if (!limit) w.setTimeout = (run: () => void, time?: number) => (time === 3000 ? 0 : setTimeout(run, time));
+      const { callApi, states } = w.testHass;
+      w.held = held;
+      w.down = down;
+      w.testHass.callApi = async (method: string, url: string) => {
+        const answer = await callApi(method, url);
+        while (w.held.some((entity: string) => url.includes(`${entity}&`))) await new Promise((resolve) => setTimeout(resolve, 20));
+        return answer;
+      };
+      w.cards = Array.from({ length: COUNT }, (_, i) => {
+        const entity = `sensor.s${i}`;
+        if (!missing.includes(entity)) states[entity] = { ...states['sensor.temperature'], entity_id: entity };
+        const card = document.createElement('apexcharts-card') as any;
+        card.setConfig({
+          type: 'custom:apexcharts-card',
+          ...FAST,
+          apex_config: { chart: { animations: { enabled: false } } },
+          series: [{ entity }],
+          ...(configs as any)[i],
+        });
+        card.hass = w.testHass;
+        return card;
+      });
+      const column = document.createElement('div');
+      column.style.width = '500px';
+      column.append(...w.cards);
+      document.getElementById('root')!.append(column);
+    },
+    { held, configs, missing, down, limit, FAST, COUNT },
+  );
+}
+/** The entities whose history was asked, in order */
+const asked = (page: Page): Promise<string[]> => page.evaluate(() => (window as any).requests.map((id: string) => id.replace('sensor.', '')));
+
+// A dashboard draws the charts on the screen first, then the others without waiting for a scroll
+test.describe('a page higher than the screen', () => {
+  const release = (page: Page) => page.evaluate(() => ((window as any).held = []));
+  const all = Array.from({ length: COUNT }, (_, i) => `s${i}`);
+  // On a screen 1000px high, cards of some 390px: 3 are on it, the 4th starts within 300px of it, not the 5th
+  const onScreen = all.slice(0, 4);
+
+  test('its first charts are drawn before the others load, which are drawn too', async ({ page }) => {
+    await openPage(page, { held: ['sensor.s1'] });
+    await expect.poll(() => asked(page)).toEqual(onScreen);
+    await page.waitForTimeout(1000);
+    expect(await asked(page)).toEqual(onScreen);
+    await release(page);
+    await expect.poll(() => drawnLines(page)).toBe(COUNT);
+    expect(await asked(page)).toEqual(all);
+  });
+
+  test('a chart scrolled to is drawn at once', async ({ page }) => {
+    await openPage(page, { held: ['sensor.s1'] });
+    await expect.poll(() => asked(page)).toEqual(onScreen);
+    await page.evaluate(() => (window as any).cards[9].scrollIntoView());
+    await expect.poll(async () => (await asked(page)).slice(4).sort()).toEqual(['s6', 's7', 's8', 's9']);
+  });
+
+  test('one whose data fails, or without its entity, holds nothing back', async ({ page }) => {
+    await openPage(page, { missing: ['sensor.s0'], down: ['sensor.s1'] });
+    await expect.poll(() => drawnLines(page), { timeout: 15000 }).toBe(COUNT - 2);
+  });
+
+  test('one whose data is very slow holds the others back for 3 seconds', async ({ page }) => {
+    await openPage(page, { held: ['sensor.s1'], limit: true });
+    await expect.poll(() => drawnLines(page), { timeout: 15000 }).toBe(COUNT - 1);
+  });
+
+  test('one that leaves before its turn never loads, and does when it comes back', async ({ page }) => {
+    await openPage(page, { held: ['sensor.s1'] });
+    await expect.poll(() => asked(page)).toEqual(onScreen);
+    await page.evaluate(() => (window as any).cards[6].remove());
+    await page.waitForTimeout(200);
+    await release(page);
+    await expect.poll(() => drawnLines(page)).toBe(COUNT - 1);
+    expect(await asked(page)).not.toContain('s6');
+    await page.evaluate(() => document.getElementById('root')!.append((window as any).cards[6]));
+    await expect.poll(() => drawnLines(page)).toBe(COUNT);
+  });
+
+  test('a new config given before its turn is the one drawn, once', async ({ page }) => {
+    await openPage(page, { held: ['sensor.s1'] });
+    await expect.poll(() => asked(page)).toEqual(onScreen);
+    await page.evaluate(() => {
+      const card = (window as any).cards[6];
+      card.setConfig({ ...card._givenConfig, series: [{ entity: 'sensor.humidity' }] });
+    });
+    await release(page);
+    await expect.poll(() => drawnLines(page)).toBe(COUNT);
+    expect((await asked(page)).sort()).toEqual([...all.filter((id) => id !== 's6'), 'humidity'].sort());
+  });
+
+  test('the cards of a sync group load with the first ones, and start with the range of the first of them', async ({ page }) => {
+    const sync = { sync: { group: 'page' } };
+    await openPage(page, {
+      held: ['sensor.s1'],
+      configs: {
+        2: { ...sync, range_selector: { presets: ['last_7d', 'last_24h'], default: 'last_7d' } },
+        7: { ...sync, range_selector: { presets: ['last_7d', 'last_24h'], default: 'last_24h' } },
+      },
+    });
+    await expect.poll(async () => [...new Set(await asked(page))].sort()).toEqual([...onScreen, 's7']);
+    const preset = (card: number) => page.evaluate((card) => (window as any).cards[card]._rangePreset, card);
+    await expect.poll(() => preset(7)).toBe('last_7d');
+    expect(await preset(2)).toBe('last_7d');
+    // Off the screen, it follows the others
+    await page.evaluate(() => (window as any).cards[2]._selectRangePreset('last_24h'));
+    await expect.poll(() => preset(7)).toBe('last_24h');
+    await expect
+      .poll(() => page.evaluate((HOUR) => {
+        const { minX, maxX } = (window as any).cards[7]._apexChart?.getState() ?? {};
+        return Math.round((maxX - minX) / HOUR);
+      }, HOUR))
+      .toBe(24);
+  });
+});
+
 // Home Assistant takes its cards out of the page and puts them back in when the number of columns changes: the screen is
 // rotated, the sidebar opened. The chart must not go blank, nor load its data again.
 test.describe('a card moved in the page', () => {
