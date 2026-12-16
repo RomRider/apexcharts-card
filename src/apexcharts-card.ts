@@ -99,6 +99,7 @@ import { ChartPoints, chartPoints } from './data/chart-points';
 import { addDuration, Duration, offsetPointTime, offsetWindow, parseDuration, parseOffset } from './data/duration';
 import { firstWeekday } from './data/first-weekday';
 import { spanDates } from './data/span';
+import { NearScreen } from './card/near-screen';
 import { brushHeight, chartHeight } from './card/reserved-height';
 import { chartBottomSpace, contentMinRows, sectionGridOptions, sectionMode, wrapperStyle } from './card/section-mode';
 import { checkRangeBar, isRangeBar } from './series/range-bar';
@@ -488,6 +489,8 @@ class ChartsCard extends LitElement {
   private _sideStatesHeightTried = 0;
   private _resizeObserver?: ResizeObserver;
   private _observedCard?: Element;
+  // Whether the card is near the screen: the first charts to draw are
+  private _nearScreen = new NearScreen();
 
   // Set when the user shows times in the server's time zone: see serverTimeToChartTime.
   private _toChartTime?: (ts: number) => number;
@@ -583,6 +586,7 @@ class ChartsCard extends LitElement {
   private _leave(): void {
     this._leaving = undefined;
     this._resizeObserver?.disconnect();
+    this._nearScreen.leave();
     this._observedCard = undefined;
     this._leaveCommands?.();
     this._stopInterval();
@@ -635,18 +639,20 @@ class ChartsCard extends LitElement {
     if (this._config && this._hass && this.isConnected && !this._loaded) {
       this._initialLoad();
     }
-    this._observeSize();
+    this._observeCard();
     this._fitSideStates();
   }
 
-  // The card's size: states on a side may no longer fit, or fit again. The card element itself is inline.
-  private _observeSize() {
+  // The card's place, and its size: states on a side may no longer fit, or fit again. The card element itself is inline.
+  private _observeCard() {
     const card = this.renderRoot.querySelector('ha-card');
-    if (!card || card === this._observedCard || typeof ResizeObserver === 'undefined') return;
+    if (!card || card === this._observedCard) return;
+    this._observedCard = card;
+    this._nearScreen.watch(card);
+    if (typeof ResizeObserver === 'undefined') return;
     this._resizeObserver ??= new ResizeObserver(() => this._fitSideStates());
     this._resizeObserver.disconnect();
     this._resizeObserver.observe(card);
-    this._observedCard = card;
   }
 
   // States on a side that are wider than the room beside the chart go on top, until the card is wide enough
@@ -2170,8 +2176,8 @@ class ChartsCard extends LitElement {
   private async _initialLoad() {
     await new Promise((resolve) => requestAnimationFrame(resolve));
     await this.updateComplete;
-    // Disconnected while waiting: building the chart now would leak it.
-    if (!this.isConnected) return;
+    // Disconnected while waiting: building the chart now would leak it. Or done by another call.
+    if (!this.isConnected || this._loaded) return;
     // A range bar has no chart: its range_selector only drives its sync group
     if (this._rawConfig && isRangeBar(this._rawConfig)) {
       this._loaded = true;
@@ -2180,8 +2186,16 @@ class ChartsCard extends LitElement {
       if (sync && !this._leaveSync) this._leaveSync = joinSync(sync.group, this._syncMember, false, this._syncRange());
       return;
     }
+    this._observeCard();
+    // The first card of a sync group to load gives the others its range: they don't wait
+    if (this._config?.sync) this._nearScreen.loads();
+    else await this._nearScreen.turn();
+    await this.updateComplete;
+    if (!this.isConnected) return;
     const graph = this.shadowRoot?.querySelector('#graph');
     const brush = this.shadowRoot?.querySelector('#brush');
+    // A warning instead of the chart
+    if (!graph) this._nearScreen.done();
     if (!this._apexChart && graph && this._config) {
       this._loaded = true;
       this._runApexConfig(this._config, false);
@@ -2488,6 +2502,7 @@ class ChartsCard extends LitElement {
     } finally {
       if (current()) {
         this._updating = false;
+        this._nearScreen.done();
         const next = nextUpdate({
           moved: this._rerunUpdate,
           loadRuns: this._loadRuns,
