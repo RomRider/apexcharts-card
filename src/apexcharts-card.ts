@@ -262,6 +262,11 @@ function redrawChart(chart: ApexCharts): Promise<unknown> {
 // Purges the history cache as the card loads; the series wait for it before reading the cache
 historyCache();
 
+// How long a card out of the page keeps its chart. Home Assistant takes its cards out and puts them back in when the
+// number of columns changes (screen rotated, sidebar opened), over a few frames on a slow device. Less than the 150 ms
+// after which ApexCharts follows the size of its box, none out of the page.
+const MOVE_TIME = 100;
+
 // `EVAL:` is deprecated: said once per page, not on each edit of the config
 let evalWarned = false;
 
@@ -316,6 +321,9 @@ class ChartsCard extends LitElement {
   private _statisticLookupFailed?: number;
 
   private _interval?: number;
+
+  // While the card is out of the page, until it has really left: see MOVE_TIME
+  private _leaving?: ReturnType<typeof setTimeout>;
 
   private _intervalTimeout?: ReturnType<typeof setTimeout>;
   private _intervalLength?: number;
@@ -543,17 +551,37 @@ class ChartsCard extends LitElement {
 
   public connectedCallback() {
     super.connectedCallback();
-    this._leaveCommands = joinCommands(() => this._seriesChart());
+    const moved = this._movedBack();
+    if (!moved) this._leaveCommands = joinCommands(() => this._seriesChart());
     const ready = !!this._config && !!this._hass;
     if (ready && !this._loaded) this._initialLoad();
     if (this._sourceHass) this._followEnergy(this._sourceHass);
-    if (this._config?.update_interval || (ready && this._loaded && this._apexChart)) {
+    if (!moved && (this._config?.update_interval || (ready && this._loaded && this._apexChart))) {
       window.requestAnimationFrame(() => this._updateOnInterval());
     }
-    this._restartInterval();
+    this._restartInterval(moved);
   }
 
   disconnectedCallback() {
+    super.disconnectedCallback();
+    this._leaving = setTimeout(() => this._leave(), MOVE_TIME);
+  }
+
+  // Whether the card is back in the page with its chart still there: it goes on as if it had not left
+  private _movedBack(): boolean {
+    if (!this._leaving) return false;
+    clearTimeout(this._leaving);
+    this._leaving = undefined;
+    // ApexCharts empties a chart that it draws out of the page, and leaves it so
+    const emptied = (chart: ApexCharts | undefined, id: string) =>
+      !!chart && !this.shadowRoot?.querySelector(`#${id} .apexcharts-svg`);
+    if (!emptied(this._apexChart, 'graph') && !emptied(this._apexBrush, 'brush')) return true;
+    this._leave();
+    return false;
+  }
+
+  private _leave(): void {
+    this._leaving = undefined;
     this._resizeObserver?.disconnect();
     this._observedCard = undefined;
     this._leaveCommands?.();
@@ -566,7 +594,6 @@ class ChartsCard extends LitElement {
     // alive here keeps the whole card in memory after HA discards it (dashboard save or
     // navigation). connectedCallback rebuilds it through _initialLoad().
     this._destroyCharts();
-    super.disconnectedCallback();
   }
 
   private _stopInterval(): void {
