@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alignBuckets, groupedChartEnd } from './bucket-align';
+import { alignBuckets, groupedAxis } from './bucket-align';
 import { Duration, parseDuration } from './duration';
 import { EntityCachePoints } from '../types/types';
 import { moment } from '../card/const';
@@ -69,27 +69,74 @@ describe('alignBuckets', () => {
   });
 });
 
-describe('groupedChartEnd', () => {
+describe('groupedAxis', () => {
+  const start = T0;
   const end = T0 + 24 * HOUR;
+  const hours = { duration: fixed(HOUR) };
 
-  it('is the end of the chart when not every series is grouped', () => {
-    expect(groupedChartEnd(end, undefined)).toBe(end);
+  it('is the whole chart when not every series is grouped', () => {
+    expect(groupedAxis(start, end, undefined)).toEqual({ min: start, max: end });
   });
 
-  it('is the start of the last bucket when every series is aligned to the start', () => {
-    expect(groupedChartEnd(end, [{ duration: fixed(HOUR) }, { duration: fixed(2 * HOUR), align: 'start' }])).toBe(
-      end - HOUR,
-    );
+  it('ends at the start of the last bucket when every series is aligned to the start', () => {
+    expect(groupedAxis(start, end, [hours, { duration: fixed(2 * HOUR), align: 'start' }])).toEqual({ min: start, max: end - HOUR });
   });
 
-  it('is the end of the chart when a series is aligned to the middle or the end of its buckets', () => {
-    expect(groupedChartEnd(end, [{ duration: fixed(HOUR), align: 'middle' }])).toBe(end);
-    expect(groupedChartEnd(end, [{ duration: fixed(HOUR) }, { duration: fixed(HOUR), align: 'end' }])).toBe(end);
+  it('is the whole chart when a series is aligned to the middle or the end of its buckets', () => {
+    expect(groupedAxis(start, end, [{ ...hours, align: 'middle' }])).toEqual({ min: start, max: end });
+    expect(groupedAxis(start, end, [hours, { ...hours, align: 'end' }])).toEqual({ min: start, max: end });
   });
 
   it('counts calendar durations back from the end', () => {
-    expect(isoParis(groupedChartEnd(paris('2027-01-01 00:00'), [{ duration: parseDuration('1month', '') }], TZ))).toBe(
-      '2026-12-01 00:00',
-    );
+    const { max } = groupedAxis(paris('2026-01-01 00:00'), paris('2027-01-01 00:00'), [{ duration: parseDuration('1month', '') }], TZ);
+    expect(isoParis(max)).toBe('2026-12-01 00:00');
+  });
+
+  describe('with statistics, whose periods follow the calendar and not the end of the chart (#1355)', () => {
+    const days = { duration: parseDuration('1d', ''), column: true };
+
+    it('ends at the last period, even less than a period before the end', () => {
+      const last = end - 10 * HOUR;
+      expect(groupedAxis(start, end, [{ ...days, align: 'start', ends: [start - HOUR, last] }])).toEqual({ min: start, max: last });
+      // The latest of the series, grouped ones too
+      expect(groupedAxis(start, end, [{ ...days, align: 'start', ends: [start - HOUR, last] }, hours]).max).toBe(end - HOUR);
+    });
+
+    it('never ends before the last column, whatever its align', () => {
+      expect(groupedAxis(start, end, [{ ...days, align: 'middle', ends: [start, end + 2 * HOUR] }]).max).toBe(end + 2 * HOUR);
+      expect(groupedAxis(start, end, [{ ...days, align: 'middle', ends: [start, end - 2 * HOUR] }]).max).toBe(end);
+    });
+
+    it('starts at the first column when it is drawn at the start or the end of its period', () => {
+      const ends: [number, number] = [start + 9 * HOUR, end];
+      expect(groupedAxis(start, end, [{ ...days, align: 'end', ends }]).min).toBe(start + 9 * HOUR);
+      expect(groupedAxis(start, end, [{ ...days, align: 'start', ends }]).min).toBe(start + 9 * HOUR);
+      // The earliest of the series
+      expect(groupedAxis(start, end, [{ ...days, align: 'end', ends }, { ...days, align: 'end', ends: [start + HOUR, end] }]).min).toBe(start + HOUR);
+    });
+
+    it('keeps its start with the default align, or with a series that draws something else there', () => {
+      const ends: [number, number] = [start + 9 * HOUR, end];
+      expect(groupedAxis(start, end, [{ ...days, align: 'middle', ends }]).min).toBe(start);
+      expect(groupedAxis(start, end, [{ ...days, align: 'end', ends }, hours]).min).toBe(start);
+    });
+
+    it('is not moved by a line, which reaches both edges', () => {
+      const line = { ...days, column: false, align: 'end' as const, ends: [start + 9 * HOUR, end + 9 * HOUR] as [number, number] };
+      expect(groupedAxis(start, end, [line])).toEqual({ min: start, max: end });
+    });
+
+    it('is never empty: ApexCharts makes up an axis of several days', () => {
+      expect(groupedAxis(start, end, [{ ...days, align: 'end', ends: [end + HOUR, end + HOUR] }])).toEqual({ min: start, max: end + HOUR });
+    });
+
+    it('is on the only column of a chart shorter than its period, which started before it', () => {
+      const before = start - HOUR;
+      expect(groupedAxis(start, end, [{ ...days, align: 'start', ends: [before, before] }])).toEqual({ min: before, max: before });
+    });
+
+    it('ignores a column the chart has no date for (29 February a year later)', () => {
+      expect(groupedAxis(start, end, [{ ...days, align: 'end', ends: [undefined, undefined] }])).toEqual({ min: start, max: end });
+    });
   });
 });

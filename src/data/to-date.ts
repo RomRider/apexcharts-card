@@ -29,10 +29,18 @@ export function toDateKind(
   return undefined;
 }
 
-/** Where the statistics period holding `at` starts, in Home Assistant's time zone. Right on its end: the one before */
+/**
+ * Where the statistics period holding `at` starts, in Home Assistant's time zone. Right on its end: the one before.
+ * Those of 5 minutes and an hour start on a multiple of them in UTC, the others at midnight
+ */
 export function periodStart(at: number, period: StatisticsPeriod, timezone?: string): number {
+  const unit = PERIOD_UNITS[period];
+  if (!unit) {
+    const length = (period === '5minute' ? 5 : 60) * 60 * 1000;
+    return Math.floor((at - 1) / length) * length;
+  }
   const time = timezone ? moment.tz(at - 1, timezone) : moment(at - 1);
-  return time.startOf(PERIOD_UNITS[period] ?? 'hour').valueOf();
+  return time.startOf(unit).valueOf();
 }
 
 /**

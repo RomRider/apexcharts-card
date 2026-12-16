@@ -135,8 +135,3 @@ export function historyStart(start: number, end: number, duration: Duration, tim
   while (subtractDuration(end, duration, i, timezone) > start) i++;
   return subtractDuration(end, duration, i + 1, timezone);
 }
-
-/** The shortest of `durations`, or undefined when there are none. */
-export function shortestDuration(durations: Duration[]): Duration | undefined {
-  return durations.reduce<Duration | undefined>((acc, d) => (!acc || d.ms < acc.ms ? d : acc), undefined);
-}

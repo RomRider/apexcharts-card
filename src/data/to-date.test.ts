@@ -52,6 +52,13 @@ describe('periodStart, where the statistics period holding a moment starts', () 
   it('is the period before for a moment right on its end: a whole period', () => {
     expect(periodStart(at('2026-12-10 00:00'), 'day', TZ)).toBe(at('2026-12-09 00:00'));
   });
+
+  it('cuts hours and 5 minutes in UTC, as Home Assistant does: at half past in India', () => {
+    const india = (date: string) => moment.tz(date, 'Asia/Kolkata').valueOf();
+    expect(periodStart(india('2026-12-09 14:47'), 'hour', 'Asia/Kolkata')).toBe(india('2026-12-09 14:30'));
+    expect(periodStart(india('2026-12-09 14:30'), 'hour', 'Asia/Kolkata')).toBe(india('2026-12-09 13:30'));
+    expect(periodStart(india('2026-12-09 14:47'), '5minute', 'Asia/Kolkata')).toBe(india('2026-12-09 14:45'));
+  });
 });
 
 describe('sumToDate, the change of hourly statistics up to a moment', () => {

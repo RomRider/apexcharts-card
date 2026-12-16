@@ -1,4 +1,4 @@
-import { Duration, shortestDuration, subtractDuration } from './duration';
+import { Duration, subtractDuration } from './duration';
 import { GroupByAlign } from '../types/types-config';
 
 /**
@@ -20,20 +20,43 @@ export function alignBuckets<T = number | null>(
   });
 }
 
+/** The buckets of a series, as the x-axis needs them */
+export interface ChartBuckets {
+  duration: Duration;
+  align?: GroupByAlign;
+  /** Statistics only: where the first and the last are drawn (see statisticsEnds), undefined without a date in the chart */
+  ends?: [number | undefined, number | undefined];
+  /** Statistics only: drawn as columns. A line goes on to both edges of the chart */
+  column?: boolean;
+}
+
 /**
- * Where the x-axis ends. `series` lists every series shown when they are all grouped, undefined otherwise.
+ * Where the x-axis starts and ends, in a chart from `start` to `end`. `series` lists every series shown when they are
+ * all grouped, undefined otherwise.
  *
- * The last bucket starts one duration before `end`. Aligned to its start, its column is centred there, so the axis
- * ends at that start (the shortest duration back when they differ) and ApexCharts pads it for the edge column. Once a
- * series is aligned to the middle or the end of its buckets, its columns run up to `end`, so the axis ends there.
+ * Aligned to its start, the last column is centred there, so the axis ends at that start (the latest of the series) and
+ * ApexCharts pads it for the edge column: one duration before `end` for a group_by, at the last period for statistics.
+ * Once a series is aligned to the middle or the end of its buckets, its columns run up to `end`, so the axis ends there,
+ * or at the last column when its period ends after the chart. Statistics columns also start the axis at the first one,
+ * unless they are in the middle of their period: the start of the first one shows then.
  */
-export function groupedChartEnd(
+export function groupedAxis(
+  start: number,
   end: number,
-  series: { duration: Duration; align?: GroupByAlign }[] | undefined,
+  series: ChartBuckets[] | undefined,
   timezone?: string,
-): number {
-  if (!series || series.length === 0) return end;
-  if (series.some((serie) => serie.align && serie.align !== 'start')) return end;
-  const shortest = shortestDuration(series.map((serie) => serie.duration));
-  return shortest ? subtractDuration(end, shortest, 1, timezone) : end;
+): { min: number; max: number } {
+  if (!series || series.length === 0) return { min: start, max: end };
+  let max: number;
+  if (series.every(({ align }) => !align || align === 'start')) {
+    max = Math.max(...series.map(({ duration, ends }) => ends?.[1] ?? subtractDuration(end, duration, 1, timezone)));
+    // A single bucket, started before the chart: ApexCharts draws some days around it
+    if (max < start) return { min: max, max };
+  } else {
+    max = Math.max(end, ...series.map(({ column, ends }) => (column && ends?.[1]) || end));
+  }
+  const columns = series.every(({ column, align }) => column && align !== 'middle');
+  const first = columns ? Math.min(...series.map(({ ends }) => ends?.[0] ?? start)) : start;
+  // With a single column, the start stays: ApexCharts makes up an axis of several days when both ends are the same
+  return { min: first > start && first < max ? first : start, max };
 }
