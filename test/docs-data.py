@@ -1,8 +1,9 @@
 """Backdated history for the "Docs screenshots" views (test/views/docs*.yaml).
 
 Writes 7 days of states, straight into the devcontainer's recorder database, for
-entities that only exist for the documentation: three room temperatures and the
-climate.living_room thermostat (setpoint, current temperature, hvac_action).
+entities that only exist for the documentation: three room temperatures, the
+climate.living_room thermostat (setpoint, current temperature, hvac_action), and
+a door, a window and a washing machine with the same changes every day.
 Then run test/docs-data.js in the browser, which creates their current states.
 
 Usage: python3 test/docs-data.py [/config/home-assistant_v2.db]
@@ -24,6 +25,20 @@ ROOMS = {
     'sensor.living_room_temperature': ('Living room', 21.0, 18.0, 0.09, 1),
     'sensor.bedroom_temperature': ('Bedroom', 19.0, 17.0, 0.07, 2),
     'sensor.office_temperature': ('Office', 20.5, 16.5, 0.08, 3),
+}
+
+DAILY = {
+    # entity: (attributes, state until the first change, [(local time, state)])
+    'binary_sensor.front_door': ({'device_class': 'door', 'friendly_name': 'Front door'}, 'off', [
+        ('07:40', 'on'), ('08:15', 'off'), ('12:10', 'on'), ('12:50', 'off'), ('17:30', 'on'), ('18:20', 'off'),
+    ]),
+    'binary_sensor.living_room_window': ({'device_class': 'window', 'friendly_name': 'Window'}, 'off', [
+        ('06:45', 'on'), ('09:00', 'off'), ('13:30', 'on'), ('16:00', 'off'), ('20:30', 'on'), ('22:15', 'off'),
+    ]),
+    'sensor.washing_machine': ({'friendly_name': 'Washing machine'}, 'Off', [
+        ('09:30', 'Washing'), ('11:30', 'Spinning'), ('12:30', 'Off'),
+        ('19:00', 'Washing'), ('21:00', 'Spinning'), ('22:00', 'Off'),
+    ]),
 }
 
 
@@ -101,6 +116,17 @@ def main():
                 if attrs != last_climate:
                     insert(climate, 'heat', attrs_id(attrs), t)
                     last_climate = attrs
+                    count += 1
+    for entity, (attrs, first, changes) in DAILY.items():
+        sensor, attributes = meta_id(entity), attrs_id(attrs)
+        insert(sensor, first, attributes, start)
+        count += 1
+        for day in range(DAYS + 1):
+            date = time.strftime('%Y-%m-%d', time.localtime(start + day * 86400))
+            for at, state in changes:
+                t = time.mktime(time.strptime(f'{date} {at}', '%Y-%m-%d %H:%M'))
+                if start < t < end:
+                    insert(sensor, state, attributes, t)
                     count += 1
     db.commit()
     print(f'{count} states written from {time.ctime(start)} to {time.ctime(end)}')

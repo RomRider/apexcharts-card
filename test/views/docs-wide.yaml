@@ -104,9 +104,9 @@ cards:
                 group_by: { func: avg, duration: 1h }
                 data_generator: *wild
                 color_threshold: *thresholds
-      # Header.png, in light and dark
+      # Header.png: the left column in dark, the right one in light. The timeline needs test/docs-data.py and .js
       - type: grid
-        columns: 1
+        columns: 2
         square: false
         cards:
           - type: custom:apexcharts-card
@@ -152,3 +152,46 @@ cards:
                 name: Mean
                 color: '#039be5'
                 data_generator: !include shared/mean.yaml
+          - type: custom:apexcharts-card
+            chart_type: timeline
+            graph_span: 24h
+            header: { show: true, title: House, show_states: true, colorize_states: true }
+            # As tall as the charts above
+            apex_config: { chart: { height: 337 } }
+            all_series_config: { show: { datalabels: true } }
+            series:
+              - entity: climate.living_room
+                attribute: hvac_action
+                name: Heating
+                state_map:
+                  heating: { color: '#fb8c00' }
+                  idle: { color: '#607d8b' }
+              - entity: binary_sensor.living_room_window
+                name: Window
+                state_map: &opening
+                  'on': { color: '#039be5' }
+                  'off': { color: '#607d8b' }
+              - { entity: binary_sensor.front_door, name: Front door, state_map: *opening }
+              - entity: sensor.washing_machine
+                name: Washer
+                state_map:
+                  'Off': { color: '#607d8b' }
+                  Washing: { color: '#43a047' }
+                  Spinning: { color: '#8e24aa' }
+          - type: custom:apexcharts-card
+            chart_type: donut
+            graph_span: 7d
+            header: { show: true, title: Energy sources, mode: table }
+            apex_config: { chart: { height: 305 } }
+            all_series_config: { unit: kWh, show: { header_stats: [min, avg, max, sum] } }
+            # A value per day for the stats, the donut shows the last one
+            series:
+              - entity: sensor.temperature
+                name: Solar
+                data_generator: 'return [9.8, 14.2, 6.3, 11.7, 15.1, 8.9, 12.4].map((kwh, i) => [end.getTime() - (6 - i) * 86400000, kwh]);'
+              - entity: sensor.temperature
+                name: Grid
+                data_generator: 'return [8.6, 5.2, 11.9, 7.4, 4.8, 9.3, 7.1].map((kwh, i) => [end.getTime() - (6 - i) * 86400000, kwh]);'
+              - entity: sensor.temperature
+                name: Battery
+                data_generator: 'return [3.9, 5.6, 2.1, 4.4, 5.8, 3.2, 4.3].map((kwh, i) => [end.getTime() - (6 - i) * 86400000, kwh]);'
