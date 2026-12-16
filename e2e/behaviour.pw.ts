@@ -282,6 +282,167 @@ test.describe('a page higher than the screen', () => {
   });
 });
 
+// What isn't seen isn't updated, until it is
+test.describe('a chart away from the screen', () => {
+  const LAST = COUNT - 1;
+  /** The page with its charts drawn, nothing left to do; the last one is away from the screen */
+  const openDrawn = async (page: Page, last: object = {}, first: object = {}) => {
+    await openPage(page, { configs: { 0: first, [LAST]: last } });
+    await expect.poll(() => drawnLines(page)).toBe(COUNT);
+    await quiet(page);
+    await page.evaluate(() => ((window as any).requests.length = 0));
+  };
+  /** Every card gets the new state of these entities, as in Home Assistant */
+  const change = (page: Page, value: string, ...entities: string[]) =>
+    page.evaluate(
+      ({ value, entities }) => {
+        const w = window as any;
+        const changed = entities.map((entity) => [entity, { ...w.testHass.states[entity], state: value }]);
+        w.testHass = { ...w.testHass, states: { ...w.testHass.states, ...Object.fromEntries(changed) } };
+        w.cards.forEach((card: any) => (card.hass = w.testHass));
+      },
+      { value, entities },
+    );
+  const scrollTo = (page: Page, card: number) => page.evaluate((card) => (window as any).cards[card].scrollIntoView(), card);
+  const last = `s${LAST}`;
+
+  test('loads its new states once it is seen, the others at once', async ({ page }) => {
+    await openDrawn(page);
+    await change(page, '7', 'sensor.s0', `sensor.${last}`);
+    await expect.poll(() => asked(page)).toEqual(['s0']);
+    await change(page, '8', `sensor.${last}`);
+    await quiet(page);
+    expect(await asked(page)).toEqual(['s0']);
+    await scrollTo(page, LAST);
+    await expect.poll(() => asked(page)).toEqual(['s0', last]);
+    await quiet(page);
+    // Then as usual
+    await change(page, '9', `sensor.${last}`);
+    await expect.poll(() => asked(page)).toEqual(['s0', last, last]);
+  });
+
+  // Scrolled past, it loads nothing either: see near-screen.test.ts, as that depends on the machine's speed here
+  test('loads nothing when nothing changed', async ({ page }) => {
+    await openDrawn(page);
+    await scrollTo(page, LAST);
+    await quiet(page);
+    await scrollTo(page, 0);
+    await quiet(page);
+    expect(await asked(page)).toEqual([]);
+  });
+
+  test('its update_interval waits too', async ({ page }) => {
+    await openDrawn(page, { update_interval: '200ms' });
+    await page.waitForTimeout(700);
+    expect(await asked(page)).toEqual([]);
+    await scrollTo(page, LAST);
+    await expect.poll(async () => (await asked(page)).length).toBeGreaterThan(2);
+  });
+
+  test('is drawn again with its `EVAL:` code once it is seen, without loading', async ({ page }) => {
+    const formatter = "EVAL:(value) => 'at ' + hass.states['sensor.humidity'].state";
+    await openDrawn(page, { yaxis: [{ min: 0, max: 30, apex_config: { labels: { formatter } } }] });
+    const label = () => page.evaluate((LAST) => (window as any).cards[LAST].shadowRoot.querySelector('.apexcharts-yaxis-label').textContent, LAST);
+    const before = await label();
+    expect(before).toContain('at 58');
+    await change(page, '61', 'sensor.humidity');
+    await quiet(page);
+    expect(await label()).toBe(before);
+    await scrollTo(page, LAST);
+    await expect.poll(label).toContain('at 61');
+    expect(await asked(page)).toEqual([]);
+  });
+
+  test('that was hidden, as in a tab, loads its new states once shown', async ({ page }) => {
+    await openDrawn(page);
+    const show = (display: string) => page.evaluate((display) => ((window as any).cards[0].style.display = display), display);
+    await show('none');
+    await quiet(page);
+    await change(page, '7', 'sensor.s0');
+    await quiet(page);
+    expect(await asked(page)).toEqual([]);
+    await show('');
+    await expect.poll(() => asked(page)).toEqual(['s0']);
+  });
+
+  test.describe('in a sync group', () => {
+    const group = { sync: { group: 'away' }, range_selector: { presets: ['last_24h', 'last_7d'], navigation: true } };
+    /** The times the first and the last card show, in hours from now */
+    const windows = (page: Page) =>
+      page.evaluate(
+        ([NOW, HOUR, LAST]) =>
+          [0, LAST].map((card) => {
+            const { minX, maxX } = (window as any).cards[card]._apexChart?.getState() ?? {};
+            return [minX, maxX].map((ts) => Math.round((ts - NOW) / HOUR));
+          }),
+        [NOW, HOUR, LAST],
+      );
+
+    test('still follows the presets, the arrows and the zoom of the others', async ({ page }) => {
+      await openDrawn(page, group, group);
+      // With something to catch up with
+      await change(page, '7', `sensor.${last}`);
+      await quiet(page);
+      expect(await asked(page)).toEqual([]);
+      await page.evaluate(() => (window as any).cards[0]._moveRange(-1));
+      await expect.poll(() => windows(page)).toEqual([[-48, -24], [-48, -24]]);
+      await page.evaluate(() => (window as any).cards[0]._selectRangePreset('last_7d'));
+      await expect.poll(() => windows(page)).toEqual([[-168, 0], [-168, 0]]);
+      await quiet(page);
+      expect((await asked(page)).filter((id) => id === last)).toHaveLength(2);
+      // Those loads had the new state: nothing to catch up with
+      await scrollTo(page, LAST);
+      await quiet(page);
+      expect((await asked(page)).filter((id) => id === last)).toHaveLength(2);
+    });
+
+    test('comes back while the preset of another card loads: it shows it, then updates as usual', async ({ page }) => {
+      const columns = { ...group, range_selector: { presets: ['today', 'this_year'] }, update_delay: '50ms' };
+      const serie = (entity: string) => ({ series: [{ entity, type: 'column', group_by: { func: 'avg', duration: '1h' } }] });
+      await openPage(page, { configs: { 0: { ...columns, ...serie('sensor.s0') }, [LAST]: { ...columns, ...serie(`sensor.${last}`) } } });
+      await expect.poll(() => page.evaluate((LAST) => (window as any).cards[LAST]._dataLoaded, LAST)).toBe(true);
+      await quiet(page);
+      await change(page, '7', `sensor.${last}`);
+      await quiet(page);
+      await page.evaluate((last) => ((window as any).held = [`sensor.${last}`]), last);
+      await page.evaluate(() => (window as any).cards[0]._selectRangePreset('this_year'));
+      await quiet(page);
+      expect(await page.evaluate((LAST) => !!(window as any).cards[LAST]._swap, LAST)).toBe(true);
+      await scrollTo(page, LAST);
+      await quiet(page);
+      await page.evaluate(() => ((window as any).held = []));
+      await expect.poll(async () => (await windows(page))[1][1] - (await windows(page))[1][0]).toBeGreaterThan(300 * 24);
+      await quiet(page);
+      await page.evaluate(() => ((window as any).requests.length = 0));
+      await change(page, '8', `sensor.${last}`);
+      await expect.poll(() => asked(page)).toEqual([last]);
+    });
+
+    test('keeps the zoom of the group when it catches up', async ({ page }) => {
+      await openDrawn(page, group, group);
+      const plot = (await page.locator('#graph .apexcharts-grid').first().boundingBox())!;
+      const y = plot.y + plot.height / 2;
+      await page.mouse.move(plot.x + plot.width * 0.4, y);
+      await page.mouse.down();
+      await page.mouse.move(plot.x + plot.width * 0.7, y, { steps: 8 });
+      await page.mouse.up();
+      await expect.poll(async () => (await windows(page))[1][1]).toBeLessThan(-3);
+      const zoomed = await windows(page);
+      expect(zoomed[1]).toEqual(zoomed[0]);
+      await change(page, '7', `sensor.${last}`);
+      await quiet(page);
+      expect(await asked(page)).toEqual([]);
+      await scrollTo(page, LAST);
+      await expect.poll(() => asked(page)).toEqual([last]);
+      await quiet(page);
+      expect(await windows(page)).toEqual(zoomed);
+      // And the first, now away, still follows it
+      await page.evaluate((LAST) => (window as any).cards[LAST]._moveRange(-1), LAST);
+      await expect.poll(() => windows(page)).toEqual([[-48, -24], [-48, -24]]);
+    });
+  });
+});
+
 // Home Assistant takes its cards out of the page and puts them back in when the number of columns changes: the screen is
 // rotated, the sidebar opened. The chart must not go blank, nor load its data again.
 test.describe('a card moved in the page', () => {
