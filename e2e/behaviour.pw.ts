@@ -501,3 +501,47 @@ test.describe('arrows of the range selector', () => {
     });
   }
 });
+
+// In a section, the chart takes the height the states leave. They take more once their values and stats are loaded: a line
+// for the stats, another for a state that doesn't fit beside the others, or they move from the side to the top.
+test.describe('the chart is drawn once, at the height its states leave', () => {
+  const serie = (entity: string, name: string) => ({
+    entity,
+    name,
+    data_generator: 'return Array.from({ length: 24 }, (_, i) => [start.getTime() + i * 3600000, 1000 + i * 10.5])',
+    show: { header_stats: ['min', 'avg', 'max'] },
+  });
+  const series = [serie('sensor.temperature', 'Temperature'), serie('sensor.humidity', 'Humidity')];
+  for (const [name, width, header] of [
+    ['stats under the states', 480, {}],
+    ['states at the bottom, on a line more', 480, { position: 'bottom', mode: 'compact' }],
+    ['states on a side, moved to the top', 480, { position: 'right', mode: 'compact' }],
+    ['states on a side, moved to the top with stats under them', 360, { position: 'right' }],
+  ] as const)
+    test(name, async ({ page }) => {
+      await openHarness(page);
+      const config = { ...FAST, header: { show: true, title: 'States', ...header }, series };
+      await mountCard(page, config, { kind: 'section', rows: 6, columns: 12, width });
+      const heights = await page.evaluate(async () => {
+        const old = document.querySelector<any>('apexcharts-card')!;
+        const card = document.createElement('apexcharts-card') as any;
+        card.setConfig(old._givenConfig);
+        card.hass = (window as any).testHass;
+        card.layout = 'grid';
+        const cell = old.parentElement!;
+        old.remove();
+        cell.append(card);
+        const height = (selector: string) => Math.round(card.shadowRoot.querySelector(selector)?.getBoundingClientRect().height ?? 0);
+        // Each height seen once the data is drawn. ApexCharts resizes a chart 150ms after its box
+        const seen = new Set<string>();
+        while (!card._drawn) await new Promise((resolve) => requestAnimationFrame(resolve));
+        for (const start = performance.now(); performance.now() - start < 600; ) {
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+          seen.add(`${height('#graph svg.apexcharts-svg')} of ${height('#graph-box')}`);
+        }
+        return [...seen];
+      });
+      const room = heights[0].split(' of ')[1];
+      expect(heights).toEqual([`${room} of ${room}`]);
+    });
+});

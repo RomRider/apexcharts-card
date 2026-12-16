@@ -2435,6 +2435,9 @@ class ChartsCard extends LitElement {
       const legendState = legendStates(this._config.series, this._legendNow, this._hass?.states || {});
       const legendChanged = legendState.some((v) => v !== undefined) && !deepEqual(legendState, this._legendState);
       this._legendState = legendState;
+      // The states first: in a section, the chart takes the height they leave. False when this moves them to the top
+      if (!(await this.updateComplete)) await this.updateComplete;
+      if (!current()) return;
       const animate = data !== 'loaded' && !TIMESERIES_TYPES.includes(this._config.chart_type) && this._config.chart_type !== 'timeline';
       await Promise.all([
         chart.updateOptions(graphData, false, animate),
