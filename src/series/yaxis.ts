@@ -87,8 +87,8 @@ export function hiddenSeries(count: number, isHiddenAt: (index: number) => boole
 }
 
 // The points of a series as they are stacked: between `start` and `end`, at the time they are drawn at, and
-// with the stack group they belong to. ApexCharts only puts a column's `stack_group` on the series, and stacks lines
-// and areas as `running` totals.
+// with the stack group they belong to. ApexCharts only puts a column's `stack_group` on the series, and stacks areas
+// and lines as `running` totals, the areas and the lines apart.
 export function stackedPoints(
   serie: ChartCardSeriesConfig,
   history: EntityCachePoints,
@@ -97,7 +97,7 @@ export function stackedPoints(
   offset = 0,
   // Where a point is drawn, undefined for one the chart has no date for (see offsetPointTime)
   drawnAt: (ts: number) => number | undefined = (ts) => ts - offset,
-): { group?: string; running: boolean; data: EntityCachePoints } {
+): { group?: string; running?: 'area' | 'line'; data: EntityCachePoints } {
   const data: EntityCachePoints = history
     .filter(([ts]) => ts >= start + offset && ts <= end + offset)
     .flatMap(([ts, value]) => {
@@ -105,25 +105,27 @@ export function stackedPoints(
       return x === undefined ? [] : [[x, serie.invert && value !== null ? -value : value] as EntityCachePoints[number]];
     });
   const column = serie.type === 'column';
-  return { group: column ? serie.stack_group : undefined, running: !column, data };
+  return { group: column ? serie.stack_group : undefined, running: column ? undefined : serie.type === 'area' ? 'area' : 'line', data };
 }
 
 // The range a stacked y-axis needs. At each timestamp, the positive values of columns add up above zero and the
-// negative ones below it; columns only stack with the columns of the same `group`. Lines and areas make one stack of
-// their own, each drawn on the top of the ones before it whatever the sign (`running`): every top counts (#1377).
+// negative ones below it; columns only stack with the columns of the same `group`. Areas make a stack of their own,
+// and lines another one: each series is drawn on the top of the ones before it whatever the sign (`running`), so
+// every top counts (#1377).
 export function stackedMinMax(
-  series: { group?: string; running?: boolean; data: EntityCachePoints }[],
+  series: { group?: string; running?: 'area' | 'line'; data: EntityCachePoints }[],
 ): { min: number; max: number } | undefined {
   const sums = new Map<string, { pos: number; neg: number }>();
-  const tops = new Map<number, number>();
+  const tops = new Map<string, number>();
   let min = 0;
   let max = 0;
   series.forEach((serie) => {
     serie.data.forEach(([ts, value]) => {
       if (value === null) return;
       if (serie.running) {
-        const top = (tops.get(ts) ?? 0) + value;
-        tops.set(ts, top);
+        const key = `${serie.running}|${ts}`;
+        const top = (tops.get(key) ?? 0) + value;
+        tops.set(key, top);
         min = Math.min(min, top);
         max = Math.max(max, top);
         return;
