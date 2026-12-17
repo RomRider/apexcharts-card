@@ -240,9 +240,10 @@ export interface ChartCardAllSeriesExternalConfig {
   state_map?: ChartCardStateMap;
   yaxis_id?: string;
   header_actions?: ActionsConfig;
+  // An edge is an entity, or the id of another series: the band follows its line
   range?: {
-    low?: ChartCardRangeEdgeConfig;
-    high?: ChartCardRangeEdgeConfig;
+    low?: ChartCardRangeEdgeConfig | string;
+    high?: ChartCardRangeEdgeConfig | string;
   };
 }
 

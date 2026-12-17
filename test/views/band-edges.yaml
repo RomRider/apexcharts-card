@@ -1,0 +1,360 @@
+title: Band edges
+path: band-edges
+# Bands whose range follows other series. Data: run test/docs-data.py, then test/docs-data.js in the browser
+# (climate.living_room: hvac_action heating/idle and its setpoint in `temperature`; the room temperatures).
+cards:
+  - type: vertical-stack
+    cards:
+      # The gap between the room and the setpoint, only while heating; header shows Heating/Idle
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Gap to the setpoint while heating', show_states: true }
+        graph_span: 24h
+        series:
+          - &temperature
+            entity: sensor.living_room_temperature
+            id: temperature
+            name: Room
+          - &setpoint
+            entity: climate.living_room
+            attribute: temperature
+            id: setpoint
+            name: Setpoint
+            curve: stepline
+          - &heater
+            entity: climate.living_room
+            attribute: hvac_action
+            name: Heater
+            type: rangeArea
+            opacity: 0.4
+            state_map: &heating
+              heating: { value: 1, label: Heating }
+              idle: { value: 0, label: Idle }
+            range: { low: temperature, high: setpoint }
+      # The same, the band's curve set to stepline: the setpoint edge matches, the room edge doesn't
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Band curve stepline', show_states: true }
+        graph_span: 24h
+        series:
+          - *temperature
+          - *setpoint
+          - <<: *heater
+            curve: stepline
+      # Low edge an entity (bedroom), high edge a series: band always drawn? No, masked by the heater
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Entity edge + series edge', show_states: true }
+        graph_span: 24h
+        series:
+          - *temperature
+          - entity: sensor.bedroom_temperature
+            name: Bedroom
+            stroke_dash: 4
+          - <<: *heater
+            range: { low: { entity: sensor.bedroom_temperature }, high: temperature }
+      # A band of a number, not states: drawn all along
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Numeric series: no mask', show_states: true }
+        graph_span: 24h
+        series:
+          - *temperature
+          - entity: sensor.office_temperature
+            id: office
+            name: Office
+          - entity: sensor.office_temperature
+            name: Office band
+            type: rangeArea
+            opacity: 0.3
+            range: { low: temperature, high: office }
+  - type: vertical-stack
+    cards:
+      # Both followed lines inverted: the band follows them as drawn
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Followed series inverted', show_states: true }
+        graph_span: 24h
+        series:
+          - { <<: *temperature, invert: true }
+          - { <<: *setpoint, invert: true }
+          - *heater
+      # Yesterday's room temperature: the band between it and today's, while heating today
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Followed series with offset -1d', show_states: true }
+        graph_span: 12h
+        series:
+          - *temperature
+          - entity: sensor.living_room_temperature
+            id: yesterday
+            name: Yesterday
+            offset: -1d
+            stroke_dash: 4
+          - <<: *heater
+            range: { low: yesterday, high: temperature }
+      # The followed series grouped (30 min avg): the band follows the grouped line
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Followed series grouped 30min', show_states: true }
+        graph_span: 12h
+        series:
+          - <<: *temperature
+            group_by: { func: avg, duration: 30min }
+          - *setpoint
+          - *heater
+      # The heater grouped (max over 1h): on for a whole hour when it heated in it
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Heater group_by max 1h', show_states: true }
+        graph_span: 12h
+        series:
+          - *temperature
+          - *setpoint
+          - <<: *heater
+            group_by: { func: max, duration: 1h }
+  - type: vertical-stack
+    cards:
+      # The followed lines not drawn: the band still follows them, the axis keeps its range
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Followed series not in the chart', show_states: true }
+        graph_span: 24h
+        series:
+          - { <<: *temperature, show: { in_chart: false } }
+          - { <<: *setpoint, show: { in_chart: false } }
+          - *heater
+      # Card yaxis: the heater's 0/1 must not pull the axis down to 0, nor label it Heating/Idle
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Card yaxis, forceNiceScale', show_states: true }
+        graph_span: 24h
+        yaxis: [{ apex_config: { forceNiceScale: true } }]
+        series:
+          - *temperature
+          - *setpoint
+          - *heater
+      # Two y-axes: band and its lines on `temp`, the window on `state`
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Two y-axes', show_states: true }
+        graph_span: 24h
+        yaxis:
+          - { id: temp }
+          - { id: state, opposite: true, min: 0, max: 1 }
+        series:
+          - { <<: *temperature, yaxis_id: temp }
+          - { <<: *setpoint, yaxis_id: temp }
+          - { <<: *heater, yaxis_id: temp }
+          - entity: binary_sensor.living_room_window
+            name: Window
+            yaxis_id: state
+            curve: stepline
+      # color_threshold on the band: coloured by where it is drawn (the temperatures)
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Band with color_threshold', show_states: true }
+        graph_span: 24h
+        series:
+          - *temperature
+          - *setpoint
+          - <<: *heater
+            color_threshold:
+              - { value: 18, color: blue }
+              - { value: 20, color: orange }
+              - { value: 21, color: red }
+  - type: vertical-stack
+    cards:
+      # The followed series is compared with yesterday: its copy shares its id, the band follows today's
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Followed series compared -1d', show_states: true }
+        graph_span: 12h
+        series:
+          - { <<: *temperature, compare: -1d }
+          - *setpoint
+          - *heater
+      # In the brush too, and the classic tooltip of ApexCharts (apex_config sets the time format)
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Brush + ApexCharts tooltip', show_states: true }
+        graph_span: 2d
+        brush: { selection_span: 12h }
+        apex_config: { tooltip: { x: { format: 'HH:mm' } } }
+        series:
+          - { <<: *temperature, show: { in_brush: true } }
+          - { <<: *setpoint, show: { in_brush: true } }
+          - { <<: *heater, show: { in_brush: true } }
+      # A followed series from a data_generator ({x, y} points): a flat line at 19.5
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Followed data_generator {x, y}', show_states: true }
+        graph_span: 24h
+        series:
+          - *temperature
+          - entity: sensor.living_room_temperature
+            id: flat
+            name: Flat 19.5
+            data_generator: |
+              return [{ x: start.getTime(), y: 19.5 }, { x: end.getTime(), y: 19.5 }];
+          - <<: *heater
+            range: { low: flat, high: temperature }
+      # Config errors: each card shows its error
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Error: unknown id' }
+        series:
+          - *temperature
+          - { <<: *heater, range: { low: nope, high: temperature } }
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Error: follows a column' }
+        series:
+          - { <<: *temperature, type: column }
+          - *setpoint
+          - *heater
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Error: invert on the band' }
+        series:
+          - *temperature
+          - *setpoint
+          - { <<: *heater, invert: true }
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Error: another y-axis' }
+        yaxis: [{ id: a }, { id: b, opposite: true }]
+        series:
+          - { <<: *temperature, yaxis_id: a }
+          - { <<: *setpoint, yaxis_id: b }
+          - { <<: *heater, yaxis_id: a }
+  # Review fixes: what is refused, offsets, steps, bands of their own
+  - type: vertical-stack
+    cards:
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Error: compare on the band' }
+        series:
+          - *temperature
+          - *setpoint
+          - { <<: *heater, compare: -1d }
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Error: offset of the band only' }
+        series:
+          - *temperature
+          - *setpoint
+          - { <<: *heater, offset: -1d }
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Error: 2 apex_config axes' }
+        apex_config: { yaxis: [{}, { opposite: true }] }
+        series:
+          - *temperature
+          - *setpoint
+          - *heater
+      # The same offset on all the series: the band follows yesterday's lines with yesterday's heating
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'all_series_config offset -1d', show_states: true }
+        graph_span: 12h
+        all_series_config: { offset: -1d }
+        series:
+          - *temperature
+          - *setpoint
+          - *heater
+      # The room grouped by 1h: the band still steps where the setpoint (stepline) does, not across the hour
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Steps of a stepline edge, room 1h', show_states: true }
+        graph_span: 24h
+        series:
+          - { <<: *temperature, group_by: { func: avg, duration: 1h } }
+          - *setpoint
+          - *heater
+      # A band of states between two entities: its own, drawn all along (heating or idle)
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Band of its own, of states: all along', show_states: true }
+        graph_span: 24h
+        series:
+          - { <<: *heater, range: { low: { entity: sensor.bedroom_temperature }, high: { entity: sensor.living_room_temperature } } }
+  # top and bottom of the y-axis
+  - type: vertical-stack
+    cards:
+      # The heater up to the room temperature, the window open from the top down to it. No yaxis: the card sets it
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Up to / down to, default axis', show_states: true }
+        graph_span: 24h
+        series:
+          - *temperature
+          - { <<: *heater, color: deep-orange, range: { low: bottom, high: temperature } }
+          - &window
+            entity: binary_sensor.living_room_window
+            name: Window
+            type: rangeArea
+            color: light-blue
+            opacity: 0.4
+            range: { low: temperature, high: top }
+      # The whole height while the window is open
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Full height while open', show_states: true }
+        graph_span: 24h
+        series:
+          - *temperature
+          - { <<: *window, range: { low: bottom, high: top } }
+      # Card yaxis min 15 (fixed), reversed: top is now the min
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'yaxis min 15, reversed', show_states: true }
+        graph_span: 24h
+        yaxis: [{ min: 15, apex_config: { reversed: true } }]
+        series:
+          - *temperature
+          - { <<: *heater, color: deep-orange, range: { low: bottom, high: temperature } }
+      # apex_config.yaxis with a min and no card yaxis: kept
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'apex_config yaxis min 10, tickAmount 4', show_states: true }
+        graph_span: 24h
+        apex_config: { yaxis: { min: 10, tickAmount: 4 } }
+        series:
+          - *temperature
+          - { <<: *heater, color: deep-orange, range: { low: bottom, high: temperature } }
+      # apex_config.yaxis, a list of one: its max and decimals kept
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'apex_config yaxis [max 25, decimals 0]', show_states: true }
+        graph_span: 24h
+        apex_config: { yaxis: [{ max: 25, decimalsInFloat: 0 }] }
+        series:
+          - *temperature
+          - { <<: *heater, color: deep-orange, range: { low: bottom, high: temperature } }
+      # apex_config.yaxis show false: still hidden
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'apex_config yaxis show false', show_states: true }
+        graph_span: 24h
+        apex_config: { yaxis: { show: false } }
+        series:
+          - *temperature
+          - { <<: *heater, color: deep-orange, range: { low: bottom, high: temperature } }
+  - type: vertical-stack
+    cards:
+      # Inverted room: negative values, the band from the bottom up to the drawn line
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Inverted room, up to it', show_states: true }
+        graph_span: 24h
+        series:
+          - { <<: *temperature, invert: true }
+          - { <<: *heater, color: deep-orange, range: { low: bottom, high: temperature } }
+      # Two y-axes: the heater up to the room on the left, the window from the bedroom up to the top on the right one
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Two y-axes with sides', show_states: true }
+        graph_span: 24h
+        yaxis:
+          - { id: temp, apex_config: { forceNiceScale: true } }
+          - { id: other, opposite: true, min: 10, max: 30 }
+        series:
+          - { <<: *temperature, yaxis_id: temp }
+          - { <<: *heater, yaxis_id: temp, color: deep-orange, range: { low: bottom, high: temperature } }
+          - entity: sensor.bedroom_temperature
+            id: bedroom
+            name: Bedroom
+            yaxis_id: other
+          - { <<: *window, yaxis_id: other, range: { low: bedroom, high: top } }
+      # Brush: the sides of the chart above in the brush too
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Sides in the brush', show_states: true }
+        graph_span: 2d
+        brush: { selection_span: 12h }
+        series:
+          - { <<: *temperature, show: { in_brush: true } }
+          - { <<: *heater, color: deep-orange, range: { low: bottom, high: temperature }, show: { in_brush: true } }
+      # Hide the bedroom from the legend: the axis starts higher, the band from its new bottom
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Legend toggle (classic layout)', show_states: true }
+        graph_span: 24h
+        layout: classic
+        series:
+          - *temperature
+          - entity: sensor.bedroom_temperature
+            name: Bedroom
+          - { <<: *heater, color: deep-orange, range: { low: bottom, high: temperature } }
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Error: sides with 2 apex_config axes' }
+        apex_config: { yaxis: [{}, { opposite: true }] }
+        series:
+          - *temperature
+          - { <<: *heater, color: deep-orange, range: { low: bottom, high: temperature } }

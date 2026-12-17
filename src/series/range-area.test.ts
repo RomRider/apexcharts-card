@@ -303,6 +303,10 @@ describe('rangeAreaConfigError with range', () => {
     expect(rangeAreaConfigError(config({ type: 'rangeArea', range: { ...RANGE, high: { attribute: 'x' } } }))).toBe(
       'series[1]: entity is required, unless range.low.entity and range.high.entity are both set',
     );
+    // An edge drawn from the chart has no entity to set: the band's own draws it while on
+    expect(rangeAreaConfigError(config({ type: 'rangeArea', range: { low: RANGE.low, high: 'top' } }))).toBe(
+      'series[1]: entity is required for a band along another series or up to the top or bottom: the band is drawn while its state is on',
+    );
   });
 
   it('needs both edges', () => {

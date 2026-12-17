@@ -7,6 +7,7 @@ import {
   ChartCardConfig,
   ChartCardSeriesConfig,
   ChartCardYAxis,
+  EntityCachePoints,
   minmax_type,
   YAxisBound,
   ActionHandlerDetail,
@@ -97,7 +98,7 @@ import {
 } from './series/yaxis';
 import { chartBuckets, statisticsEnds } from './data/column-buckets';
 import { groupedAxis } from './data/bucket-align';
-import { ChartPoints, chartPoints } from './data/chart-points';
+import { bandPoints, ChartPoints, chartPoints } from './data/chart-points';
 import { addDuration, Duration, offsetPointTime, offsetWindow, parseDuration, parseOffset } from './data/duration';
 import { firstWeekday } from './data/first-weekday';
 import { spanDates } from './data/span';
@@ -105,6 +106,18 @@ import { NearScreen } from './card/near-screen';
 import { brushHeight, chartHeight } from './card/reserved-height';
 import { chartBottomSpace, contentMinRows, sectionGridOptions, sectionMode, wrapperStyle } from './card/section-mode';
 import { checkRangeBar, isRangeBar } from './series/range-bar';
+import {
+  chartSide,
+  chartSideValue,
+  curveBetween,
+  edgeSeriesIndex,
+  entityEdge,
+  followedCurves,
+  followsSeries,
+  hasSideEdge,
+  isChartEdge,
+  sideYAxes,
+} from './series/band-edges';
 import { compareConfigError, compareSeries, spanOffsets } from './data/compare';
 import { apexForCompared, comparedYAxes, drawColumnsInOrder, ownPositions } from './data/compare-apex';
 import {
@@ -806,7 +819,7 @@ class ChartsCard extends LitElement {
       } else if (
         this._entities[index] !== entityState ||
         // The band of a range follows the states of its edges
-        [serie.range?.low?.entity, serie.range?.high?.entity].some(
+        [entityEdge(serie.range?.low)?.entity, entityEdge(serie.range?.high)?.entity].some(
           (edge) => edge && previousStates?.[edge] !== hass.states[edge],
         )
       ) {
@@ -868,7 +881,7 @@ class ChartsCard extends LitElement {
   private _followStatistics(hass: HomeAssistant) {
     const wanted =
       this.isConnected &&
-      !!this._config?.series.some((serie) => serie.statistics || serie.range?.low?.statistics || serie.range?.high?.statistics);
+      !!this._config?.series.some((serie) => serie.statistics || entityEdge(serie.range?.low)?.statistics || entityEdge(serie.range?.high)?.statistics);
     if (wanted === !!this._statisticsUnsub) return;
     this._statisticsUnsub?.();
     this._statisticsUnsub = wanted ? followStatistics(hass.connection, (hourly) => this._newStatistics(hourly)) : undefined;
@@ -1201,7 +1214,7 @@ class ChartsCard extends LitElement {
   private _missed(): ReturnType<typeof missedUpdates> {
     const entities = new Set(
       (this._config?.series ?? []).flatMap((serie) =>
-        [serie.entity, serie.range?.low?.entity, serie.range?.high?.entity].filter((id): id is string => !!id),
+        [serie.entity, entityEdge(serie.range?.low)?.entity, entityEdge(serie.range?.high)?.entity].filter((id): id is string => !!id),
       ),
     );
     return missedUpdates({
@@ -1271,12 +1284,32 @@ class ChartsCard extends LitElement {
       const previous = shown.graphs?.[index];
       return graph && previous?.dataKey === graph.dataKey ? previous : graph;
     });
+    this._linkBands();
     if (!this._allLoaded()) return false;
     this._headerState = shown.headerState;
     this._headerText = shown.headerText;
     this._legendNow = shown.legendNow;
     this._legendState = shown.legendState;
     return true;
+  }
+
+  // The card's y-axis of a band, as last computed (see _computeYAxisAutoMinMax)
+  private _bandYAxis(serie: ChartCardSeriesConfig): ApexCharts.ApexYAxis | undefined {
+    const axes = this._config?.apex_config?.yaxis;
+    if (!this._yAxisConfig || !Array.isArray(axes)) return undefined;
+    return axes[axes.length === 1 ? 0 : this._yAxisConfig.findIndex((yaxis) => yaxis.id === serie.yaxis_id)];
+  }
+
+  // The bands that follow other series span them (see GraphEntry.followed)
+  private _linkBands() {
+    const series = this._config?.series ?? [];
+    this._graphs?.forEach((graph, index) => {
+      const serie = series[index];
+      if (!graph || !serie || !followsSeries(serie)) return;
+      graph.followed = [serie.range?.low, serie.range?.high].map((edge) =>
+        isChartEdge(edge) ? this._graphs?.[edgeSeriesIndex(series, edge)] : undefined,
+      );
+    });
   }
 
   private _allLoaded(): boolean {
@@ -1371,6 +1404,8 @@ class ChartsCard extends LitElement {
       if (this._hass) graphEntry.hass = this._hass;
       return graphEntry;
     });
+    this._linkBands();
+    followedCurves(config.series);
     config.series_in_graph = config.series.filter((serie) => serie.show.in_chart);
     config.series_in_brush = config.series.filter((serie) => serie.show.in_brush);
     this._colors = config.series_in_graph.map((serie) => this._headerColors[serie.index]);
@@ -1379,6 +1414,8 @@ class ChartsCard extends LitElement {
     const evalHass = liveHass(() => this._hass, this._codeScope(config));
     this._evalHass = evalHass;
     this._yAxisConfig = undefined;
+    // `top` and `bottom` edges of bands need the card to set the range of the y-axis
+    config.yaxis = config.yaxis ?? (sideYAxes(config) as ChartCardConfig['yaxis']);
     const yAxes = config.yaxis && parseYAxes(config, evalHass.hass);
     this._yAxisConfig = yAxes?.axes;
     if (yAxes) {
@@ -2419,6 +2456,15 @@ class ChartsCard extends LitElement {
       this._config.series_in_graph.some((serie) => serie.show.chart_stats?.length) &&
       hidden.join() !== this._statLinesHidden.join();
     if (!rangeChanged && !linesChanged) return;
+    // Bands at the top or the bottom of a y-axis follow its new range: the chart is drawn again from its data
+    if (rangeChanged && this._config.series.some(hasSideEdge)) {
+      setTimeout(() => {
+        if (chart !== this._apexChart || this._updating) return;
+        this._updating = true;
+        this._updateData('loaded');
+      });
+      return;
+    }
     const { start, end } = this._getSpanDates();
     const options: ApexCharts.ApexOptions = {};
     if (rangeChanged) options.yaxis = this._computeYAxisAutoMinMax(start, end, names, hidden);
@@ -2482,6 +2528,42 @@ class ChartsCard extends LitElement {
         const chartEnd = this._chartTime(end.getTime());
         const chartNow = this._chartTime(now.getTime());
         const lastBucket = this._chartAxis(start, end, false, false).max;
+        const series = this._config.series;
+        // Before the points: the `top` and `bottom` edges of bands are the ends of their y-axis
+        const yaxis = this._yAxisConfig ? this._computeYAxisAutoMinMax(start, end, names) : undefined;
+        // Each series' points once: a band may follow the line of a series drawn before or after it, or not at all
+        const drawn = new Map<number, ChartPoints>();
+        const pointsOf = (index: number): ChartPoints => {
+          const serie = series[index];
+          const graph = this._graphs?.[index];
+          if (!serie || !graph) return [];
+          let data = drawn.get(index);
+          if (data) return data;
+          const options = {
+            start: chartStart,
+            end: chartEnd,
+            now: chartNow,
+            lastBucket,
+            drawnAt: this._drawnAt(index),
+            statisticsTimezone: isUsingServerTimezone(this._hass) ? undefined : this._hass?.config.time_zone,
+          };
+          data =
+            serie.type === 'rangeArea'
+              ? bandPoints(serie, graph, options, !serie.band_only && !!graph.hasStates, (id) => {
+                  const side = chartSide(id);
+                  if (side) return chartSideValue(this._bandYAxis(serie), side);
+                  const followed = edgeSeriesIndex(series, id);
+                  if (followed < 0) return undefined;
+                  // A data_generator's {x, y} points too
+                  const points = pointsOf(followed).map((point) =>
+                    Array.isArray(point) ? [point[0], point[1]] : [(point as { x: number }).x, (point as { y: number | null }).y],
+                  ) as EntityCachePoints;
+                  return { points, between: curveBetween(series[followed].curve) };
+                })
+              : chartPoints(serie, graph, options);
+          drawn.set(index, data);
+          return data;
+        };
         this._graphs.forEach((graph, index) => {
           const serie = this._config?.series[index];
           if (!graph || !serie) return;
@@ -2490,14 +2572,7 @@ class ChartsCard extends LitElement {
           if (headerState !== undefined) this._headerState[index] = headerState;
           this._legendNow[index] = historyState(serie.show.legend_value, graph, seriesNow);
           if (!serie.show.in_chart && !serie.show.in_brush) return;
-          const data = chartPoints(serie, graph, {
-            start: chartStart,
-            end: chartEnd,
-            now: chartNow,
-            lastBucket,
-            drawnAt: this._drawnAt(index),
-            statisticsTimezone: isUsingServerTimezone(this._hass) ? undefined : this._hass?.config.time_zone,
-          });
+          const data = pointsOf(index);
           if (serie.show.in_chart) graphSeries.push({ data });
           if (serie.show.in_brush) brushSeries.push({ data });
         });
@@ -2506,7 +2581,7 @@ class ChartsCard extends LitElement {
         annotationsNow = new Date(chartNow);
         graphData.annotations = this._computeAnnotations(start, end, annotationsNow);
         if (this._yAxisConfig) {
-          graphData.yaxis = this._computeYAxisAutoMinMax(start, end, names);
+          graphData.yaxis = yaxis;
         } else {
           const stateYAxis = this._stateYAxis && this._defaultStateYAxis(this._stateYAxis);
           if (stateYAxis) graphData.yaxis = stateYAxis;
@@ -2716,7 +2791,7 @@ class ChartsCard extends LitElement {
   private _defaultStateYAxis(state: { axis: ApexCharts.ApexYAxis; withRange?: ApexCharts.ApexYAxis }): ApexCharts.ApexYAxis | undefined {
     if (state.withRange) return state.withRange;
     const series = (this._config?.series_in_graph ?? []).filter((_, position) => this._yAxisIndex(position) === 0);
-    const range = axisStateRange(series, (serie) => this._graphs?.[serie.index]?.hasStates);
+    const range = axisStateRange(series, (serie) => this._drawsStates(serie.index));
     if (!range) return undefined;
     const { axis } = state;
     state.withRange = {
@@ -2727,10 +2802,15 @@ class ChartsCard extends LitElement {
     return state.withRange;
   }
 
+  // Whether a series draws its states (#1386) on its y-axis: not a band, drawn at the values of its edges
+  private _drawsStates(index: number): boolean {
+    return this._config?.series[index]?.type !== 'rangeArea' && !!this._graphs?.[index]?.hasStates;
+  }
+
   // The label of `value` on the y-axis at `axis` when all its series draw states (#1386), see axisStateLabel
   private _axisStateLabel(axis: number, value: number): string | undefined {
     const series = (this._config?.series_in_graph ?? []).filter((_, position) => this._yAxisIndex(position) === axis);
-    return axisStateLabel(series, value, (serie) => this._graphs?.[serie.index]?.hasStates, this._hass);
+    return axisStateLabel(series, value, (serie) => this._drawsStates(serie.index), this._hass);
   }
 
   // The y axis of the series at `index` in the chart
@@ -2826,7 +2906,7 @@ class ChartsCard extends LitElement {
         const graph = this._graphs?.[index];
         const range = graph?.minMaxWithTimestampForYAxis(...this._seriesWindow(index, start, end));
         // Each state has its label on the axis, also those the chart doesn't show (#1386)
-        return withStateRange(range, this._config?.series[index].state_map, graph?.hasStates);
+        return withStateRange(range, this._config?.series[index].state_map, this._drawsStates(index));
       },
       stacked: (serie) => {
         const history = this._graphs?.[serie.index]?.history;
@@ -2834,7 +2914,7 @@ class ChartsCard extends LitElement {
       },
     });
     const config = this._config;
-    const hasStates = (serie: { index: number }) => this._graphs?.[serie.index]?.hasStates;
+    const hasStates = (serie: { index: number }) => this._drawsStates(serie.index);
     return withSeriesNames(apexYAxes, axes, names).map((apexYAxis, index) =>
       config && axisStateRange(axisSeries(config, axes[index]), hasStates) ? withRepeatedLabels(apexYAxis) : apexYAxis,
     );

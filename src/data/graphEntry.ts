@@ -28,6 +28,7 @@ import { ChartCardSpanExtConfig, GroupByFunc, StatisticsPeriod } from '../types/
 import * as pjson from '../../package.json';
 import { resumeStateCache, StatePoint, timelineState } from '../series/timeline';
 import { edgeConfig, mergeEdges, rangePoints, splitGeneratedRange } from '../series/range-area';
+import { isChartEdge } from '../series/band-edges';
 import { candlePoints, splitGeneratedCandles } from '../series/candlestick';
 import { windowPoints } from './window-points';
 import { stateTable, stateValue } from '../series/state-values';
@@ -74,6 +75,18 @@ function minMaxOf(
   );
 }
 
+// From the lowest to the highest of several ranges
+function widest(ranges: ({ min: HistoryPoint; max: HistoryPoint } | undefined)[]) {
+  return ranges.reduce<{ min: HistoryPoint; max: HistoryPoint } | undefined>((all, range) => {
+    if (!range || range.min[1] === null || range.max[1] === null) return all;
+    if (!all) return { min: range.min, max: range.max };
+    return {
+      min: (all.min[1] as number) <= range.min[1] ? all.min : range.min,
+      max: (all.max[1] as number) >= range.max[1] ? all.max : range.max,
+    };
+  }, undefined);
+}
+
 // The options of a series that don't change its data, left out of its dataKey. An option missing here only costs a
 // load: one that changes the data must not be added.
 const LOOK: { [option in keyof ChartCardSeriesConfig]?: undefined } = {
@@ -114,7 +127,7 @@ export default class GraphEntry {
   private _bandLeadOut = 0;
 
   // An edge of a band from `range`, loaded on its own: drawn by its parent series only
-  private _edge = false;
+  private _edge?: 'low' | 'high';
 
   // rangeArea series: the low (statistics' min) and high (max) edges of the band, with the timestamps of the history
   private _computedLow?: EntityCachePoints;
@@ -124,8 +137,11 @@ export default class GraphEntry {
   // candlestick series: the open of each candle (its high and low are the two above, its close the history)
   private _computedOpen?: EntityCachePoints;
 
-  // rangeArea series with a `range`: the hidden series that fetch the low and high edges
-  private _edges?: [GraphEntry, GraphEntry];
+  // rangeArea series with a `range`: the hidden series that fetch its edges that are entities
+  private _edges?: GraphEntry[];
+
+  /** A band whose `range` follows other series (see band-edges.ts): their entries, set by the card */
+  public followed?: (GraphEntry | undefined)[];
 
   private _states?: StatePoint[];
 
@@ -233,11 +249,13 @@ export default class GraphEntry {
       `${this._graphSpan}${JSON.stringify({ ...config, ...LOOK, state_map: stateMap })}${JSON.stringify(span)}${variables ? JSON.stringify(variables) : ''}`,
     );
     if (config.type === 'rangeArea' && config.range) {
-      this._edges = [
-        new GraphEntry(index, graphSpan, cache, edgeConfig(config, 'low'), span, scope),
-        new GraphEntry(index, graphSpan, cache, edgeConfig(config, 'high'), span, scope),
-      ];
-      this._edges.forEach((edge) => (edge._edge = true));
+      const sides = (['low', 'high'] as const).filter((side) => !isChartEdge(config.range?.[side]));
+      this._edges = sides.map((side) => {
+        const edge = new GraphEntry(index, graphSpan, cache, edgeConfig(config, side), span, scope);
+        edge._edge = side;
+        return edge;
+      });
+      if (!this._edges.length) this._edges = undefined;
     }
   }
 
@@ -291,6 +309,24 @@ export default class GraphEntry {
   set cache(cache: boolean) {
     this._cache = this._config.statistics ? false : cache;
     this._edges?.forEach((edge) => (edge.cache = cache));
+  }
+
+  // The ranges of what a band that follows other series spans: its entity edges and those series, as drawn
+  private _followedRanges(range: (graph: GraphEntry) => { min: HistoryPoint; max: HistoryPoint } | undefined) {
+    const drawn = (graph: GraphEntry | undefined) => {
+      const own = graph && range(graph);
+      if (!own || !graph?._config.invert) return own;
+      // An inverted series is drawn upside down
+      const negate = ([ts, value]: HistoryPoint): HistoryPoint => [ts, value === null ? null : -value];
+      return { min: negate(own.max), max: negate(own.min) };
+    };
+    return [...(this._edges ?? []).map(range), ...(this.followed ?? []).map(drawn)];
+  }
+
+  /** The edges of a band's `range` that are entities: on the same times when both are (see mergeEdges) */
+  get edges(): { low?: EntityCachePoints; high?: EntityCachePoints } {
+    if (this._edges?.length === 2) return { low: this._computedLow, high: this._computedHigh };
+    return Object.fromEntries((this._edges ?? []).map((edge) => [edge._edge, edge.history]));
   }
 
   /** The band of a rangeArea series, empty for other series */
@@ -391,6 +427,9 @@ export default class GraphEntry {
     inside: boolean,
   ): { min: HistoryPoint; max: HistoryPoint } | undefined {
     if (!this._computedHistory) return undefined;
+    // A band that follows other series: from the lowest to the highest of them and of its entity edges, not its states.
+    // shortcut: in the window of the band, not of a followed series with its own offset; fine while none has one
+    if (this.followed) return widest(this._followedRanges((graph) => graph._minMax(start, end, offset, inside)));
     let minMax: { min: HistoryPoint; max: HistoryPoint } | undefined;
     const carryIn = this.carriesIn;
     const line = this._config.type !== 'column';
@@ -434,6 +473,8 @@ export default class GraphEntry {
    */
   public minMaxWithTimestampForYAxis(start: number, end: number): { min: HistoryPoint; max: HistoryPoint } | undefined {
     if (!this._computedHistory || this._computedHistory.length === 0) return undefined;
+    // Each followed series has its own points before and after the window
+    if (this.followed) return widest(this._followedRanges((graph) => graph.minMaxWithTimestampForYAxis(start, end)));
     const points = this._points(false);
     const before = Math.min(...points.map((p) => p.filter(([ts]) => ts < start).pop()?.[0] ?? start));
     const after = Math.max(...points.map((p) => p.find(([ts]) => ts > end)?.[0] ?? end));
@@ -529,11 +570,13 @@ export default class GraphEntry {
   }
 
   // A rangeArea series with a `range`: its value (unless band_only) and the band between the histories of its edges
-  private async _fetchBand(edges: [GraphEntry, GraphEntry], start: Date, end: Date): Promise<boolean> {
+  private async _fetchBand(edges: GraphEntry[], start: Date, end: Date): Promise<boolean> {
     const [hasValue] = await Promise.all([
       this._config.band_only ? false : this._fetchAndComputeHistory(start, end),
       ...edges.map((edge) => edge._updateHistory(start, end, this._live)),
     ]);
+    // An edge that follows another series: the card makes the band (see band-edges.ts)
+    if (edges.length < 2) return hasValue || edges.some((edge) => edge.history.length > 0);
     const band = mergeEdges(edges[0].history, edges[1].history);
     this._computedLow = band.low;
     this._computedHigh = band.high;

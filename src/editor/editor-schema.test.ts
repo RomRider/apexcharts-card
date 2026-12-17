@@ -401,6 +401,22 @@ describe('[[[ ]]] code in the form', () => {
     expect(dialog(series).show.selector).toEqual({ object: {} });
   });
 
+  it('shows the edge of a band that follows another series, its id, as YAML in place of the edge dialog', () => {
+    const config = {
+      series: [
+        { entity: 'sensor.temperature', id: 'temperature' },
+        { entity: 'switch.heater', type: 'rangeArea', range: { low: { entity: 'sensor.floor' }, high: 'temperature' } },
+      ],
+    };
+    const range = { name: 'range', ...dialog(field(withCode(schema, config), 'series')).range };
+    expect(dialog(range).high.selector).toEqual({ object: {} });
+    expect(dialog(range).low.selector?.object?.fields).toBeDefined();
+    expect(configFromForm(configToForm(config))).toEqual(config);
+    // Without one, the edges stay dialogs
+    const plain = { name: 'range', ...dialog(field(withCode(schema, { series: [config.series[0]] }), 'series')).range };
+    expect(dialog(plain).high.selector?.object?.fields).toBeDefined();
+  });
+
   it('leaves a list without code in a field that is not text', () => {
     const kept = field(withCode(schema, { series: [{ entity: 'sensor.a', unit: '[[[ return "W"; ]]]' }] }), 'series');
     expect(kept).toBe(field(schema, 'series'));

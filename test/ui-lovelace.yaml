@@ -97,3 +97,4 @@ views:
   - !include views/span-offset.yaml
   - !include views/five-minute-hourly.yaml
   - !include views/state-values.yaml
+  - !include views/band-edges.yaml

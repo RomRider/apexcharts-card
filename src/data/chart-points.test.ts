@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ChartCardSeriesConfig } from '../types/types';
 import { moment } from '../card/const';
-import { chartPoints } from './chart-points';
+import { bandPoints, chartPoints } from './chart-points';
 
 const HOUR = 3600 * 1000;
 const START = moment('2026-12-07T00:00:00').valueOf();
@@ -100,5 +100,74 @@ describe('chartPoints', () => {
     const own = history.map((point) => [...point] as [number, number | null]);
     points(serie({ extend_to: 'end', invert: true }), { history: own });
     expect(own).toEqual(history);
+  });
+});
+
+describe('bandPoints', () => {
+  const options = (more: Partial<Options> = {}): Options => ({
+    start: at(0),
+    end: at(4),
+    now: at(3),
+    lastBucket: at(3),
+    drawnAt: (ts) => ts,
+    ...more,
+  });
+  const graph = (data: Partial<Parameters<typeof bandPoints>[1]>) => ({ history: [], range: [], candles: [], edges: {}, ...data });
+  const heater: [number, number | null][] = [
+    [at(0), 0],
+    [at(1), 1],
+  ];
+  const temperature = { points: [[at(0), 20], [at(2), 22], [at(4), 22]] as [number, number][] };
+  const band = serie({ type: 'rangeArea', extend_to: 'end', range: { low: { entity: 'sensor.floor' }, high: 'temperature' } });
+
+  it('follows the line of another series and an entity edge, while the series is on', () => {
+    const followed = (id: string) => (id === 'temperature' ? temperature : undefined);
+    const data = graph({ history: heater, edges: { low: [[at(0), 5]] } });
+    expect(bandPoints(band, data, options(), true, followed)).toEqual([
+      [at(0), [null, null], 0],
+      [at(1), [5, 21], 1],
+      [at(2), [5, 22], 1],
+      [at(4), [5, 22], 1],
+    ]);
+    // Not a series of states: all along
+    expect(bandPoints(band, data, options(), false, followed)[0]).toEqual([at(0), [5, 20]]);
+  });
+
+  it('moves its own value and entity edges where the series is drawn, not the lines it follows, already drawn', () => {
+    const data = graph({ history: heater, edges: { low: [[at(0), 5]] } });
+    const later = bandPoints(band, data, options({ drawnAt: (ts) => ts + HOUR }), true, () => temperature);
+    expect(later.slice(0, 2)).toEqual([
+      [at(0), [null, null], null],
+      [at(1), [null, null], 0],
+    ]);
+    expect(later[2]).toEqual([at(2), [5, 22], 1]);
+  });
+
+  it('draws the bottom or top edge at the value the card gives for the y-axis', () => {
+    const upTo = serie({ type: 'rangeArea', extend_to: 'end', range: { low: 'bottom', high: 'temperature' } });
+    const edgeOf = (id: string) => (id === 'bottom' ? 17 : id === 'temperature' ? temperature : undefined);
+    expect(bandPoints(upTo, graph({ history: heater }), options(), true, edgeOf)).toEqual([
+      [at(0), [null, null], 0],
+      [at(1), [17, 21], 1],
+      [at(2), [17, 22], 1],
+      [at(4), [17, 22], 1],
+    ]);
+  });
+
+  it('is empty for an edge that follows no series', () => {
+    expect(bandPoints(band, graph({ history: heater, edges: { low: [[at(0), 5]] } }), options(), true, () => undefined)).toEqual([
+      [at(0), [null, null], 0],
+      [at(1), [null, null], 1],
+      [at(4), [null, null], 1],
+    ]);
+  });
+
+  it("doesn't mask a band of its own: a band between two entities or attributes is drawn all along", () => {
+    const own = serie({ type: 'rangeArea', extend_to: false });
+    const range: [number, [number, number]][] = [
+      [at(0), [1, 3]],
+      [at(2), [1, 3]],
+    ];
+    expect(bandPoints(own, graph({ history: heater, range }), options(), true, () => undefined)).toEqual(range);
   });
 });
