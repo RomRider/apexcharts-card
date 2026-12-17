@@ -1877,6 +1877,7 @@
 </tr>
 </tbody>
 </table>
+<p>A <code>value</code> in <code>state_map</code> is for line, area and column series, see <a href="../../config/series/#on-off-and-other-states">On, off and other states</a>: a timeline doesn't use it.</p>
 <p>Unquoted <code>on</code>, <code>off</code>, <code>yes</code> and <code>no</code> keys work too: Home Assistant's YAML reads them as <code>true</code> and <code>false</code>, which the card matches to <code>on</code>/<code>yes</code> and <code>off</code>/<code>no</code>.</p>
 <p><code>unavailable</code> and <code>unknown</code> use the same colors as Home Assistant's history graph (<code>--history-unavailable-color</code>, which is transparent by default, and <code>--history-unknown-color</code>), so they follow your theme. Their bars still show a tooltip. To see them, give them a color in <code>state_map</code>:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="w">    </span><span class="nt">state_map</span><span class="p">:</span>
