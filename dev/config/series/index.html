@@ -2118,7 +2118,7 @@
 <td><code>type</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"><code>line</code></td>
-<td><code>line</code>, <code>area</code> or <code>column</code> are supported for now. Since v2.4.0, <code>rangeArea</code> draws a band from the min to the max of <a href="../../charts/range-area/">statistics</a>, or between two entities or attributes, and <code>candlestick</code> draws <a href="../../charts/candlestick/">candles</a></td>
+<td><code>line</code>, <code>area</code> or <code>column</code> are supported for now. Since v2.4.0, <code>rangeArea</code> draws a band from the min to the max of <a href="../../charts/range-area/">statistics</a>, or between two entities or attributes, or <a href="../../charts/range-area/#band-along-other-series">along other series</a>, and <code>candlestick</code> draws <a href="../../charts/candlestick/">candles</a></td>
 </tr>
 <tr>
 <td><code>curve</code></td>
@@ -2226,7 +2226,7 @@
 <td><code>id</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"></td>
-<td>Names the series, for <a href="../range-selector/">range selector presets</a> and <a href="../actions/#hide-or-show-series-from-another-card">buttons of other cards</a>. Two series of the card can't have the same <code>id</code>. Not in <code>all_series_config</code></td>
+<td>Names the series, for <a href="../range-selector/">range selector presets</a>, <a href="../actions/#hide-or-show-series-from-another-card">buttons of other cards</a> and the <a href="../../charts/range-area/#band-along-other-series">bands that follow it</a>. Two series of the card can't have the same <code>id</code>. Not in <code>all_series_config</code></td>
 </tr>
 <tr>
 <td><code>yaxis_id</code></td>
