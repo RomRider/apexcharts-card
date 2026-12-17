@@ -76,8 +76,9 @@ export function valueLabel(
 }
 
 /**
- * The label of `value` on a y-axis whose series all draw states: the state drawn there, empty between states.
- * undefined when one of the series doesn't draw states (or there is none): the axis keeps its numbers.
+ * The label of `value` on a y-axis whose series all draw states: the state drawn there, each one when the series draw
+ * different states there ("On / Eco"), empty between states. undefined when one of the series doesn't draw states (or
+ * there is none): the axis keeps its numbers.
  */
 export function axisStateLabel(
   series: { entity: string; attribute?: string; state_map?: ChartCardStateMap; invert?: boolean; index: number }[],
@@ -86,12 +87,9 @@ export function axisStateLabel(
   hass: unknown,
 ): string | undefined {
   if (!series.length || !series.every(hasStates)) return undefined;
-  for (const serie of series) {
-    // An inverted series is drawn upside down
-    const label = valueLabel(serie.invert ? -value : value, serie, true, hass);
-    if (label !== undefined) return label;
-  }
-  return '';
+  // An inverted series is drawn upside down
+  const labels = series.flatMap((serie) => valueLabel(serie.invert ? -value : value, serie, true, hass) ?? []);
+  return [...new Set(labels)].join(' / ');
 }
 
 type AxisFormatter = (value: number, ...rest: unknown[]) => string | string[];
@@ -150,4 +148,12 @@ export function withStateRange<T extends Extremes>(
     min: [range.min[0], min === null ? lowest : Math.min(min, lowest)],
     max: [range.max[0], max === null ? highest : Math.max(max, highest)],
   };
+}
+
+/**
+ * An axis of states that shows a label more than once, which ApexCharts leaves empty otherwise: an inverted series
+ * has On at 1 and at -1 on an axis shared with a series that isn't.
+ */
+export function withRepeatedLabels(axis: ApexYAxis): ApexYAxis {
+  return { ...axis, labels: { ...axis.labels, showDuplicates: true } as ApexYAxis['labels'] };
 }

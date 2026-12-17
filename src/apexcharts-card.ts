@@ -87,6 +87,7 @@ import { applyAllSeriesConfig, configError, fillSeries, withCardDefaults } from 
 import { onlyHeaderChanged } from './card/header-change';
 import { holdHeight } from './card/hold-height';
 import {
+  axisSeries,
   parseYAxes,
   seriesYAxisIndex,
   hiddenSeries,
@@ -172,6 +173,7 @@ import {
   stateFormatter,
   statShowsState,
   valueLabel,
+  withRepeatedLabels,
   withStateLabels,
   withStateRange,
 } from './series/state-values';
@@ -2718,7 +2720,7 @@ class ChartsCard extends LitElement {
     if (!range) return undefined;
     const { axis } = state;
     state.withRange = {
-      ...axis,
+      ...withRepeatedLabels(axis),
       min: axis.min ?? ((min: number) => Math.min(min, range[0])),
       max: axis.max ?? ((max: number) => Math.max(max, range[1])),
     };
@@ -2831,7 +2833,11 @@ class ChartsCard extends LitElement {
         return history && stackedPoints(serie, history, ...this._seriesWindow(serie.index, start, end), 0, this._drawnAt(serie.index, false));
       },
     });
-    return withSeriesNames(apexYAxes, axes, names);
+    const config = this._config;
+    const hasStates = (serie: { index: number }) => this._graphs?.[serie.index]?.hasStates;
+    return withSeriesNames(apexYAxes, axes, names).map((apexYAxis, index) =>
+      config && axisStateRange(axisSeries(config, axes[index]), hasStates) ? withRepeatedLabels(apexYAxis) : apexYAxis,
+    );
   }
 
   private _computeChartColors(brush: boolean): (string | (({ value }) => string))[] {

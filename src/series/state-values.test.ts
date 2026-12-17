@@ -116,6 +116,12 @@ describe('the y-axis of series with states', () => {
     expect(axisStateLabel([boiler, pump], 0, states(0, 1), undefined)).toBe('off');
   });
 
+  it('names every state at a number the series give different states', () => {
+    const mode = { entity: 'sensor.mode', index: 3, state_map: { eco: { value: 1, label: 'Eco' } } };
+    expect(axisStateLabel([boiler, mode], 1, states(0, 3), undefined)).toBe('on / Eco');
+    expect(axisStateLabel([boiler, mode], 0, states(0, 3), undefined)).toBe('off');
+  });
+
   it('leaves the other ticks empty', () => {
     expect(axisStateLabel([boiler], 0.5, states(0), undefined)).toBe('');
   });
