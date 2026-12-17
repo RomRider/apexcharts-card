@@ -224,6 +224,13 @@ cards:
           - *temperature
           - *setpoint
           - { <<: *heater, offset: -1d }
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Error: 2 apex_config axes' }
+        apex_config: { yaxis: [{}, { opposite: true }] }
+        series:
+          - *temperature
+          - *setpoint
+          - *heater
       # The same offset on all the series: the band follows yesterday's lines with yesterday's heating
       - type: custom:apexcharts-card
         header: { show: true, title: 'all_series_config offset -1d', show_states: true }
@@ -247,3 +254,107 @@ cards:
         graph_span: 24h
         series:
           - { <<: *heater, range: { low: { entity: sensor.bedroom_temperature }, high: { entity: sensor.living_room_temperature } } }
+  # top and bottom of the y-axis
+  - type: vertical-stack
+    cards:
+      # The heater up to the room temperature, the window open from the top down to it. No yaxis: the card sets it
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Up to / down to, default axis', show_states: true }
+        graph_span: 24h
+        series:
+          - *temperature
+          - { <<: *heater, color: deep-orange, range: { low: bottom, high: temperature } }
+          - &window
+            entity: binary_sensor.living_room_window
+            name: Window
+            type: rangeArea
+            color: light-blue
+            opacity: 0.4
+            range: { low: temperature, high: top }
+      # The whole height while the window is open
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Full height while open', show_states: true }
+        graph_span: 24h
+        series:
+          - *temperature
+          - { <<: *window, range: { low: bottom, high: top } }
+      # Card yaxis min 15 (fixed), reversed: top is now the min
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'yaxis min 15, reversed', show_states: true }
+        graph_span: 24h
+        yaxis: [{ min: 15, apex_config: { reversed: true } }]
+        series:
+          - *temperature
+          - { <<: *heater, color: deep-orange, range: { low: bottom, high: temperature } }
+      # apex_config.yaxis with a min and no card yaxis: kept
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'apex_config yaxis min 10, tickAmount 4', show_states: true }
+        graph_span: 24h
+        apex_config: { yaxis: { min: 10, tickAmount: 4 } }
+        series:
+          - *temperature
+          - { <<: *heater, color: deep-orange, range: { low: bottom, high: temperature } }
+      # apex_config.yaxis, a list of one: its max and decimals kept
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'apex_config yaxis [max 25, decimals 0]', show_states: true }
+        graph_span: 24h
+        apex_config: { yaxis: [{ max: 25, decimalsInFloat: 0 }] }
+        series:
+          - *temperature
+          - { <<: *heater, color: deep-orange, range: { low: bottom, high: temperature } }
+      # apex_config.yaxis show false: still hidden
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'apex_config yaxis show false', show_states: true }
+        graph_span: 24h
+        apex_config: { yaxis: { show: false } }
+        series:
+          - *temperature
+          - { <<: *heater, color: deep-orange, range: { low: bottom, high: temperature } }
+  - type: vertical-stack
+    cards:
+      # Inverted room: negative values, the band from the bottom up to the drawn line
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Inverted room, up to it', show_states: true }
+        graph_span: 24h
+        series:
+          - { <<: *temperature, invert: true }
+          - { <<: *heater, color: deep-orange, range: { low: bottom, high: temperature } }
+      # Two y-axes: the heater up to the room on the left, the window from the bedroom up to the top on the right one
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Two y-axes with sides', show_states: true }
+        graph_span: 24h
+        yaxis:
+          - { id: temp, apex_config: { forceNiceScale: true } }
+          - { id: other, opposite: true, min: 10, max: 30 }
+        series:
+          - { <<: *temperature, yaxis_id: temp }
+          - { <<: *heater, yaxis_id: temp, color: deep-orange, range: { low: bottom, high: temperature } }
+          - entity: sensor.bedroom_temperature
+            id: bedroom
+            name: Bedroom
+            yaxis_id: other
+          - { <<: *window, yaxis_id: other, range: { low: bedroom, high: top } }
+      # Brush: the sides of the chart above in the brush too
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Sides in the brush', show_states: true }
+        graph_span: 2d
+        brush: { selection_span: 12h }
+        series:
+          - { <<: *temperature, show: { in_brush: true } }
+          - { <<: *heater, color: deep-orange, range: { low: bottom, high: temperature }, show: { in_brush: true } }
+      # Hide the bedroom from the legend: the axis starts higher, the band from its new bottom
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Legend toggle (classic layout)', show_states: true }
+        graph_span: 24h
+        layout: classic
+        series:
+          - *temperature
+          - entity: sensor.bedroom_temperature
+            name: Bedroom
+          - { <<: *heater, color: deep-orange, range: { low: bottom, high: temperature } }
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Error: sides with 2 apex_config axes' }
+        apex_config: { yaxis: [{}, { opposite: true }] }
+        series:
+          - *temperature
+          - { <<: *heater, color: deep-orange, range: { low: bottom, high: temperature } }

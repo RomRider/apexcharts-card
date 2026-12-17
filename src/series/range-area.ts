@@ -1,7 +1,7 @@
 import { ChartCardSeriesConfig, EntityCachePoints, RangePoint } from '../types/types';
 import { ChartCardExternalConfig } from '../types/types-config';
 import { validateInterval } from '../utils/utils';
-import { bandEdgesConfigError, entityEdge } from './band-edges';
+import { bandEdgesConfigError, entityEdge, followsSeries } from './band-edges';
 
 /**
  * The points of a band from its low and high edges, which share their timestamps.
@@ -26,6 +26,9 @@ export function invertRange(points: RangePoint[]): RangePoint[] {
 export function rangeAreaConfigError(config: ChartCardExternalConfig): string | undefined {
   for (const [index, serie] of (config.series || []).entries()) {
     const range = serie.range;
+    if (!serie.entity && followsSeries(serie)) {
+      return `series[${index}]: entity is required for a band along another series or up to the top or bottom: the band is drawn while its state is on`;
+    }
     if (!serie.entity && !(entityEdge(range?.low)?.entity && entityEdge(range?.high)?.entity)) {
       return `series[${index}]: entity is required, unless range.low.entity and range.high.entity are both set`;
     }

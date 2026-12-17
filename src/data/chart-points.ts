@@ -1,7 +1,7 @@
 import { CandlePoint, ChartCardSeriesConfig, EntityCachePoints, RangePoint } from '../types/types';
 import { invertCandles } from '../series/candlestick';
 import { invertRange } from '../series/range-area';
-import { BandEdge, chartBand, followsSeries, isSeriesEdge } from '../series/band-edges';
+import { BandEdge, chartBand, followsSeries, isChartEdge } from '../series/band-edges';
 import { StatisticsPeriod } from '../types/types-config';
 import { invertData, objectPoints, offsetData } from '../utils/utils';
 import { alignBuckets } from './bucket-align';
@@ -26,16 +26,17 @@ interface Options {
 }
 
 /**
- * The band of a rangeArea series as the chart draws it. A band whose `range` follows other series is made from their
- * lines as drawn (`followed`, by id) and its entity edges. `masked` (a series of states): only while the series is on,
- * see chartBand. Any other band is drawn as it is.
+ * The band of a rangeArea series as the chart draws it. A band whose `range` has edges drawn from the chart is made
+ * from them (`edgeOf`: the line of another series as drawn, by its id, or the value of `top` or `bottom` of the
+ * y-axis) and its entity edges. `masked` (a series of states): only while the series is on, see chartBand. Any other
+ * band is drawn as it is.
  */
 export function bandPoints(
   serie: ChartCardSeriesConfig,
   graph: Graph & { edges: { low?: EntityCachePoints; high?: EntityCachePoints } },
   o: Options,
   masked: boolean,
-  followed: (id: string) => BandEdge | undefined,
+  edgeOf: (id: string) => BandEdge | number | null | undefined,
 ): ChartPoints {
   // The series' value and its entity edges, drawn like its line
   const line = (history: EntityCachePoints) =>
@@ -43,9 +44,9 @@ export function bandPoints(
   // A band of its own (two entities or attributes, a data_generator) all along: its states aren't what it shows
   if (!followsSeries(serie)) return chartPoints(serie, graph, o);
   const value = masked ? line(graph.history) : undefined;
-  const edge = (side: 'low' | 'high'): BandEdge => {
+  const edge = (side: 'low' | 'high'): BandEdge | number | null => {
     const config = serie.range?.[side];
-    if (isSeriesEdge(config)) return followed(config) ?? { points: [] };
+    if (isChartEdge(config)) return edgeOf(config) ?? { points: [] };
     return { points: line(graph.edges[side] ?? []), outside: 'hold' };
   };
   return chartBand(edge('low'), edge('high'), value) as ChartPoints;

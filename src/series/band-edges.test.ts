@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { bandEdgesConfigError, chartBand, curveBetween, edgeSeriesIndex, followedCurves } from './band-edges';
+import {
+  bandEdgesConfigError,
+  chartBand,
+  chartSide,
+  chartSideValue,
+  curveBetween,
+  edgeSeriesIndex,
+  followedCurves,
+  sideYAxes,
+} from './band-edges';
 import { ChartCardExternalConfig } from '../types/types-config';
 import { compareSeries } from '../data/compare';
 
@@ -47,8 +56,9 @@ describe('chartBand', () => {
       [5, [0, 21], 1],
       [10, [0, 22], 1],
       [20, [0, 24], 1],
-      // Still drawn where it turns off: the band ends there
+      // Still drawn where it turns off: the band ends there, then a gap
       [25, [0, 23], 0],
+      [25, [null, null], 0],
       [30, [null, null], 0],
     ]);
   });
@@ -69,6 +79,7 @@ describe('chartBand', () => {
       [5, [1, 1], 1],
       [10, [1, 1], 1],
       [12, [1, 1], null],
+      [12, [null, null], null],
       [20, [null, null], null],
     ]);
   });
@@ -250,6 +261,13 @@ describe('bandEdgesConfigError', () => {
     both.series[0].offset = '-1d';
     expect(bandEdgesConfigError(both)).toBeUndefined();
   });
+
+  it('needs the yaxis option of the card when apex_config has several y-axes: which one a series is on is unknown', () => {
+    expect(bandEdgesConfigError(config({}, { apex_config: { yaxis: [{}, {}] } }))).toBe(
+      'series[1]: range.high: a band along another series or up to the top or bottom needs the yaxis option of the card when apex_config has several y-axes',
+    );
+    expect(bandEdgesConfigError(config({}, { apex_config: { yaxis: [{}] } }))).toBeUndefined();
+  });
 });
 
 describe('followedCurves', () => {
@@ -262,5 +280,90 @@ describe('followedCurves', () => {
     ];
     followedCurves(series);
     expect(series.map((serie) => serie.curve)).toEqual(['stepline', 'stepline', 'smooth', undefined]);
+  });
+});
+
+describe('top and bottom edges', () => {
+  it('draws an edge at the top or the bottom of the y-axis', () => {
+    const temperature = line([
+      [0, 20],
+      [10, 22],
+    ]);
+    expect(chartBand(17, temperature)).toEqual([
+      [0, [17, 20]],
+      [10, [17, 22]],
+    ]);
+    // The whole height while the series is on
+    expect(
+      chartBand(17, 23, [
+        [0, 1],
+        [5, 0],
+        [8, 1],
+      ]),
+    ).toEqual([
+      [0, [17, 23], 1],
+      [5, [17, 23], 0],
+      // Without points between, the band would go on to the next one
+      [5, [null, null], 0],
+      [8, [17, 23], 1],
+    ]);
+    // An axis with no range yet: nothing
+    expect(chartBand(null, temperature)).toEqual([
+      [0, [null, null]],
+      [10, [null, null]],
+    ]);
+  });
+
+  it('reads them on the axis, the other way round on a reversed one', () => {
+    expect(chartSideValue({ min: 17, max: 23 }, 'bottom')).toBe(17);
+    expect(chartSideValue({ min: 17, max: 23 }, 'top')).toBe(23);
+    expect(chartSideValue({ min: 17, max: 23, reversed: true }, 'top')).toBe(17);
+    expect(chartSideValue({ max: 23 }, 'bottom')).toBeNull();
+    expect(chartSideValue(undefined, 'top')).toBeNull();
+  });
+
+  it('are no series ids', () => {
+    expect(chartSide('top')).toBe('top');
+    expect(chartSide('bottom')).toBe('bottom');
+    expect(chartSide('temperature')).toBeUndefined();
+    expect(chartSide({ entity: 'sensor.a' })).toBeUndefined();
+  });
+
+  const config = (range: Record<string, unknown>, more: Partial<ChartCardExternalConfig> = {}): ChartCardExternalConfig => ({
+    type: 'custom:apexcharts-card',
+    series: [
+      { entity: 'sensor.temperature', id: 'temperature', curve: 'stepline' },
+      { entity: 'switch.heater', type: 'rangeArea', range },
+    ],
+    ...more,
+  });
+
+  it('are accepted as edges, but not with several y-axes of apex_config only', () => {
+    expect(bandEdgesConfigError(config({ low: 'bottom', high: 'temperature' }))).toBeUndefined();
+    expect(bandEdgesConfigError(config({ low: 'bottom', high: 'top' }))).toBeUndefined();
+    expect(bandEdgesConfigError(config({ low: 'bottom', high: 'top' }, { apex_config: { yaxis: [{}, {}] } }))).toBe(
+      'series[1]: range.low: a band along another series or up to the top or bottom needs the yaxis option of the card when apex_config has several y-axes',
+    );
+    expect(bandEdgesConfigError(config({ low: 'bottom', high: 'top' }, { apex_config: { yaxis: [{}, {}] }, yaxis: [{}] }))).toBeUndefined();
+  });
+
+  it('give no curve: the band takes the one of the series it follows', () => {
+    const c = config({ low: 'bottom', high: 'temperature' });
+    followedCurves(c.series);
+    expect(c.series[1].curve).toBe('stepline');
+  });
+
+  it("make the card set the range of the y-axis when the config doesn't, from apex_config's", () => {
+    expect(sideYAxes(config({ low: 'bottom', high: 'temperature' }))).toEqual([{ apex_config: { forceNiceScale: true } }]);
+    expect(
+      sideYAxes(config({ low: 'temperature', high: 'top' }, { apex_config: { yaxis: { min: 0, tickAmount: 4, max: '[[[ x ]]]' } } })),
+    ).toEqual([{ min: 0, apex_config: { forceNiceScale: true, tickAmount: 4, max: '[[[ x ]]]' } }]);
+    // A list of one y-axis is that axis, and `show` is the card's own too: it would set it otherwise
+    expect(
+      sideYAxes(config({ low: 'bottom', high: 'top' }, { apex_config: { yaxis: [{ max: 30, show: false, decimalsInFloat: 0 }] } })),
+    ).toEqual([{ max: 30, show: false, apex_config: { forceNiceScale: true, decimalsInFloat: 0 } }]);
+    // The card's yaxis already does, and series edges need nothing
+    expect(sideYAxes(config({ low: 'bottom', high: 'temperature' }, { yaxis: [{}] }))).toBeUndefined();
+    expect(sideYAxes(config({ low: 'temperature', high: 'temperature' }))).toBeUndefined();
   });
 });

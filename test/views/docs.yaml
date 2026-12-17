@@ -126,6 +126,30 @@ cards:
           heating: { value: 1, label: 'On' }
           idle: { value: 0, label: 'Off' }
         range: { low: room, high: setpoint }
+  # range_area_sides.png: test/docs-data.py, then test/docs-data.js
+  - type: custom:apexcharts-card
+    graph_span: 24h
+    header: { show: true, title: Living room, show_states: true }
+    series:
+      - entity: sensor.living_room_temperature
+        id: room
+        name: Room
+      - entity: climate.living_room
+        attribute: hvac_action
+        name: Heating
+        type: rangeArea
+        color: deep-orange
+        opacity: 0.4
+        state_map:
+          heating: { value: 1, label: 'On' }
+          idle: { value: 0, label: 'Off' }
+        range: { low: bottom, high: room }
+      - entity: binary_sensor.living_room_window
+        name: Window
+        type: rangeArea
+        color: light-blue
+        opacity: 0.4
+        range: { low: room, high: top }
   # range_selector.png
   - type: custom:apexcharts-card
     header: { show: true, title: Energy, show_states: true }

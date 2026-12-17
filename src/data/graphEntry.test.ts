@@ -1337,6 +1337,11 @@ describe('GraphEntry rangeArea from range', () => {
     expect(range(entry.minMaxWithTimestampForYAxis(T0, T0 + 4 * HOUR))).toEqual([10, 23]);
     entry.followed = [undefined, undefined];
     expect(range(entry.minMaxWithTimestamp(T0, T0 + 4 * HOUR, 0))).toEqual([10, 10]);
+    // An inverted series is drawn upside down: so is its range
+    followed._config.invert = true;
+    entry.followed = [undefined, followed];
+    expect(range(entry.minMaxWithTimestamp(T0, T0 + 4 * HOUR, 0))).toEqual([-23, 10]);
+    expect(range(entry.minMaxWithTimestampForYAxis(T0, T0 + 4 * HOUR))).toEqual([-23, 10]);
   });
 });
 

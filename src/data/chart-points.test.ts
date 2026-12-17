@@ -143,6 +143,17 @@ describe('bandPoints', () => {
     expect(later[2]).toEqual([at(2), [5, 22], 1]);
   });
 
+  it('draws the bottom or top edge at the value the card gives for the y-axis', () => {
+    const upTo = serie({ type: 'rangeArea', extend_to: 'end', range: { low: 'bottom', high: 'temperature' } });
+    const edgeOf = (id: string) => (id === 'bottom' ? 17 : id === 'temperature' ? temperature : undefined);
+    expect(bandPoints(upTo, graph({ history: heater }), options(), true, edgeOf)).toEqual([
+      [at(0), [null, null], 0],
+      [at(1), [17, 21], 1],
+      [at(2), [17, 22], 1],
+      [at(4), [17, 22], 1],
+    ]);
+  });
+
   it('is empty for an edge that follows no series', () => {
     expect(bandPoints(band, graph({ history: heater, edges: { low: [[at(0), 5]] } }), options(), true, () => undefined)).toEqual([
       [at(0), [null, null], 0],

@@ -1,8 +1,9 @@
 import { EntityCachePoints, RangePoint } from '../types/types';
 import { ChartCardExternalConfig, ChartCardRangeEdgeConfig, ChartCardSeriesExternalConfig } from '../types/types-config';
 
-// The bands of rangeArea series whose `range` edges are other series of the chart, by their id: the band follows
-// their lines as drawn. A band of a series of states (on/off…) is only drawn while its state isn't 0.
+// The bands of rangeArea series whose `range` edges are drawn from the chart: other series, by their id (the band
+// follows their lines as drawn), or `top` and `bottom` of the y-axis. A band of a series of states (on/off…) is only
+// drawn while its state isn't 0.
 
 /** An edge of a band: points, what it is between two of them, and before the first or after the last one */
 export interface BandEdge {
@@ -16,19 +17,35 @@ export interface BandEdge {
 // A point of a band, and the value of its series at that time when the band is masked by it (for the tooltip)
 export type BandPoint = [number, [number | null, number | null], (number | null)?];
 
-/** An edge given as the id of another series, not an entity */
-export function isSeriesEdge(edge: ChartCardRangeEdgeConfig | string | undefined): edge is string {
+/** An edge drawn from the chart: the id of another series, `top` or `bottom`. Not an entity */
+export function isChartEdge(edge: ChartCardRangeEdgeConfig | string | undefined): edge is string {
   return typeof edge === 'string';
+}
+
+/** Whether a series is a band with an edge at the `top` or `bottom` of its y-axis */
+export function hasSideEdge(serie: Pick<ChartCardSeriesExternalConfig, 'type' | 'range'>): boolean {
+  return serie.type === 'rangeArea' && [serie.range?.low, serie.range?.high].some(chartSide);
+}
+
+/** `top` or `bottom` of the y-axis, undefined for any other edge */
+export function chartSide(edge: ChartCardRangeEdgeConfig | string | undefined): 'top' | 'bottom' | undefined {
+  return edge === 'top' || edge === 'bottom' ? edge : undefined;
+}
+
+/** The value of the top or the bottom of a y-axis, null while it has no range */
+export function chartSideValue(axis: { min?: unknown; max?: unknown; reversed?: boolean } | undefined, side: 'top' | 'bottom') {
+  const value = (side === 'top') !== !!axis?.reversed ? axis?.max : axis?.min;
+  return typeof value === 'number' ? value : null;
 }
 
 /** The entity edge of a `range`, undefined for a series edge */
 export function entityEdge(edge: ChartCardRangeEdgeConfig | string | undefined): ChartCardRangeEdgeConfig | undefined {
-  return isSeriesEdge(edge) ? undefined : edge;
+  return isChartEdge(edge) ? undefined : edge;
 }
 
-/** Whether a series is a band that follows other series */
+/** Whether a series is a band with an edge drawn from the chart (see isChartEdge) */
 export function followsSeries(serie: Pick<ChartCardSeriesExternalConfig, 'type' | 'range'>): boolean {
-  return serie.type === 'rangeArea' && [serie.range?.low, serie.range?.high].some(isSeriesEdge);
+  return serie.type === 'rangeArea' && [serie.range?.low, serie.range?.high].some(isChartEdge);
 }
 
 /** The position of the series of this id, not the compared copies that share it. -1 when there is none */
@@ -46,6 +63,9 @@ const OWN_ERROR = 'can not be used on a band that follows another series';
 /** What is wrong with the series edges of the bands of a config (with all_series_config merged), if anything */
 export function bandEdgesConfigError(config: ChartCardExternalConfig): string | undefined {
   const series = config.series || [];
+  // Which y-axis a series is on is the card's to know: ApexCharts' own y-axes pair them their own way
+  const apexYAxis = (config.apex_config as { yaxis?: unknown } | undefined)?.yaxis;
+  const apexAxes = !config.yaxis && Array.isArray(apexYAxis) && apexYAxis.length > 1;
   for (const [index, serie] of series.entries()) {
     if (!followsSeries(serie)) continue;
     // The card makes the copies of `compare` before it checks the config: they would follow today's lines
@@ -53,8 +73,12 @@ export function bandEdgesConfigError(config: ChartCardExternalConfig): string | 
     if (compareOf !== undefined) return `series[${compareOf}]: compare ${OWN_ERROR}`;
     for (const edge of ['low', 'high'] as const) {
       const id = serie.range?.[edge];
-      if (!isSeriesEdge(id)) continue;
+      if (!isChartEdge(id)) continue;
       const at = `series[${index}]: range.${edge}`;
+      if (apexAxes) {
+        return `${at}: a band along another series or up to the top or bottom needs the yaxis option of the card when apex_config has several y-axes`;
+      }
+      if (chartSide(id)) continue;
       const followed = edgeSeriesIndex(series, id);
       if (followed < 0) return `${at}: '${id}' is not the id of a series`;
       if (followed === index) return `${at}: a band can not follow its own series`;
@@ -82,25 +106,29 @@ export function bandEdgesConfigError(config: ChartCardExternalConfig): string | 
  * on/off…), only where that value isn't 0 or null, with points where it changes so that the band starts and ends
  * there. Each point then also has that value, which the tooltip shows.
  */
-export function chartBand(low: BandEdge, high: BandEdge, value?: EntityCachePoints): BandPoint[] {
-  const times = sortedTimes([low.points, high.points, stepTimes(low), stepTimes(high), value ?? []]);
+export function chartBand(low: BandEdge | number | null, high: BandEdge | number | null, value?: EntityCachePoints): BandPoint[] {
+  const edges = [low, high].filter(isEdge);
+  const times = sortedTimes([...edges.map((edge) => edge.points), ...edges.map(stepTimes), value ?? []]);
   const lows = edgeAt(low, times);
   const highs = edgeAt(high, times);
   if (!value) return times.map((t, i) => bandPoint(t, lows[i], highs[i]));
   let next = 0;
   let before: number | null = null;
-  return times.map((t, i) => {
+  return times.flatMap((t, i): BandPoint[] => {
     let state = before;
     while (next < value.length && value[next][0] <= t) state = value[next++][1];
-    // Where it turns off, the band still ends on the change
-    const drawn = isOn(state) || (isOn(before) && value[next - 1]?.[0] === t);
+    // Where it turns off, the band still ends on the change, then a gap: edges at the top and bottom have no points
+    // of their own that would leave one before it turns on again
+    const ends = !isOn(state) && isOn(before) && value[next - 1]?.[0] === t;
     before = state;
-    const point = drawn ? bandPoint(t, lows[i], highs[i]) : ([t, [null, null]] as RangePoint);
-    return [point[0], point[1], state];
+    if (ends) return [[...bandPoint(t, lows[i], highs[i]), state], [t, [null, null], state]];
+    return [isOn(state) ? [...bandPoint(t, lows[i], highs[i]), state] : [t, [null, null], state]];
   });
 }
 
 const isOn = (state: number | null) => state !== null && state !== 0;
+
+const isEdge = (edge: BandEdge | number | null): edge is BandEdge => edge !== null && typeof edge === 'object';
 
 const bandPoint = (t: number, lo: number | null, hi: number | null): RangePoint =>
   lo === null || hi === null ? [t, [null, null]] : [t, [lo, hi]];
@@ -121,8 +149,10 @@ function sortedTimes(lists: EntityCachePoints[]): number[] {
   return [...times].sort((a, b) => a - b);
 }
 
-// The values of an edge at sorted times
-function edgeAt({ points, between = 'linear', outside = 'gap' }: BandEdge, times: number[]): (number | null)[] {
+// The values of an edge at sorted times: the same all along for the top or bottom of the y-axis
+function edgeAt(edge: BandEdge | number | null, times: number[]): (number | null)[] {
+  if (!isEdge(edge)) return times.map(() => edge);
+  const { points, between = 'linear', outside = 'gap' } = edge;
   let next = 0;
   return times.map((t) => {
     while (next < points.length && points[next][0] < t) next++;
@@ -137,11 +167,32 @@ function edgeAt({ points, between = 'linear', outside = 'gap' }: BandEdge, times
   });
 }
 
+/**
+ * The y-axis of a card without `yaxis` whose bands have a `top` or `bottom` edge: the card then sets its range, which
+ * these edges stay out of (ApexCharts would count them), rounded like ApexCharts does. With what apex_config sets of
+ * its y-axis, its `min`, `max` and `show` as the card's own. undefined when not needed.
+ */
+export function sideYAxes(config: ChartCardExternalConfig): ChartCardExternalConfig['yaxis'] {
+  if (config.yaxis || !config.series.some(hasSideEdge)) return undefined;
+  const apex = (config.apex_config as { yaxis?: unknown } | undefined)?.yaxis;
+  // A list of one y-axis is that axis (several are refused, see bandEdgesConfigError)
+  const axis = Array.isArray(apex) ? apex[0] : apex;
+  const own = axis ? { ...(axis as Record<string, unknown>) } : {};
+  // The card's own: it sets them itself otherwise
+  const kept: { min?: number; max?: number; show?: boolean } = {};
+  for (const [key, type] of [['min', 'number'], ['max', 'number'], ['show', 'boolean']] as const) {
+    if (typeof own[key] !== type) continue;
+    (kept as Record<string, unknown>)[key] = own[key];
+    delete own[key];
+  }
+  return [{ ...kept, apex_config: { forceNiceScale: true, ...own } }];
+}
+
 /** A band that follows a series is drawn with its curve, unless it has its own: its edge then matches the line */
 export function followedCurves(series: Pick<ChartCardSeriesExternalConfig, 'id' | 'type' | 'range' | 'curve'>[]): void {
   series.forEach((serie) => {
     if (serie.curve || !followsSeries(serie)) return;
-    const id = [serie.range?.low, serie.range?.high].find(isSeriesEdge);
+    const id = [serie.range?.low, serie.range?.high].find((edge): edge is string => isChartEdge(edge) && !chartSide(edge));
     const followed = id === undefined ? -1 : edgeSeriesIndex(series, id);
     if (followed >= 0) serie.curve = series[followed].curve;
   });

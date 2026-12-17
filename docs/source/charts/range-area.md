@@ -149,6 +149,49 @@ series:
 * A band of a number is drawn all along, and so is a band whose two edges are entities, or that comes from a `data_generator`, even of states.
 * One edge can be an entity and the other one a series.
 * The band is drawn with the `curve` of the series it follows, unless it has its own: its edge then matches the line.
-* It can only follow a `line` or an `area` of its own y-axis. That series can be left out of the chart with `show.in_chart: false`: the band still follows it.
+* It can only follow a `line` or an `area` of its own y-axis. That series can be left out of the chart with `show.in_chart: false`: the band still follows it. With several y-axes in `apex_config.yaxis`, use the card's [`yaxis`](../config/yaxis.md) option instead: it says which series is on which axis.
 * `invert`, `compare`, `show.extremas` and `show.chart_stats` can't be used on a band that follows another series: they would be drawn at the values of its states. Invert the series it follows instead.
 * An `offset` of the band must be the one of the series it follows: its states would be at other times than the line.
+
+### Up to the top or bottom of the chart
+
+An edge can also be `bottom` or `top`, the ends of the y-axis of the band. Here the heating fills the chart up to the room temperature while it runs, and the open window hangs from the top down to it:
+
+![range_area_sides](../images/range_area_sides.png)
+
+```yaml
+type: custom:apexcharts-card
+graph_span: 24h
+header:
+  show: true
+  title: Living room
+  show_states: true
+series:
+  - entity: sensor.living_room_temperature
+    id: room
+    name: Room
+  - entity: climate.living_room
+    attribute: hvac_action
+    name: Heating
+    type: rangeArea
+    color: deep-orange
+    opacity: 0.4
+    state_map:
+      heating: { value: 1, label: 'On' }
+      idle: { value: 0, label: 'Off' }
+    range:
+      low: bottom
+      high: room
+  - entity: binary_sensor.living_room_window
+    name: Window
+    type: rangeArea
+    color: light-blue
+    opacity: 0.4
+    range:
+      low: room
+      high: top
+```
+
+* With `low: bottom` and `high: top`, the band covers the whole height of the chart while its series is on.
+* So that `top` and `bottom` don't push the y-axis further, the card sets its range itself: without a `yaxis` option, as if it were `yaxis: [{ apex_config: { forceNiceScale: true } }]`, with what `apex_config.yaxis` sets. Its ends can then be a little different from those ApexCharts would choose. With several y-axes in `apex_config.yaxis`, use the card's [`yaxis`](../config/yaxis.md) option instead.
+* In the brush, the band goes up to the top and down to the bottom of the chart above.
