@@ -372,3 +372,51 @@ cards:
             points.push([t, hour >= 20 || hour < 7 ? 1 : 0]);
           }
           return points;
+  # states.png: a binary_sensor without a transform
+  - type: custom:apexcharts-card
+    graph_span: 12h
+    header: { show: true, title: Living room, show_states: true }
+    yaxis:
+      - { id: temperature, apex_config: { forceNiceScale: true } }
+      - { id: boiler, opposite: true }
+    series:
+      - entity: sensor.temperature
+        name: Temperature
+        unit: °C
+        color: light-blue
+        yaxis_id: temperature
+        data_generator: |
+          // The radiator heats up while the boiler runs (the first 40 minutes of every 2 hours) and cools down after it.
+          // The room follows it slowly and loses heat to the outside, a little warmer in the afternoon. Started two
+          // days earlier, to settle.
+          const pts = [];
+          const step = 5 * 60 * 1000;
+          const last = Math.min(end.getTime(), Date.now());
+          let radiator = 25;
+          let room = 20.5;
+          for (let t = Math.floor(start.getTime() / step) * step - 48 * 3.6e6; t <= last; t += step) {
+            const on = (t / 60000) % 120 < 40;
+            const h = new Date(t).getHours() + new Date(t).getMinutes() / 60;
+            const outside = 5 + 1.5 * Math.sin(((h - 9) / 24) * 2 * Math.PI);
+            radiator += ((on ? 27.5 : room) - radiator) * 0.15;
+            room += (radiator - room) * 0.04 - (room - outside) * 0.006;
+            if (t >= start.getTime()) pts.push([t, room]);
+          }
+          return pts;
+      - entity: input_boolean.test_boolean
+        name: Boiler
+        yaxis_id: boiler
+        type: area
+        curve: stepline
+        color: orange
+        stroke_width: 0
+        opacity: 0.3
+        fade: false
+        data_generator: |
+          const pts = [];
+          const last = Math.min(end.getTime(), Date.now());
+          for (let t = Math.floor(start.getTime() / 7.2e6) * 7.2e6; t <= last; t += 7.2e6) {
+            pts.push([t, 'on']);
+            if (t + 2.4e6 <= last) pts.push([t + 2.4e6, 'off']);
+          }
+          return pts;
