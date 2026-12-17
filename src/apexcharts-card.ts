@@ -3209,6 +3209,7 @@ class ChartsCard extends LitElement {
             brush: !!this._rawConfig.series?.some((serie) => serie.show?.in_brush),
           },
         ),
+      (this._rawConfig?.grid_options as { rows?: unknown } | undefined)?.rows,
     );
   }
 

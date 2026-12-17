@@ -71,6 +71,18 @@ describe('sectionGridOptions, the size the card asks for in a section', () => {
     expect(sectionGridOptions(undefined, false, {}, true, 3)).toMatchObject({ min_rows: 6 });
   });
 
+  // #1383: Home Assistant raises the rows to min_rows, so the card's own minimum would override the user's rows
+  it('never asks for more rows than grid_options.rows gives it', () => {
+    expect(sectionGridOptions(undefined, false, {}, false, 4, 3)).toMatchObject({ min_rows: 3 });
+    expect(sectionGridOptions(undefined, false, {}, false, 4, 1)).toMatchObject({ min_rows: 1 });
+    expect(sectionGridOptions(undefined, false, {}, true, 3, 4)).toMatchObject({ min_rows: 4 });
+    expect(sectionGridOptions(undefined, false, {}, false, 4, 8)).toMatchObject({ min_rows: 4 });
+    expect(sectionGridOptions(undefined, true, { title: 'Period' }, false, 2, 1)).toMatchObject({ min_rows: 1 });
+    // auto, or no rows: the card's minimum
+    expect(sectionGridOptions(undefined, false, {}, false, 4, 'auto')).toMatchObject({ min_rows: 4 });
+    expect(sectionGridOptions(undefined, false, {}, false, 4, undefined)).toMatchObject({ min_rows: 4 });
+  });
+
   it('keeps 6 rows for a chart under Home Assistant\'s own title', () => {
     expect(sectionGridOptions(undefined, false, { title: 'Power', standard_format: true })).toEqual({ rows: 6, columns: 12, min_rows: 2, min_columns: 6 });
   });
