@@ -96,3 +96,4 @@ views:
   - !include views/series-commands.yaml
   - !include views/span-offset.yaml
   - !include views/five-minute-hourly.yaml
+  - !include views/state-values.yaml
