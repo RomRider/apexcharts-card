@@ -1,3 +1,14 @@
+## [3.2.0-dev.1](https://github.com/RomRider/apexcharts-card/compare/v3.1.1-dev.2...v3.2.0-dev.1) (2026-12-17)
+
+### Features
+
+* **series:** on/off and other states without a transform ([#1387](https://github.com/RomRider/apexcharts-card/pull/1387)) ([46bd811](https://github.com/RomRider/apexcharts-card/commit/46bd8117a2ec6dfeb7f80c0cbdff52c1cb0dd778)), closes [#1386](https://github.com/RomRider/apexcharts-card/issues/1386) [#1386](https://github.com/RomRider/apexcharts-card/issues/1386) [#1386](https://github.com/RomRider/apexcharts-card/issues/1386) [#1386](https://github.com/RomRider/apexcharts-card/issues/1386) [#1386](https://github.com/RomRider/apexcharts-card/issues/1386) [#1386](https://github.com/RomRider/apexcharts-card/issues/1386) [#1386](https://github.com/RomRider/apexcharts-card/issues/1386)
+
+  A binary_sensor, an input_boolean or any series of on/off states draws without a transform, and shows "On" and
+  "Off" in the header, the tooltip and on its y-axis. `state_map` draws other states and names them.
+
+  ![A boiler drawn from its on/off states](https://github.com/RomRider/apexcharts-card/blob/3fc876edf4f8b4aedd55a02270532129eaf344ac/docs/source/images/states.png?raw=true)
+
 ## [3.1.1-dev.2](https://github.com/RomRider/apexcharts-card/compare/v3.1.1-dev.1...v3.1.1-dev.2) (2026-12-17)
 
 ### Bug Fixes
