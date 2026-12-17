@@ -125,3 +125,24 @@ describe('the first day of the week', () => {
     }
   });
 });
+
+describe('chart_type: line', () => {
+  const series = (chart_type?: string) => {
+    const c = new Card();
+    c.setConfig({
+      type: 'custom:apexcharts-card',
+      graph_span: '1d',
+      ...(chart_type ? { chart_type } : {}),
+      series: [
+        { entity: 'sensor.a', type: 'area', compare: true },
+        { entity: 'sensor.a', type: 'column' },
+      ],
+    });
+    return c._config.series.map((serie: any) => [serie.type, serie.offset]);
+  };
+
+  it('is the same as leaving chart_type out (#1378)', () => {
+    expect(series('line')).toEqual(series());
+    expect(series().map(([type]: string[]) => type)).toEqual(['area', 'column', 'area']);
+  });
+});

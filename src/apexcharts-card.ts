@@ -1295,6 +1295,8 @@ class ChartsCard extends LitElement {
 
   // Reads a config whose templates are merged: throws on a mistake
   private _applyConfig(configDup: ChartCardExternalConfig) {
+    // line is the default: written out, it must change nothing (#1378)
+    if (configDup.chart_type === 'line') configDup = { ...configDup, chart_type: undefined };
     applyAllSeriesConfig(configDup);
     const compareError = compareConfigError(configDup);
     if (compareError) throw new Error(compareError);
