@@ -284,10 +284,11 @@ describe('stackedPoints', () => {
     expect(stackedPoints({ ...serie, type: 'line', stack_group: 'a' }, history, 0, 0).group).toBeUndefined();
   });
 
-  it('stacks lines and areas as running totals, not columns', () => {
-    expect(stackedPoints({ ...serie, type: 'area' }, history, 0, 0).running).toBe(true);
-    expect(stackedPoints(serie, history, 0, 0).running).toBe(true);
-    expect(stackedPoints({ ...serie, type: 'column' }, history, 0, 0).running).toBe(false);
+  it('stacks areas and lines as running totals of their own kind, not columns', () => {
+    expect(stackedPoints({ ...serie, type: 'area' }, history, 0, 0).running).toBe('area');
+    expect(stackedPoints({ ...serie, type: 'line' }, history, 0, 0).running).toBe('line');
+    expect(stackedPoints(serie, history, 0, 0).running).toBe('line');
+    expect(stackedPoints({ ...serie, type: 'column' }, history, 0, 0).running).toBeUndefined();
   });
 });
 
@@ -345,25 +346,35 @@ describe('stackedMinMax', () => {
     // A negative area with its opposite on top: drawn back up to zero
     expect(
       stackedMinMax([
-        { running: true, data: [[1, -3]] },
-        { running: true, data: [[1, 3]] },
+        { running: 'area', data: [[1, -3]] },
+        { running: 'area', data: [[1, 3]] },
       ]),
     ).toEqual({ min: -3, max: 0 });
     // Each top of the stack counts, not only the last one
     expect(
       stackedMinMax([
-        { running: true, data: [[1, 5]] },
-        { running: true, data: [[1, -8]] },
+        { running: 'area', data: [[1, 5]] },
+        { running: 'area', data: [[1, -8]] },
       ]),
     ).toEqual({ min: -3, max: 5 });
+  });
+
+  it('stacks lines apart from the areas (#1377)', () => {
+    const range = stackedMinMax([
+      { running: 'area', data: [[1, 5]] },
+      { running: 'line', data: [[1, 3]] },
+      { running: 'area', data: [[1, 2]] },
+      { running: 'line', data: [[1, -4]] },
+    ]);
+    expect(range).toEqual({ min: -1, max: 7 });
   });
 
   it('stacks lines and areas apart from the columns', () => {
     const range = stackedMinMax([
       { data: [[1, 3]] },
-      { running: true, data: [[1, -3]] },
+      { running: 'area', data: [[1, -3]] },
       { data: [[1, 2]] },
-      { running: true, data: [[1, 3]] },
+      { running: 'area', data: [[1, 3]] },
     ]);
     expect(range).toEqual({ min: -3, max: 5 });
   });
