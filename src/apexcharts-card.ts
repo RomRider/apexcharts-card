@@ -2358,7 +2358,8 @@ class ChartsCard extends LitElement {
         this._apexBrush.addEventListener('updated', () => this._applyZIndex(brush, this._config?.series_in_brush));
         promises.push(this._apexBrush.render());
       }
-      await Promise.all(promises);
+      // apex_config code that fails on the empty chart costs a label, not the data (#1381)
+      await Promise.all(promises).catch(log);
       card?.style.removeProperty('min-height');
       // Once drawn: the group may give it another range at once, which rebuilds it
       const sync = this._config?.sync;
