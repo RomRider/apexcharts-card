@@ -87,6 +87,7 @@ import { applyAllSeriesConfig, configError, fillSeries, withCardDefaults } from 
 import { onlyHeaderChanged } from './card/header-change';
 import { holdHeight } from './card/hold-height';
 import {
+  axisSeries,
   parseYAxes,
   seriesYAxisIndex,
   hiddenSeries,
@@ -165,6 +166,17 @@ import {
   TimelineRow,
   toSegments,
 } from './series/timeline';
+import {
+  axisStateLabel,
+  axisStateRange,
+  ownAxisLabels,
+  stateFormatter,
+  statShowsState,
+  valueLabel,
+  withRepeatedLabels,
+  withStateLabels,
+  withStateRange,
+} from './series/state-values';
 import {
   DEFAULT_COLORS,
   DEFAULT_GRAPH_SPAN,
@@ -407,6 +419,8 @@ class ChartsCard extends LitElement {
   private _brushLastSelection?: Span;
 
   private _yAxisConfig?: ChartCardYAxis[];
+  // The default y-axis of the chart, and the same once it shows states (see _defaultStateYAxis)
+  private _stateYAxis?: { axis: ApexCharts.ApexYAxis; withRange?: ApexCharts.ApexYAxis };
 
   // The series that were hidden in the chart when the y-axes' automatic range was last computed
   private _rangeHiddenSeries: number[] = [];
@@ -801,7 +815,7 @@ class ChartsCard extends LitElement {
         // A new state gives no new statistics: see _followStatistics. The legend may still show it
         if (!serie.statistics || serie.show.legend_value === 'raw' || !this._dataLoaded) updated = true;
         if (serie.show.in_header === 'raw') {
-          this._headerState[index] = rawState(entityState, serie.attribute, serie.float_precision);
+          this._headerState[index] = rawState(entityState, serie.attribute, serie.float_precision, serie.state_map);
           rawHeaderStatesUpdated = true;
         }
       }
@@ -1367,7 +1381,13 @@ class ChartsCard extends LitElement {
     this._yAxisConfig = undefined;
     const yAxes = config.yaxis && parseYAxes(config, evalHass.hass);
     this._yAxisConfig = yAxes?.axes;
-    if (yAxes) config.apex_config = { ...config.apex_config, yaxis: yAxes.apexYAxes };
+    if (yAxes) {
+      // An axis whose series all draw states shows them, unless its apex_config has its own labels
+      const apexYAxes = yAxes.apexYAxes.map((axis, index) =>
+        ownAxisLabels(config.yaxis?.[index]?.apex_config) ? axis : withStateLabels(axis, (value) => this._axisStateLabel(index, value)),
+      );
+      config.apex_config = { ...config.apex_config, yaxis: apexYAxes };
+    }
     // Thresholds get their values on each update of the data (see _resolveThresholds)
     this._thresholds = config.series.map((serie, index) =>
       serie.color_threshold?.length ? parseThresholds(serie.color_threshold, evalHass.hass, `series[${index}]`) : undefined,
@@ -2206,18 +2226,23 @@ class ChartsCard extends LitElement {
         >
       </div>`;
     }
+    // A state shows as its text, without the unit (#1386)
+    const label = valueLabel(this._headerState?.[index], serie, this._graphs?.[index]?.hasStates, this._hass);
+    const unit = label === undefined && !serie.show.as_duration;
     return html`<div id="state__value">
-      ${!serie.show.as_duration && serie.show.unit === 'before_value'
+      ${unit && serie.show.unit === 'before_value'
         ? html`<span id="uom">${computeUom(index, this._config?.series, this._entities)}</span>`
         : ''}
       <span id="state" style="${this._computeHeaderStateColor(serie, this._headerState?.[index])}"
-        >${this._headerState?.[index] === 0
+        >${label !== undefined
+          ? label
+          : this._headerState?.[index] === 0
           ? 0
           : serie.show.as_duration
           ? prettyPrintTime(this._headerState?.[index], serie.show.as_duration)
           : this._computeLastState(this._headerState?.[index], index) || NO_VALUE}</span
       >
-      ${!serie.show.as_duration && serie.show.unit === true
+      ${unit && serie.show.unit === true
         ? html`<span id="uom">${computeUom(index, this._config?.series, this._entities)}</span>`
         : ''}${withCompare ? this._renderCompareChange(serie) : ''}
     </div>`;
@@ -2302,10 +2327,14 @@ class ChartsCard extends LitElement {
         hover: (time) => this._syncSend('hover', time),
         signal,
       });
+      this._stateYAxis = undefined;
       if (this._yAxisConfig && Array.isArray(layout.yaxis)) {
         layout.yaxis = withSeriesNames(layout.yaxis, this._yAxisConfig, this._seriesNames());
       } else if (Array.isArray(layout.yaxis)) {
         layout.yaxis = comparedYAxes(layout.yaxis, this._config.series_in_graph, this._seriesNames());
+      } else if (layout.yaxis && !ownAxisLabels(this._config.apex_config?.yaxis)) {
+        layout.yaxis = withStateLabels(layout.yaxis, (value) => this._axisStateLabel(0, value));
+        this._stateYAxis = { axis: layout.yaxis };
       }
       // The brush finds the chart it controls by this id
       const chartId = Math.random().toString(36).substring(7);
@@ -2478,6 +2507,9 @@ class ChartsCard extends LitElement {
         graphData.annotations = this._computeAnnotations(start, end, annotationsNow);
         if (this._yAxisConfig) {
           graphData.yaxis = this._computeYAxisAutoMinMax(start, end, names);
+        } else {
+          const stateYAxis = this._stateYAxis && this._defaultStateYAxis(this._stateYAxis);
+          if (stateYAxis) graphData.yaxis = stateYAxis;
         }
         if (!this._apexBrush) {
           graphData.xaxis = this._chartAxis(start, end, false);
@@ -2676,6 +2708,31 @@ class ChartsCard extends LitElement {
     };
   }
 
+  /*
+    The default y-axis once all its series draw states (#1386): from the lowest to the highest of their states, where
+    the chart's own min and max aren't set. The same object at each update, which ApexCharts then skips. ApexCharts takes
+    a min or max function as a fixed bound: only an axis of states gets them.
+  */
+  private _defaultStateYAxis(state: { axis: ApexCharts.ApexYAxis; withRange?: ApexCharts.ApexYAxis }): ApexCharts.ApexYAxis | undefined {
+    if (state.withRange) return state.withRange;
+    const series = (this._config?.series_in_graph ?? []).filter((_, position) => this._yAxisIndex(position) === 0);
+    const range = axisStateRange(series, (serie) => this._graphs?.[serie.index]?.hasStates);
+    if (!range) return undefined;
+    const { axis } = state;
+    state.withRange = {
+      ...withRepeatedLabels(axis),
+      min: axis.min ?? ((min: number) => Math.min(min, range[0])),
+      max: axis.max ?? ((max: number) => Math.max(max, range[1])),
+    };
+    return state.withRange;
+  }
+
+  // The label of `value` on the y-axis at `axis` when all its series draw states (#1386), see axisStateLabel
+  private _axisStateLabel(axis: number, value: number): string | undefined {
+    const series = (this._config?.series_in_graph ?? []).filter((_, position) => this._yAxisIndex(position) === axis);
+    return axisStateLabel(series, value, (serie) => this._graphs?.[serie.index]?.hasStates, this._hass);
+  }
+
   // The y axis of the series at `index` in the chart
   private _yAxisIndex(index: number): number {
     const own = ownPositions(this._config?.series_in_graph || [])[index];
@@ -2695,7 +2752,7 @@ class ChartsCard extends LitElement {
         color,
         textColor: computeTextColor(color),
         yAxisIndex: this._yAxisIndex(index),
-        format: (value) => this._formatStat(serie, value, serie.index),
+        format: (value, stat) => this._statText(serie, stat, value),
         invert: serie.invert,
       });
     });
@@ -2765,13 +2822,22 @@ class ChartsCard extends LitElement {
     if (!Array.isArray(apexYAxes)) return apexYAxes;
     const axes = this._yAxisConfig || [];
     updateYAxisRanges(this._config, apexYAxes, axes, hidden, {
-      minMax: (index) => this._graphs?.[index]?.minMaxWithTimestampForYAxis(...this._seriesWindow(index, start, end)),
+      minMax: (index) => {
+        const graph = this._graphs?.[index];
+        const range = graph?.minMaxWithTimestampForYAxis(...this._seriesWindow(index, start, end));
+        // Each state has its label on the axis, also those the chart doesn't show (#1386)
+        return withStateRange(range, this._config?.series[index].state_map, graph?.hasStates);
+      },
       stacked: (serie) => {
         const history = this._graphs?.[serie.index]?.history;
         return history && stackedPoints(serie, history, ...this._seriesWindow(serie.index, start, end), 0, this._drawnAt(serie.index, false));
       },
     });
-    return withSeriesNames(apexYAxes, axes, names);
+    const config = this._config;
+    const hasStates = (serie: { index: number }) => this._graphs?.[serie.index]?.hasStates;
+    return withSeriesNames(apexYAxes, axes, names).map((apexYAxis, index) =>
+      config && axisStateRange(axisSeries(config, axes[index]), hasStates) ? withRepeatedLabels(apexYAxis) : apexYAxis,
+    );
   }
 
   private _computeChartColors(brush: boolean): (string | (({ value }) => string))[] {
@@ -2935,22 +3001,9 @@ class ChartsCard extends LitElement {
 
   // Home Assistant's own text for a state of the series' entity or attribute ("Open" for a door's "on")
   private _stateFormatter(serie: ChartCardSeriesConfig): ((state: string) => string) | undefined {
-    const hass = this._hass as
-      | (HomeAssistant & {
-          formatEntityState?: (stateObj: HassEntityState, state?: string) => string;
-          formatEntityAttributeValue?: (stateObj: HassEntityState, attribute: string, value?: unknown) => string;
-        })
-      | undefined;
-    const stateObj = hass?.states[serie.entity];
     // With a transform, the states are the transform's results, not the entity's: shown as they are
-    if (!hass || !stateObj || serie.transform) return undefined;
-    const attribute = serie.attribute;
-    if (attribute) {
-      if (!hass.formatEntityAttributeValue) return undefined;
-      return (state) => hass.formatEntityAttributeValue?.(stateObj, attribute, state) ?? state;
-    }
-    if (!hass.formatEntityState) return undefined;
-    return (state) => hass.formatEntityState?.(stateObj, state) ?? state;
+    if (serie.transform) return undefined;
+    return stateFormatter(this._hass, serie.entity, serie.attribute);
   }
 
   private _computeHeaderStateColor(serie: ChartCardSeriesConfig, value: number | null): string {
@@ -3073,8 +3126,14 @@ class ChartsCard extends LitElement {
         ? NO_VALUE
         : stat === 'diff_pct'
           ? `${this._computeLastState(value, serie.index)}%`
-          : this._formatStat(serie, value, serie.index)}</span
+          : this._statText(serie, stat, value)}</span
     >`;
+  }
+
+  // A stat of the series' values shows as a state when it is one (#1386)
+  private _statText(serie: ChartCardSeriesConfig, stat: HeaderStat, value: number): string | number | null {
+    const hasStates = statShowsState(stat) && this._graphs?.[serie.index]?.hasStates;
+    return valueLabel(value, serie, hasStates, this._hass) ?? this._formatStat(serie, value, serie.index);
   }
 
   private _formatStat(serie: ChartCardSeriesConfig, value: number, index: number): string | number | null {

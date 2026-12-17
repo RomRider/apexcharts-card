@@ -30,6 +30,7 @@ import { resumeStateCache, StatePoint, timelineState } from '../series/timeline'
 import { edgeConfig, mergeEdges, rangePoints, splitGeneratedRange } from '../series/range-area';
 import { candlePoints, splitGeneratedCandles } from '../series/candlestick';
 import { windowPoints } from './window-points';
+import { stateTable, stateValue } from '../series/state-values';
 
 // The cached states of a timeline series
 interface StateEntryCache {
@@ -185,6 +186,8 @@ export default class GraphEntry {
 
   // Whether the data came once
   public loaded = false;
+  // Whether the series met states that aren't numbers (on, off, a state_map's): its values show as these states
+  public hasStates = false;
   // The end of the window it came for
   private _loadedTo?: number;
 
@@ -224,8 +227,10 @@ export default class GraphEntry {
     this._groupByDuration = parseDuration(config.group_by.duration, `series[${index}].group_by.duration`);
     // The values of the `variables` too, when the code that makes the points uses them
     const variables = [config.transform, config.data_generator].some((code) => /\bvariables\b/.test(code ?? '')) && scope.variables;
+    // A state_map's labels and colors are its look, its values are data
+    const stateMap = config.state_map && stateTable(config.state_map);
     this.dataKey = SparkMD5.hash(
-      `${this._graphSpan}${JSON.stringify({ ...config, ...LOOK })}${JSON.stringify(span)}${variables ? JSON.stringify(variables) : ''}`,
+      `${this._graphSpan}${JSON.stringify({ ...config, ...LOOK, state_map: stateMap })}${JSON.stringify(span)}${variables ? JSON.stringify(variables) : ''}`,
     );
     if (config.type === 'rangeArea' && config.range) {
       this._edges = [
@@ -239,6 +244,9 @@ export default class GraphEntry {
   set hass(hass: HomeAssistant) {
     this._hass = hass;
     this._entityState = this._hass.states[this._entityID];
+    if (this._entityState && stateValue(this._rawState(this._entityState), this._config.state_map) !== undefined) {
+      this.hasStates = true;
+    }
     // Home Assistant's feed leaves out the first state of an entity that comes back: opened again then
     if (!this._entityState) this._closeFeed();
     this._edges?.forEach((edge) => (edge.hass = hass));
@@ -549,11 +557,8 @@ export default class GraphEntry {
     }
 
     if (this._config.ignore_history) {
-      let currentState = this._rawState(this._entityState);
-      if (this._config.transform) {
-        currentState = this._applyTransform(currentState, this._entityState);
-      }
-      this._computedHistory = [[new Date(this._entityState.last_updated).getTime(), parseState(currentState)]];
+      const value = this._value(this._rawState(this._entityState), this._entityState);
+      this._computedHistory = [[new Date(this._entityState.last_updated).getTime(), value]];
       return true;
     }
 
@@ -573,6 +578,13 @@ export default class GraphEntry {
       } else if (candle) {
         const candles = splitGeneratedCandles(history.data);
         [history.data, openData, highData, lowData] = [candles.history, candles.open, candles.high, candles.low];
+      } else {
+        // Text values are states, numbers in text are numbers. What comes after the value stays (see pointFromObject)
+        history.data = history.data.map((point) =>
+          Array.isArray(point) && typeof point[1] === 'string'
+            ? ([point[0], this._value(point[1]), ...point.slice(2)] as unknown as HistoryPoint)
+            : point,
+        );
       }
     } else {
       let skipInitialState = false;
@@ -841,10 +853,7 @@ export default class GraphEntry {
     item: HassHistoryEntry | StatisticValue,
     lastNonNull: number | null,
   ): [number | null, number | null] {
-    if (this._config.transform) {
-      currentState = this._applyTransform(currentState, item);
-    }
-    let stateParsed = parseState(currentState);
+    let stateParsed = this._value(currentState, item);
     if (stateParsed === null) {
       if (this._config.fill_raw === 'zero') {
         stateParsed = 0;
@@ -857,7 +866,18 @@ export default class GraphEntry {
     return [lastNonNull, stateParsed];
   }
 
-  private _applyTransform(value: unknown, historyItem: HassHistoryEntry | StatisticValue): number | null {
+  // The number drawn for a state: what the transform returns, else the number of a state that isn't one (stateValue)
+  private _value(state: unknown, item?: HassHistoryEntry | StatisticValue | HassEntityState): number | null {
+    const mapped = stateValue(state, this._config.state_map);
+    if (mapped !== undefined) this.hasStates = true;
+    if (this._config.transform && item) return parseState(this._applyTransform(state, item));
+    return mapped ?? parseState(state);
+  }
+
+  private _applyTransform(
+    value: unknown,
+    historyItem: HassHistoryEntry | StatisticValue | HassEntityState,
+  ): number | null {
     // Compiled on first use, not in the constructor: a mistake in the code shows when the data loads, as it always did
     this._transform ??= new Function(
       'x',

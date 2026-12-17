@@ -38,6 +38,7 @@ import { changePct } from '../header/header-stats';
 import { tooltipChange, tooltipCompareFunc } from '../header/header-compare';
 import { zoomOn } from '../interaction/zoom';
 import { dataReducer } from '../data/downsample';
+import { valueLabel } from '../series/state-values';
 
 // `card` is `this` in the card's code.
 // `getHass` returns the card's current `hass`: formatters run long after the chart is built,
@@ -98,7 +99,7 @@ export function getLayoutConfig(
         formatter: getXTooltipFormatter(config, getHass),
       },
       y: {
-        formatter: getYTooltipFormatter(config, getHass),
+        formatter: getYTooltipFormatter(config, getHass, graphs),
       },
       custom: getTimeTooltip(config, getPointerX, getHass, card),
       enabledOnSeries: getTooltipEnabledOnSeries(config),
@@ -118,7 +119,7 @@ export function getLayoutConfig(
       position: 'bottom',
       // The modern header already names every series with its value: apex_config.legend.show brings the legend back
       show: config.layout !== 'modern',
-      formatter: getLegendFormatter(config, getHass, getLegendState),
+      formatter: getLegendFormatter(config, getHass, graphs, getLegendState),
       markers: getLegendMarkers(config),
       clusterGroupedSeries: legendClusterGroupedSeries(config),
     },
@@ -502,8 +503,9 @@ function formatValue(
   serie: ChartCardSeriesConfig,
   hass: HomeAssistant | undefined,
   uom = computeUom(0, [serie], undefined, hass?.states[serie.entity]),
+  graphs?: (GraphEntry | undefined)[],
 ): string {
-  return formatState(serie.invert && value ? -value : value, serie, hass, uom);
+  return formatState(serie.invert && value ? -value : value, serie, hass, uom, graphs);
 }
 
 // Same as `formatValue`, for a value that doesn't come from the chart, so was never inverted
@@ -512,18 +514,26 @@ function formatState(
   serie: ChartCardSeriesConfig,
   hass: HomeAssistant | undefined,
   uom = computeUom(0, [serie], undefined, hass?.states[serie.entity]),
+  graphs?: (GraphEntry | undefined)[],
 ): string {
+  // A state, without the unit (#1386)
+  const label = valueLabel(value, serie, graphs?.[serie.index]?.hasStates, hass);
+  if (label !== undefined) return `<strong>${label}</strong>`;
   if (serie.show.as_duration) return `<strong>${prettyPrintTime(value, serie.show.as_duration)}</strong>`;
   return valueHtml(myFormatNumber(value, hass?.locale, serie.float_precision), uom, serie.show.unit);
 }
 
-function getYTooltipFormatter(config: ChartCardConfig, getHass: () => HomeAssistant | undefined) {
+function getYTooltipFormatter(
+  config: ChartCardConfig,
+  getHass: () => HomeAssistant | undefined,
+  graphs: (GraphEntry | undefined)[] | undefined,
+) {
   return function (value: number | null | undefined, opts: CandleTooltipOptions) {
     // An empty bucket, such as the ones that fill the rest of a column chart (#1130): no value to show
     if (value === null || value === undefined) return [''];
     const serie = config.series_in_graph[opts.seriesIndex];
     if (serie.type === 'candlestick') return [candleTooltip(serie, getHass(), getLang(config, getHass()), opts)];
-    return [formatValue(value, serie, getHass())];
+    return [formatValue(value, serie, getHass(), undefined, graphs)];
   };
 }
 
@@ -598,7 +608,8 @@ function getDataLabelsFormatter(
       return myFormatNumber(opts.w.globals.stackedSeriesTotals[opts.dataPointIndex], locale, serie.float_precision);
     }
     if (value === null) return;
-    return myFormatNumber(serie.invert && value ? -value : value, locale, serie.float_precision);
+    const shown = serie.invert && value ? -value : value;
+    return valueLabel(shown, serie, graphs?.[serie.index]?.hasStates, getHass()) ?? myFormatNumber(shown, locale, serie.float_precision);
   };
 }
 
@@ -628,6 +639,7 @@ function getPlotOptions_radialBar(config: ChartCardConfig, getHass: () => HomeAs
 function getLegendFormatter(
   config: ChartCardConfig,
   getHass: () => HomeAssistant | undefined,
+  graphs: (GraphEntry | undefined)[] | undefined,
   getLegendState?: (index: number) => number | null | undefined,
 ) {
   return function (_: string, opts: FormatterOptions) {
@@ -643,7 +655,7 @@ function getLegendFormatter(
     const state = getLegendState?.(serie.index);
     if (state !== undefined) {
       const uom = computeUom(0, [serie], undefined, entity);
-      return [name + ':', state === null ? valueHtml(NO_VALUE, uom, serie.show.unit) : formatState(state, serie, hass, uom)];
+      return [name + ':', state === null ? valueHtml(NO_VALUE, uom, serie.show.unit) : formatState(state, serie, hass, uom, graphs)];
     }
     const series = opts.w.globals.series[opts.seriesIndex];
     const value = Array.isArray(series) ? series[series.length - 1] : series;
@@ -652,7 +664,7 @@ function getLegendFormatter(
       name + ':',
       value === undefined || value === null
         ? valueHtml(NO_VALUE, uom, serie.show.unit)
-        : formatValue(value, serie, hass, uom),
+        : formatValue(value, serie, hass, uom, graphs),
     ];
   };
 }

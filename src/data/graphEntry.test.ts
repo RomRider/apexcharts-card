@@ -1749,3 +1749,65 @@ describe('valueToDate, the bucket in progress counted up to a moment', () => {
     expect(callWS).not.toHaveBeenCalled();
   });
 });
+
+// #1386: states that aren't numbers, drawn at the number the series gives them
+describe('GraphEntry text states', () => {
+  const hass = (state = '1') => ({ states: { 'sensor.test': { state, attributes: {}, last_updated: '2026' } } });
+
+  it('draws the text values of a data_generator like states', async () => {
+    const entry = makeEntry(
+      { func: 'raw' },
+      {
+        data_generator: `return [[${T0}, 'on'], [${T0 + HOUR}, 'off'], [${T0 + 2 * HOUR}, 'heat'], [${T0 + 3 * HOUR}, '4'], [${T0 + 4 * HOUR}, 'idle']];`,
+        state_map: { heat: { value: 2 }, idle: { label: 'Idle' } },
+      },
+    );
+    entry.hass = hass();
+    await entry._updateHistory(new Date(T0), new Date(T0 + 5 * HOUR));
+    expect(entry.history).toEqual([
+      [T0, 1],
+      [T0 + HOUR, 0],
+      [T0 + 2 * HOUR, 2],
+      [T0 + 3 * HOUR, 4],
+      [T0 + 4 * HOUR, null],
+    ]);
+    expect(entry.hasStates).toBe(true);
+  });
+
+  it('keeps what a text point has after its value', async () => {
+    const entry = makeEntry({ func: 'raw' }, { data_generator: `return [[${T0}, 'on', { label: 'x' }]];` });
+    entry.hass = hass();
+    await entry._updateHistory(new Date(T0), new Date(T0 + HOUR));
+    expect(entry.history).toEqual([[T0, 1, { label: 'x' }]]);
+  });
+
+  it('has no states with numbers only', async () => {
+    const entry = makeEntry({ func: 'raw' }, { data_generator: `return [[${T0}, 1], [${T0 + HOUR}, '2']];` });
+    entry.hass = hass();
+    await entry._updateHistory(new Date(T0), new Date(T0 + 2 * HOUR));
+    expect(entry.history).toEqual([
+      [T0, 1],
+      [T0 + HOUR, 2],
+    ]);
+    expect(entry.hasStates).toBe(false);
+  });
+
+  it('has states when its entity is on or off now', () => {
+    const entry = makeEntry();
+    entry.hass = hass('off');
+    expect(entry.hasStates).toBe(true);
+  });
+
+  it('draws the state of a series that ignores the history', async () => {
+    const entry = makeEntry({ func: 'raw' }, { ignore_history: true });
+    entry.hass = hass('on');
+    await entry._updateHistory(new Date(T0), new Date(T0 + HOUR));
+    expect(entry.history.map((point: [number, number]) => point[1])).toEqual([1]);
+  });
+
+  it('loads again when a state_map value changes, not when a label does', () => {
+    const key = (state_map: unknown) => makeEntry({}, { state_map }).dataKey;
+    expect(key({ heat: { value: 1 } })).not.toBe(key({ heat: { value: 2 } }));
+    expect(key({ heat: { value: 1, label: 'A' } })).toBe(key({ heat: { value: 1, label: 'B', color: 'red' } }));
+  });
+});

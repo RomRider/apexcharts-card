@@ -53,6 +53,33 @@ describe('tooltip value', () => {
   });
 });
 
+// #1386: the values of a series that has states show as these states
+describe('values of a series with states', () => {
+  const boiler = makeConfig({ unit: true, in_legend: true, legend_value: true, datalabels: true });
+  boiler.series_in_graph[0].state_map = { 'on': { label: 'Burning' } };
+  const graphs = [{ hasStates: true, lastState: 1 }] as any;
+  const layout = (graph = graphs) => getLayoutConfig(boiler, () => hass, graph);
+  const tooltip = (value: number, graph = graphs) =>
+    (layout(graph).tooltip?.y as any).formatter(value, { seriesIndex: 0 }).join('');
+
+  it('show their state in the tooltip, without the unit', () => {
+    expect(tooltip(1)).toBe('<strong>Burning</strong>');
+    // No Home Assistant formatter in this hass: the state as it is
+    expect(tooltip(0)).toBe('<strong>off</strong>');
+    expect(tooltip(0.5)).toBe('<strong>0.5 kWh</strong>');
+    expect(tooltip(1, [{ hasStates: false }])).toBe('<strong>1 kWh</strong>');
+  });
+
+  it('show their state in the legend', () => {
+    const w = { globals: { series: [[0, 1]] } };
+    expect((layout().legend?.formatter as any)('', { seriesIndex: 0, w })).toEqual(['Energy:', '<strong>Burning</strong>']);
+  });
+
+  it('show their state in the data labels', () => {
+    expect((layout().dataLabels?.formatter as any)(1, { seriesIndex: 0, dataPointIndex: 0, w: {} })).toBe('Burning');
+  });
+});
+
 describe('time formats', () => {
   const layout = (extra: object) => getLayoutConfig({ ...makeConfig(), ...extra } as ChartCardConfig, () => hass, undefined);
 

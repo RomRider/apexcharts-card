@@ -4,7 +4,7 @@ With transform, you can modify raw data coming from Home-Assistant's history usi
 
 Some of the things you can do:
 
-* Transform any state into a number (for eg. for binary_sensors)
+* Transform any state into a number. `on` and `off` don't need one, and neither do states with a `value` in `state_map`: see [On, off and other states](../config/series.md#on-off-and-other-states)
 * Apply a different scale to your data (eg: divide by 1024 to convert bits into Kbits)
 * Do anything that javascript allows with the value
 
@@ -18,16 +18,6 @@ Your javascript code will receive:
 And should return a `number`, a `float` or `null`. With `chart_type: timeline`, it can return any value: it becomes the state's text (see [timeline](../charts/timeline.md)).
 
 Some examples:
-
-* Convert `binary_sensor` to numbers (`1` is `on`, `0` is `off`)
-
-    ```yaml
-    type: custom:apexcharts-card
-    update_interval: 1min
-    series:
-      - entity: binary_sensor.heating
-        transform: "return x === 'on' ? 1 : 0;"
-    ```
 
 * Scale a sensor:
 

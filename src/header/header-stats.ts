@@ -124,7 +124,7 @@ export interface StatLineStyle {
   color: string;
   textColor: string;
   yAxisIndex: number;
-  format: (value: number) => string | number | null;
+  format: (value: number, stat: HeaderStat) => string | number | null;
   invert?: boolean;
 }
 
@@ -144,7 +144,7 @@ export function statLines(
         borderColor: style.color,
         strokeDashArray: 4,
         label: {
-          text: `${statSymbol(stat)} ${style.format(value)}`,
+          text: `${statSymbol(stat)} ${style.format(value, stat)}`,
           position: 'right',
           textAnchor: 'end',
           // Outlined in the card's background, like the extrema labels, to stand out from the bars behind it

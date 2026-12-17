@@ -1,0 +1,250 @@
+title: On/off states
+path: state-values
+panel: true
+cards:
+  - type: vertical-stack
+    cards:
+      # Toggle it to see the cards that read its history and its state follow
+      - type: entities
+        entities:
+          - input_boolean.test_boolean
+      - type: grid
+        columns: 2
+        square: false
+        cards:
+          # #1386 as reported: a transform to 1/0 on its own axis. The header said 1 or 0, the axis 0 to 1
+          - type: custom:apexcharts-card
+            graph_span: 6h
+            header: { show: true, title: '#1386 as reported: transform, own axis', show_states: true }
+            yaxis:
+              - id: temperature
+              - id: stato
+                opposite: true
+            series:
+              - entity: sensor.random0_100
+                name: Temperature
+                yaxis_id: temperature
+              - entity: input_boolean.test_boolean
+                yaxis_id: stato
+                name: Caldaia
+                type: area
+                curve: stepline
+                stroke_width: 0
+                opacity: 0.15
+                color: '#ff9800'
+                transform: "return x === 'on' || x == 1 ? 1 : 0;"
+                show:
+                  header_stats: [max, last, time_avg]
+
+          # No transform: the history of the toggle above, every stat. Values (min, max, first, last, median, pN) show
+          # as states, the others as numbers: time_avg is the share of the time it was on
+          - type: custom:apexcharts-card
+            graph_span: 6h
+            header: { show: true, title: 'Toggle history, no transform: all stats', show_states: true }
+            series:
+              - entity: input_boolean.test_boolean
+                name: Values
+                type: area
+                curve: stepline
+                show:
+                  in_header: raw
+                  header_stats: [min, max, first, last, median, p90]
+              - entity: input_boolean.test_boolean
+                name: Numbers
+                type: area
+                curve: stepline
+                show:
+                  in_chart: false
+                  header_stats: [avg, time_avg, sum, diff, diff_pct, range]
+
+          # Three states from a data_generator, with their own numbers and labels: header, stats, chart lines, axis
+          - type: custom:apexcharts-card
+            graph_span: 12h
+            header: { show: true, title: 'Generator, state_map: header and chart stats', show_states: true }
+            series:
+              - entity: sensor.thermostat
+                name: Mode
+                curve: stepline
+                state_map:
+                  heat: { value: 2, label: Heating }
+                  eco: { value: 1, label: Eco }
+                  'off': { value: 0 }
+                data_generator: &modes |
+                  // off, eco and heat in turn, 20 to 70 minutes each
+                  const modes = ['off', 'eco', 'heat', 'eco'];
+                  const pts = [];
+                  const last = Math.min(end.getTime(), Date.now());
+                  let i = Math.floor(start.getTime() / 3.6e6);
+                  for (let t = i * 3.6e6 - 3.6e6; t <= last; i++) {
+                    pts.push([t, modes[i % modes.length]]);
+                    t += (20 + ((i * 7) % 6) * 10) * 60000;
+                  }
+                  return pts;
+                show:
+                  header_stats: [min, max, first, last, median, p90, avg, time_avg]
+                  chart_stats: [max, time_avg]
+
+          # The four in_header modes on a chart that goes 2 hours into the future: true and after_now show the last
+          # and the next state of the generator, raw the toggle's state, before_now the state now
+          - type: custom:apexcharts-card
+            graph_span: 6h
+            span: { offset: +2h }
+            now: { show: true, label: Now }
+            header: { show: true, title: 'in_header: true, raw, before_now, after_now', show_states: true }
+            all_series_config:
+              entity: input_boolean.test_boolean
+              type: line
+              curve: stepline
+              data_generator: &onoff_future |
+                // On for 10 to 40 minutes, off for 20 to 70, until the end of the chart
+                const pts = [];
+                let i = Math.floor(start.getTime() / 3.6e6);
+                let on = false;
+                for (let t = i * 3.6e6 - 3.6e6; t <= end.getTime(); i++, on = !on) {
+                  pts.push([t, on ? 'on' : 'off']);
+                  t += (on ? 10 + ((i * 7) % 4) * 10 : 20 + ((i * 5) % 6) * 10) * 60000;
+                }
+                return pts;
+            series:
+              - { name: 'true', show: { in_header: true } }
+              - { name: raw, show: { in_header: raw, in_chart: false } }
+              - { name: before_now, show: { in_header: before_now, in_chart: false } }
+              - { name: after_now, show: { in_header: after_now, in_chart: false } }
+
+          # Hourly averages: an hour all on or all off shows On or Off (tooltip, data labels), a mixed one a number
+          - type: custom:apexcharts-card
+            graph_span: 8h
+            header: { show: true, title: 'group_by avg 1h: mixed hours stay numbers', show_states: true }
+            series:
+              - entity: input_boolean.test_boolean
+                name: Hourly
+                type: column
+                group_by: { func: avg, duration: 1h }
+                data_generator: &onoff |
+                  // On for 10 to 40 minutes, off for 20 to 70
+                  const pts = [];
+                  const last = Math.min(end.getTime(), Date.now());
+                  let i = Math.floor(start.getTime() / 3.6e6);
+                  let on = false;
+                  for (let t = i * 3.6e6 - 3.6e6; t <= last; i++, on = !on) {
+                    pts.push([t, on ? 'on' : 'off']);
+                    t += (on ? 10 + ((i * 7) % 4) * 10 : 20 + ((i * 5) % 6) * 10) * 60000;
+                  }
+                  return pts;
+                show:
+                  datalabels: true
+                  header_stats: [min, max, avg, time_avg]
+
+          # A motion sensor's own history: Home Assistant's words for its device class (Detected / Clear)
+          - type: custom:apexcharts-card
+            graph_span: 24h
+            header: { show: true, title: 'Motion sensor: Detected / Clear', show_states: true }
+            series:
+              - entity: binary_sensor.movement_backyard
+                name: Backyard
+                type: area
+                curve: stepline
+                show:
+                  header_stats: [max, last, time_avg]
+              - entity: binary_sensor.movement_backyard
+                name: Generated
+                type: line
+                curve: stepline
+                data_generator: *onoff
+                show:
+                  header_stats: [min, max]
+
+          # A number series on the same axis: the axis keeps its numbers, the header and the tooltip still show the state
+          - type: custom:apexcharts-card
+            graph_span: 6h
+            header: { show: true, title: 'Shared axis: numbers on the axis', show_states: true }
+            series:
+              - entity: sensor.random0_100
+                name: Random
+              - entity: input_boolean.test_boolean
+                name: Generated
+                type: area
+                curve: stepline
+                data_generator: *onoff
+                show:
+                  header_stats: [max, time_avg]
+
+          # Classic layout: the legend shows the states (legend_value true and raw). Inverted: drawn below 0, Off and On
+          # on the axis below it
+          - type: custom:apexcharts-card
+            layout: classic
+            graph_span: 6h
+            header: { show: true, title: 'Classic: legend values, an inverted series', show_states: true }
+            series:
+              - entity: input_boolean.test_boolean
+                name: Generated
+                curve: stepline
+                data_generator: *onoff
+                show:
+                  legend_value: true
+                  header_stats: [first, last]
+              - entity: input_boolean.test_boolean
+                name: Inverted
+                curve: stepline
+                invert: true
+                data_generator: *onoff
+                show:
+                  legend_value: raw
+                  header_stats: [min, max]
+
+          # Header as a table: each stat in its own column
+          - type: custom:apexcharts-card
+            graph_span: 12h
+            header: { show: true, title: 'Header table with stats', show_states: true, mode: table }
+            series:
+              - entity: input_boolean.test_boolean
+                name: Pump
+                type: area
+                curve: stepline
+                data_generator: *onoff
+                show:
+                  header_stats: [min, max, last, time_avg]
+              - entity: sensor.thermostat
+                name: Mode
+                curve: stepline
+                state_map:
+                  heat: { value: 2, label: Heating }
+                  eco: { value: 1, label: Eco }
+                  'off': { value: 0 }
+                data_generator: *modes
+                show:
+                  header_stats: [min, max, last, time_avg]
+
+          # apex_config sets its own labels: the axis keeps them, the header and the tooltip still show the state
+          - type: custom:apexcharts-card
+            graph_span: 6h
+            header: { show: true, title: 'Own y-axis formatter: kept', show_states: true }
+            yaxis:
+              - id: own
+                apex_config:
+                  labels:
+                    formatter: "[[[ return (value) => `${value.toFixed(2)} x`; ]]]"
+            series:
+              - entity: input_boolean.test_boolean
+                name: Generated
+                yaxis_id: own
+                type: area
+                curve: stepline
+                data_generator: *onoff
+
+          # The toggle's history with a transform that draws on at 100: the card shows On only once state_map says so
+          - type: custom:apexcharts-card
+            graph_span: 6h
+            header: { show: true, title: 'transform to 100: needs state_map value', show_states: true }
+            all_series_config:
+              entity: input_boolean.test_boolean
+              type: line
+              curve: stepline
+              transform: "return x === 'on' ? 100 : 0;"
+              show:
+                header_stats: [max]
+            series:
+              - name: Without state_map
+              - name: With value 100
+                state_map:
+                  'on': { value: 100 }
