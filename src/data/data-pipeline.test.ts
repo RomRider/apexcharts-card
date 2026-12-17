@@ -403,6 +403,48 @@ describe('data pipeline: raw series', () => {
   });
 });
 
+// #1386: a binary_sensor, drawn without a transform
+describe('data pipeline: on/off states', () => {
+  const rows: Row[] = [
+    { updated: T0 - 3 * HOUR, changed: T0 - 3 * HOUR, state: 'off', attributes: {} },
+    { updated: T0 - 2 * HOUR, changed: T0 - 2 * HOUR, state: 'on', attributes: {} },
+    { updated: T0 - HOUR, changed: T0 - HOUR, state: 'unavailable', attributes: {} },
+    { updated: T0 - 30 * MIN, changed: T0 - 30 * MIN, state: 'off', attributes: {} },
+  ];
+  const load = async (extra: Record<string, unknown>) => {
+    vi.setSystemTime(T0);
+    const entry = makeEntry(false, extra);
+    entry.hass = fakeHass(rows, { now: T0 }) as any;
+    await entry._updateHistory(new Date(T0 - DAY), new Date(T0));
+    return entry;
+  };
+
+  it('draws on at 1 and off at 0', async () => {
+    const entry = await load({});
+    expect(entry.history.map((point) => point[1])).toEqual([0, 1, null, 0]);
+    expect(entry.hasStates).toBe(true);
+  });
+
+  it('draws the states at their state_map value', async () => {
+    const entry = await load({ state_map: { 'on': { value: 10 } } });
+    expect(entry.history.map((point) => point[1])).toEqual([0, 10, null, 0]);
+  });
+
+  it('draws what a transform returns, and still knows the states', async () => {
+    const entry = await load({ transform: "return x === 'on' ? 5 : 2;" });
+    expect(entry.history.map((point) => point[1])).toEqual([2, 5, 2, 2]);
+    expect(entry.hasStates).toBe(true);
+  });
+
+  it('has no states for a sensor of numbers', async () => {
+    vi.setSystemTime(T0);
+    const entry = makeEntry(false, {});
+    entry.hass = fakeHass(timeline(1), { now: T0 }) as any;
+    await entry._updateHistory(new Date(T0 - DAY), new Date(T0));
+    expect(entry.hasStates).toBe(false);
+  });
+});
+
 // A sensor that changes every `every` ms from 2 days before T0, like a power meter
 function busyRows(every: number, until: number): Row[] {
   const rows: Row[] = [];

@@ -345,6 +345,8 @@ export interface ChartCardHeaderExternalConfig {
 export interface ChartCardStateMapEntry {
   color?: string;
   label?: string;
+  // The number a line, area or column series draws for the state (#1386)
+  value?: number;
 }
 
 export interface ChartCardStateMap {
