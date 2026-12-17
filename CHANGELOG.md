@@ -1,3 +1,15 @@
+## [3.1.1-dev.1](https://github.com/RomRider/apexcharts-card/compare/v3.1.0...v3.1.1-dev.1) (2026-12-17)
+
+### Bug Fixes
+
+* chart_type: line works like leaving it out ([#1379](https://github.com/RomRider/apexcharts-card/pull/1379)) ([27b6933](https://github.com/RomRider/apexcharts-card/commit/27b69339fd5aa63f0b58d120a5317a9f1eccf430)), closes [#1378](https://github.com/RomRider/apexcharts-card/issues/1378)
+* **yaxis:** stacked lines and areas no longer leave empty room on the y-axis ([#1380](https://github.com/RomRider/apexcharts-card/pull/1380)) ([da68286](https://github.com/RomRider/apexcharts-card/commit/da68286ca6e1b77027eca26241939250da1aed4d)), closes [#1377](https://github.com/RomRider/apexcharts-card/issues/1377)
+
+### Documentation
+
+* fix the installation guide link in the README ([bc683db](https://github.com/RomRider/apexcharts-card/commit/bc683db6828382f0333b6d5440889a204a597638))
+* install from the Home Assistant Marketplace instead of HACS ([3ce89e5](https://github.com/RomRider/apexcharts-card/commit/3ce89e527d23270ae6de8bcbd1a1d00b68c63a68))
+
 ## [3.1.0](https://github.com/RomRider/apexcharts-card/compare/v3.0.0...v3.1.0) (2026-12-16)
 
 ### Features
