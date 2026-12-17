@@ -1,5 +1,6 @@
 import { ChartCardStateMap } from '../types/types-config';
-import { findStateEntry } from './timeline';
+import { HassEntityState } from 'home-assistant-js-websocket';
+import { findStateEntry, stateLabel } from './timeline';
 
 // #1386: states that aren't numbers, like a binary_sensor's, are drawn at a number: their state_map `value`, or 1 for
 // on and 0 for off. Wherever the card shows a value of such a series, a value found here shows its state.
@@ -31,4 +32,42 @@ export function stateTable(map?: ChartCardStateMap): [string, number][] {
 /** The state drawn at `value`, the first one when several are; undefined for any other value. */
 export function valueState(value: number | null | undefined, table: [string, number][]): string | undefined {
   return table.find(([, number]) => number === value)?.[0];
+}
+
+type FormattingHass = {
+  states: Record<string, HassEntityState | undefined>;
+  formatEntityState?: (stateObj: HassEntityState, state?: string) => string;
+  formatEntityAttributeValue?: (stateObj: HassEntityState, attribute: string, value?: unknown) => string;
+};
+
+/** Home Assistant's own text for a state of an entity or an attribute ("Open" for a door's "on"). */
+export function stateFormatter(
+  hass: unknown,
+  entity: string,
+  attribute?: string,
+): ((state: string) => string) | undefined {
+  const ha = hass as FormattingHass | undefined;
+  const stateObj = ha?.states[entity];
+  if (!ha || !stateObj) return undefined;
+  if (attribute) {
+    if (!ha.formatEntityAttributeValue) return undefined;
+    return (state) => ha.formatEntityAttributeValue?.(stateObj, attribute, state) ?? state;
+  }
+  if (!ha.formatEntityState) return undefined;
+  return (state) => ha.formatEntityState?.(stateObj, state) ?? state;
+}
+
+/**
+ * The text shown for a value of a series that has states (GraphEntry.hasStates): the label of the state drawn at
+ * that value. undefined for any other value, which shows as a number.
+ */
+export function valueLabel(
+  value: number | null | undefined,
+  serie: { entity: string; attribute?: string; state_map?: ChartCardStateMap },
+  hasStates: boolean | undefined,
+  hass: unknown,
+): string | undefined {
+  if (!hasStates) return undefined;
+  const state = valueState(value, stateTable(serie.state_map));
+  return state === undefined ? undefined : stateLabel(state, serie.state_map, stateFormatter(hass, serie.entity, serie.attribute));
 }

@@ -1,5 +1,7 @@
 import { HassEntityState } from 'home-assistant-js-websocket';
 import { truncateFloat } from '../utils/utils';
+import { ChartCardStateMap } from '../types/types-config';
+import { stateValue } from './state-values';
 
 // Which value of a series the header (`in_header`) or the legend (`legend_value`) shows
 export type StateSource = boolean | 'raw' | 'before_now' | 'after_now';
@@ -25,9 +27,14 @@ export function rawState(
   entity: HassEntityState | undefined,
   attribute: string | undefined,
   precision: number | undefined,
+  map?: ChartCardStateMap,
 ): number | null {
   if (!entity) return null;
-  const value = truncateFloat(attribute ? entity.attributes[attribute] : entity.state, precision);
+  const state = attribute ? entity.attributes[attribute] : entity.state;
+  // A state that isn't a number: the number it is drawn at, which shows as the state (#1386)
+  const drawn = stateValue(state, map);
+  if (drawn !== undefined) return drawn;
+  const value = truncateFloat(state, precision);
   return value === null ? null : Number(value);
 }
 
@@ -44,6 +51,7 @@ export function legendStates(
     type?: string;
     attribute?: string;
     float_precision?: number;
+    state_map?: ChartCardStateMap;
     show: { legend_value: StateSource };
   }[],
   nowStates: (number | null | undefined)[],
@@ -51,7 +59,7 @@ export function legendStates(
 ): (number | null | undefined)[] {
   return series.map((serie) => {
     const source = serie.show.legend_value;
-    if (source === 'raw') return rawState(states[serie.entity], serie.attribute, serie.float_precision);
+    if (source === 'raw') return rawState(states[serie.entity], serie.attribute, serie.float_precision, serie.state_map);
     if (source === 'before_now' || source === 'after_now') return nowStates[serie.index];
     if (source === true && ['rangeArea', 'candlestick', 'column'].includes(serie.type ?? '')) return nowStates[serie.index];
     return undefined;

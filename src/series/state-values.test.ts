@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { stateTable, stateValue, valueState } from './state-values';
+import { stateTable, stateValue, valueLabel, valueState } from './state-values';
 
 describe('stateValue', () => {
   it('draws on at 1 and off at 0 by default', () => {
@@ -65,5 +65,41 @@ describe('valueState', () => {
     expect(valueState(0.5, table)).toBeUndefined();
     expect(valueState(null, table)).toBeUndefined();
     expect(valueState(undefined, table)).toBeUndefined();
+  });
+});
+
+describe('valueLabel', () => {
+  const entity = { entity_id: 'binary_sensor.boiler', state: 'on', attributes: { action: 'heating' } };
+  const hass = {
+    states: { 'binary_sensor.boiler': entity },
+    formatEntityState: (_: unknown, state: string) => `«${state}»`,
+    formatEntityAttributeValue: (_: unknown, attribute: string, value: string) => `${attribute}:${value}`,
+  } as any;
+  const serie = (extra: object = {}) => ({ entity: 'binary_sensor.boiler', ...extra });
+
+  it("is Home Assistant's text of the state drawn at the value", () => {
+    expect(valueLabel(1, serie(), true, hass)).toBe('«on»');
+    expect(valueLabel(0, serie(), true, hass)).toBe('«off»');
+  });
+
+  it('is the state_map label', () => {
+    expect(valueLabel(1, serie({ state_map: { true: { label: 'Burning' } } }), true, hass)).toBe('Burning');
+    expect(valueLabel(2, serie({ state_map: { heat: { value: 2, label: 'Heating' } } }), true, hass)).toBe('Heating');
+  });
+
+  it("is Home Assistant's text of an attribute value", () => {
+    expect(valueLabel(2, serie({ attribute: 'action', state_map: { heating: { value: 2 } } }), true, hass)).toBe(
+      'action:heating',
+    );
+  });
+
+  it('is the state itself without Home Assistant', () => {
+    expect(valueLabel(1, serie(), true, undefined)).toBe('on');
+  });
+
+  it('is undefined for any other value, or a series without states', () => {
+    expect(valueLabel(0.5, serie(), true, hass)).toBeUndefined();
+    expect(valueLabel(null, serie(), true, hass)).toBeUndefined();
+    expect(valueLabel(1, serie(), false, hass)).toBeUndefined();
   });
 });

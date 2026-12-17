@@ -84,3 +84,18 @@ describe('legendStates', () => {
     expect(legendStates(columns, [1.2], {})).toEqual([1.2]);
   });
 });
+
+// #1386
+describe('the raw state of a series with states', () => {
+  const boiler = { state: 'on', attributes: {} } as unknown as HassEntityState;
+
+  it('is the number the state is drawn at', () => {
+    expect(rawState(boiler, undefined, undefined)).toBe(1);
+    expect(rawState(boiler, undefined, undefined, { 'on': { value: 7 } })).toBe(7);
+  });
+
+  it('shows in the legend', () => {
+    const serie = { entity: 'binary_sensor.b', index: 0, state_map: { 'on': { value: 7 } }, show: { legend_value: 'raw' as const } };
+    expect(legendStates([serie], [], { 'binary_sensor.b': boiler })).toEqual([7]);
+  });
+});

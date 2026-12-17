@@ -165,6 +165,7 @@ import {
   TimelineRow,
   toSegments,
 } from './series/timeline';
+import { stateFormatter, valueLabel } from './series/state-values';
 import {
   DEFAULT_COLORS,
   DEFAULT_GRAPH_SPAN,
@@ -801,7 +802,7 @@ class ChartsCard extends LitElement {
         // A new state gives no new statistics: see _followStatistics. The legend may still show it
         if (!serie.statistics || serie.show.legend_value === 'raw' || !this._dataLoaded) updated = true;
         if (serie.show.in_header === 'raw') {
-          this._headerState[index] = rawState(entityState, serie.attribute, serie.float_precision);
+          this._headerState[index] = rawState(entityState, serie.attribute, serie.float_precision, serie.state_map);
           rawHeaderStatesUpdated = true;
         }
       }
@@ -2206,18 +2207,23 @@ class ChartsCard extends LitElement {
         >
       </div>`;
     }
+    // A state shows as its text, without the unit (#1386)
+    const label = valueLabel(this._headerState?.[index], serie, this._graphs?.[index]?.hasStates, this._hass);
+    const unit = label === undefined && !serie.show.as_duration;
     return html`<div id="state__value">
-      ${!serie.show.as_duration && serie.show.unit === 'before_value'
+      ${unit && serie.show.unit === 'before_value'
         ? html`<span id="uom">${computeUom(index, this._config?.series, this._entities)}</span>`
         : ''}
       <span id="state" style="${this._computeHeaderStateColor(serie, this._headerState?.[index])}"
-        >${this._headerState?.[index] === 0
+        >${label !== undefined
+          ? label
+          : this._headerState?.[index] === 0
           ? 0
           : serie.show.as_duration
           ? prettyPrintTime(this._headerState?.[index], serie.show.as_duration)
           : this._computeLastState(this._headerState?.[index], index) || NO_VALUE}</span
       >
-      ${!serie.show.as_duration && serie.show.unit === true
+      ${unit && serie.show.unit === true
         ? html`<span id="uom">${computeUom(index, this._config?.series, this._entities)}</span>`
         : ''}${withCompare ? this._renderCompareChange(serie) : ''}
     </div>`;
@@ -2935,22 +2941,9 @@ class ChartsCard extends LitElement {
 
   // Home Assistant's own text for a state of the series' entity or attribute ("Open" for a door's "on")
   private _stateFormatter(serie: ChartCardSeriesConfig): ((state: string) => string) | undefined {
-    const hass = this._hass as
-      | (HomeAssistant & {
-          formatEntityState?: (stateObj: HassEntityState, state?: string) => string;
-          formatEntityAttributeValue?: (stateObj: HassEntityState, attribute: string, value?: unknown) => string;
-        })
-      | undefined;
-    const stateObj = hass?.states[serie.entity];
     // With a transform, the states are the transform's results, not the entity's: shown as they are
-    if (!hass || !stateObj || serie.transform) return undefined;
-    const attribute = serie.attribute;
-    if (attribute) {
-      if (!hass.formatEntityAttributeValue) return undefined;
-      return (state) => hass.formatEntityAttributeValue?.(stateObj, attribute, state) ?? state;
-    }
-    if (!hass.formatEntityState) return undefined;
-    return (state) => hass.formatEntityState?.(stateObj, state) ?? state;
+    if (serie.transform) return undefined;
+    return stateFormatter(this._hass, serie.entity, serie.attribute);
   }
 
   private _computeHeaderStateColor(serie: ChartCardSeriesConfig, value: number | null): string {
