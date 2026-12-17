@@ -283,6 +283,12 @@ describe('stackedPoints', () => {
     expect(stackedPoints({ ...serie, type: 'column', stack_group: 'a' }, history, 0, 0).group).toBe('a');
     expect(stackedPoints({ ...serie, type: 'line', stack_group: 'a' }, history, 0, 0).group).toBeUndefined();
   });
+
+  it('stacks lines and areas as running totals, not columns', () => {
+    expect(stackedPoints({ ...serie, type: 'area' }, history, 0, 0).running).toBe(true);
+    expect(stackedPoints(serie, history, 0, 0).running).toBe(true);
+    expect(stackedPoints({ ...serie, type: 'column' }, history, 0, 0).running).toBe(false);
+  });
 });
 
 describe('stackedMinMax', () => {
@@ -333,6 +339,33 @@ describe('stackedMinMax', () => {
       { group: 'b', data: [[1, 25]] },
     ]);
     expect(range).toEqual({ min: 0, max: 30 });
+  });
+
+  it('stacks lines and areas as running totals in their order, whatever the sign (#1377)', () => {
+    // A negative area with its opposite on top: drawn back up to zero
+    expect(
+      stackedMinMax([
+        { running: true, data: [[1, -3]] },
+        { running: true, data: [[1, 3]] },
+      ]),
+    ).toEqual({ min: -3, max: 0 });
+    // Each top of the stack counts, not only the last one
+    expect(
+      stackedMinMax([
+        { running: true, data: [[1, 5]] },
+        { running: true, data: [[1, -8]] },
+      ]),
+    ).toEqual({ min: -3, max: 5 });
+  });
+
+  it('stacks lines and areas apart from the columns', () => {
+    const range = stackedMinMax([
+      { data: [[1, 3]] },
+      { running: true, data: [[1, -3]] },
+      { data: [[1, 2]] },
+      { running: true, data: [[1, 3]] },
+    ]);
+    expect(range).toEqual({ min: -3, max: 5 });
   });
 
   it('ignores null values and has no range without data', () => {
@@ -686,7 +719,14 @@ describe('updateYAxisRanges', () => {
 
   it('makes room for the whole stack', () => {
     expect(range([{}], [[3, 8], [1, 5]], { stacked: true })).toEqual([[0, 13]]);
-    expect(range([{}], [[3, 8], [1, 5]], { stacked: true, series: [{}, { invert: true }] })).toEqual([[-5, 8]]);
+    const columns = { stacked: true, series: [{ type: 'column' }, { type: 'column', invert: true }] as SerieOptions[] };
+    expect(range([{}], [[3, 8], [1, 5]], columns)).toEqual([[-5, 8]]);
+  });
+
+  it('only counts the tops of the stack of lines and areas, not the values of each series (#1377)', () => {
+    expect(range([{}], [[3, 8], [1, 5]], { stacked: true, series: [{}, { invert: true }] })).toEqual([[0, 8]]);
+    const padded = { stacked: true, series: [{ type: 'area', invert: true }, { type: 'area' }] as SerieOptions[] };
+    expect(range([{}], [[1, 3, 2], [1, 3, 2]], padded)).toEqual([[-3, 0]]);
   });
 
   it('keeps fixed bounds, and applies the others to the bounds of the data', () => {

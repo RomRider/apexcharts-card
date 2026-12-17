@@ -87,7 +87,8 @@ export function hiddenSeries(count: number, isHiddenAt: (index: number) => boole
 }
 
 // The points of a series as they are stacked: between `start` and `end`, at the time they are drawn at, and
-// with the stack group they belong to. ApexCharts only puts a column's `stack_group` on the series.
+// with the stack group they belong to. ApexCharts only puts a column's `stack_group` on the series, and stacks lines
+// and areas as `running` totals.
 export function stackedPoints(
   serie: ChartCardSeriesConfig,
   history: EntityCachePoints,
@@ -96,25 +97,37 @@ export function stackedPoints(
   offset = 0,
   // Where a point is drawn, undefined for one the chart has no date for (see offsetPointTime)
   drawnAt: (ts: number) => number | undefined = (ts) => ts - offset,
-): { group?: string; data: EntityCachePoints } {
+): { group?: string; running: boolean; data: EntityCachePoints } {
   const data: EntityCachePoints = history
     .filter(([ts]) => ts >= start + offset && ts <= end + offset)
     .flatMap(([ts, value]) => {
       const x = drawnAt(ts);
       return x === undefined ? [] : [[x, serie.invert && value !== null ? -value : value] as EntityCachePoints[number]];
     });
-  return { group: serie.type === 'column' ? serie.stack_group : undefined, data };
+  const column = serie.type === 'column';
+  return { group: column ? serie.stack_group : undefined, running: !column, data };
 }
 
-// The range a stacked y-axis needs. At each timestamp, the positive values of a stack add up above zero and the
-// negative ones below it. Series only stack with the series of the same `group`.
+// The range a stacked y-axis needs. At each timestamp, the positive values of columns add up above zero and the
+// negative ones below it; columns only stack with the columns of the same `group`. Lines and areas make one stack of
+// their own, each drawn on the top of the ones before it whatever the sign (`running`): every top counts (#1377).
 export function stackedMinMax(
-  series: { group?: string; data: EntityCachePoints }[],
+  series: { group?: string; running?: boolean; data: EntityCachePoints }[],
 ): { min: number; max: number } | undefined {
   const sums = new Map<string, { pos: number; neg: number }>();
+  const tops = new Map<number, number>();
+  let min = 0;
+  let max = 0;
   series.forEach((serie) => {
     serie.data.forEach(([ts, value]) => {
       if (value === null) return;
+      if (serie.running) {
+        const top = (tops.get(ts) ?? 0) + value;
+        tops.set(ts, top);
+        min = Math.min(min, top);
+        max = Math.max(max, top);
+        return;
+      }
       const key = `${serie.group ?? ''}|${ts}`;
       const sum = sums.get(key) || { pos: 0, neg: 0 };
       if (value >= 0) sum.pos += value;
@@ -122,9 +135,7 @@ export function stackedMinMax(
       sums.set(key, sum);
     });
   });
-  if (sums.size === 0) return undefined;
-  let min = 0;
-  let max = 0;
+  if (sums.size === 0 && tops.size === 0) return undefined;
   sums.forEach(({ pos, neg }) => {
     min = Math.min(min, neg);
     max = Math.max(max, pos);
@@ -321,7 +332,8 @@ export function updateYAxisRanges(
     if (yaxis.min_type !== minmax_type.FIXED || yaxis.max_type !== minmax_type.FIXED) {
       let min: number | null = null;
       let max: number | null = null;
-      series.forEach(({ index: id }) => {
+      // Stacked series are not drawn at their own values: only the stack counts
+      if (!config.stacked) series.forEach(({ index: id }) => {
         const range = data.minMax(id);
         if (!range) return;
         // Inverted series are drawn upside down
@@ -333,7 +345,6 @@ export function updateYAxisRanges(
         if (high !== null && (max === null || high > max)) max = high;
       });
       if (config.stacked) {
-        // Stacked series are drawn on top of each other: make room for the whole stack
         const stacked = stackedMinMax(series.flatMap((serie) => data.stacked(serie) ?? []));
         if (stacked) {
           min = min === null ? stacked.min : Math.min(min, stacked.min);
