@@ -113,3 +113,8 @@ export function withStateLabels(axis: ApexYAxis, label: (value: number) => strin
 export function ownAxisLabels(apexYAxis: unknown): boolean {
   return !!(apexYAxis as ApexYAxis | undefined)?.labels?.formatter;
 }
+
+/** Whether a stat is one of the series' values, which shows as its state: not an average, a sum or a change. */
+export function statShowsState(stat: string): boolean {
+  return ['min', 'max', 'first', 'last', 'median'].includes(stat) || /^p\d+$/.test(stat);
+}

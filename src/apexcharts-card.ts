@@ -165,7 +165,14 @@ import {
   TimelineRow,
   toSegments,
 } from './series/timeline';
-import { axisStateLabel, ownAxisLabels, stateFormatter, valueLabel, withStateLabels } from './series/state-values';
+import {
+  axisStateLabel,
+  ownAxisLabels,
+  stateFormatter,
+  statShowsState,
+  valueLabel,
+  withStateLabels,
+} from './series/state-values';
 import {
   DEFAULT_COLORS,
   DEFAULT_GRAPH_SPAN,
@@ -2715,7 +2722,7 @@ class ChartsCard extends LitElement {
         color,
         textColor: computeTextColor(color),
         yAxisIndex: this._yAxisIndex(index),
-        format: (value) => this._formatStat(serie, value, serie.index),
+        format: (value, stat) => this._statText(serie, stat, value),
         invert: serie.invert,
       });
     });
@@ -3080,8 +3087,14 @@ class ChartsCard extends LitElement {
         ? NO_VALUE
         : stat === 'diff_pct'
           ? `${this._computeLastState(value, serie.index)}%`
-          : this._formatStat(serie, value, serie.index)}</span
+          : this._statText(serie, stat, value)}</span
     >`;
+  }
+
+  // A stat of the series' values shows as a state when it is one (#1386)
+  private _statText(serie: ChartCardSeriesConfig, stat: HeaderStat, value: number): string | number | null {
+    const hasStates = statShowsState(stat) && this._graphs?.[serie.index]?.hasStates;
+    return valueLabel(value, serie, hasStates, this._hass) ?? this._formatStat(serie, value, serie.index);
   }
 
   private _formatStat(serie: ChartCardSeriesConfig, value: number, index: number): string | number | null {

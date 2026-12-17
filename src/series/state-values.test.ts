@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { axisStateLabel, stateTable, stateValue, valueLabel, valueState, withStateLabels } from './state-values';
+import { axisStateLabel, statShowsState, stateTable, stateValue, valueLabel, valueState, withStateLabels } from './state-values';
 
 describe('stateValue', () => {
   it('draws on at 1 and off at 0 by default', () => {
@@ -140,5 +140,15 @@ describe('the y-axis of series with states', () => {
   it('formats the numbers with the decimals of an axis without a formatter', () => {
     const axis = withStateLabels({ decimalsInFloat: 2 }, () => undefined);
     expect(axis.labels?.formatter?.(0.5)).toBe('0.50');
+  });
+});
+
+describe('statShowsState', () => {
+  it('is true for the stats that are values of the series', () => {
+    expect(['min', 'max', 'first', 'last', 'median', 'p95', 'p0'].every(statShowsState)).toBe(true);
+  });
+
+  it('is false for averages, sums and changes', () => {
+    expect(['avg', 'time_avg', 'sum', 'diff', 'diff_pct', 'range'].some(statShowsState)).toBe(false);
   });
 });
