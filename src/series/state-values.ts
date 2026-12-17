@@ -118,3 +118,36 @@ export function ownAxisLabels(apexYAxis: unknown): boolean {
 export function statShowsState(stat: string): boolean {
   return ['min', 'max', 'first', 'last', 'median'].includes(stat) || /^p\d+$/.test(stat);
 }
+
+/**
+ * The range a y-axis must show when its series all draw states (see axisStateLabel): all their states, so that each
+ * one has its label even when the chart only shows one of them. undefined otherwise.
+ */
+export function axisStateRange(
+  series: { state_map?: ChartCardStateMap; invert?: boolean; index: number }[],
+  hasStates: (serie: { index: number }) => boolean | undefined,
+): [number, number] | undefined {
+  if (!series.length || !series.every(hasStates)) return undefined;
+  const values = series.flatMap((serie) => stateTable(serie.state_map).map(([, value]) => (serie.invert && value ? -value : value)));
+  return [Math.min(...values), Math.max(...values)];
+}
+
+type Extremes = { min: [number, number | null]; max: [number, number | null] };
+
+/** A series' extremes on its y-axis, stretched to all its states when it draws states. */
+export function withStateRange<T extends Extremes>(
+  range: T | undefined,
+  map: ChartCardStateMap | undefined,
+  hasStates: boolean | undefined,
+): T | undefined {
+  if (!range || !hasStates) return range;
+  const values = stateTable(map).map(([, value]) => value);
+  const lowest = Math.min(...values);
+  const highest = Math.max(...values);
+  const [min, max] = [range.min[1], range.max[1]];
+  return {
+    ...range,
+    min: [range.min[0], min === null ? lowest : Math.min(min, lowest)],
+    max: [range.max[0], max === null ? highest : Math.max(max, highest)],
+  };
+}

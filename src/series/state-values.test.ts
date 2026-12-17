@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { axisStateLabel, statShowsState, stateTable, stateValue, valueLabel, valueState, withStateLabels } from './state-values';
+import { axisStateLabel, axisStateRange, statShowsState, stateTable, withStateRange, stateValue, valueLabel, valueState, withStateLabels } from './state-values';
 
 describe('stateValue', () => {
   it('draws on at 1 and off at 0 by default', () => {
@@ -150,5 +150,29 @@ describe('statShowsState', () => {
 
   it('is false for averages, sums and changes', () => {
     expect(['avg', 'time_avg', 'sum', 'diff', 'diff_pct', 'range'].some(statShowsState)).toBe(false);
+  });
+});
+
+describe('the range of series with states', () => {
+  const boiler = { index: 0 };
+  const pump = { index: 1, state_map: { heat: { value: 3 } } };
+  const all = () => true;
+
+  it('covers every state of the series of a y-axis', () => {
+    expect(axisStateRange([boiler], all)).toEqual([0, 1]);
+    expect(axisStateRange([boiler, pump], all)).toEqual([0, 3]);
+    expect(axisStateRange([{ ...boiler, invert: true }], all)).toEqual([-1, 0]);
+  });
+
+  it('is undefined when a series of the axis has no states, or there is none', () => {
+    expect(axisStateRange([boiler, pump], (serie) => serie.index === 0)).toBeUndefined();
+    expect(axisStateRange([], all)).toBeUndefined();
+  });
+
+  it("stretches a series' extremes to all its states", () => {
+    const range = { min: [10, 0] as [number, number], max: [20, 0] as [number, number] };
+    expect(withStateRange(range, undefined, true)).toEqual({ min: [10, 0], max: [20, 1] });
+    expect(withStateRange(range, undefined, false)).toBe(range);
+    expect(withStateRange(undefined, undefined, true)).toBeUndefined();
   });
 });

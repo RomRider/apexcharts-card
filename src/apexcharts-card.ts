@@ -167,11 +167,13 @@ import {
 } from './series/timeline';
 import {
   axisStateLabel,
+  axisStateRange,
   ownAxisLabels,
   stateFormatter,
   statShowsState,
   valueLabel,
   withStateLabels,
+  withStateRange,
 } from './series/state-values';
 import {
   DEFAULT_COLORS,
@@ -415,6 +417,8 @@ class ChartsCard extends LitElement {
   private _brushLastSelection?: Span;
 
   private _yAxisConfig?: ChartCardYAxis[];
+  // The default y-axis of the chart, and the same once it shows states (see _defaultStateYAxis)
+  private _stateYAxis?: { axis: ApexCharts.ApexYAxis; withRange?: ApexCharts.ApexYAxis };
 
   // The series that were hidden in the chart when the y-axes' automatic range was last computed
   private _rangeHiddenSeries: number[] = [];
@@ -2321,12 +2325,14 @@ class ChartsCard extends LitElement {
         hover: (time) => this._syncSend('hover', time),
         signal,
       });
+      this._stateYAxis = undefined;
       if (this._yAxisConfig && Array.isArray(layout.yaxis)) {
         layout.yaxis = withSeriesNames(layout.yaxis, this._yAxisConfig, this._seriesNames());
       } else if (Array.isArray(layout.yaxis)) {
         layout.yaxis = comparedYAxes(layout.yaxis, this._config.series_in_graph, this._seriesNames());
       } else if (layout.yaxis && !ownAxisLabels(this._config.apex_config?.yaxis)) {
         layout.yaxis = withStateLabels(layout.yaxis, (value) => this._axisStateLabel(0, value));
+        this._stateYAxis = { axis: layout.yaxis };
       }
       // The brush finds the chart it controls by this id
       const chartId = Math.random().toString(36).substring(7);
@@ -2499,6 +2505,9 @@ class ChartsCard extends LitElement {
         graphData.annotations = this._computeAnnotations(start, end, annotationsNow);
         if (this._yAxisConfig) {
           graphData.yaxis = this._computeYAxisAutoMinMax(start, end, names);
+        } else {
+          const stateYAxis = this._stateYAxis && this._defaultStateYAxis(this._stateYAxis);
+          if (stateYAxis) graphData.yaxis = stateYAxis;
         }
         if (!this._apexBrush) {
           graphData.xaxis = this._chartAxis(start, end, false);
@@ -2697,6 +2706,25 @@ class ChartsCard extends LitElement {
     };
   }
 
+  /*
+    The default y-axis once all its series draw states (#1386): from the lowest to the highest of their states, where
+    the chart's own min and max aren't set. The same object at each update, which ApexCharts then skips. ApexCharts takes
+    a min or max function as a fixed bound: only an axis of states gets them.
+  */
+  private _defaultStateYAxis(state: { axis: ApexCharts.ApexYAxis; withRange?: ApexCharts.ApexYAxis }): ApexCharts.ApexYAxis | undefined {
+    if (state.withRange) return state.withRange;
+    const series = (this._config?.series_in_graph ?? []).filter((_, position) => this._yAxisIndex(position) === 0);
+    const range = axisStateRange(series, (serie) => this._graphs?.[serie.index]?.hasStates);
+    if (!range) return undefined;
+    const { axis } = state;
+    state.withRange = {
+      ...axis,
+      min: axis.min ?? ((min: number) => Math.min(min, range[0])),
+      max: axis.max ?? ((max: number) => Math.max(max, range[1])),
+    };
+    return state.withRange;
+  }
+
   // The label of `value` on the y-axis at `axis` when all its series draw states (#1386), see axisStateLabel
   private _axisStateLabel(axis: number, value: number): string | undefined {
     const series = (this._config?.series_in_graph ?? []).filter((_, position) => this._yAxisIndex(position) === axis);
@@ -2792,7 +2820,12 @@ class ChartsCard extends LitElement {
     if (!Array.isArray(apexYAxes)) return apexYAxes;
     const axes = this._yAxisConfig || [];
     updateYAxisRanges(this._config, apexYAxes, axes, hidden, {
-      minMax: (index) => this._graphs?.[index]?.minMaxWithTimestampForYAxis(...this._seriesWindow(index, start, end)),
+      minMax: (index) => {
+        const graph = this._graphs?.[index];
+        const range = graph?.minMaxWithTimestampForYAxis(...this._seriesWindow(index, start, end));
+        // Each state has its label on the axis, also those the chart doesn't show (#1386)
+        return withStateRange(range, this._config?.series[index].state_map, graph?.hasStates);
+      },
       stacked: (serie) => {
         const history = this._graphs?.[serie.index]?.history;
         return history && stackedPoints(serie, history, ...this._seriesWindow(serie.index, start, end), 0, this._drawnAt(serie.index, false));
