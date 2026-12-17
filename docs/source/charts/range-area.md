@@ -109,3 +109,46 @@ series:
         ];
       });
 ```
+
+## Band along other series
+
+An edge of `range` can also be the `id` of another series of the card: the band follows the line of that series as the chart draws it, with its `group_by`, `offset` and `invert`. Here, the gap between the room and its setpoint while the heating runs:
+
+![range_area_series](../images/range_area_series.png)
+
+```yaml
+type: custom:apexcharts-card
+graph_span: 24h
+header:
+  show: true
+  title: Living room
+  show_states: true
+series:
+  - entity: sensor.living_room_temperature
+    id: room
+    name: Room
+  - entity: climate.living_room
+    attribute: temperature
+    id: setpoint
+    name: Setpoint
+    curve: stepline
+  - entity: climate.living_room
+    attribute: hvac_action
+    name: Heating
+    type: rangeArea
+    opacity: 0.5
+    state_map:
+      heating: { value: 1, label: 'On' }
+      idle: { value: 0, label: 'Off' }
+    range:
+      low: room
+      high: setpoint
+```
+
+* A band of [states](../config/series.md#on-off-and-other-states) (`on`/`off`, or the `hvac_action` of a thermostat with a `state_map` like above) is only drawn while its state isn't `0`: it starts and ends exactly when the state changes. The header, the legend and the tooltip show the state.
+* A band of a number is drawn all along, and so is a band whose two edges are entities, or that comes from a `data_generator`, even of states.
+* One edge can be an entity and the other one a series.
+* The band is drawn with the `curve` of the series it follows, unless it has its own: its edge then matches the line.
+* It can only follow a `line` or an `area` of its own y-axis. That series can be left out of the chart with `show.in_chart: false`: the band still follows it.
+* `invert`, `compare`, `show.extremas` and `show.chart_stats` can't be used on a band that follows another series: they would be drawn at the values of its states. Invert the series it follows instead.
+* An `offset` of the band must be the one of the series it follows: its states would be at other times than the line.

@@ -104,6 +104,28 @@ cards:
       - entity: sensor.temperature
         name: Mean
         data_generator: !include shared/mean.yaml
+  # range_area_series.png: test/docs-data.py, then test/docs-data.js
+  - type: custom:apexcharts-card
+    graph_span: 24h
+    header: { show: true, title: Living room, show_states: true }
+    series:
+      - entity: sensor.living_room_temperature
+        id: room
+        name: Room
+      - entity: climate.living_room
+        attribute: temperature
+        id: setpoint
+        name: Setpoint
+        curve: stepline
+      - entity: climate.living_room
+        attribute: hvac_action
+        name: Heating
+        type: rangeArea
+        opacity: 0.5
+        state_map:
+          heating: { value: 1, label: 'On' }
+          idle: { value: 0, label: 'Off' }
+        range: { low: room, high: setpoint }
   # range_selector.png
   - type: custom:apexcharts-card
     header: { show: true, title: Energy, show_states: true }

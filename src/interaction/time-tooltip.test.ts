@@ -333,6 +333,24 @@ describe('timeTooltip', () => {
     expect(timeTooltip(band, 27, formatX, formatY)).toContain('<strong>2</strong> – <strong>6</strong>');
   });
 
+  // A heater drawn up to the temperature while it is on: its state, not the temperature
+  it('shows the value of the series of a band drawn while it is on, also where it is off', () => {
+    const band = (data: unknown[]): TimeTooltipW => ({
+      globals: { seriesNames: ['Heater'], colors: ['orange'], collapsedSeriesIndices: [] },
+      seriesData: { seriesX: [[0, 30]], series: [[21, null]] },
+      config: { series: [{ data }] },
+    });
+    const on = band([
+      [0, [18, 21], 1],
+      [30, [null, null], 0],
+    ]);
+    expect(timeTooltip(on, 2, formatX, formatY)).toContain('<strong>1</strong>');
+    expect(timeTooltip(on, 2, formatX, formatY)).not.toContain('–');
+    expect(timeTooltip(on, 27, formatX, formatY)).toContain('<strong>0</strong>');
+    // Before its first state
+    expect(timeTooltip(band([[0, [18, 21], 1], [30, [null, null], null]]), 27, formatX, formatY)).toBe('');
+  });
+
   it('leaves a candle to its formatter: its points hold four values', () => {
     const candle: TimeTooltipW = {
       globals: { seriesNames: ['Price'], colors: ['green'], collapsedSeriesIndices: [] },

@@ -74,9 +74,15 @@ export function hoveredPoints(w: TimeTooltipW, time: number, all = false): { i: 
     const k = nearestIndex(inside, time);
     const j = k < 0 ? -1 : k + first;
     const value = data?.[j];
-    if (j < 0 || value === null || value === undefined) return [];
+    if (j < 0 || ((value === null || value === undefined) && (bandValue(w, i, j) ?? null) === null)) return [];
     return Math.abs(xs[j] - time) <= reach(w, i, xs) ? [{ i, j }] : [];
   });
+}
+
+// The value of its series a band carries where it is only drawn while that series is on (see band-edges.ts)
+function bandValue(w: TimeTooltipW, i: number, j: number): number | null | undefined {
+  const point = w.config?.series[i]?.data?.[j];
+  return Array.isArray(point) && Array.isArray(point[1]) && point.length > 2 ? (point[2] as number | null) : undefined;
 }
 
 // The color of a series. A function with color_threshold: then the card gives the tooltip the series' color
@@ -149,10 +155,14 @@ export function timeTooltip(
     const value = w.seriesData.series[i][j];
     const point = w.config?.series[i]?.data?.[j];
     const range = (point as [number, unknown] | undefined)?.[1];
-    const band = Array.isArray(range) && range.length === 2;
-    const text = band
-      ? `${formatY(range[0], i, j).join('')} – ${formatY(range[1], i, j).join('')}`
-      : formatY(value as number, i, j).join('');
+    const own = bandValue(w, i, j);
+    const band = own === undefined && Array.isArray(range) && range.length === 2;
+    const text =
+      own !== undefined
+        ? formatY(own as number, i, j).join('')
+        : band
+          ? `${formatY(range[0], i, j).join('')} – ${formatY(range[1], i, j).join('')}`
+          : formatY(value as number, i, j).join('');
     if (!text) return [];
     const listed = !Array.isArray(enabledOn) || enabledOn.includes(i);
     if (listed && (nearest === undefined || Math.abs(x - time) < Math.abs(nearest - time))) nearest = x;
@@ -164,7 +174,7 @@ export function timeTooltip(
       `<div class="apexcharts-tooltip-text"><div class="apexcharts-tooltip-y-group">` +
       `<span class="apexcharts-tooltip-text-y-label">${escape(name)}</span>` +
       `<span class="apexcharts-tooltip-text-y-value">${text}</span></div></div></div>`;
-    return [{ seriesIndex: i, dataPointIndex: j, name, color, value: band ? range : value, text, point, html }];
+    return [{ seriesIndex: i, dataPointIndex: j, name, color, value: own ?? (band ? range : value), text, point, html }];
   });
   if (nearest === undefined) return '';
   // The compared periods come after all the series in the chart: here, right after their own

@@ -12,7 +12,7 @@
 | `fade` | boolean | `true` | With the `modern` layout, an `area` fades out towards zero, upwards when it's below zero. With `false`, it's drawn flat at its `opacity`, like in the `classic` layout. See [Layouts](layouts.md) |
 | `stroke_width` | number | `5` for `line` and `area`, else `0` | Change the width of the line. Only works for `area`, `line` and `rangeArea` (the edges of the band) |
 | `stroke_dash` | number or array | `0` | Creates a dashed line. The higher the number, the bigger the dash. An array can be used to specify more complex patterns. |
-| `type` | string | `line` | `line`, `area` or `column` are supported for now. Since v2.4.0, `rangeArea` draws a band from the min to the max of [statistics](../charts/range-area.md), or between two entities or attributes, and `candlestick` draws [candles](../charts/candlestick.md) |
+| `type` | string | `line` | `line`, `area` or `column` are supported for now. Since v2.4.0, `rangeArea` draws a band from the min to the max of [statistics](../charts/range-area.md), or between two entities or attributes, or [along other series](../charts/range-area.md#band-along-other-series), and `candlestick` draws [candles](../charts/candlestick.md) |
 | `curve` | string | `monotoneCubic` | `monotoneCubic` (a curve through the points that never goes above or below them), `smooth` (a curve that flattens at each point), `straight` (direct line between points) or `stepline` (flat line until next point then straight up or down) |
 | `extend_to` | boolean or string | `end` | If the value is `end`, it will extend the line/area to the end of the chart. With `now`, it will extend it to the current time (usefull for chart showing current and future data). If `false` it will not do anything. Only available for `line` and `area` types, and for [timeline](../charts/timeline.md) charts, where the default is `now`. |
 | `unit` | string | | Override the unit of the sensor |
@@ -30,7 +30,7 @@
 | `max` | number | `100` | Only used when `chart_type = radialBar`, see [chart_type](../charts/chart-type.md). Used to convert the value into a percentage. Maximum value of the sensor |
 | `color_threshold` | object | | See [color_threshold](color-threshold.md). Since v2.4.0, a `value` can be a percentage of the series range, an entity or `[[[ ]]]` code, see [color_threshold](color-threshold.md) |
 | `state_map` | object | | The number and the text of each state that isn't a number, see [On, off and other states](#on-off-and-other-states). With `chart_type: timeline`, the color and text of each state, see [timeline](../charts/timeline.md) |
-| `id` | string | | Names the series, for [range selector presets](range-selector.md) and [buttons of other cards](actions.md#hide-or-show-series-from-another-card). Two series of the card can't have the same `id`. Not in `all_series_config` |
+| `id` | string | | Names the series, for [range selector presets](range-selector.md), [buttons of other cards](actions.md#hide-or-show-series-from-another-card) and the [bands that follow it](../charts/range-area.md#band-along-other-series). Two series of the card can't have the same `id`. Not in `all_series_config` |
 | `yaxis_id` | string | | The identification name of the y-axis to which this series should be associated. See [yaxis](yaxis.md) |
 | `show` | object | | See [serie's show options](#series-show-options) |
 | `header_actions` | object | | See [header_actions](header.md#header_actions-or-title_actions-options) |

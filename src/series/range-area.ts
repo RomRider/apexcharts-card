@@ -1,6 +1,7 @@
 import { ChartCardSeriesConfig, EntityCachePoints, RangePoint } from '../types/types';
 import { ChartCardExternalConfig } from '../types/types-config';
 import { validateInterval } from '../utils/utils';
+import { bandEdgesConfigError, entityEdge } from './band-edges';
 
 /**
  * The points of a band from its low and high edges, which share their timestamps.
@@ -25,7 +26,7 @@ export function invertRange(points: RangePoint[]): RangePoint[] {
 export function rangeAreaConfigError(config: ChartCardExternalConfig): string | undefined {
   for (const [index, serie] of (config.series || []).entries()) {
     const range = serie.range;
-    if (!serie.entity && !(range?.low?.entity && range?.high?.entity)) {
+    if (!serie.entity && !(entityEdge(range?.low)?.entity && entityEdge(range?.high)?.entity)) {
       return `series[${index}]: entity is required, unless range.low.entity and range.high.entity are both set`;
     }
     if (range && serie.type !== 'rangeArea') return `series[${index}]: range is only supported with type: rangeArea`;
@@ -43,14 +44,15 @@ export function rangeAreaConfigError(config: ChartCardExternalConfig): string | 
       return `series[${index}]: range can not be used with a data_generator, which already returns the band`;
     }
     for (const edge of ['low', 'high'] as const) {
-      const duration = range[edge]?.group_by?.duration;
+      const config = entityEdge(range[edge]);
+      const duration = config?.group_by?.duration;
       if (duration) validateInterval(duration, `series[${index}].range.${edge}.group_by.duration`);
-      if (range[edge]?.attribute && (range[edge]?.statistics || serie.statistics)) {
+      if (config?.attribute && (config.statistics || serie.statistics)) {
         return `series[${index}]: range.${edge}.attribute can not be used with statistics: Home Assistant keeps no statistics of attributes`;
       }
     }
   }
-  return undefined;
+  return bandEdgesConfigError(config);
 }
 
 /**
@@ -59,7 +61,7 @@ export function rangeAreaConfigError(config: ChartCardExternalConfig): string | 
  * the high one. Its group_by is the series' one, with the edge's own on top.
  */
 export function edgeConfig(serie: ChartCardSeriesConfig, edge: 'low' | 'high'): ChartCardSeriesConfig {
-  const config = serie.range?.[edge] || {};
+  const config = entityEdge(serie.range?.[edge]) || {};
   const func = edge === 'low' ? 'min' : 'max';
   const statistics = config.statistics || serie.statistics;
   return {

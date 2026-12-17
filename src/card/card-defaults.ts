@@ -14,6 +14,7 @@ import { zoomConfigError } from '../interaction/zoom';
 import { candlestickConfigError } from '../series/candlestick';
 import { withSeriesName } from '../series/entity-name';
 import { rangeAreaConfigError } from '../series/range-area';
+import { entityEdge } from '../series/band-edges';
 import { timelineConfigError } from '../series/timeline';
 
 // The card's options a config leaves out. `layout: classic` (or any other name) keeps the look of the card before 3.0.0
@@ -84,9 +85,10 @@ export function fillSeries(serie: ChartCardSeriesConfig, index: number, chartTyp
     func: serie.group_by?.func || (serie.type === 'candlestick' && serie.group_by?.duration ? 'last' : DEFAULT_FUNC),
     fill: serie.group_by?.fill || DEFAULT_GROUP_BY_FILL,
   };
-  if (!serie.entity && serie.range?.low?.entity) {
+  const low = entityEdge(serie.range?.low);
+  if (!serie.entity && low?.entity) {
     // No value of its own: the low edge's entity gives its name, unit and actions
-    serie.entity = serie.range.low.entity;
+    serie.entity = low.entity;
     serie.band_only = true;
   }
   serie.show = seriesShowWithDefaults(

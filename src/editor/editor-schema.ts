@@ -490,6 +490,9 @@ function fieldWithCode(field: FormField, value: unknown): FormField {
   }
   if (isCode(value)) return holdsText(field) ? field : codeField(field);
   const object = field.selector?.object;
+  // A word in place of an object, like a band edge that is the id of a series: YAML, which shows both. Not the ""
+  // the delete button of a dialog leaves
+  if (typeof value === 'string' && value !== '' && object?.fields && !object.multiple) return codeField(field);
   if (!object?.fields) return field;
   const entries = (Array.isArray(value) ? value : [value]).filter(isObject);
   let changed = false;

@@ -1302,6 +1302,42 @@ describe('GraphEntry rangeArea from range', () => {
     expect(await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR))).toBe(false);
     expect(entry.range).toEqual([]);
   });
+
+  it('only fetches the edges that are entities, not those that follow another series', async () => {
+    const histories = {
+      'sensor.test': [[T0, 'on']] as [number, string][],
+      'sensor.min': [[T0, '10']] as [number, string][],
+    };
+    const { entry, calls } = rangeEntry(histories, { range: { low: { entity: 'sensor.min' }, high: 'temperature' } });
+    expect(await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR))).toBe(true);
+    expect(calls.map((url) => new URL(url, 'http://x').searchParams.get('filter_entity_id')).sort()).toEqual(['sensor.min', 'sensor.test']);
+    // The card makes the band: an edge from the entity's history, the other from the series it follows
+    expect(entry.range).toEqual([]);
+    expect(entry.edges).toEqual({ low: [[T0, 10]] });
+    const both = rangeEntry(histories, { range: { low: 'floor', high: 'temperature' } });
+    await both.entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    expect(both.calls).toHaveLength(1);
+    expect(both.entry.edges).toEqual({});
+  });
+
+  it('spans the series it follows and its entity edges, not its own states', async () => {
+    const { entry } = rangeEntry(
+      { 'sensor.test': [[T0, 'on']], 'sensor.min': [[T0, '10']] },
+      { range: { low: { entity: 'sensor.min' }, high: 'temperature' } },
+    );
+    const followed = makeEntry({ func: 'raw' });
+    followed._computedHistory = [
+      [T0, 21],
+      [T0 + HOUR, 23],
+    ];
+    entry.followed = [undefined, followed];
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    const range = (r: any) => [r.min[1], r.max[1]];
+    expect(range(entry.minMaxWithTimestamp(T0, T0 + 4 * HOUR, 0))).toEqual([10, 23]);
+    expect(range(entry.minMaxWithTimestampForYAxis(T0, T0 + 4 * HOUR))).toEqual([10, 23]);
+    entry.followed = [undefined, undefined];
+    expect(range(entry.minMaxWithTimestamp(T0, T0 + 4 * HOUR, 0))).toEqual([10, 10]);
+  });
 });
 
 describe('GraphEntry candlestick', () => {

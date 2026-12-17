@@ -1,6 +1,7 @@
 import { CandlePoint, ChartCardSeriesConfig, EntityCachePoints, RangePoint } from '../types/types';
 import { invertCandles } from '../series/candlestick';
 import { invertRange } from '../series/range-area';
+import { BandEdge, chartBand, followsSeries, isSeriesEdge } from '../series/band-edges';
 import { StatisticsPeriod } from '../types/types-config';
 import { invertData, objectPoints, offsetData } from '../utils/utils';
 import { alignBuckets } from './bucket-align';
@@ -10,22 +11,48 @@ import { parseDuration } from './duration';
 // The points of a time series: a value per timestamp, or a band for a rangeArea series
 export type ChartPoints = [number, number | null | RangePoint[1] | CandlePoint[1]][];
 
-/** The points of a time series as the chart draws them. The times are those of the chart (see serverTimeToChartTime) */
-export function chartPoints(
+type Graph = { history: EntityCachePoints; range: RangePoint[]; candles: CandlePoint[]; statisticsPeriod?: StatisticsPeriod };
+
+interface Options {
+  start: number;
+  end: number;
+  now: number;
+  // Where the buckets of columns stop
+  lastBucket: number;
+  // Where a point is drawn, undefined for one the chart has no date for (see offsetPointTime)
+  drawnAt: (ts: number) => number | undefined;
+  // Home Assistant's, when the chart isn't in it
+  statisticsTimezone?: string;
+}
+
+/**
+ * The band of a rangeArea series as the chart draws it. A band whose `range` follows other series is made from their
+ * lines as drawn (`followed`, by id) and its entity edges. `masked` (a series of states): only while the series is on,
+ * see chartBand. Any other band is drawn as it is.
+ */
+export function bandPoints(
   serie: ChartCardSeriesConfig,
-  graph: { history: EntityCachePoints; range: RangePoint[]; candles: CandlePoint[]; statisticsPeriod?: StatisticsPeriod },
-  o: {
-    start: number;
-    end: number;
-    now: number;
-    // Where the buckets of columns stop
-    lastBucket: number;
-    // Where a point is drawn, undefined for one the chart has no date for (see offsetPointTime)
-    drawnAt: (ts: number) => number | undefined;
-    // Home Assistant's, when the chart isn't in it
-    statisticsTimezone?: string;
-  },
+  graph: Graph & { edges: { low?: EntityCachePoints; high?: EntityCachePoints } },
+  o: Options,
+  masked: boolean,
+  followed: (id: string) => BandEdge | undefined,
 ): ChartPoints {
+  // The series' value and its entity edges, drawn like its line
+  const line = (history: EntityCachePoints) =>
+    chartPoints({ ...serie, type: 'line', invert: false, data_generator: undefined }, { ...graph, history }, o) as EntityCachePoints;
+  // A band of its own (two entities or attributes, a data_generator) all along: its states aren't what it shows
+  if (!followsSeries(serie)) return chartPoints(serie, graph, o);
+  const value = masked ? line(graph.history) : undefined;
+  const edge = (side: 'low' | 'high'): BandEdge => {
+    const config = serie.range?.[side];
+    if (isSeriesEdge(config)) return followed(config) ?? { points: [] };
+    return { points: line(graph.edges[side] ?? []), outside: 'hold' };
+  };
+  return chartBand(edge('low'), edge('high'), value) as ChartPoints;
+}
+
+/** The points of a time series as the chart draws them. The times are those of the chart (see serverTimeToChartTime) */
+export function chartPoints(serie: ChartCardSeriesConfig, graph: Graph, o: Options): ChartPoints {
   const range = serie.type === 'rangeArea';
   const candle = serie.type === 'candlestick';
   // rangeArea and candlestick series draw their band or candles, their history is the value shown in the header and legend
