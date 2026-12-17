@@ -38,6 +38,8 @@ Each state gets a color from `color_list` (or the default colors), and keeps it 
 | `color` | string | The color of the state's bars, and of the state in the header with `colorize_states`. A Home Assistant color name like `light-green`, or any CSS color, including theme variables like `var(--state-active-color)`. See [Colors](../config/series.md#colors) |
 | `label` | string | The text shown for the state, instead of Home Assistant's |
 
+A `value` in `state_map` is for line, area and column series, see [On, off and other states](../config/series.md#on-off-and-other-states): a timeline doesn't use it.
+
 Unquoted `on`, `off`, `yes` and `no` keys work too: Home Assistant's YAML reads them as `true` and `false`, which the card matches to `on`/`yes` and `off`/`no`.
 
 `unavailable` and `unknown` use the same colors as Home Assistant's history graph (`--history-unavailable-color`, which is transparent by default, and `--history-unknown-color`), so they follow your theme. Their bars still show a tooltip. To see them, give them a color in `state_map`:

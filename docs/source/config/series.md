@@ -29,7 +29,7 @@
 | `min` | number | `0` | Only used when `chart_type = radialBar`, see [chart_type](../charts/chart-type.md). Used to convert the value into a percentage. Minimum value of the sensor |
 | `max` | number | `100` | Only used when `chart_type = radialBar`, see [chart_type](../charts/chart-type.md). Used to convert the value into a percentage. Maximum value of the sensor |
 | `color_threshold` | object | | See [color_threshold](color-threshold.md). Since v2.4.0, a `value` can be a percentage of the series range, an entity or `[[[ ]]]` code, see [color_threshold](color-threshold.md) |
-| `state_map` | object | | With `chart_type: timeline`, the color and text of each state. See [timeline](../charts/timeline.md) |
+| `state_map` | object | | The number and the text of each state that isn't a number, see [On, off and other states](#on-off-and-other-states). With `chart_type: timeline`, the color and text of each state, see [timeline](../charts/timeline.md) |
 | `id` | string | | Names the series, for [range selector presets](range-selector.md) and [buttons of other cards](actions.md#hide-or-show-series-from-another-card). Two series of the card can't have the same `id`. Not in `all_series_config` |
 | `yaxis_id` | string | | The identification name of the y-axis to which this series should be associated. See [yaxis](yaxis.md) |
 | `show` | object | | See [serie's show options](#series-show-options) |
@@ -54,6 +54,64 @@ series:
 ```
 
 In [`apex_config`](../advanced/apex-config.md), colors go straight to ApexCharts, which doesn't know the Home Assistant names.
+
+## On, off and other states
+
+A series draws states that aren't numbers without a [`transform`](../advanced/transform.md): `on` at `1` and `off` at `0`, like those of a `binary_sensor`, an `input_boolean` or a `switch`. Wherever the card shows a value of the series, it shows the state instead, in Home Assistant's words ("On", "Off", "Detected" for a motion sensor...): in the header, the legend, the tooltip, the data labels, and the [`header_stats` and `chart_stats`](#series-show-options) that are values of the series (`min`, `max`, `first`, `last`, `median` and percentiles). A y-axis whose series all draw states shows the states too, from the lowest to the highest.
+
+![A boiler drawn from its on/off states](../images/states.png)
+
+```yaml
+type: custom:apexcharts-card
+header:
+  show: true
+  title: Living room
+  show_states: true
+yaxis:
+  - id: temperature
+  - id: boiler
+    opposite: true
+series:
+  - entity: sensor.living_room_temperature
+    yaxis_id: temperature
+  - entity: binary_sensor.boiler
+    yaxis_id: boiler
+    type: area
+    curve: stepline
+    stroke_width: 0
+    opacity: 0.3
+```
+
+`state_map` draws other states, and gives any state its own text:
+
+```yaml
+series:
+  - entity: climate.living_room
+    attribute: hvac_action
+    curve: stepline
+    state_map:
+      heating:
+        value: 2
+        label: Heating
+      idle:
+        value: 1
+      'off':
+        value: 0
+```
+
+| Name | Type | Default | Description |
+| ---- | :--: | :-----: | ----------- |
+| `value` | number | `1` for `on`, `0` for `off` | The number the state is drawn at. A state without one isn't drawn |
+| `label` | string | Home Assistant's text of the state | The text shown for the state |
+| `color` | string | | Only with `chart_type: timeline`, see [timeline](../charts/timeline.md) |
+
+Unquoted `on` and `off` keys work too: Home Assistant's YAML reads them as `true` and `false`, which the card matches to `on` and `off`.
+
+* A value that isn't the number of a state shows as a number: a [`group_by`](group-by.md) bucket where the boiler was on for 20 minutes of the hour is `0.33`. So do the stats that aren't values of the series: `avg`, `sum`, `diff`... `time_avg` is the share of the time the state was `on`.
+* A y-axis shared with a series of numbers keeps its numbers, and so does one whose `apex_config` sets its own `labels.formatter`. When the series of a y-axis draw different states at the same number, the axis names them all: "On / Eco".
+* `in_header: raw` and `legend_value: raw` show the entity's state.
+* A [`transform`](../advanced/transform.md) still decides what is drawn. The text comes from the numbers of the states: a transform that draws `on` at `100` needs `state_map: {'on': {value: 100}}` for the card to show "On".
+* A [`data_generator`](../advanced/data-generator.md) can return states as text: `[[timestamp, 'on'], [timestamp, 'off']]`.
 
 ## Comparing with previous periods
 

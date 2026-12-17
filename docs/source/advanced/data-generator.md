@@ -7,7 +7,7 @@ Before we start, to learn javascript, google is your friend or ask for help on t
 You'll need to write a javascript function which returns a `[timestamp, value][]`:
 
 * `timestamp` is the timestamp of the data in ms
-* `value` is the value of the data as a number or a float, make sure you parse it if it's a string.
+* `value` is the value of the data as a number or a float. A number written as text is read as a number. Other text is a state, drawn like those of an entity: `on` at `1`, `off` at `0`, the others at their `state_map` value, see [On, off and other states](../config/series.md#on-off-and-other-states)
 * for a [`rangeArea`](../charts/range-area.md) series (since v2.4.0), return `[timestamp, [low, high], value][]` instead, `value` being optional
 * anything you add after the value, like `[timestamp, value, { label: 'Peak' }]`, is kept and reaches ApexCharts as part of the point, unless a `group_by` function merges the points. A custom tooltip or formatter in `apex_config` can read it from `w.config.series[seriesIndex].data[dataPointIndex]`
 * a point can also be an object, ApexCharts' format for options of its own, like the colour of a single column: `{ x: timestamp, y: value, fillColor: '#2ecc71' }` (not for `rangeArea` and `candlestick`). The card reads `x` and `y` like `timestamp` and `value`, and passes the other options on to ApexCharts, unless a `group_by` function merges the points
