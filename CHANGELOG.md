@@ -1,3 +1,15 @@
+## [3.2.0-dev.2](https://github.com/RomRider/apexcharts-card/compare/v3.2.0-dev.1...v3.2.0-dev.2) (2026-12-17)
+
+### Features
+
+* **series:** a rangeArea band can follow other series, or reach the top or bottom of the chart ([#1390](https://github.com/RomRider/apexcharts-card/pull/1390)) ([0076f41](https://github.com/RomRider/apexcharts-card/commit/0076f416b8b9fb5a84323ebc85fd0af4641886dc))
+
+  A rangeArea band can follow the line of another series, or go up to the top or down
+  to the bottom of the chart: for example the heating drawn up to the room temperature
+  while it runs, or the gap between the room and its setpoint.
+
+  ![A heating band drawn between a room and its setpoint](https://github.com/RomRider/apexcharts-card/blob/7af538bfa092ab0208cc77c0c54d7188398072e4/docs/source/images/range_area_series.png?raw=true)
+
 ## [3.2.0-dev.1](https://github.com/RomRider/apexcharts-card/compare/v3.1.1-dev.2...v3.2.0-dev.1) (2026-12-17)
 
 ### Features
