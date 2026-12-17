@@ -1,3 +1,11 @@
+## [3.1.1-dev.2](https://github.com/RomRider/apexcharts-card/compare/v3.1.1-dev.1...v3.1.1-dev.2) (2026-12-17)
+
+### Bug Fixes
+
+* charts load at once when apex_config code fails before the data is there ([#1384](https://github.com/RomRider/apexcharts-card/pull/1384)) ([e4e231a](https://github.com/RomRider/apexcharts-card/commit/e4e231ad168c2f41b8b3987523037917b6389c4f)), closes [#1381](https://github.com/RomRider/apexcharts-card/issues/1381)
+* **sections:** the card keeps the rows set in grid_options ([#1385](https://github.com/RomRider/apexcharts-card/pull/1385)) ([50acc8c](https://github.com/RomRider/apexcharts-card/commit/50acc8c687b5836fc11ac23c63f3e7bd97c49ea6)), closes [#1383](https://github.com/RomRider/apexcharts-card/issues/1383)
+* **yaxis:** stacked lines and areas are two stacks ([#1382](https://github.com/RomRider/apexcharts-card/pull/1382)) ([86faec8](https://github.com/RomRider/apexcharts-card/commit/86faec86bfb5525887805f0e782b39c9ee5d2c73)), closes [#1377](https://github.com/RomRider/apexcharts-card/issues/1377)
+
 ## [3.1.1-dev.1](https://github.com/RomRider/apexcharts-card/compare/v3.1.0...v3.1.1-dev.1) (2026-12-17)
 
 ### Bug Fixes
