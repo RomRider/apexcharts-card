@@ -1,5 +1,5 @@
 [![License](https://img.shields.io/github/license/RomRider/apexcharts-card.svg)](LICENSE)
-[![HACS Supported](https://img.shields.io/badge/HACS-Supported-green.svg)](https://github.com/custom-components/hacs)
+[![Marketplace](https://img.shields.io/badge/Marketplace-available-green.svg)](https://www.home-assistant.io/integrations/marketplace/)
 ![Downloads](https://img.shields.io/github/downloads/RomRider/apexcharts-card/total)
 ![GitHub Activity](https://img.shields.io/github/commit-activity/y/RomRider/apexcharts-card.svg?label=commits)
 [![Stable](https://img.shields.io/github/release/RomRider/apexcharts-card.svg)](https://github.com/RomRider/apexcharts-card/releases/latest)
@@ -24,9 +24,9 @@ It is also inspired by the great [`mini-graph-card`](https://github.com/kalkih/m
 
 ## Installation
 
-[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=RomRider&repository=apexcharts-card&category=Dashboard)
+[![Open your Home Assistant instance and open a repository inside the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=RomRider&repository=apexcharts-card&category=plugin)
 
-This card is available in [HACS](https://hacs.xyz/) (Home Assistant Community Store). For a manual install, see the [installation guide](https://romrider.github.io/apexcharts-card/stable/installation/).
+This card is available in the Home Assistant [Marketplace](https://www.home-assistant.io/integrations/marketplace/) (**Settings** > **Marketplace**). On Home Assistant 2026.10 or older, use [HACS](https://hacs.xyz/) instead. For a manual install, see the [installation guide](https://romrider.github.io/apexcharts-card/stable/installation/).
 
 ## Quick start
 

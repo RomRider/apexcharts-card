@@ -1,11 +1,11 @@
 # Installation
 
-## HACS (recommended)
+## Marketplace (recommended)
 
-[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=RomRider&repository=apexcharts-card&category=Dashboard)
+[![Open your Home Assistant instance and open a repository inside the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=RomRider&repository=apexcharts-card&category=plugin)
 
-This card is available in [HACS](https://hacs.xyz/) (Home Assistant Community Store).
-<small>_HACS is a third-party community store and is not included in Home Assistant out of the box._</small>
+This card is available in the Home Assistant [Marketplace](https://www.home-assistant.io/integrations/marketplace/), under **Settings** > **Marketplace**.
+<small>_The Marketplace is built into Home Assistant since 2026.11. On older versions, install the card from [HACS](https://hacs.xyz/) instead._</small>
 
 ## Manual install
 

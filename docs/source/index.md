@@ -5,7 +5,7 @@ hide:
 
 # ApexCharts Card
 
-[![Stable](https://img.shields.io/github/release/RomRider/apexcharts-card.svg)](https://github.com/RomRider/apexcharts-card/releases/latest) [![Beta](https://img.shields.io/github/package-json/v/RomRider/apexcharts-card/dev?label=release%40dev)](https://github.com/RomRider/apexcharts-card/releases) [![HACS Supported](https://img.shields.io/badge/HACS-Supported-green.svg)](https://hacs.xyz/) ![Downloads](https://img.shields.io/github/downloads/RomRider/apexcharts-card/total) [![License](https://img.shields.io/github/license/RomRider/apexcharts-card.svg)](licence.md) [![Community Forum](https://img.shields.io/badge/community-forum-brightgreen.svg)](https://community.home-assistant.io/t/apexcharts-card-a-highly-customizable-graph-card/272877)
+[![Stable](https://img.shields.io/github/release/RomRider/apexcharts-card.svg)](https://github.com/RomRider/apexcharts-card/releases/latest) [![Beta](https://img.shields.io/github/package-json/v/RomRider/apexcharts-card/dev?label=release%40dev)](https://github.com/RomRider/apexcharts-card/releases) [![Marketplace](https://img.shields.io/badge/Marketplace-available-green.svg)](https://www.home-assistant.io/integrations/marketplace/) ![Downloads](https://img.shields.io/github/downloads/RomRider/apexcharts-card/total) [![License](https://img.shields.io/github/license/RomRider/apexcharts-card.svg)](licence.md) [![Community Forum](https://img.shields.io/badge/community-forum-brightgreen.svg)](https://community.home-assistant.io/t/apexcharts-card-a-highly-customizable-graph-card/272877)
 
 ![Header](images/Header.png)
 
