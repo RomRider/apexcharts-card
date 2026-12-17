@@ -26,7 +26,7 @@ It is also inspired by the great [`mini-graph-card`](https://github.com/kalkih/m
 
 [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=RomRider&repository=apexcharts-card&category=Dashboard)
 
-This card is available in [HACS](https://hacs.xyz/) (Home Assistant Community Store). For a manual install, see the [installation guide](https://romrider.github.io/apexcharts-card/installation/).
+This card is available in [HACS](https://hacs.xyz/) (Home Assistant Community Store). For a manual install, see the [installation guide](https://romrider.github.io/apexcharts-card/stable/installation/).
 
 ## Quick start
 
