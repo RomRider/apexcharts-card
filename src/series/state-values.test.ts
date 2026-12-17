@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { stateTable, stateValue, valueLabel, valueState } from './state-values';
+import { axisStateLabel, stateTable, stateValue, valueLabel, valueState, withStateLabels } from './state-values';
 
 describe('stateValue', () => {
   it('draws on at 1 and off at 0 by default', () => {
@@ -101,5 +101,44 @@ describe('valueLabel', () => {
     expect(valueLabel(0.5, serie(), true, hass)).toBeUndefined();
     expect(valueLabel(null, serie(), true, hass)).toBeUndefined();
     expect(valueLabel(1, serie(), false, hass)).toBeUndefined();
+  });
+});
+
+describe('the y-axis of series with states', () => {
+  const boiler = { entity: 'binary_sensor.boiler', index: 0 };
+  const pump = { entity: 'binary_sensor.pump', index: 1, state_map: { 'on': { value: 2, label: 'Pumping' } } };
+  const temperature = { entity: 'sensor.temperature', index: 2 };
+  const states = (...indexes: number[]) => (serie: { index: number }) => indexes.includes(serie.index);
+
+  it('labels the numbers of the states', () => {
+    expect(axisStateLabel([boiler], 1, states(0), undefined)).toBe('on');
+    expect(axisStateLabel([boiler, pump], 2, states(0, 1), undefined)).toBe('Pumping');
+    expect(axisStateLabel([boiler, pump], 0, states(0, 1), undefined)).toBe('off');
+  });
+
+  it('leaves the other ticks empty', () => {
+    expect(axisStateLabel([boiler], 0.5, states(0), undefined)).toBe('');
+  });
+
+  it('counts an inverted series upside down', () => {
+    expect(axisStateLabel([{ ...boiler, invert: true }], -1, states(0), undefined)).toBe('on');
+  });
+
+  it('keeps the numbers of an axis shared with another series, or without series', () => {
+    expect(axisStateLabel([boiler, temperature], 1, states(0), undefined)).toBeUndefined();
+    expect(axisStateLabel([], 1, states(), undefined)).toBeUndefined();
+  });
+
+  it('wraps the formatter of the axis', () => {
+    const formatter = (value: number) => value.toFixed(1);
+    const axis = withStateLabels({ labels: { formatter, style: { colors: 'red' } } }, (value) => (value === 1 ? 'On' : undefined));
+    expect(axis.labels?.style).toEqual({ colors: 'red' });
+    expect(axis.labels?.formatter?.(1)).toBe('On');
+    expect(axis.labels?.formatter?.(0.5)).toBe('0.5');
+  });
+
+  it('formats the numbers with the decimals of an axis without a formatter', () => {
+    const axis = withStateLabels({ decimalsInFloat: 2 }, () => undefined);
+    expect(axis.labels?.formatter?.(0.5)).toBe('0.50');
   });
 });

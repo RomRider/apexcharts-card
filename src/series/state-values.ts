@@ -1,6 +1,9 @@
 import { ChartCardStateMap } from '../types/types-config';
 import { HassEntityState } from 'home-assistant-js-websocket';
 import { findStateEntry, stateLabel } from './timeline';
+import { DEFAULT_FLOAT_PRECISION } from '../card/const';
+
+type ApexYAxis = ApexCharts.ApexYAxis;
 
 // #1386: states that aren't numbers, like a binary_sensor's, are drawn at a number: their state_map `value`, or 1 for
 // on and 0 for off. Wherever the card shows a value of such a series, a value found here shows its state.
@@ -70,4 +73,43 @@ export function valueLabel(
   if (!hasStates) return undefined;
   const state = valueState(value, stateTable(serie.state_map));
   return state === undefined ? undefined : stateLabel(state, serie.state_map, stateFormatter(hass, serie.entity, serie.attribute));
+}
+
+/**
+ * The label of `value` on a y-axis whose series all draw states: the state drawn there, empty between states.
+ * undefined when one of the series doesn't draw states (or there is none): the axis keeps its numbers.
+ */
+export function axisStateLabel(
+  series: { entity: string; attribute?: string; state_map?: ChartCardStateMap; invert?: boolean; index: number }[],
+  value: number,
+  hasStates: (serie: { index: number }) => boolean | undefined,
+  hass: unknown,
+): string | undefined {
+  if (!series.length || !series.every(hasStates)) return undefined;
+  for (const serie of series) {
+    // An inverted series is drawn upside down
+    const label = valueLabel(serie.invert ? -value : value, serie, true, hass);
+    if (label !== undefined) return label;
+  }
+  return '';
+}
+
+type AxisFormatter = (value: number, ...rest: unknown[]) => string | string[];
+
+/** A y-axis whose labels are `label`'s text, its own where `label` has none. */
+export function withStateLabels(axis: ApexYAxis, label: (value: number) => string | undefined): ApexYAxis {
+  const own = axis.labels?.formatter as AxisFormatter | undefined;
+  const decimals = typeof axis.decimalsInFloat === 'number' ? axis.decimalsInFloat : DEFAULT_FLOAT_PRECISION;
+  const formatter = (value: number, ...rest: unknown[]) => {
+    const text = typeof value === 'number' ? label(value) : undefined;
+    if (text !== undefined) return text;
+    if (own) return own(value, ...rest);
+    return typeof value === 'number' ? value.toFixed(decimals) : value;
+  };
+  return { ...axis, labels: { ...axis.labels, formatter: formatter as (value: number) => string | string[] } };
+}
+
+/** Whether an apex_config y-axis sets its own labels, which the card leaves alone. */
+export function ownAxisLabels(apexYAxis: unknown): boolean {
+  return !!(apexYAxis as ApexYAxis | undefined)?.labels?.formatter;
 }

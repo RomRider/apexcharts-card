@@ -165,7 +165,7 @@ import {
   TimelineRow,
   toSegments,
 } from './series/timeline';
-import { stateFormatter, valueLabel } from './series/state-values';
+import { axisStateLabel, ownAxisLabels, stateFormatter, valueLabel, withStateLabels } from './series/state-values';
 import {
   DEFAULT_COLORS,
   DEFAULT_GRAPH_SPAN,
@@ -1368,7 +1368,13 @@ class ChartsCard extends LitElement {
     this._yAxisConfig = undefined;
     const yAxes = config.yaxis && parseYAxes(config, evalHass.hass);
     this._yAxisConfig = yAxes?.axes;
-    if (yAxes) config.apex_config = { ...config.apex_config, yaxis: yAxes.apexYAxes };
+    if (yAxes) {
+      // An axis whose series all draw states shows them, unless its apex_config has its own labels
+      const apexYAxes = yAxes.apexYAxes.map((axis, index) =>
+        ownAxisLabels(config.yaxis?.[index]?.apex_config) ? axis : withStateLabels(axis, (value) => this._axisStateLabel(index, value)),
+      );
+      config.apex_config = { ...config.apex_config, yaxis: apexYAxes };
+    }
     // Thresholds get their values on each update of the data (see _resolveThresholds)
     this._thresholds = config.series.map((serie, index) =>
       serie.color_threshold?.length ? parseThresholds(serie.color_threshold, evalHass.hass, `series[${index}]`) : undefined,
@@ -2312,6 +2318,8 @@ class ChartsCard extends LitElement {
         layout.yaxis = withSeriesNames(layout.yaxis, this._yAxisConfig, this._seriesNames());
       } else if (Array.isArray(layout.yaxis)) {
         layout.yaxis = comparedYAxes(layout.yaxis, this._config.series_in_graph, this._seriesNames());
+      } else if (layout.yaxis && !ownAxisLabels(this._config.apex_config?.yaxis)) {
+        layout.yaxis = withStateLabels(layout.yaxis, (value) => this._axisStateLabel(0, value));
       }
       // The brush finds the chart it controls by this id
       const chartId = Math.random().toString(36).substring(7);
@@ -2680,6 +2688,12 @@ class ChartsCard extends LitElement {
       ...(nowShown ? this._computeNowAnnotation(now) : {}),
       ...this._computeStatLines(start, end),
     };
+  }
+
+  // The label of `value` on the y-axis at `axis` when all its series draw states (#1386), see axisStateLabel
+  private _axisStateLabel(axis: number, value: number): string | undefined {
+    const series = (this._config?.series_in_graph ?? []).filter((_, position) => this._yAxisIndex(position) === axis);
+    return axisStateLabel(series, value, (serie) => this._graphs?.[serie.index]?.hasStates, this._hass);
   }
 
   // The y axis of the series at `index` in the chart
