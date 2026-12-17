@@ -13,18 +13,21 @@ export function sectionMode(configured: boolean | undefined, layout: string | un
 // A range bar is one row: it has no chart. Two with a title, which is too high to share a row with the bar.
 // With a brush, at least 6 rows: under that, a title, states and a range selector leave no room for the chart.
 // Otherwise as many as what it shows around the chart needs (contentMinRows).
+// Never more than the user's `grid_options.rows`: Home Assistant would raise them to it (#1383).
 export function sectionGridOptions(
   configured: boolean | undefined,
   rangeBar = false,
   header?: ChartCardHeaderExternalConfig,
   brush = false,
   contentRows = 2,
+  rows?: unknown,
 ) {
   if (configured === false) return {};
   const barRows = header && titleShown(header) ? 2 : 1;
+  const minRows = (min: number) => (typeof rows === 'number' ? Math.min(min, rows) : min);
   return rangeBar
-    ? { rows: barRows, columns: 12, min_rows: barRows, min_columns: 3 }
-    : { rows: 6, columns: 12, min_rows: Math.max(brush ? 6 : 2, contentRows), min_columns: 6 };
+    ? { rows: barRows, columns: 12, min_rows: minRows(barRows), min_columns: 3 }
+    : { rows: 6, columns: 12, min_rows: minRows(Math.max(brush ? 6 : 2, contentRows)), min_columns: 6 };
 }
 
 // The rows a card needs to keep a plot at least PLOT_MIN high with what it shows around it. Heights in px with Home
