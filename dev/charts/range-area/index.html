@@ -2136,6 +2136,10 @@
 </table>
 <h2 id="band-from-two-entities-or-attributes">Band from two entities or attributes<a class="headerlink" href="#band-from-two-entities-or-attributes" title="Permanent link">&para;</a></h2>
 <p><code>range</code> takes the low and the high edges of the band from other entities or attributes, for example a min and a max sensor, or the <code>templow</code> and <code>temperature</code> of a forecast:</p>
+<div class="admonition tip">
+<p class="admonition-title">Edges that are already lines of the chart</p>
+<p>When the chart already draws the edges as lines, give these lines an <code>id</code> and use the ids as the edges instead, see <a href="#band-along-other-series">Band along other series</a>. The band then follows the lines exactly as they are drawn, with their <code>curve</code>, <code>group_by</code>, <code>transform</code> and <code>offset</code>, and their history is only fetched once. Entity edges are for a band on its own (no lines to add and hide with <code>show.in_chart: false</code>), or with <code>invert</code>, <code>compare</code>, <code>show.extremas</code> or <code>show.chart_stats</code>, which a band along other series can't use.</p>
+</div>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:apexcharts-card</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nt">series</span><span class="p">:</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span><span class="c1"># The series' entity can be left out: the band then has no value of its own</span>
@@ -2157,7 +2161,7 @@
 </span></code></pre></div>
 <ul>
 <li>The series' <code>entity</code> is the value shown in the header and the legend. Without it (both edges need an <code>entity</code> then), the band has no value: the header and the legend only show its name by default, and its name, unit and tap action come from the <code>low</code> entity.</li>
-<li>When the edges change at different times, each edge is drawn in a straight line between its own changes. An edge starts at its first state, and keeps its last state until the end of the band.</li>
+<li>When the edges change at different times, each edge keeps its value between its own changes with <code>curve: stepline</code>, and is drawn in a straight line between them with the other curves. An edge starts at its first state, and keeps its last state until the end of the band.</li>
 <li>
 <p><code>transform</code>, <code>fill_raw</code> and <code>group_by</code> apply to both edges. With <code>group_by: {func: last, duration: 1d}</code>, the band goes from the last low to the last high of each day, like the line series of the same entities would. For a band from the lowest low to the highest high of each bucket instead, give each edge its own <code>func</code>:</p>
 <p><div class="language-yaml highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">rangeArea</span>
