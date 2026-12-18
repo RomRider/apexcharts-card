@@ -1,16 +1,16 @@
 # `modern_tooltip` Options
 
-The tooltip of a chart over time shows every series at the time under the mouse (see [below](#which-series-show)), and highlights the points it lists: the column or the candle, a dot on each line or area, and a line at that time.
+The tooltip of a chart over time shows every series at the time under the mouse (see [below](#which-series-show)), and highlights the points it lists: the column or the candle, a dot on each line or area, and a line at that time. Charts over time are line and scatter charts: no `chart_type`, or `chart_type: line` or `scatter` (not `timeline`). It is on with every `layout`, `classic` and `minimal` too: set `enabled: false` for ApexCharts' own tooltip.
 
 | Name | Type | Default | Description |
 | ---- | :--: | :-----: | ----------- |
-| `enabled` | boolean | | If undefined, charts over time show it unless `apex_config` sets `tooltip.custom` or `tooltip.x.format`. `false` keeps ApexCharts' own tooltip. `true` shows it even with `tooltip.x.format` in `apex_config`, which it then doesn't follow: use `time_format` instead |
+| `enabled` | boolean | | If undefined, charts over time show it unless `apex_config` sets `tooltip.custom` or `tooltip.x.format`. `false` keeps ApexCharts' own tooltip. `true` shows it even with `tooltip.x.format` in `apex_config`, which it then doesn't follow: use `time_format` instead. `tooltip.custom` in `apex_config` always wins, even with `true` |
 | `time_format` | string | | The time at the top of the tooltip. Either a [moment.js format](https://momentjs.com/docs/#/displaying/format/), eg. `ddd D MMM, HH:mm`, or [`[[[ ]]]` code](../advanced/javascript.md) that returns the text, with `time` (a `Date`) and `hass`, eg. `[[[ return time.toLocaleTimeString(); ]]]`. Without it, the time is shown like on the rest of the card, following `locale` and `hours_12` |
 | `custom` | string | | [`[[[ ]]]` code](../advanced/javascript.md) that returns the tooltip's HTML, see [below](#custom-tooltip). If it returns nothing, or fails, the tooltip is the usual one |
 
 ## Which series show
 
-The tooltip of a chart over time shows every series at the time under the mouse: for each, its point the nearest to that time. Over a column, it shows the column's value even when another series is drawn in front of it, and series with points at different times (eg. different `group_by` durations) show together. A series without a value at that time is left out, and so is a column or a candle away from the mouse, in a hole of its data: it shows only within half the spacing of its points. Lines and areas, drawn across holes, show their nearest point. With no value at all, there is no tooltip. With `tooltip.custom` or `tooltip.x.format` in `apex_config`, or with `modern_tooltip.enabled: false`, the chart keeps ApexCharts' own tooltip (see the options above).
+The tooltip of a chart over time shows every series at the time under the mouse: for each, its point the nearest to that time. Over a column, it shows the column's value even when another series is drawn in front of it, and series with points at different times (eg. different `group_by` durations) show together. A series without a value at that time is left out, and so is a column or a candle away from the mouse, in a hole of its data: it shows only within half the spacing of its points. Lines and areas, drawn across holes, show their nearest point. With no value at all, there is no tooltip. With `tooltip.custom` in `apex_config`, with `tooltip.x.format` (unless `enabled: true`), or with `modern_tooltip.enabled: false`, the chart keeps ApexCharts' own tooltip (see the options above).
 
 ```yaml
 type: custom:apexcharts-card
@@ -47,7 +47,7 @@ Each entry of `rows` and `points` has:
 | `point` | The point as the card gave it to ApexCharts, eg. `[time, value, { label: 'Peak' }]` with what a [`data_generator`](../advanced/data-generator.md) put after the value |
 | `html` | The default HTML of the row |
 
-The default tooltip is `` `<div class="apexcharts-tooltip-title">${title}</div>` + rows.map((r) => r.html).join('') ``: start from it to change only a part. A line with the class `tooltip-sub` shows under a row, smaller and lined up with the names. To style the rest, add inline styles, a `<style>` element in the HTML (it only applies to this card), or use card-mod. The card places the tooltip itself: CSS changing its `position`, `top`, `left` or `transform` has no effect.
+The default tooltip is `` `<div class="apexcharts-tooltip-title">${title}</div>` + rows.map((r) => r.html).join('') ``: start from it to change only a part. With [`compare`](series.md#comparing-with-previous-periods), the default tooltip draws each previous period under its series, with its offset and the change (see [`show.tooltip_compare`](series.md#series-show-options)). `r.html` is the plain row: a custom tooltip shows those periods like other series, named `Name (-1d)`. A line with the class `tooltip-sub` shows under a row, smaller and lined up with the names. To style the rest, add inline styles, a `<style>` element in the HTML (it only applies to this card), or use card-mod. The card places the tooltip itself: CSS changing its `position`, `top`, `left` or `transform` has no effect.
 
 A line under a series' row, from a series left out of the tooltip:
 
@@ -79,7 +79,7 @@ modern_tooltip:
 
 ![A line under a series](../images/tooltip_sub_line.png)
 
-The change from yesterday:
+For the change against the previous period, [`compare`](series.md#comparing-with-previous-periods) does it out of the box. With your own text, the change from yesterday:
 
 ```yaml
 type: custom:apexcharts-card

@@ -6,9 +6,10 @@ Before we start, to learn javascript, google is your friend or ask for help on t
 
 You'll need to write a javascript function which returns a `[timestamp, value][]`:
 
-* `timestamp` is the timestamp of the data in ms
+* `timestamp` is the time of the point: a number of ms, a `Date`, or a date string like `'2021-01-27T03:43:00'`
 * `value` is the value of the data as a number or a float. A number written as text is read as a number. Other text is a state, drawn like those of an entity: `on` at `1`, `off` at `0`, the others at their `state_map` value, see [On, off and other states](../config/series.md#on-off-and-other-states)
-* for a [`rangeArea`](../charts/range-area.md) series (since v2.4.0), return `[timestamp, [low, high], value][]` instead, `value` being optional
+* for a [`rangeArea`](../charts/range-area.md) series, return `[timestamp, [low, high], value][]` instead, `value` being optional
+* for a [`candlestick`](../charts/candlestick.md) series, return `[timestamp, [open, high, low, close]][]`; `group_by` is then optional and merges the candles of a period
 * anything you add after the value, like `[timestamp, value, { label: 'Peak' }]`, is kept and reaches ApexCharts as part of the point, unless a `group_by` function merges the points. A custom tooltip or formatter in `apex_config` can read it from `w.config.series[seriesIndex].data[dataPointIndex]`
 * a point can also be an object, ApexCharts' format for options of its own, like the colour of a single column: `{ x: timestamp, y: value, fillColor: '#2ecc71' }` (not for `rangeArea` and `candlestick`). The card reads `x` and `y` like `timestamp` and `value`, and passes the other options on to ApexCharts, unless a `group_by` function merges the points
 
@@ -21,9 +22,13 @@ Inside your javascript code, you'll have access to those variables:
 * `moment`: the [Moment.JS](https://momentjs.com/) object to help you manipulate time and dates
 * `variables`: the card's [`variables`](javascript.md#variables)
 
+The code runs as an `async` function: you can `await` (eg. `await hass.callWS({...})`). Returning nothing draws no points.
+
+Without `update_interval`, the code runs again when the entity of a series of the card changes. If it reads other entities through `hass.states`, set `update_interval`: the code then runs at that interval instead.
+
 Let's take this example:
 
-* My sensor (`sensor.test`) has this state as its last state:
+* My sensor (`sensor.test`) has these attributes:
 
     ```yaml
     FirstPeak: High
@@ -79,4 +84,5 @@ Let's take this example:
     The result of this function call would be something like: <br/>
     `[[1611718980000, 4.99], [1611743040000, 1.41], [1611763320000, 4.96], ...]`
 
+* The header shows the last point, here the last future tide. Use `show: { in_header: before_now }` (or `after_now`) to show the value around now.
 * And this is all you need :tada:

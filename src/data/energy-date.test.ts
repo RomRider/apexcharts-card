@@ -73,7 +73,7 @@ describe('energyPeriod', () => {
 describe("energySampling, Home Assistant's energy cards' buckets", () => {
   const sampling = (start: string, end: string) => energySampling(at(start), endOf(end).getTime() + 1, TZ);
 
-  it('is hours up to 2 days', () => {
+  it('is hours up to 3 days', () => {
     expect(sampling('2026-12-12', '2026-12-12')).toBe('hour');
     expect(sampling('2026-12-10', '2026-12-12')).toBe('hour');
   });

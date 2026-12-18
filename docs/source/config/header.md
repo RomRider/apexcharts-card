@@ -5,7 +5,7 @@
 | `show` | boolean | `true` | Show or hide the header. `false` by default before 3.0.0 |
 | `title` | string | | The title of the chart you want to display. It looks like the title of Home Assistant's Heading card, and themes style it with the same `ha-heading-card-title-*` variables |
 | `icon` | string | | An icon shown before the title (eg. `mdi:flash`). Not shown with `standard_format: true` |
-| `title_actions` | object | | Actions to perform while tapping the title of the chart. See [title_actions](#header_actions-or-title_actions-options) |
+| `title_actions` | object | | Actions on tap, hold or double tap of the title. See [title_actions](#header_actions-or-title_actions-options) |
 | `floating` | boolean | `false` | Makes the header float above the graph. The states then stay in it, whatever `position` |
 | `show_states` | boolean | `true` | Show or hide the states in the header. `false` by default before 3.0.0 |
 | `colorize_states` | boolean | `true` | Colorize the states based on the color of the series. `false` by default before 3.0.0 |
@@ -14,7 +14,7 @@
 | `position` | string | `top` | Where the states are: `top` (in the header), `bottom` (under the chart), `left` or `right` (beside the chart). The title stays on top. See [position](#position) |
 | `mode` | string | `stacked` | How the states look: `stacked`, `compact` or `table`. See [mode](#mode) |
 | `size` | string | `medium` | The size of the title and the states: `small`, `medium` or `large`. See [size](#size) |
-| `standard_format` | boolean | `false` | Display the title using the standard Home-Assistant card format |
+| `standard_format` | boolean | `false` | Show the title as Home Assistant's own card title, even with `show: false`. That title has no `icon` and no `title_actions` |
 | `disable_actions` | boolean | `false` | If `true`, disable all header actions |
 
 ## `states_align`
@@ -112,7 +112,7 @@ How the state of each series looks.
 | ----- | ---- |
 | `stacked` | The default. The value in large, the name under it, then the [`header_stats`](series.md#series-show-options) |
 | `compact` | The name, the value and the stats on one line |
-| `table` | A row per series: its name, its value, and a column for each stat any series shows in `header_stats`. A series without that stat leaves its cell empty. Beside the chart (`position: left` or `right`), the table takes half the card |
+| `table` | A row per series: its name, its value, and a column for each stat any series shows in `header_stats`. A series without that stat leaves its cell empty. With [`compare`](series.md#comparing-with-previous-periods), a last column shows what [`show.header_compare`](series.md#series-show-options) sets, against the first compared period (`vs -1d`). Beside the chart (`position: left` or `right`), the table takes half the card |
 
 Tapping or hovering a row of the table does what tapping or hovering the state does in the other modes.
 
@@ -172,6 +172,8 @@ my-theme:
 ```
 
 ## `header_actions` or `title_actions` options
+
+`header_actions` is set on each [series](series.md) and acts on the series' state in the header. The card's own `toggle-series`, `isolate-series`, `show-series` and `hide-series` only work there.
 
 | Name | Type | Default | Description |
 | ---- | :--: | :-----: | ----------- |

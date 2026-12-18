@@ -4,7 +4,7 @@ The position of the marker will only update when the card updates (state change 
 
 | Name | Type | Default | Description |
 | ---- | :--: | :-----: | ----------- |
-| `show` | boolean | `false` | Shows a vertical marker for the current time on the graph. Only useful if displaying data from the future |
+| `show` | boolean | `false` | Shows a vertical marker for the current time on the graph. Useful when the chart shows time after now: a forecast, or a [`span`](span.md) that ends later (eg. `end: day`) |
 | `color` | string | `var(--primary-color)` | Color of the marker, see [Colors](series.md#colors). The color of the text is computed automatically. It can also be `[[[ ]]]` code, see [Dynamic label and color](#dynamic-label-and-color) |
 | `label` | string | | Text to display on the label. No label if not defined. It can also be `[[[ ]]]` code, see [Dynamic label and color](#dynamic-label-and-color) |
 

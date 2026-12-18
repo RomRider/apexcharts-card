@@ -2,7 +2,7 @@
 
 A series with many points (a long `graph_span` of raw history, a sensor that changes every few seconds) is slow to draw and too dense to read. With `downsample`, the chart only draws enough points to keep the shape of each such series. When you [zoom](main.md) in, it draws the points of the zoomed window again, so the detail comes back.
 
-It changes what's drawn, not the data: the header, the legend, [`chart_stats`](series.md) and the [extrema labels](series.md) still use every point.
+It changes what's drawn, not the data: the header, the legend, [`chart_stats`](series.md#series-show-options) and the [extrema labels](series.md#series-show-options) still use every point.
 
 `downsample: true` uses the defaults below. It's off by default.
 
@@ -42,7 +42,7 @@ Only use it on line and area charts without the cases below. If one of them matt
 * **Columns** are not evenly spaced anymore, and can get thinner.
 * The **tooltip** shows the nearest drawn point, which can be some time away from where you hover.
 * An **extrema label** can sit next to the line, when its point wasn't drawn.
-* [`show.datalabels`](series.md) only shows on drawn points.
+* [`show.datalabels`](series.md#series-show-options) only shows on drawn points.
 * When you **zoom** in, the y-axis fits the zoomed points, unless [`yaxis`](yaxis.md) is set. Without `downsample`, it doesn't: `apex_config: { chart: { zoom: { autoScaleYaxis: true } } }` makes it.
 
 `downsample` sets ApexCharts' `chart.dataReducer`, so `apex_config` can still change it.

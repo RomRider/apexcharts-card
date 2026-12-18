@@ -1,6 +1,6 @@
-# What's new in 3.0
+# What's new in version 3
 
-3.0.0 gives the card a new look that matches Home Assistant's own charts, new ways to explore your data, and JavaScript code in any option. This page shows the highlights. Each one links to its full documentation.
+Version 3 gives the card a new look that matches Home Assistant's own charts, new ways to explore your data, and JavaScript code in any option. This page shows the highlights. Each one links to its full documentation.
 
 ![The modern layout](../images/modern.png)
 
@@ -32,7 +32,7 @@ Put the states above, under, left or right of the chart, as large values, a comp
 
 ### Zoom
 
-Drag over the chart to zoom into that time. On a phone, hold your finger still, then drag. On by default with the `modern` layout, see [`zoom`](../config/main.md).
+Drag over the chart to zoom into that time. On a phone, hold your finger still, then drag. On by default with the `modern` layout, unless the card has a brush, see [`zoom`](../config/main.md).
 
 ### Pick any period with the calendar
 
@@ -66,7 +66,7 @@ A chart that starts before Home Assistant keeps its history (10 days by default)
 
 ### Stats in the header and in the chart
 
-[`header_stats`](../config/series.md) adds a line of stats under a state, like the minimum, the average or the change in percent (`diff_pct`), with ups and downs in green and red. [`chart_stats`](../config/series.md) draws those stats as lines across the chart.
+[`header_stats`](../config/series.md#series-show-options) adds a line of stats under a state, like the minimum, the average or the change in percent (`diff_pct`), with ups and downs in green and red if you like (`header_stats_color`). [`chart_stats`](../config/series.md#series-show-options) draws those stats as lines across the chart.
 
 ![Header stats and an average line](../images/examples/header-stats.png)
 

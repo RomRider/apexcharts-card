@@ -122,7 +122,7 @@ With `adapt_period: true` (the default), the built-in presets also set the bucke
 | up to about 2 months | `day` | `1d` |
 | longer | `month` | `1month` |
 
-A preset's own `config` can set another bucket size (see below), or set `adapt_period: false` to keep the series' own everywhere.
+A preset's own `config` can set another bucket size (see below). To keep the series' own bucket sizes on every preset, set `range_selector.adapt_period: false`.
 
 Going back further than Home Assistant's history, the series show their hourly statistics, also where the table above says `5minute`, see [Older than the history](statistics.md#older-than-the-history).
 
@@ -130,20 +130,20 @@ Going back further than Home Assistant's history, the series show their hourly s
 
 A preset is the name of a built-in preset, or an object:
 
-| Name | Type | Description |
-| ---- | :--: | ----------- |
-| :white_check_mark: `name` | string | The name of the preset. With the name of a built-in preset, the preset starts from it, and the rest of the options below change it |
-| `label` | string | The text of its button or of its line in the dropdown. Default: the built-in preset's (eg. _Week_ for `this_week`), else the `name` |
-| `icon` | string | An icon for the button, shown instead of the text, eg. `mdi:calendar-month`. The dropdown shows the `label` |
-| `range_label` | string | The text between the arrows (see [Navigation](#navigation)) for this preset: a [moment.js format](https://momentjs.com/docs/#/displaying/format/) of the start of the period (eg. `YYYY`, or `[Week] W`; for weeks that start on Sunday, `[Week] w`), or [`[[[ ]]]` code](../advanced/javascript.md) with the `start` and the `end` of the period (two `Date`) and `hass`, eg. `[[[ return start.toLocaleDateString(); ]]]` |
-| `step` | string | How far the arrows move this preset, eg. `1d`. Default: see [Navigation](#navigation) |
-| `max` | number | How many steps the arrows can go past now, into the future (eg. for forecasts). Default: `0` |
-| `skip` | string | [`[[[ ]]]` code](../advanced/javascript.md) with the `start` and the `end` of a period (two `Date`) and `hass`, which returns `true` for a period the arrows pass over. See [Skipping periods](#skipping-periods) |
-| `config` | object | The card options this preset changes |
-| `sampling` | boolean | `calendar` only: `false` hides the sampling choice of its pop-up. Default: `true` |
-| `ranges` | array or `false` | `calendar` only: the presets listed in its pop-up, or `false` for none. See [Calendar](#calendar) |
+| Name | Type | Default | Description |
+| ---- | :--: | :-----: | ----------- |
+| :white_check_mark: `name` | string | | The name of the preset. With the name of a built-in preset, the preset starts from it, and the rest of the options below change it |
+| `label` | string | the built-in preset's (eg. _Week_ for `this_week`), else the `name` (`calendar`: _Custom_) | The text of its button or of its line in the dropdown |
+| `icon` | string | none (`calendar`: `mdi:calendar`) | An icon for the button, shown instead of the text, eg. `mdi:calendar-month`. The dropdown shows the `label` |
+| `range_label` | string | | The text between the arrows (see [Navigation](#navigation)) for this preset: a [moment.js format](https://momentjs.com/docs/#/displaying/format/) of the start of the period (eg. `YYYY`, or `[Week] W`; for weeks that start on Sunday, `[Week] w`), or [`[[[ ]]]` code](../advanced/javascript.md) with the `start` and the `end` of the period (two `Date`; `end` is its last moment, eg. 23:59:59.999 for a day) and `hass`, eg. `[[[ return start.toLocaleDateString(); ]]]` |
+| `step` | string | see [Navigation](#navigation) | How far the arrows move this preset, eg. `1d` |
+| `max` | number | `0` | How many steps the arrows can go past now, into the future (eg. for forecasts) |
+| `skip` | string | | [`[[[ ]]]` code](../advanced/javascript.md) with the `start` and the `end` of a period (two `Date`; `end` is its last moment) and `hass`, which returns `true` for a period the arrows pass over. See [Skipping periods](#skipping-periods) |
+| `config` | object | | The card options this preset changes |
+| `sampling` | boolean | `true` | `calendar` only: `false` hides the sampling choice of its pop-up |
+| `ranges` | array or `false` | see [Calendar](#calendar) | `calendar` only: the presets listed in its pop-up, or `false` for none |
 
-`config` takes any option of the card except `type`, `series`, `config_templates`, `section_mode`, `experimental` and `range_selector`. Objects are merged into the card's options (eg. `header: { title: Year }` keeps the rest of the `header`), arrays and `span` replace them.
+`config` takes the card's display and data options (`graph_span`, `span`, `header`, `all_series_config`, `apex_config`, `yaxis`, `now`, `show`, `stacked`, `chart_type`, `layout`, `zoom`, `brush`...), and `series` to change the series (see below). It doesn't take `type`, `config_templates`, `variables`, `section_mode`, `experimental`, `range_selector`, `sync`, `energy_date_selection`, `chart_id`, nor card-level keys like `card_mod` or `grid_options`. Objects are merged into the card's options (eg. `header: { title: Year }` keeps the rest of the `header`), arrays and `span` replace them.
 
 To change the series:
 
@@ -214,6 +214,7 @@ range_selector:
               offset: +9month
             all_series_config:
               group_by:
+                func: avg
                 duration: 1w
 ```
 
@@ -289,11 +290,11 @@ While the chart shows another period:
 * The `now` line only shows if now is in the period shown.
 * A period that has ended isn't updated any more (`update_interval` and state changes), and the cache isn't used.
 
-The text between the arrows is in the card's language, except _Last…_ for a period that ends now, which is in English. A preset's `range_label` replaces it.
+The text between the arrows is in the card's language. A preset's `range_label` replaces it.
 
 ### Skipping periods
 
-A preset's `skip` passes over the periods it returns `true` for. The arrows go on to the next period that isn't skipped, and when the period of now is skipped, the chart shows the last one before it. For example, the US stock market session in Paris time, one session per click, without the weekends nor a session that hasn't started yet:
+A preset's `skip` passes over the periods it returns `true` for. Its `end` is the last moment of the period (eg. 23:59:59.999 for a day), so `end.getDate()` is still the period's last day. The arrows go on to the next period that isn't skipped, and when the period of now is skipped, the chart shows the last one before it. For example, the US stock market session in Paris time, one session per click, without the weekends nor a session that hasn't started yet:
 
 ```yaml
 range_selector:

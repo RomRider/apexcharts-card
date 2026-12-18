@@ -56,5 +56,5 @@ Other things to know:
 * With `show: { datalabels: true }` on a series, its state is written on each bar that is wide enough, in black or white depending on the bar's color.
 * The last state lasts until now, not until the end of the chart: with `span: end: day`, the rest of the day stays empty. Use `extend_to: end` to change that, or `extend_to: false` to stop at the last change.
 * `transform` can return any value (it becomes the state's text) or `null` to hide that period.
-* The chart is as tall as its rows. Change it with `apex_config: { chart: { height: 300 } }`, and the bar thickness with `apex_config: { plotOptions: { bar: { barHeight: '50%' } } }`.
-* `group_by` (other than `raw`), `statistics`, `data_generator`, `color_threshold`, `invert`, `series.type`, `stacked`, `yaxis` and the brush are not available with `timeline`.
+* Outside a sections view, the chart is as tall as its rows (36px each, plus the time axis): change it with `apex_config: { chart: { height: 300 } }`. In a sections view, it fills its cell: change it with `grid_options.rows`. Change the bar thickness with `apex_config: { plotOptions: { bar: { barHeight: '50%' } } }`.
+* `group_by` (other than `raw`), `statistics`, `data_generator`, `color_threshold`, `invert`, `series.type`, `stacked`, `yaxis`, `compare`, `show.header_stats`, `show.chart_stats` and the brush are not available with `timeline`.

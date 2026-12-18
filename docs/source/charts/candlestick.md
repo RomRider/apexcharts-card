@@ -1,6 +1,6 @@
 # Candlestick series
 
-Since v2.4.0, a series with `type: candlestick` draws a candle for each [`group_by`](../config/group-by.md) period: it opens on the first value of the period, closes on the last one, and its wick goes from the lowest to the highest value. A candle is drawn in the "up" color when it closes higher than it opened, in the "down" color otherwise. It can share the chart with line, area and column series.
+A series with `type: candlestick` draws a candle for each [`group_by`](../config/group-by.md) period: it opens on the first value of the period, closes on the last one, and its wick goes from the lowest to the highest value. A candle is drawn in the "up" color when it closes higher than it opened, in the "down" color otherwise. It can share the chart with line, area and column series.
 
 ![candlestick](../images/candlestick.png)
 
@@ -39,5 +39,5 @@ apex_config:
 
 * `group_by.duration` is required, except with a `data_generator`. `group_by.func` is `last` (the close), and no other one can be set.
 * Empty periods follow `group_by.fill`: with `fill: last`, a flat candle at the last close.
-* `invert`, `transform`, `group_by.align`, extremas and the brush work with candles. `extend_to` doesn't: copying the last candle would draw a candle that never was. `stroke_width` is the width of the wick (`1` by default).
+* `invert`, `transform` (not with a `data_generator`), `group_by.align`, extremas and the brush work with candles. `extend_to` doesn't: copying the last candle would draw a candle that never was. `stroke_width` is the width of the wick (`1` by default).
 * A `candlestick` series only works with `chart_type: line` (the default) and not with `stacked: true`.

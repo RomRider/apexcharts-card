@@ -2,9 +2,24 @@
 
 | Name | Type | Default | Description |
 | ---- | :--: | :-----: | ----------- |
-| `type` | string | `mean` | Type of long term statistic to pull. Can be one of `min`, `max`, `mean`, `sum` `state` or `change`. With `type: rangeArea`, the value shown in the header and the legend, see [Range area](../charts/range-area.md) |
+| `type` | string | `mean` | Type of long term statistic to pull. Can be one of `min`, `max`, `mean`, `sum`, `state` or `change`, see [Which `type`](#which-type). With `type: rangeArea`, the value shown in the header and the legend, see [Range area](../charts/range-area.md) |
 | `period` | string | `hour` | Period of statistics to pull. Can be one of `5minute`, `hour`, `day`, `week` or `month` |
 | `align` | string | `middle` | Align the data points to the `start`, `end` or `middle` of the period of the statistics |
+
+## Which `type`
+
+| `type` | Use it for |
+| ------ | ---------- |
+| `mean`, `min`, `max` | Measurements, like a temperature or a power (`state_class: measurement`): the average, the lowest or the highest value of each period. A meter has none of them |
+| `change` | Meters, like an energy meter (`state_class: total` or `total_increasing`): how much the meter went up in each period, eg. the energy used per day |
+| `state` | Meters: the reading of the meter at the end of each period |
+| `sum` | Meters: the running total since Home Assistant started the statistic. It keeps going up when the meter resets |
+
+## With `group_by` and `attribute`
+
+With a [`group_by`](group-by.md), the statistics are grouped into its buckets like states: pick a `duration` longer than the `period`, eg. 5-minute statistics in 15-minute buckets.
+
+`attribute` is ignored: Home Assistant keeps statistics only for the state of an entity.
 
 ## When the chart updates
 
@@ -27,7 +42,7 @@ The 5-minute statistics are deleted along with the history. A line, an area or a
 
 ## Statistics without an entity
 
-Some integrations import their data straight into Home Assistant's long-term statistics, without an entity: utility providers that publish yesterday's consumption (Opower, Gazpar, MyElectricalData, ...) are the usual case. Their statistics have ids with a colon in them, like `opower:elec_consumption`. Since v2.4.0, put that id in `entity`:
+Some integrations import their data straight into Home Assistant's long-term statistics, without an entity: utility providers that publish yesterday's consumption (Opower, Gazpar, MyElectricalData, ...) are the usual case. Their statistics have ids with a colon in them, like `opower:elec_consumption`. Put that id in `entity`:
 
 ```yaml
 type: custom:apexcharts-card
