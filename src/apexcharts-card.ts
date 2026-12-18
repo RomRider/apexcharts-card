@@ -104,7 +104,15 @@ import { firstWeekday } from './data/first-weekday';
 import { spanDates } from './data/span';
 import { NearScreen } from './card/near-screen';
 import { brushHeight, chartHeight } from './card/reserved-height';
-import { chartBottomSpace, contentMinRows, sectionGridOptions, sectionMode, wrapperStyle } from './card/section-mode';
+import {
+  brushChartPixels,
+  cardRows,
+  chartBottomSpace,
+  contentMinRows,
+  sectionGridOptions,
+  sectionMode,
+  wrapperStyle,
+} from './card/section-mode';
 import { checkRangeBar, isRangeBar } from './series/range-bar';
 import {
   chartSide,
@@ -1389,7 +1397,7 @@ class ChartsCard extends LitElement {
       }
     });
     const config = withCardDefaults(configDup);
-    config.section_mode = sectionMode(configDup.section_mode, this._layout, configDup.grid_options);
+    config.section_mode = sectionMode(configDup.section_mode, this._layout, { rows: cardRows(configDup, isRangeBar(configDup)) });
     this._config = config;
 
     const defColors = config.color_list || DEFAULT_COLORS;
@@ -3345,10 +3353,10 @@ class ChartsCard extends LitElement {
           {
             stats: !!this._rawConfig.series?.some((serie) => serie.show?.in_header !== false && serie.show?.header_stats?.length),
             narrow: ((this._rawConfig.grid_options as { columns?: unknown } | undefined)?.columns as number) <= 6,
-            brush: !!this._rawConfig.series?.some((serie) => serie.show?.in_brush),
+            brush: this._rawConfig.series?.some((serie) => serie.show?.in_brush) ? brushChartPixels(this._rawConfig.brush) : 0,
           },
         ),
-      (this._rawConfig?.grid_options as { rows?: unknown } | undefined)?.rows,
+      this._rawConfig && cardRows(this._rawConfig, isRangeBar(this._rawConfig)),
     );
   }
 

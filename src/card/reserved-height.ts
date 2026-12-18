@@ -1,24 +1,18 @@
 import { TIMELINE_AXIS_HEIGHT, TIMELINE_ROW_HEIGHT } from '../series/timeline';
 import { ChartCardConfig } from '../types/types';
-import { chartBottomSpace } from './section-mode';
+import { chartBottomSpace, chartPixels } from './section-mode';
 
 // The room kept for the chart until ApexCharts has drawn it, so that what is under the card doesn't move. As a
 // `padding`: its percentages are of the width, as ApexCharts' own heights.
 
 type Config = Pick<ChartCardConfig, 'chart_type' | 'layout' | 'section_mode' | 'series_in_graph' | 'apex_config' | 'brush'>;
-type ChartOptions = { height?: unknown; width?: unknown; sparkline?: { enabled?: unknown } };
+type ChartOptions = { width?: unknown; sparkline?: { enabled?: unknown } };
 
 const chartOptions = (apexConfig: unknown) => (apexConfig as { chart?: ChartOptions } | undefined)?.chart ?? {};
 
-// `chart.height` in pixels. Undefined for ApexCharts' default, NaN when it can't be known from here (%, code)
-function pixels(height: unknown): number | undefined {
-  if (height === undefined || height === 'auto') return undefined;
-  return /^\d+(\.\d+)?(px)?$/.test(String(height)) ? parseFloat(String(height)) : NaN;
-}
-
 export function chartHeight(config: Config): string {
-  const { height, width, sparkline } = chartOptions(config.apex_config);
-  const given = pixels(height);
+  const { width, sparkline } = chartOptions(config.apex_config);
+  const given = chartPixels(config.apex_config);
   // In a section, the chart fills its cell
   if (config.section_mode || width !== undefined || Number.isNaN(given)) return '0px';
   const round = ['pie', 'donut', 'radialBar'].includes(config.chart_type ?? '');
@@ -33,6 +27,6 @@ export function chartHeight(config: Config): string {
 
 // The brush's chart: 120px (apex-layouts.ts), in a section too. It doesn't take the minimal layout's options
 export function brushHeight(config: Config): string {
-  const given = pixels(chartOptions(config.brush?.apex_config).height) ?? 120;
+  const given = chartPixels(config.brush?.apex_config) ?? 120;
   return Number.isNaN(given) ? '0px' : `${given + chartBottomSpace({ apex_config: config.brush?.apex_config })}px`;
 }

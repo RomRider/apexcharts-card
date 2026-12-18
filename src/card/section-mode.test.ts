@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { RangeLayout, RangePlace } from '../interaction/range-layout';
-import { chartBottomSpace, contentMinRows, sectionGridOptions, sectionMode, wrapperStyle } from './section-mode';
+import {
+  brushChartPixels,
+  cardRows,
+  chartBottomSpace,
+  chartPixels,
+  contentMinRows,
+  sectionGridOptions,
+  sectionMode,
+  wrapperStyle,
+} from './section-mode';
 
 describe('sectionMode', () => {
   it('is on in a sections view, where Home Assistant gives the card the grid layout', () => {
@@ -23,6 +32,72 @@ describe('sectionMode', () => {
   it('follows section_mode when it is set', () => {
     expect(sectionMode(false, 'grid')).toBe(false);
     expect(sectionMode(true, undefined)).toBe(true);
+  });
+});
+
+describe('chartPixels, apex_config chart.height in pixels', () => {
+  it("is undefined for ApexCharts' default", () => {
+    expect(chartPixels(undefined)).toBeUndefined();
+    expect(chartPixels({})).toBeUndefined();
+    expect(chartPixels({ chart: {} })).toBeUndefined();
+    expect(chartPixels({ chart: { height: 'auto' } })).toBeUndefined();
+  });
+
+  it('reads a number, or a string in px', () => {
+    expect(chartPixels({ chart: { height: 360 } })).toBe(360);
+    expect(chartPixels({ chart: { height: '360' } })).toBe(360);
+    expect(chartPixels({ chart: { height: '250px' } })).toBe(250);
+    expect(chartPixels({ chart: { height: 0 } })).toBe(0);
+  });
+
+  it('is NaN when it is not known from here: a percentage, code', () => {
+    expect(chartPixels({ chart: { height: '100%' } })).toBeNaN();
+    expect(chartPixels({ chart: { height: '[[[ return 300 ]]]' } })).toBeNaN();
+    expect(chartPixels({ chart: { height: 'EVAL:() => 300' } })).toBeNaN();
+    expect(chartPixels({ chart: { height: '20em' } })).toBeNaN();
+  });
+});
+
+// #1383: a chart of a fixed height doesn't fill a cell: the card is as high as its content, as with rows: auto
+describe('cardRows, the grid_options.rows the card follows', () => {
+  const fixed = { apex_config: { chart: { height: 360 } } };
+
+  it("is the user's grid_options.rows", () => {
+    expect(cardRows({ grid_options: { rows: 4 } })).toBe(4);
+    expect(cardRows({ grid_options: { rows: 'auto' } })).toBe('auto');
+    expect(cardRows({})).toBeUndefined();
+    expect(cardRows({ grid_options: { columns: 'full' } })).toBeUndefined();
+  });
+
+  it('is auto when apex_config sets the chart height in pixels', () => {
+    expect(cardRows(fixed)).toBe('auto');
+    expect(cardRows({ ...fixed, grid_options: { columns: 'full' } })).toBe('auto');
+    expect(cardRows({ apex_config: { chart: { height: '250px' } } })).toBe('auto');
+  });
+
+  it("keeps the user's rows over a chart height", () => {
+    expect(cardRows({ ...fixed, grid_options: { rows: 8 } })).toBe(8);
+  });
+
+  it('follows section_mode when it is set', () => {
+    expect(cardRows({ ...fixed, section_mode: true })).toBeUndefined();
+    expect(cardRows({ ...fixed, section_mode: false })).toBeUndefined();
+  });
+
+  it('fills the cell when the height is not known in pixels: a percentage, code, the default', () => {
+    expect(cardRows({ apex_config: { chart: { height: '100%' } } })).toBeUndefined();
+    expect(cardRows({ apex_config: { chart: { height: '[[[ return 300 ]]]' } } })).toBeUndefined();
+    expect(cardRows({ apex_config: { chart: { height: 'auto' } } })).toBeUndefined();
+    expect(cardRows({ apex_config: { chart: { width: 300 } } })).toBeUndefined();
+  });
+
+  it('ignores the height for a range bar, which has no chart', () => {
+    expect(cardRows(fixed, true)).toBeUndefined();
+  });
+
+  it('turns section mode off in a section', () => {
+    expect(sectionMode(undefined, 'grid', { rows: cardRows(fixed) })).toBe(false);
+    expect(sectionMode(undefined, 'grid', { rows: cardRows({}) })).toBe(true);
   });
 });
 
@@ -83,6 +158,13 @@ describe('sectionGridOptions, the size the card asks for in a section', () => {
     expect(sectionGridOptions(undefined, false, {}, false, 4, undefined)).toMatchObject({ min_rows: 4 });
   });
 
+  // #1383: a chart of a fixed height, as high as its content
+  it('asks for auto rows when the card follows rows: auto', () => {
+    expect(sectionGridOptions(undefined, false, {}, false, 4, 'auto')).toEqual({ rows: 'auto', columns: 12, min_rows: 4, min_columns: 6 });
+    // A range bar keeps its row: it has no chart
+    expect(sectionGridOptions(undefined, true, {}, false, 2, 'auto')).toMatchObject({ rows: 1 });
+  });
+
   it('keeps 6 rows for a chart under Home Assistant\'s own title', () => {
     expect(sectionGridOptions(undefined, false, { title: 'Power', standard_format: true })).toEqual({ rows: 6, columns: 12, min_rows: 2, min_columns: 6 });
   });
@@ -132,6 +214,17 @@ describe('wrapperStyle', () => {
 // font, from the layout tests)
 // The presets alone in each place given
 const at = (...places: RangePlace[]): RangeLayout => Object.fromEntries(places.map((place) => [place, { end: ['presets'] }]));
+
+describe("brushChartPixels, the brush chart's height", () => {
+  it("is its own apex_config's chart.height in pixels, else 120px", () => {
+    expect(brushChartPixels(undefined)).toBe(120);
+    expect(brushChartPixels({ apex_config: { chart: { height: 240 } } })).toBe(240);
+    expect(brushChartPixels({ apex_config: { chart: { height: '80px' } } })).toBe(80);
+    // Not known from here
+    expect(brushChartPixels({ apex_config: { chart: { height: '50%' } } })).toBe(120);
+    expect(brushChartPixels({ apex_config: { chart: { height: '[[[ return 300 ]]]' } } })).toBe(120);
+  });
+});
 
 describe('contentMinRows', () => {
   const header = { show: true, show_states: true };
@@ -214,7 +307,9 @@ describe('contentMinRows', () => {
   it('counts the brush under the chart', () => {
     const titled = { ...header, title: 'Power' };
     // 120px: about 2 rows
-    expect(contentMinRows(titled, 1, at('top'), { brush: true })).toBe(contentMinRows(titled, 1, at('top')) + 2);
+    expect(contentMinRows(titled, 1, at('top'), { brush: 120 })).toBe(contentMinRows(titled, 1, at('top')) + 2);
+    // A higher brush, from its own apex_config (#1383)
+    expect(contentMinRows(titled, 1, at('top'), { brush: 248 })).toBe(contentMinRows(titled, 1, at('top')) + 4);
   });
 
   it('counts a line per series in a table', () => {
