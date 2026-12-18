@@ -56,7 +56,7 @@ export function energyWindow(state: EnergyState, now?: number): EnergyWindow {
   return { period: energyPeriod(state, now), compare };
 }
 
-/** The bucket Home Assistant's energy cards draw a period with: hours up to 2 days, days, months for whole months */
+/** The bucket Home Assistant's energy cards draw a period with: hours up to 3 days, days, months for whole months */
 export function energySampling(start: number, end: number, timezone?: string): StatisticsPeriod {
   const zoned = (ts: number) => (timezone ? moment.tz(ts, timezone) : moment(ts));
   const last = zoned(end - 1);
