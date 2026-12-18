@@ -29,7 +29,7 @@ downsample:
 
 * A line, area or column series keeps the points that hold its shape: each high or low that stands out is usually kept, small wiggles are dropped.
 * A [candlestick](../charts/candlestick.md) series merges neighbouring candles into one: first open, highest high, lowest low, last close.
-* A [min/max band](../charts/range-area.md) merges neighbouring points into one: lowest low, highest high.
+* A [range area](../charts/range-area.md) band merges neighbouring points into one: lowest low, highest high.
 
 ## Limits
 
