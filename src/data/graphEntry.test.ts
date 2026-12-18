@@ -1564,6 +1564,17 @@ describe('GraphEntry group_by fill on a sensor that goes unavailable', () => {
     ]);
   });
 
+  it('time_avg: unavailable time is left out, an hour that is all unavailable is a gap', async () => {
+    expect(await grouped('last', states, 'time_avg')).toEqual([
+      [T0, 15],
+      [T0 + HOUR, null],
+      [T0 + 2 * HOUR, null],
+      [T0 + 3 * HOUR, null],
+      [T0 + 4 * HOUR, 20],
+      [T0 + 5 * HOUR, 20],
+    ]);
+  });
+
   // #1395: unavailable up to the end of the chart. Its last point is what extend_to carries to the end.
   describe('up to the end of the chart', () => {
     // 15, then 20 from hour 1, unavailable from hour 3 (on the hour) or from 3.5 after 21 at 3.25 (inside it)
@@ -1627,6 +1638,17 @@ describe('GraphEntry group_by fill on a sensor that goes unavailable', () => {
         [T0 + 4 * HOUR, 0],
         [T0 + 5 * HOUR, 0],
       ]);
+    });
+
+    it.each([
+      ['on the hour', onTheHour, 3],
+      ['inside an hour', inside, 4],
+    ])('time_avg: a gap once it is unavailable %s', async (_name, data, from) => {
+      const history = await grouped('last', data, 'time_avg');
+      expect(history.slice(from)).toEqual(
+        Array.from({ length: 6 - from }, (_, i) => [T0 + (from + i) * HOUR, null]),
+      );
+      expect(history[from - 1][1]).not.toBeNull();
     });
   });
 });

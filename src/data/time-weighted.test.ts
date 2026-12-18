@@ -59,4 +59,16 @@ describe('timeWeightedAverage', () => {
     expect(timeWeightedAverage([], 60 * MIN)).toBeNull();
     expect(timeWeightedAverage([[0, null]], 60 * MIN)).toBeNull();
   });
+
+  it('is null when all the time that passed was unavailable, after a state that held no time', () => {
+    expect(
+      timeWeightedAverage(
+        [
+          [0, 8],
+          [0, null],
+        ],
+        60 * MIN,
+      ),
+    ).toBeNull();
+  });
 });

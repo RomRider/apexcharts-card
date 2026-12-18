@@ -1113,8 +1113,10 @@ export default class GraphEntry {
     // Each entry goes into the last bucket starting at or before it. Entries before the first
     // bucket or at/after the start of the last one are dropped. Bucket timestamps are sorted,
     // so a binary search keeps this fast with many points and small group_by durations.
-    // `before[i]`: the last real state strictly before bucket i starts, for start_with_last
+    // `before[i]`: the state strictly before bucket i starts: the last real one for start_with_last, the last one with
+    // time_avg, which leaves the unavailable time out
     const before: (EntityCachePoints[number] | undefined)[] = [];
+    const timeAvg = this._config.group_by.func === 'time_avg';
     // The last point before the first bucket: a cached history has it there, where a fresh one has the state in
     // effect at the start of the first bucket. fill: last carries it either way.
     let beforeFirst: EntityCachePoints[number] | undefined;
@@ -1129,13 +1131,12 @@ export default class GraphEntry {
       }
       if (lo > 0 && lo < buckets.length) buckets[lo - 1].data.push(entry);
       if (lo === 0 && (beforeFirst?.[0] ?? -Infinity) <= entry[0]) beforeFirst = entry;
-      if (entry[1] !== null && lo < buckets.length && (before[lo]?.[0] ?? -Infinity) <= entry[0]) before[lo] = entry;
+      if ((entry[1] !== null || timeAvg) && lo < buckets.length && (before[lo]?.[0] ?? -Infinity) <= entry[0]) before[lo] = entry;
     });
     for (let i = 1; i < buckets.length; i++) before[i] ??= before[i - 1];
     let lastNonNullBucketValue: number | null = beforeFirst?.[1] ?? null;
     const now = new Date().getTime();
     const fill = this._config.group_by.fill;
-    const timeAvg = this._config.group_by.func === 'time_avg';
     buckets.forEach((bucket, index) => {
       // `last` and `zero` don't fill the future, unless the data is generated
       const past = bucket.timestamp <= now || !!this._config.data_generator;
