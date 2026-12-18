@@ -20,8 +20,8 @@ A layout changes the look of the chart. You can still change anything with `apex
 
 * `classic`: the look of the card before 3.0.0, with ApexCharts' own styles and the legend at the bottom. `layout: default` gives it too.
 
-* `minimal`: removes the grid and the axes, and shows the legend at the top.
+* `minimal`: the classic look without the grid and the axes, with the legend at the top. With the [`yaxis`](yaxis.md) option, set `show: false` on the axes to keep them hidden.
 
     ![minimal](../images/minimal.png)
 
-For code junkies, you'll find the default options I use in [`src/apex-layouts.ts`](https://github.com/RomRider/apexcharts-card/blob/master/src/apex-layouts.ts)
+For code junkies, you'll find the default options I use in [`src/layouts/apex-layouts.ts`](https://github.com/RomRider/apexcharts-card/blob/master/src/layouts/apex-layouts.ts), and the options of each layout in [`modern.ts`](https://github.com/RomRider/apexcharts-card/blob/master/src/layouts/modern.ts) and [`minimal.ts`](https://github.com/RomRider/apexcharts-card/blob/master/src/layouts/minimal.ts)
