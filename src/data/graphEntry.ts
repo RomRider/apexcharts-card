@@ -28,7 +28,7 @@ import { ChartCardSpanExtConfig, GroupByFunc, StatisticsPeriod } from '../types/
 import * as pjson from '../../package.json';
 import { resumeStateCache, StatePoint, timelineState } from '../series/timeline';
 import { edgeConfig, mergeEdges, rangePoints, splitGeneratedRange } from '../series/range-area';
-import { isChartEdge } from '../series/band-edges';
+import { curveBetween, isChartEdge } from '../series/band-edges';
 import { candlePoints, splitGeneratedCandles } from '../series/candlestick';
 import { windowPoints } from './window-points';
 import { stateTable, stateValue } from '../series/state-values';
@@ -577,7 +577,7 @@ export default class GraphEntry {
     ]);
     // An edge that follows another series: the card makes the band (see band-edges.ts)
     if (edges.length < 2) return hasValue || edges.some((edge) => edge.history.length > 0);
-    const band = mergeEdges(edges[0].history, edges[1].history);
+    const band = mergeEdges(edges[0].history, edges[1].history, curveBetween(this._config.curve));
     this._computedLow = band.low;
     this._computedHigh = band.high;
     // The edges have no point outside the chart (see _leadsIn)

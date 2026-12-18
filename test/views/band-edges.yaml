@@ -358,3 +358,33 @@ cards:
         series:
           - *temperature
           - { <<: *heater, color: deep-orange, range: { low: bottom, high: temperature } }
+  - type: vertical-stack
+    cards:
+      # PR #1396: entity edges that change at different times (3h and 2h buckets), stepline: the band holds each
+      # edge's value and steps where its line does, low edge included (ApexCharts draws it one step late otherwise)
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Entity edges, stepline, 3h + 2h', show_states: true }
+        graph_span: 24h
+        all_series_config: { curve: stepline }
+        series:
+          - entity: sensor.living_room_temperature
+            id: room3h
+            group_by: &room3h { duration: 3h, func: last }
+          - entity: sensor.bedroom_temperature
+            id: bed2h
+            group_by: &bed2h { duration: 2h, func: last }
+          - type: rangeArea
+            entity: sensor.bedroom_temperature
+            opacity: 0.4
+            range:
+              low: { entity: sensor.bedroom_temperature, group_by: *bed2h }
+              high: { entity: sensor.living_room_temperature, group_by: *room3h }
+      # The same band along the two lines by id: should look the same
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'Same, edges by id', show_states: true }
+        graph_span: 24h
+        all_series_config: { curve: stepline }
+        series:
+          - { entity: sensor.living_room_temperature, id: room3h, group_by: *room3h }
+          - { entity: sensor.bedroom_temperature, id: bed2h, group_by: *bed2h }
+          - { type: rangeArea, entity: sensor.bedroom_temperature, opacity: 0.4, range: { low: bed2h, high: room3h } }

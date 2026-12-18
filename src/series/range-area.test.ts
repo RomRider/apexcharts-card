@@ -215,6 +215,37 @@ describe('mergeEdges', () => {
     ]);
   });
 
+  it('holds the values of a stepline band and steps 1 ms before each change', () => {
+    expect(
+      mergeEdges(
+        [
+          [0, 34],
+          [30, 35],
+        ],
+        [
+          [0, 28],
+          [10, 29],
+        ],
+        'previous',
+      ),
+    ).toEqual({
+      low: [
+        [0, 34],
+        [9, 34],
+        [10, 34], // held, not 34.33
+        [29, 34],
+        [30, 35],
+      ],
+      high: [
+        [0, 28],
+        [9, 28],
+        [10, 29],
+        [29, 29],
+        [30, 29],
+      ],
+    });
+  });
+
   it('is empty when an edge has no data', () => {
     expect(mergeEdges([], [[1, 20]])).toEqual({ low: [[1, null]], high: [[1, 20]] });
     expect(mergeEdges([], [])).toEqual({ low: [], high: [] });

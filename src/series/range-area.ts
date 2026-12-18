@@ -1,7 +1,15 @@
 import { ChartCardSeriesConfig, EntityCachePoints, RangePoint } from '../types/types';
 import { ChartCardExternalConfig } from '../types/types-config';
 import { validateInterval } from '../utils/utils';
-import { bandEdgesConfigError, entityEdge, followsSeries } from './band-edges';
+import {
+  BandEdge,
+  bandEdgesConfigError,
+  edgeAt,
+  entityEdge,
+  followsSeries,
+  sortedTimes,
+  stepTimes,
+} from './band-edges';
 
 /**
  * The points of a band from its low and high edges, which share their timestamps.
@@ -81,26 +89,19 @@ export function edgeConfig(serie: ChartCardSeriesConfig, edge: 'low' | 'high'): 
 
 /**
  * The edges of a band on the same timestamps, which `rangePoints` needs: each edge gets a point at every timestamp
- * of the other one, interpolated between its own points. Before its first point an edge is a gap, after its last one
- * it keeps its last value (a state holds until it changes).
+ * of the other one, between its own points as its curve goes (`between`, see curveBetween). A step edge also gets a
+ * point 1 ms before each change, else the band would step across to the other edge's next time. Before its first
+ * point an edge is a gap, after its last one it keeps its last value (a state holds until it changes).
  */
-export function mergeEdges(low: EntityCachePoints, high: EntityCachePoints): { low: EntityCachePoints; high: EntityCachePoints } {
-  const times = [...new Set([...low, ...high].map(([x]) => x))].sort((a, b) => a - b);
-  return { low: edgeAt(low, times), high: edgeAt(high, times) };
-}
-
-// The values of an edge at sorted timestamps
-function edgeAt(points: EntityCachePoints, times: number[]): EntityCachePoints {
-  let next = 0;
-  return times.map((t) => {
-    while (next < points.length && points[next][0] < t) next++;
-    if (next === points.length) return [t, points[next - 1]?.[1] ?? null];
-    const [x1, y1] = points[next];
-    if (x1 === t) return [t, y1];
-    if (next === 0) return [t, null];
-    const [x0, y0] = points[next - 1];
-    return [t, y0 === null || y1 === null ? null : y0 + ((y1 - y0) * (t - x0)) / (x1 - x0)];
-  });
+export function mergeEdges(
+  low: EntityCachePoints,
+  high: EntityCachePoints,
+  between: BandEdge['between'] = 'linear',
+): { low: EntityCachePoints; high: EntityCachePoints } {
+  const [lowEdge, highEdge] = [low, high].map((points): BandEdge => ({ points, between, outside: 'hold' }));
+  const times = sortedTimes([low, high, stepTimes(lowEdge), stepTimes(highEdge)]);
+  const at = (edge: BandEdge): EntityCachePoints => edgeAt(edge, times).map((y, i) => [times[i], y]);
+  return { low: at(lowEdge), high: at(highEdge) };
 }
 
 /**

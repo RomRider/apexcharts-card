@@ -135,7 +135,7 @@ const bandPoint = (t: number, lo: number | null, hi: number | null): RangePoint 
 
 // A step edge changes 1 ms before its next point (stepline) or after the one before (linestep): the band then steps
 // there too, and not across to the next time of its other edge
-function stepTimes({ points, between }: BandEdge): EntityCachePoints {
+export function stepTimes({ points, between }: BandEdge): EntityCachePoints {
   if (between !== 'previous' && between !== 'next') return [];
   return points.flatMap(([x, y], index): EntityCachePoints => {
     if (index === 0 || y === points[index - 1][1]) return [];
@@ -143,14 +143,14 @@ function stepTimes({ points, between }: BandEdge): EntityCachePoints {
   });
 }
 
-function sortedTimes(lists: EntityCachePoints[]): number[] {
+export function sortedTimes(lists: EntityCachePoints[]): number[] {
   const times = new Set<number>();
   lists.forEach((points) => points.forEach(([x]) => times.add(x)));
   return [...times].sort((a, b) => a - b);
 }
 
 // The values of an edge at sorted times: the same all along for the top or bottom of the y-axis
-function edgeAt(edge: BandEdge | number | null, times: number[]): (number | null)[] {
+export function edgeAt(edge: BandEdge | number | null, times: number[]): (number | null)[] {
   if (!isEdge(edge)) return times.map(() => edge);
   const { points, between = 'linear', outside = 'gap' } = edge;
   let next = 0;

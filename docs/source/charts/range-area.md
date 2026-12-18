@@ -75,6 +75,9 @@ The options of an edge object:
 
 `range` takes the low and the high edges of the band from other entities or attributes, for example a min and a max sensor, or the `templow` and `temperature` of a forecast:
 
+!!! tip "Edges that are already lines of the chart"
+    When the chart already draws the edges as lines, give these lines an `id` and use the ids as the edges instead, see [Band along other series](#band-along-other-series). The band then follows the lines exactly as they are drawn, with their `curve`, `group_by`, `transform` and `offset`, and their history is only fetched once. Entity edges are for a band on its own (no lines to add and hide with `show.in_chart: false`), or with `invert`, `compare`, `show.extremas` or `show.chart_stats`, which a band along other series can't use.
+
 ```yaml
 type: custom:apexcharts-card
 series:
@@ -97,7 +100,7 @@ series:
 ```
 
 * The series' `entity` is the value shown in the header and the legend. Without it (both edges need an `entity` then), the band has no value: the header and the legend only show its name by default, and its name, unit and tap action come from the `low` entity.
-* When the edges change at different times, each edge is drawn in a straight line between its own changes. An edge starts at its first state, and keeps its last state until the end of the band.
+* When the edges change at different times, each edge keeps its value between its own changes with `curve: stepline`, and is drawn in a straight line between them with the other curves. An edge starts at its first state, and keeps its last state until the end of the band.
 * `transform`, `fill_raw` and `group_by` apply to both edges. With `group_by: {func: last, duration: 1d}`, the band goes from the last low to the last high of each day, like the line series of the same entities would. For a band from the lowest low to the highest high of each bucket instead, give each edge its own `func`:
 
     ```yaml
