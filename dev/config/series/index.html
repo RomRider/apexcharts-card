@@ -1443,7 +1443,7 @@
   <span class="md-ellipsis">
     
   
-  Min/max band
+  Range area
 
     
   </span>
@@ -2058,7 +2058,7 @@
 <td><img alt="✅" aria-hidden="true" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/2705.svg" title=":white_check_mark:" /> <code>entity</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"></td>
-<td>The <code>entity_id</code> of the sensor to display. With <a href="../statistics/"><code>statistics</code></a>, it can also be the id of a statistic that has no entity (since v2.4.0). Optional for a <code>rangeArea</code> series whose <a href="../../charts/range-area/#band-from-two-entities-or-attributes"><code>range</code></a> gives both edges an entity (since v2.4.0)</td>
+<td>The <code>entity_id</code> of the sensor to display. With <a href="../statistics/"><code>statistics</code></a>, it can also be the id of a statistic that has no entity (since v2.4.0). Optional for a <code>rangeArea</code> series whose <a href="../../charts/range-area/#the-range-option"><code>range</code></a> gives both edges an entity (since v2.4.0)</td>
 </tr>
 <tr>
 <td><code>attribute</code></td>
@@ -2118,7 +2118,7 @@
 <td><code>type</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"><code>line</code></td>
-<td><code>line</code>, <code>area</code> or <code>column</code> are supported for now. Since v2.4.0, <code>rangeArea</code> draws a band from the min to the max of <a href="../../charts/range-area/">statistics</a>, or between two entities or attributes, or <a href="../../charts/range-area/#band-along-other-series">along other series</a>, and <code>candlestick</code> draws <a href="../../charts/candlestick/">candles</a></td>
+<td><code>line</code>, <code>area</code> or <code>column</code>. Since v2.4.0, <code>rangeArea</code> draws a band between a low and a high edge, see <a href="../../charts/range-area/">Range area</a>, and <code>candlestick</code> draws <a href="../../charts/candlestick/">candles</a></td>
 </tr>
 <tr>
 <td><code>curve</code></td>
@@ -2221,6 +2221,12 @@
 <td style="text-align: center;">object</td>
 <td style="text-align: center;"></td>
 <td>The number and the text of each state that isn't a number, see <a href="#on-off-and-other-states">On, off and other states</a>. With <code>chart_type: timeline</code>, the color and text of each state, see <a href="../../charts/timeline/">timeline</a></td>
+</tr>
+<tr>
+<td><code>range</code></td>
+<td style="text-align: center;">object</td>
+<td style="text-align: center;"></td>
+<td>The <code>low</code> and <code>high</code> edges of a <code>rangeArea</code> band: entities or attributes, other series, or the <code>top</code> or <code>bottom</code> of the chart. See <a href="../../charts/range-area/#the-range-option">The <code>range</code> option</a></td>
 </tr>
 <tr>
 <td><code>id</code></td>
