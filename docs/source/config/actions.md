@@ -1,23 +1,22 @@
 # `*_action` options
 
-Since v2.5.0, the card hands its actions to Home Assistant, which performs them the same way as for its own cards: any of [Home Assistant's actions](https://www.home-assistant.io/dashboards/actions/) works, with all its options, including `confirmation`. You can also set them up in the visual editor.
+The card hands its actions to Home Assistant, which performs them the same way as for its own cards: any of [Home Assistant's actions](https://www.home-assistant.io/dashboards/actions/) works, with all its options, including `confirmation`. You can also set them up in the visual editor.
 
 When an action needs an entity and doesn't set one, like `more-info` or `toggle`, it uses the series' entity in `header_actions`.
 
 The card has actions of its own for `header_actions`, which act on the series in the chart:
 
-* `toggle-series` hides the series, or shows it again, like a click on its name in the legend. With the [`modern` layout](layouts.md), it is what a tap on a series in the header does by default, and a hold opens its more-info dialog.
+* `toggle-series` hides the series, or shows it again, like a click on its name in the legend.
 * `isolate-series` shows only that series and hides all the others. A second tap on the same series, while it's the only one shown, shows every series again. A tap on another series shows only that one instead.
 * `show-series` always shows the series, however often you tap.
 * `hide-series` always hides the series, however often you tap.
+
+Without `header_actions`, with the [`modern` layout](layouts.md), a tap on a series in the header does `toggle-series` and a hold opens its more-info dialog. With the other layouts, a tap opens the more-info dialog. A [statistic without an entity](statistics.md#statistics-without-an-entity) has no more-info dialog. Setting `header_actions` replaces these defaults: with the `modern` layout, to only add a hold action, set `tap_action: { action: toggle-series }` again.
 
 The header shows the hidden series dimmed. Buttons of other cards can run them too, see [below](#hide-or-show-series-from-another-card).
 
 ```yaml
 type: custom:apexcharts-card
-header:
-  show: true
-  show_states: true
 series:
   - entity: sensor.indoor_temperature
     header_actions:
@@ -29,9 +28,6 @@ A series drawn again over its previous periods (with [`compare`](series.md#compa
 
 ```yaml
 type: custom:apexcharts-card
-header:
-  show: true
-  show_states: true
 series:
   - entity: sensor.indoor_temperature
     header_actions:
@@ -81,7 +77,7 @@ tap_action:
 | ---- | :--: | :-----: | ----------- |
 | `action` | string | | `toggle-series`, `isolate-series`, `show-series` or `hide-series`, see below |
 | `chart_id` | string | | The charts with that [`chart_id`](main.md). Without it, every chart on the page |
-| `series` | object or list | | The series: each one picked with its [`id`](series.md), with `entity` (and `attribute`), or with `index` (`0` is the first series of the chart). `entity` picks every series of that entity, `id` picks one, which keeps working when you reorder the series. Not needed by `show-series`, which then shows every series |
+| `series` | object or list | | The series: each one picked with its [`id`](series.md), with `entity` (and `attribute`), or with `index`, the position in the card's `series` list (`0` is the first; series with `show.in_chart: false` count too, and compared periods follow their series). `entity` picks every series of that entity, `id` picks one, which keeps working when you reorder the series. Not needed by `show-series`, which then shows every series |
 
 A chart acts on the series it has and leaves out the others, so one button can drive series spread over several charts. The charts end up the same, whatever each one showed before:
 
@@ -89,6 +85,15 @@ A chart acts on the series it has and leaves out the others, so one button can d
 * `isolate-series` shows only the series picked in every chart. When every chart already does, it shows every series again.
 * `show-series` and `hide-series` always show or always hide them.
 
-The charts remember what is hidden until the page is reloaded. To keep it, or to show it on the button, use a helper instead: `hidden_by_default: "[[[ return states['input_boolean.show_indoor'].state === 'off' ]]]"` hides the series while the helper is off, see [JavaScript code](../advanced/javascript.md).
+A mistake in the `apexcharts_card` part (an unknown action, a series picked with both `id` and `entity`, ...) is logged in the browser console, and the button does nothing.
+
+The charts remember what is hidden until the page is reloaded. To keep it, or to show it on the button, use a helper instead: this `hidden_by_default` hides the series while the helper is off, see [JavaScript code](../advanced/javascript.md).
+
+```yaml
+series:
+  - entity: sensor.indoor_temperature
+    show:
+      hidden_by_default: "[[[ return states['input_boolean.show_indoor'].state === 'off' ]]]"
+```
 
 See [the example](../examples/features.md#hide-or-show-series-from-buttons).
