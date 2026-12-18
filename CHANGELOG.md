@@ -1,3 +1,15 @@
+## [3.2.0-dev.3](https://github.com/RomRider/apexcharts-card/compare/v3.2.0-dev.2...v3.2.0-dev.3) (2026-12-18)
+
+### Bug Fixes
+
+* **group_by:** a series whose entity becomes unavailable stops there, also at the end of the chart ([#1397](https://github.com/RomRider/apexcharts-card/pull/1397)) ([c75e99a](https://github.com/RomRider/apexcharts-card/commit/c75e99a0f955fef79dd8c49f2487eb9ce6231932)), closes [#1395](https://github.com/RomRider/apexcharts-card/issues/1395)
+* **range-area:** steps of a stepline band between two entities ([#1396](https://github.com/RomRider/apexcharts-card/pull/1396)) ([151c1f7](https://github.com/RomRider/apexcharts-card/commit/151c1f702c1c0cbe6233c87c9134b045197f21b5))
+
+### Documentation
+
+* fix errors and fill gaps across the documentation ([#1393](https://github.com/RomRider/apexcharts-card/pull/1393)) ([e5b225b](https://github.com/RomRider/apexcharts-card/commit/e5b225b00f00c87c2680373b50e1014750d5629c))
+* **range-area:** rename the page and document the full range option ([#1392](https://github.com/RomRider/apexcharts-card/pull/1392)) ([061173e](https://github.com/RomRider/apexcharts-card/commit/061173e22c2be929e5e039e7eafd05f4bcb62ca3))
+
 ## [3.2.0-dev.2](https://github.com/RomRider/apexcharts-card/compare/v3.2.0-dev.1...v3.2.0-dev.2) (2026-12-17)
 
 ### Features
