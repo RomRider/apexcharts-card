@@ -1518,14 +1518,14 @@ describe('GraphEntry group_by fill on a sensor that goes unavailable', () => {
     [T0 + HOUR, 'unavailable'],
     [T0 + 4 * HOUR, '20'],
   ];
-  async function grouped(fill: string) {
-    const entry = makeEntry({ func: 'avg', fill });
+  async function grouped(fill: string, data = states, func = 'avg') {
+    const entry = makeEntry({ func, fill });
     entry.hass = {
       states: { 'sensor.test': { state: '20', attributes: {}, last_updated: iso(T0), last_changed: iso(T0) } },
       config: { time_zone: 'UTC' },
       locale: {},
       callApi: async () => [
-        states.map(([t, state]) => ({ state, attributes: {}, last_changed: iso(t), last_updated: iso(t) })),
+        data.map(([t, state]) => ({ state, attributes: {}, last_changed: iso(t), last_updated: iso(t) })),
       ],
     };
     await entry._updateHistory(new Date(T0), new Date(T0 + 6 * HOUR));
@@ -1562,6 +1562,72 @@ describe('GraphEntry group_by fill on a sensor that goes unavailable', () => {
       [T0 + 3 * HOUR, null],
       [T0 + 4 * HOUR, 20],
     ]);
+  });
+
+  // #1395: unavailable up to the end of the chart. Its last point is what extend_to carries to the end.
+  describe('up to the end of the chart', () => {
+    // 15, then 20 from hour 1, unavailable from hour 3 (on the hour) or from 3.5 after 21 at 3.25 (inside it)
+    const onTheHour: [number, string][] = [
+      [T0 + 0.5 * HOUR, '15'],
+      [T0 + HOUR, '20'],
+      [T0 + 3 * HOUR, 'unknown'],
+    ];
+    const inside: [number, string][] = [
+      ...onTheHour.slice(0, 2),
+      [T0 + 3.25 * HOUR, '21'],
+      [T0 + 3.5 * HOUR, 'unavailable'],
+    ];
+    const quiet = onTheHour.slice(0, 2);
+
+    it('last: a gap from the hour it goes unavailable', async () => {
+      expect(await grouped('last', onTheHour)).toEqual([
+        [T0, 15],
+        [T0 + HOUR, 20],
+        [T0 + 2 * HOUR, 20],
+        [T0 + 3 * HOUR, null],
+        [T0 + 4 * HOUR, null],
+        [T0 + 5 * HOUR, null],
+      ]);
+    });
+
+    it('last: a gap after the hour it goes unavailable in', async () => {
+      expect(await grouped('last', inside)).toEqual([
+        [T0, 15],
+        [T0 + HOUR, 20],
+        [T0 + 2 * HOUR, 20],
+        [T0 + 3 * HOUR, 21],
+        [T0 + 4 * HOUR, null],
+        [T0 + 5 * HOUR, null],
+      ]);
+    });
+
+    it('last: a sensor that does not change keeps its value', async () => {
+      expect((await grouped('last', quiet)).at(-1)).toEqual([T0 + 5 * HOUR, 20]);
+    });
+
+    it('null: ends on the hour it goes unavailable', async () => {
+      expect(await grouped('null', onTheHour)).toEqual([
+        [T0, 15],
+        [T0 + HOUR, 20],
+        [T0 + 2 * HOUR, null],
+        [T0 + 3 * HOUR, null],
+      ]);
+    });
+
+    it('null: a sensor that does not change ends on its last value, for extend_to to carry', async () => {
+      expect(await grouped('null', quiet)).toEqual([
+        [T0, 15],
+        [T0 + HOUR, 20],
+      ]);
+    });
+
+    it('zero: 0 from the hour it goes unavailable', async () => {
+      expect((await grouped('zero', onTheHour)).slice(3)).toEqual([
+        [T0 + 3 * HOUR, 0],
+        [T0 + 4 * HOUR, 0],
+        [T0 + 5 * HOUR, 0],
+      ]);
+    });
   });
 });
 

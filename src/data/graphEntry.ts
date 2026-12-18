@@ -1154,8 +1154,6 @@ export default class GraphEntry {
           bucket.data[0] = [bucket.timestamp, lastNonNullBucketValue];
         } else if (fill === 'zero' && past) {
           bucket.data[0] = [bucket.timestamp, 0];
-        } else if (fill === 'null') {
-          bucket.data[0] = [bucket.timestamp, null];
         }
       } else {
         lastNonNullBucketValue = bucket.data[bucket.data.length - 1][1];
@@ -1163,14 +1161,10 @@ export default class GraphEntry {
     });
     buckets.shift();
     buckets.pop();
-    // Remove nulls at the end
-    while (
-      buckets.length > 0 &&
-      (buckets[buckets.length - 1].data.length === 0 ||
-        (buckets[buckets.length - 1].data.length === 1 && buckets[buckets.length - 1].data[0][1] === null))
-    ) {
-      buckets.pop();
-    }
+    // Empty buckets at the end aren't drawn, so extend_to carries the last value. A bucket holding an unavailable
+    // state, or the one carried by `fill: last`, stays: the series ends on a gap, as without group_by (#1395).
+    while (buckets.length > 0 && buckets[buckets.length - 1].data.length === 0) buckets.pop();
+    if (fill === 'null') buckets.forEach((bucket) => bucket.data.length === 0 && bucket.data.push([bucket.timestamp, null]));
     return buckets;
   }
 
