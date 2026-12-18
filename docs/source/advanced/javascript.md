@@ -1,6 +1,6 @@
 # JavaScript code
 
-Any option of the card can be JavaScript code, written between `[[[` and `]]]` like in [button-card](https://github.com/custom-cards/button-card#javascript-templates). What the code gives back with `return` is the value the option uses.
+Any option of the card except `type` and `config_templates` can be JavaScript code, written between `[[[` and `]]]` like in [button-card](https://github.com/custom-cards/button-card#javascript-templates), also in a [config template](templates.md). What the code gives back with `return` is the value the option uses.
 
 :warning: There is no safeguard around this code, so use it at your own risk.
 
@@ -15,7 +15,7 @@ series:
     color: "[[[ return states['sun.sun'].state === 'below_horizon' ? 'indigo' : 'orange'; ]]]"
 ```
 
-* The code gives one value: a text, a number, `true` or `false`. An option whose code returns nothing is not set: the card's default applies.
+* The code gives the value the option takes: a text, a number, `true` or `false`, or a list or an object for an option that takes one. An option whose code returns nothing is not set: the card's default applies.
 * The card runs the code before it reads its config, and again when an entity the code read changes, or when the card shows another period: picked in the [range selector](../config/range-selector.md), moved with its arrows, followed from a [synced](../config/sync.md) card or from the [energy date picker](../config/energy-date.md). What happens then depends on the options that changed:
     * Only options of the [`header`](../config/header.md), like its `title`: the chart stays as it is.
     * Only the look of the chart, like a `color`, a `name` or `apex_config`: the chart is drawn anew, at once, with the data it already has. Your zoom and the place you moved to with the arrows stay.
@@ -40,6 +40,8 @@ The card follows the entities the code reads through `states['...']` or `hass.st
 
 `variables` holds values for the code to read, so that you write the code once, in a [config template](templates.md), and each card gives its own values. A variable can be code too: it runs each time the code reads it, and can read the other variables, in any order.
 
+In the dashboard's raw configuration:
+
 ```yaml
 apexcharts_card_templates:
   power:
@@ -48,8 +50,11 @@ apexcharts_card_templates:
       title: "[[[ return `${variables.room}: ${variables.total} W`; ]]]"
     series:
       - entity: "[[[ return `sensor.${variables.room}_power`; ]]]"
+```
 
-# The card
+In the card:
+
+```yaml
 type: custom:apexcharts-card
 config_templates: power
 variables:
@@ -63,7 +68,7 @@ A card's `variables` are merged with those of its templates: the card's win.
 
 ## Options that call their code
 
-These options call their code each time they need it, and give it the values they work with, under these names. The chart isn't drawn anew: the option only takes the new result.
+These options call their code each time they need it, and give it the values they work with, under these names. Except for `apex_config`, the chart isn't drawn anew: the option only takes the new result.
 
 | Option | Its own values | When the code runs | What it returns |
 |--------|----------------|--------------------|-----------------|
