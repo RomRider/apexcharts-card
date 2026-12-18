@@ -10,70 +10,58 @@ series:
 
 ## Multiple Types of Graphs
 
-![multi-graph](../images/multi-graph.png)
+![multi-graph](../images/examples/multi-graph.png)
 
+<!-- example: multi-graph -->
 ```yaml
 type: custom:apexcharts-card
-graph_span: 6h
-header:
-  show: false
+graph_span: 24h
 series:
-  - entity: sensor.humidity
+  - entity: sensor.living_room_temperature
     type: line
-    name: Outside Humidity
+    name: Living room
     group_by:
       func: avg
-      duration: 30min
-  - entity: sensor.random0_100
+      duration: 1h
+  - entity: sensor.office_temperature
     type: column
-    name: Office Humidity
+    name: Office
     group_by:
       func: avg
-      duration: 30min
+      duration: 1h
 ```
 
 ## Aggregating data
 
-![aggregating_data](../images/aggregate_func.png)
+![aggregating_data](../images/examples/aggregate-func.png)
 
+<!-- example: aggregate-func -->
 ```yaml
 type: custom:apexcharts-card
 graph_span: 1h
-header:
-  show: false
 series:
   - entity: sensor.random0_100
     name: AVG
-    curve: smooth
-    type: line
     group_by:
       duration: 10min
       func: avg
   - entity: sensor.random0_100
-    curve: smooth
     name: MIN
-    type: line
     group_by:
       duration: 10min
       func: min
   - entity: sensor.random0_100
-    curve: smooth
     name: MAX
-    type: line
     group_by:
       duration: 10min
       func: max
   - entity: sensor.random0_100
-    curve: smooth
     name: LAST
-    type: line
     group_by:
       duration: 10min
       func: last
   - entity: sensor.random0_100
-    curve: smooth
     name: FIRST
-    type: line
     group_by:
       duration: 10min
       func: first
