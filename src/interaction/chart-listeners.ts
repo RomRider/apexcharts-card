@@ -26,6 +26,17 @@ function moveTooltip(graph: Element, card: DOMRect | undefined, pointer: { x: nu
   tooltip.dataset.cardPlaced = '';
 }
 
+// ApexCharts' own tooltip handler, not typed by it
+type TooltipW = { globals?: { tooltip?: { handleMouseOut?: (opt: { tooltipEl: Element }) => void } } };
+
+// Hides the tooltip. The card stops the mouseouts that stay in the chart (listenPointer), so ApexCharts doesn't hide it
+// by itself when the pointer goes from the plot to an axis or the legend
+function hideTooltip(graph: Element, chart: ApexCharts | undefined): void {
+  const tooltip = graph.querySelector('.apexcharts-tooltip.apexcharts-active');
+  const handler = (chart as unknown as { w?: TooltipW } | undefined)?.w?.globals?.tooltip;
+  if (tooltip && handler?.handleMouseOut) handler.handleMouseOut({ tooltipEl: tooltip });
+}
+
 // The time hovered on another card of the group: a move of the pointer over it, made up, so this card shows it the
 // way it shows its own (tooltip and highlight). With `tooltip: false`, the highlight only
 export function hoverAt(
@@ -88,7 +99,14 @@ export function listenPointer(
       const shown = o.config();
       if (!shown || !timeTooltipOn(shown)) return;
       if (w && time !== undefined) highlightPoints(w, time);
-      else clearHighlight(graph.querySelector('.apexcharts-graphical'));
+      else {
+        clearHighlight(graph.querySelector('.apexcharts-graphical'));
+        // Over the legend or an axis, the tooltip goes too
+        if (fromUser) {
+          hideTooltip(graph, o.chart());
+          return;
+        }
+      }
       moveTooltip(graph, o.card()?.getBoundingClientRect(), { x, y }, gap);
     });
   };
@@ -114,7 +132,12 @@ export function listenPointer(
     (ev) => {
       cancelAnimationFrame(frame);
       clearHighlight(graph.querySelector('.apexcharts-graphical'));
-      if (ev.isTrusted) o.hover(undefined);
+      if (ev.isTrusted) {
+        o.hover(undefined);
+        const config = o.config();
+        // Left from over an axis, whose mouseout was stopped: the tooltip may still be there
+        if (config && timeTooltipOn(config)) hideTooltip(graph, o.chart());
+      }
     },
     { signal },
   );

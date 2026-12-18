@@ -71,3 +71,24 @@ for (const value of [0, 0.02])
     expect(before.colored).toBeGreaterThan(50);
     expect(hovered.colored).toBeGreaterThanOrEqual(before.colored * 0.95);
   });
+
+// The card stops the mouseouts that stay in the chart, so ApexCharts didn't hide its tooltip over an axis
+test('the tooltip goes away when the pointer leaves the plot, for an axis or out of the card', async ({ page }) => {
+  await mountColumns(page);
+  const tooltip = page.locator('apexcharts-card .apexcharts-tooltip');
+  const plot = (await page.locator('#graph .apexcharts-grid').boundingBox())!;
+  const x = plot.x + plot.width / 2;
+  const over = async () => {
+    await page.mouse.move(x, plot.y + plot.height / 2, { steps: 4 });
+    await expect(tooltip).toHaveClass(/apexcharts-active/);
+  };
+  await over();
+  // Over the labels of the x-axis, still in the chart's SVG
+  await page.mouse.move(x, plot.y + plot.height + 12, { steps: 4 });
+  await expect(tooltip).not.toHaveClass(/apexcharts-active/);
+  await over();
+  // Out of the card, down through the axis
+  const card = (await page.locator('apexcharts-card').boundingBox())!;
+  await page.mouse.move(x, card.y + card.height + 40, { steps: 8 });
+  await expect(tooltip).not.toHaveClass(/apexcharts-active/);
+});
