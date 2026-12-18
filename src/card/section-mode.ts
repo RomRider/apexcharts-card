@@ -8,12 +8,39 @@ export function sectionMode(configured: boolean | undefined, layout: string | un
   return configured ?? (layout === 'grid' && (gridOptions as { rows?: unknown } | undefined)?.rows !== 'auto');
 }
 
+type ChartOptions = { chart?: { height?: unknown } };
+
+// apex_config's `chart.height` in pixels. Undefined for ApexCharts' default, NaN when it can't be known from here (%, code)
+export function chartPixels(apexConfig: unknown): number | undefined {
+  const height = (apexConfig as ChartOptions | undefined)?.chart?.height;
+  if (height === undefined || height === 'auto') return undefined;
+  return /^\d+(\.\d+)?(px)?$/.test(String(height)) ? parseFloat(String(height)) : NaN;
+}
+
+// The brush's chart: 120px (apex-layouts.ts), or its own apex_config's, in a section too
+export function brushChartPixels(brush: { apex_config?: unknown } | undefined): number {
+  const given = chartPixels(brush?.apex_config);
+  return given !== undefined && Number.isFinite(given) ? given : 120;
+}
+
+// The `grid_options.rows` the card follows: the user's, else `auto` for a chart of a height in pixels, which can't
+// fill a cell: the card is as high as its content (#1383). Not with section_mode set, nor for a range bar (no chart).
+export function cardRows(
+  config: { section_mode?: boolean; grid_options?: unknown; apex_config?: unknown },
+  rangeBar = false,
+): unknown {
+  const rows = (config.grid_options as { rows?: unknown } | undefined)?.rows;
+  if (rows !== undefined || config.section_mode !== undefined || rangeBar) return rows;
+  return Number.isFinite(chartPixels(config.apex_config)) ? 'auto' : undefined;
+}
+
 // The size the card asks for in a section. Home Assistant asks before it gives the card its layout, and only a
 // grid asks: so it is the section's size unless `section_mode: false` keeps the card as high as its content.
 // A range bar is one row: it has no chart. Two with a title, which is too high to share a row with the bar.
 // With a brush, at least 6 rows: under that, a title, states and a range selector leave no room for the chart.
 // Otherwise as many as what it shows around the chart needs (contentMinRows).
 // Never more than the user's `grid_options.rows`: Home Assistant would raise them to it (#1383).
+// `auto` rows (cardRows) for a chart: the card is as high as its content.
 export function sectionGridOptions(
   configured: boolean | undefined,
   rangeBar = false,
@@ -27,27 +54,26 @@ export function sectionGridOptions(
   const minRows = (min: number) => (typeof rows === 'number' ? Math.min(min, rows) : min);
   return rangeBar
     ? { rows: barRows, columns: 12, min_rows: minRows(barRows), min_columns: 3 }
-    : { rows: 6, columns: 12, min_rows: minRows(Math.max(brush ? 6 : 2, contentRows)), min_columns: 6 };
+    : { rows: rows === 'auto' ? 'auto' : 6, columns: 12, min_rows: minRows(Math.max(brush ? 6 : 2, contentRows)), min_columns: 6 };
 }
 
 // The rows a card needs to keep a plot at least PLOT_MIN high with what it shows around it. Heights in px with Home
 // Assistant's font (14px Roboto, line-height 1.6), measured in the layout tests (e2e/). A row is 56px, 8px apart.
-// shortcut: states that wrap on a narrow card, or fonts changed by a theme, are not counted; measure the card's
-// content instead if this falls short.
+// shortcut: states that wrap on several lines, or fonts changed by a theme, are not counted (documented in
+// sections.md): Home Assistant asks for the size before the card knows its width, and doesn't ask again.
 const PLOT_MIN = 32;
 const AROUND_PLOT = 17 + 61; // the card's borders and padding; the axis labels and the space under the chart
 const HA_TITLE = 73;
 const TITLE_LINE = 39;
 const RANGE_LINE = 41;
-// The brush's chart (apex-layouts.ts)
-const BRUSH = 120;
 export function contentMinRows(
   header: ChartCardHeaderExternalConfig = {},
   statesCount: number,
   // The range_selector's places shown (placedLayout): title shares the title's line, header the states'
   range: RangeLayout = {},
-  // stats: a series shows header_stats; narrow: 6 columns or less, where states on a side go on top; brush: under the chart
-  { stats = false, narrow = false, brush = false } = {},
+  // stats: a series shows header_stats; narrow: 6 columns or less, where states on a side go on top;
+  // brush: the brush chart's height under the chart (brushChartPixels), 0 without
+  { stats = false, narrow = false, brush = 0 } = {},
 ): number {
   const scale = header.size === 'small' ? 0.8 : header.size === 'large' ? 1.25 : 1;
   const haTitle = !!header.standard_format && !!header.title;
@@ -88,7 +114,7 @@ export function contentMinRows(
   if (range.bottom) height += RANGE_LINE * lines(range.bottom);
   if (range.title && !rangeInHeader) height += RANGE_LINE * lines(range.title);
   if (narrow && pieces(range.header).includes('navigation')) height += RANGE_LINE;
-  if (brush) height += BRUSH;
+  height += brush;
   return Math.max(2, Math.ceil((height + AROUND_PLOT + PLOT_MIN + 8) / 64));
 }
 

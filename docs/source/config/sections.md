@@ -4,6 +4,7 @@ In a Home Assistant sections view, the card aligns with the grid of the section:
 You can also define the `grid_options` manually as with any other card and it will change the size of the card in the dashboard.
 With `section_mode: false`, the card keeps the height of its content instead.
 `grid_options.rows: auto` does the same: the card is as high as its content, so set the chart's height with `apex_config.chart.height`.
+A chart height in pixels in `apex_config.chart.height` (eg. `360` or `360px`) does it too, unless you set `grid_options.rows` or `section_mode` yourself: the chart can't both keep that height and fill a cell. A height set by code is only known once the chart is drawn: add `grid_options.rows: auto` with it.
 
 ```yaml
 type: custom:apexcharts-card
@@ -12,6 +13,9 @@ grid_options:
   columns: 6 # default is 12
 ```
 
-When you resize the card, it can't be made smaller than what it shows around the chart needs, so the chart keeps some height: 2 rows for a chart alone, 3 with a title or a line of states, 4 with Home Assistant's title (`standard_format`) and the states, 5 with a `range_selector` too. A table of states adds rows with the series, and a brush asks for at least 6 rows. A `grid_options.rows` you set yourself is kept, even when it is smaller (down to 1 row): the chart then gets less room.
+When you resize the card, it can't be made smaller than what it shows around the chart needs, so the chart keeps some height: 2 rows for a chart alone, 3 with a title or a line of states, 4 with Home Assistant's title (`standard_format`) and the states, 5 with a `range_selector` too. A table of states adds rows with the series, and a brush asks for at least 6 rows, more when its own `apex_config.chart.height` makes it higher than 120px. A `grid_options.rows` you set yourself is kept, even when it is smaller (down to 1 row): the chart then gets less room.
+
+!!! note "Known limit"
+    The card counts one line of header states. When they wrap on several lines (many series, or a narrow section), the chart gets less room, and with a small `grid_options.rows` the bottom of the card can be cut off. Home Assistant asks for the card's size before the card knows its width. Use `grid_options.rows: auto` or more rows in that case.
 
 ![sections](../images/sections.png)

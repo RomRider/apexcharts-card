@@ -12,7 +12,7 @@ Any option, on this page and the others, can also be JavaScript code between `[[
 | ---- | :--: | :-----: | ----------- |
 | :white_check_mark: `type` | string | | `custom:apexcharts-card` |
 | :white_check_mark: `series` | array | | See [series](series.md) |
-| `section_mode` | boolean | `true` in a sections view, else `false` | The chart fills the height of its cell (sets CSS height to `100%`). Automatic in a sections view, unless `grid_options.rows` is `auto`. See [Sections Views](sections.md) |
+| `section_mode` | boolean | `true` in a sections view, else `false` | The chart fills the height of its cell (sets CSS height to `100%`). Automatic in a sections view, unless `grid_options.rows` is `auto`, or `apex_config.chart.height` is in pixels without `grid_options.rows`. See [Sections Views](sections.md) |
 | `config_templates` | string or array | | Define a configuration once and reuse it multiple times. One template name, or a list of them. See [config_templates](../advanced/templates.md) |
 | `variables` | object | | Values that the card's JavaScript code reads as `variables.name`. A value can be code itself. See [Variables](../advanced/javascript.md#variables) |
 | `color_list` | array | | Define the array of [colors](series.md#colors) applied to the series. Will be overridden by each series's color if defined. Useful for `config_templates` mainly. |

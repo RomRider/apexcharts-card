@@ -144,12 +144,10 @@ card:
 
 This is described in the ApexCharts.js documentation [here](https://apexcharts.com/docs/options/chart/height/) where you can find way more options.
 
-In a sections view, the chart fills the card's rows: set `grid_options.rows` instead, or add `grid_options: {rows: auto}` for `chart.height` to set the height (see [Sections Views](../config/sections.md)).
+In a sections view, a `chart.height` in pixels makes the card as high as its content, as `grid_options: {rows: auto}` does. Without it, the chart fills the card's rows: set `grid_options.rows` instead (see [Sections Views](../config/sections.md)).
 
 ```yaml
 type: custom:apexcharts-card
-grid_options:
-  rows: auto
 apex_config:
   chart:
     height: 250px
