@@ -267,7 +267,7 @@
         <a href="../../v3/" class="md-tabs__link">
           
   
-  Version 3.0
+  Version 3
 
         </a>
       </li>
@@ -532,7 +532,7 @@
   <span class="md-ellipsis">
     
   
-  Version 3.0
+  Version 3
 
     
   </span>
@@ -548,7 +548,7 @@
               <span class="md-nav__icon md-icon"></span>
               
   
-  Version 3.0
+  Version 3
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -1922,7 +1922,7 @@
 
 
 <h1 id="modern_tooltip-options"><code>modern_tooltip</code> Options<a class="headerlink" href="#modern_tooltip-options" title="Permanent link">&para;</a></h1>
-<p>The tooltip of a chart over time shows every series at the time under the mouse (see <a href="#which-series-show">below</a>), and highlights the points it lists: the column or the candle, a dot on each line or area, and a line at that time.</p>
+<p>The tooltip of a chart over time shows every series at the time under the mouse (see <a href="#which-series-show">below</a>), and highlights the points it lists: the column or the candle, a dot on each line or area, and a line at that time. Charts over time are line and scatter charts: no <code>chart_type</code>, or <code>chart_type: line</code> or <code>scatter</code> (not <code>timeline</code>). It is on with every <code>layout</code>, <code>classic</code> and <code>minimal</code> too: set <code>enabled: false</code> for ApexCharts' own tooltip.</p>
 <table>
 <thead>
 <tr>
@@ -1937,7 +1937,7 @@
 <td><code>enabled</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"></td>
-<td>If undefined, charts over time show it unless <code>apex_config</code> sets <code>tooltip.custom</code> or <code>tooltip.x.format</code>. <code>false</code> keeps ApexCharts' own tooltip. <code>true</code> shows it even with <code>tooltip.x.format</code> in <code>apex_config</code>, which it then doesn't follow: use <code>time_format</code> instead</td>
+<td>If undefined, charts over time show it unless <code>apex_config</code> sets <code>tooltip.custom</code> or <code>tooltip.x.format</code>. <code>false</code> keeps ApexCharts' own tooltip. <code>true</code> shows it even with <code>tooltip.x.format</code> in <code>apex_config</code>, which it then doesn't follow: use <code>time_format</code> instead. <code>tooltip.custom</code> in <code>apex_config</code> always wins, even with <code>true</code></td>
 </tr>
 <tr>
 <td><code>time_format</code></td>
@@ -1954,7 +1954,7 @@
 </tbody>
 </table>
 <h2 id="which-series-show">Which series show<a class="headerlink" href="#which-series-show" title="Permanent link">&para;</a></h2>
-<p>The tooltip of a chart over time shows every series at the time under the mouse: for each, its point the nearest to that time. Over a column, it shows the column's value even when another series is drawn in front of it, and series with points at different times (eg. different <code>group_by</code> durations) show together. A series without a value at that time is left out, and so is a column or a candle away from the mouse, in a hole of its data: it shows only within half the spacing of its points. Lines and areas, drawn across holes, show their nearest point. With no value at all, there is no tooltip. With <code>tooltip.custom</code> or <code>tooltip.x.format</code> in <code>apex_config</code>, or with <code>modern_tooltip.enabled: false</code>, the chart keeps ApexCharts' own tooltip (see the options above).</p>
+<p>The tooltip of a chart over time shows every series at the time under the mouse: for each, its point the nearest to that time. Over a column, it shows the column's value even when another series is drawn in front of it, and series with points at different times (eg. different <code>group_by</code> durations) show together. A series without a value at that time is left out, and so is a column or a candle away from the mouse, in a hole of its data: it shows only within half the spacing of its points. Lines and areas, drawn across holes, show their nearest point. With no value at all, there is no tooltip. With <code>tooltip.custom</code> in <code>apex_config</code>, with <code>tooltip.x.format</code> (unless <code>enabled: true</code>), or with <code>modern_tooltip.enabled: false</code>, the chart keeps ApexCharts' own tooltip (see the options above).</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:apexcharts-card</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nt">modern_tooltip</span><span class="p">:</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="nt">time_format</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ddd D MMM, HH:mm</span>
@@ -2037,7 +2037,7 @@
 </tr>
 </tbody>
 </table>
-<p>The default tooltip is <code>`&lt;div class="apexcharts-tooltip-title"&gt;${title}&lt;/div&gt;` + rows.map((r) =&gt; r.html).join('')</code>: start from it to change only a part. A line with the class <code>tooltip-sub</code> shows under a row, smaller and lined up with the names. To style the rest, add inline styles, a <code>&lt;style&gt;</code> element in the HTML (it only applies to this card), or use card-mod. The card places the tooltip itself: CSS changing its <code>position</code>, <code>top</code>, <code>left</code> or <code>transform</code> has no effect.</p>
+<p>The default tooltip is <code>`&lt;div class="apexcharts-tooltip-title"&gt;${title}&lt;/div&gt;` + rows.map((r) =&gt; r.html).join('')</code>: start from it to change only a part. With <a href="../series/#comparing-with-previous-periods"><code>compare</code></a>, the default tooltip draws each previous period under its series, with its offset and the change (see <a href="../series/#series-show-options"><code>show.tooltip_compare</code></a>). <code>r.html</code> is the plain row: a custom tooltip shows those periods like other series, named <code>Name (-1d)</code>. A line with the class <code>tooltip-sub</code> shows under a row, smaller and lined up with the names. To style the rest, add inline styles, a <code>&lt;style&gt;</code> element in the HTML (it only applies to this card), or use card-mod. The card places the tooltip itself: CSS changing its <code>position</code>, <code>top</code>, <code>left</code> or <code>transform</code> has no effect.</p>
 <p>A line under a series' row, from a series left out of the tooltip:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:apexcharts-card</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nt">graph_span</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">12h</span>
@@ -2064,7 +2064,7 @@
 </span><span id="__span-1-23"><a id="__codelineno-1-23" name="__codelineno-1-23" href="#__codelineno-1-23"></a><span class="w">    </span><span class="no">]]]</span>
 </span></code></pre></div>
 <p><img alt="A line under a series" src="../../images/tooltip_sub_line.png" /></p>
-<p>The change from yesterday:</p>
+<p>For the change against the previous period, <a href="../series/#comparing-with-previous-periods"><code>compare</code></a> does it out of the box. With your own text, the change from yesterday:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:apexcharts-card</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="nt">graph_span</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1d</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="nt">span</span><span class="p">:</span>

@@ -269,7 +269,7 @@
         <a href="../" class="md-tabs__link">
           
   
-  Version 3.0
+  Version 3
 
         </a>
       </li>
@@ -535,7 +535,7 @@
   <span class="md-ellipsis">
     
   
-  Version 3.0
+  Version 3
 
     
   </span>
@@ -551,7 +551,7 @@
               <span class="md-nav__icon md-icon"></span>
               
   
-  Version 3.0
+  Version 3
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -731,6 +731,28 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         <code>range_selector</code>: <code>navigation.step</code> and <code>navigation.max</code> are removed
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#lines-use-curve-monotonecubic" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Lines use <code>curve: monotoneCubic</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#weeks-start-on-your-profiles-first-weekday" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Weeks start on your profile's first weekday
       </span>
     </span>
   </a>
@@ -2105,6 +2127,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#lines-use-curve-monotonecubic" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Lines use <code>curve: monotoneCubic</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#weeks-start-on-your-profiles-first-weekday" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Weeks start on your profile's first weekday
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#charts-go-further-back-than-the-history" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2233,7 +2277,7 @@
 
 <h1 id="migrating-from-v2-to-v3">Migrating from v2 to v3<a class="headerlink" href="#migrating-from-v2-to-v3" title="Permanent link">&para;</a></h1>
 <p>3.0.0 changes the look of every card that doesn't set its own: the <code>modern</code> layout, the header with the states of the series, and a new tooltip are now the defaults. A few options changed too. Most cards keep working as they are, they just look different.</p>
-<p>This page lists what changes, what to do before and after updating, and how to get the v2 look back.</p>
+<p>This page lists what changes from v2 to the latest 3.x, what to do before and after updating, and how to get the v2 look back.</p>
 <h2 id="before-you-update">Before you update<a class="headerlink" href="#before-you-update" title="Permanent link">&para;</a></h2>
 <ol>
 <li><strong>Read the list of <a href="#breaking-changes">breaking changes</a></strong> below and look for the options it names in your cards.</li>
@@ -2261,7 +2305,7 @@
 <h3 id="color-names-are-home-assistants">Color names are Home Assistant's<a class="headerlink" href="#color-names-are-home-assistants" title="Permanent link">&para;</a></h3>
 <p><code>red</code>, <code>pink</code>, <code>purple</code>, <code>indigo</code>, <code>blue</code>, <code>cyan</code>, <code>teal</code>, <code>green</code>, <code>lime</code>, <code>yellow</code>, <code>orange</code>, <code>brown</code>, <code>grey</code>, <code>black</code> and <code>white</code> are now the colors of your Home Assistant theme, as in its own cards, instead of the CSS colors of the same name: <code>red</code> is a softer red. To keep the previous color, write its code, like <code>color: '#ff0000'</code> for <code>red</code> or <code>color: '#008000'</code> for <code>green</code>. See <a href="../../config/series/#colors">Colors</a>.</p>
 <h3 id="experimental-is-no-longer-needed"><code>experimental</code> is no longer needed<a class="headerlink" href="#experimental-is-no-longer-needed" title="Permanent link">&para;</a></h3>
-<p><a href="../../config/color-threshold/"><code>color_threshold</code></a>, <a href="../../config/brush/"><code>brush</code></a> and <a href="../../config/series/#series-show-options"><code>hidden_by_default</code></a> work without their <code>experimental</code> flag, which is ignored. You can remove the <code>experimental</code> block.</p>
+<p><a href="../../config/color-threshold/"><code>color_threshold</code></a>, <a href="../../config/brush/"><code>brush</code></a> and <a href="../../config/series/#series-show-options"><code>hidden_by_default</code></a> work without their <code>experimental</code> flag, which is ignored. You can remove <code>color_threshold</code>, <code>brush</code> and <code>hidden_by_default</code> from the <code>experimental</code> block (keep <code>disable_config_validation</code> if you use it).</p>
 <p>Check the cards that had these options <strong>without</strong> the flag: v2 ignored them, v3 applies them. A series with <code>color_threshold</code> gets its colors, a series with <code>show.in_brush: true</code> adds a brush to the card, and a series with <code>show.hidden_by_default: true</code> starts hidden. Remove the options you don't want.</p>
 <h3 id="range_selector-navigationstep-and-navigationmax-are-removed"><code>range_selector</code>: <code>navigation.step</code> and <code>navigation.max</code> are removed<a class="headerlink" href="#range_selector-navigationstep-and-navigationmax-are-removed" title="Permanent link">&para;</a></h3>
 <p>The arrows now move each preset by its own period (a week for <code>this_week</code>), and a preset can set its own <code>step</code> and <code>max</code>. Move them from <code>navigation</code> to the presets that need them: the card reports them as unknown options until you do. See <a href="../../config/range-selector/#navigation">Navigation</a>.</p>
@@ -2291,6 +2335,10 @@
 </div>
 </div>
 </div>
+<h3 id="lines-use-curve-monotonecubic">Lines use <code>curve: monotoneCubic</code><a class="headerlink" href="#lines-use-curve-monotonecubic" title="Permanent link">&para;</a></h3>
+<p>Lines now default to <a href="../../config/series/"><code>curve: monotoneCubic</code></a>: a curve through the points that never goes above or below them, and that draws gaps and irregular points correctly. Lines look a little different from v2's <code>smooth</code> curve. To keep <code>smooth</code>, set <code>curve: smooth</code> on the series, or in <code>all_series_config</code>.</p>
+<h3 id="weeks-start-on-your-profiles-first-weekday">Weeks start on your profile's first weekday<a class="headerlink" href="#weeks-start-on-your-profiles-first-weekday" title="Permanent link">&para;</a></h3>
+<p>A <code>week</code> in <a href="../../config/span/"><code>span</code></a> and the <code>this_week</code> preset of the <a href="../../config/range-selector/">range selector</a> now start on the first day of the week of your Home Assistant profile. In v2, <code>this_week</code> always started on Monday. To always start on Monday, use <code>span: { start: isoWeek }</code>, or <code>{ name: this_week, config: { span: { start: isoWeek } } }</code> for the preset.</p>
 <h3 id="charts-go-further-back-than-the-history">Charts go further back than the history<a class="headerlink" href="#charts-go-further-back-than-the-history" title="Permanent link">&para;</a></h3>
 <p>A chart that starts before Home Assistant's history (10 days by default) was empty until there. It now shows the hourly statistics of the entity instead, see <a href="../../config/statistics/#older-than-the-history">Older than the history</a>. The values computed over the whole chart, like the average or the minimum in the header, count that part too. To keep a chart on the history only, shorten its <code>graph_span</code>.</p>
 <h3 id="eval-is-deprecated"><code>EVAL:</code> is deprecated<a class="headerlink" href="#eval-is-deprecated" title="Permanent link">&para;</a></h3>
@@ -2313,7 +2361,7 @@
 </span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="nt">series</span><span class="p">:</span>
 </span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.temperature</span>
 </span></code></pre></div>
-<p>The card's own options win over the template's: a card with <code>header: { show: true }</code> keeps its header, with the uncolored states of v2. Templates are defined per dashboard: add it to each dashboard that has cards.</p>
+<p>The card's own options win over the template's: a card with <code>header: { show: true }</code> keeps its header, as in v2 (add <code>show_states: true</code> for the uncolored states). Templates are defined per dashboard: add it to each dashboard that has cards.</p>
 <p>To prepare before updating, leave <code>modern_tooltip</code> out of the template and add it after the update. <code>layout: classic</code> already works in v2 (any layout name other than <code>minimal</code> gives the v2 look).</p>
 <p>To go back for a single card, set the same options in the card itself.</p>
 <h2 id="from-eval-to">From <code>EVAL:</code> to <code>[[[ ]]]</code><a class="headerlink" href="#from-eval-to" title="Permanent link">&para;</a></h2>

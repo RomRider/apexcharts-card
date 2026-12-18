@@ -267,7 +267,7 @@
         <a href="../../v3/" class="md-tabs__link">
           
   
-  Version 3.0
+  Version 3
 
         </a>
       </li>
@@ -532,7 +532,7 @@
   <span class="md-ellipsis">
     
   
-  Version 3.0
+  Version 3
 
     
   </span>
@@ -548,7 +548,7 @@
               <span class="md-nav__icon md-icon"></span>
               
   
-  Version 3.0
+  Version 3
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -1951,7 +1951,7 @@
 </thead>
 <tbody>
 <tr>
-<td><code>group</code></td>
+<td><img alt="✅" aria-hidden="true" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/2705.svg" title=":white_check_mark:" /> <code>group</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"></td>
 <td>Any name. Every card with the same <code>group</code> on the page is synchronized</td>
@@ -1986,7 +1986,7 @@
 </span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.temperature</span>
 </span></code></pre></div>
 <p>The cards are matched by time, not by position: they can have different widths, y-axes, chart types or spans. A card whose chart doesn't show the hovered time shows nothing.</p>
-<p>A card that shows up later (another view, a pop-up, a conditional card) starts with the group's current preset, arrows and zoom. When the page loads, the cards start with the preset of the first card to load.</p>
+<p>A card that shows up later (another view, a pop-up, a conditional card) starts with the group's current preset, arrows and zoom. When the page loads, the group starts on the preset of the first card to load that has a <code>range_selector</code> and doesn't <code>follow</code> the group.</p>
 <h2 id="one-main-card">One main card<a class="headerlink" href="#one-main-card" title="Permanent link">&para;</a></h2>
 <p>To drive every chart from one card, give the <code>range_selector</code> to that card only, and <code>follow: true</code> to the others:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">vertical-stack</span>
@@ -2032,12 +2032,12 @@
 <li>A range bar needs a <code>sync</code> <code>group</code>, and can't <code>follow</code> it.</li>
 <li>Every chart of its group shares its zoom, also the ones that <code>follow</code> it: zooming, panning or resetting the zoom of one does the same on the others.</li>
 <li>Its presets only set the period: their <code>config</code> takes <code>graph_span</code> and <code>span</code>, nothing else. What a period looks like on each chart goes in that chart's own preset of the same <code>name</code>.</li>
-<li>The sampling of its <a href="../range-selector/#calendar">calendar</a> pop-up is always there: it applies to the series of the cards it drives.</li>
+<li>The sampling of its <a href="../range-selector/#calendar">calendar</a> pop-up shows even though the bar has no series (unless the calendar sets <code>sampling: false</code>). It applies to the series of the cards it drives.</li>
 <li>It shows its <code>header</code> <code>title</code> if it has one, takes one row in a sections view (two with a title), and <a href="../main/#main-show-options"><code>show: { background: false }</code></a> blends it into the dashboard.</li>
 </ul>
 <p>Things to know:</p>
 <ul>
-<li>Without <code>follow</code>, a <code>range_selector</code> preset is only picked on the cards that have a preset with the same <code>name</code>, and the arrows move each card by its own steps. The periods picked in the <a href="../range-selector/#comparing">compare control</a> apply to these cards too, even without a <code>compare</code> control of their own.</li>
+<li>Without <code>follow</code>, a <code>range_selector</code> preset is only picked on the cards that have a preset with the same <code>name</code>, and the arrows move each card that has <code>navigation</code> by its own steps. A card without <code>navigation</code> stays on the period of its preset. The periods picked in the <a href="../range-selector/#comparing">compare control</a> apply to these cards too, even without a <code>compare</code> control of their own.</li>
 <li>Zooming needs <a href="../main/"><code>zoom</code></a>, on by default with the <code>modern</code> layout. Cards with a <a href="../brush/">brush</a> don't share their zoom.</li>
 <li>Showing another period, with a preset, the arrows or the <a href="../energy-date/">energy date picker</a>, resets the zoom of every chart of the group, also of those that stay on their own period. A comparison keeps it.</li>
 <li>Your own <code>chart.events.zoomed</code>, <code>scrolled</code> or <code>beforeResetZoom</code> in <code>apex_config</code> replace the card's, and that card's zoom isn't shared any more.</li>

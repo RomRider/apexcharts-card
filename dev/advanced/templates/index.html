@@ -267,7 +267,7 @@
         <a href="../../v3/" class="md-tabs__link">
           
   
-  Version 3.0
+  Version 3
 
         </a>
       </li>
@@ -532,7 +532,7 @@
   <span class="md-ellipsis">
     
   
-  Version 3.0
+  Version 3
 
     
   </span>
@@ -548,7 +548,7 @@
               <span class="md-nav__icon md-icon"></span>
               
   
-  Version 3.0
+  Version 3
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -1599,6 +1599,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#lists-in-templates" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Lists in templates
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#all_series_config-options" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1872,6 +1883,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#lists-in-templates" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Lists in templates
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#all_series_config-options" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1926,7 +1948,7 @@
 <ul>
 <li>Define your config template in the main Lovelace configuration and then use it in your cards. This will avoid a lot of repetitions! It's basically YAML anchors, but without using YAML anchors and is very useful if you split your config into multiple files 😄</li>
 <li>You can overload any parameter with a new one</li>
-<li>Arrays will be merged by matching the index</li>
+<li>Arrays will be merged by matching the index (see <a href="#lists-in-templates">Lists in templates</a>)</li>
 <li>You can also inherit another template from within a template.</li>
 <li>
 <p>You can inherit multiple templates at once by making it an array. In this case, the templates will be merged with the current configuration in the order they are defined. This happens recursively.</p>
@@ -1940,14 +1962,17 @@
 </span></code></pre></div>
 </li>
 </ul>
-<p>The card templates will be applied in the order they are defined: <code>template2</code> will be merged with <code>template1</code> and then the local config will be merged with the result. You can still chain templates together (ie. define template in a apexcharts-card template. It will follow the path recursively).</p>
+<p>The card templates will be applied in the order they are defined: <code>template2</code> will be merged with <code>template1</code> and then the local config will be merged with the result.</p>
+<p>Templates can hold <a href="../javascript/">JavaScript code</a> (<code>[[[ ]]]</code>): give each card its own values with <a href="../javascript/#variables"><code>variables</code></a>.</p>
 <p>Make sure which type of Lovelace dashboard you are using before changing the main Lovelace configuration:</p>
-<div class="language-text highlight"><pre><span></span><code>* **`managed`** changes are managed by Lovelace UI - add the template configuration to the configuration in the raw editor
-        * go to your dashboard
-        * click three dots and the `Edit dashboard` button
-        * click three dots again and click the `Raw configuration editor` button
-* **`yaml`** - add template configuration to your dashboard file (`ui-lovelace.yaml` for eg.)
-</code></pre></div>
+<ul>
+<li><strong><code>managed</code></strong> changes are managed by Lovelace UI - add the template configuration to the configuration in the raw editor<ul>
+<li>open your dashboard and click the pencil at the top right (<code>Edit dashboard</code>)</li>
+<li>open the three-dot menu and click <code>Raw configuration editor</code></li>
+</ul>
+</li>
+<li><strong><code>yaml</code></strong> - add template configuration to your dashboard file (<code>ui-lovelace.yaml</code> for eg.)</li>
+</ul>
 <p><strong>Note:</strong> Templates have to be defined in all dashboards, they are not shared.</p>
 <p>To give you an idea of where to put those (in your dashboard file/RAW editor):
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">apexcharts_card_templates</span><span class="p">:</span>
@@ -2000,6 +2025,9 @@
 </span><span id="__span-3-15"><a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.wan_upload</span>
 </span><span id="__span-3-16"><a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a><span class="w">      </span><span class="nt">invert</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
 </span></code></pre></div></p>
+<h2 id="lists-in-templates">Lists in templates<a class="headerlink" href="#lists-in-templates" title="Permanent link">&para;</a></h2>
+<p>A card can't remove entries from a list of its template: lists are merged entry by entry. With <code>color_list: [red, green, blue]</code> in the template and <code>color_list: [orange]</code> in the card, the card gets <code>[orange, green, blue]</code>.</p>
+<p>The same goes for <code>series</code>: a template with 3 series and a card with 2 gives 3 series, and the card's first series gets the options of the template's first series. Keep <code>series</code> out of templates and use <a href="#all_series_config-options"><code>all_series_config</code></a> instead, or give the template and the cards the same number of series.</p>
 <h2 id="all_series_config-options"><code>all_series_config</code> options<a class="headerlink" href="#all_series_config-options" title="Permanent link">&para;</a></h2>
 <p>This will allow you to apply some settings to all the series avoiding repetition. It's just syntactic sugar and doesn't add more features.</p>
 <p>Eg:

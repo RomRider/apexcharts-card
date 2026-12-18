@@ -269,7 +269,7 @@
         <a href="../v3/" class="md-tabs__link">
           
   
-  Version 3.0
+  Version 3
 
         </a>
       </li>
@@ -623,7 +623,7 @@
   <span class="md-ellipsis">
     
   
-  Version 3.0
+  Version 3
 
     
   </span>
@@ -639,7 +639,7 @@
               <span class="md-nav__icon md-icon"></span>
               
   
-  Version 3.0
+  Version 3
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -1983,25 +1983,28 @@
 </li>
 <li>
 <p>Grab <code>apexcharts-card.js</code>:</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>wget https://github.com/RomRider/apexcharts-card/releases/latest/download/apexcharts-card.js
+</span></code></pre></div>
+</li>
+<li>
+<p>Add the resource reference as described below.</p>
 </li>
 </ol>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>$ wget https://github.com/RomRider/apexcharts-card/releases/download/v3.1.0/apexcharts-card.js
-</span></code></pre></div>
-<ol>
-<li>Add the resource reference as described below.</li>
-</ol>
 <h2 id="add-resource-reference">Add resource reference<a class="headerlink" href="#add-resource-reference" title="Permanent link">&para;</a></h2>
-<p>If you configure Lovelace via YAML, add a reference to <code>apexcharts-card.js</code> inside your <code>configuration.yaml</code>:</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">resources</span><span class="p">:</span>
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/local/apexcharts-card.js?v=3.1.0</span>
-</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">module</span>
+<p>If you configure your dashboards in YAML, add a reference to <code>apexcharts-card.js</code> inside your <code>configuration.yaml</code>:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">lovelace</span><span class="p">:</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="nt">resource_mode</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">yaml</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span><span class="nt">resources</span><span class="p">:</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/local/apexcharts-card.js?v=1</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">      </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">module</span>
 </span></code></pre></div>
+<p>The <code>?v=</code> part makes the browser load the new file after an update: change its value each time you update the card, eg. to the card's version.</p>
 <p>Else, if you prefer the graphical editor, use the menu to add the resource:</p>
 <ol>
-<li>Make sure, advanced mode is enabled in your user profile (click on your user name to get there)</li>
-<li>Navigate to Dashboard --&gt; Edit Dashboard --&gt; Manage resources. Click the '+ Add Resource' icon in bottom-right.</li>
-<li>Enter URL <code>/local/apexcharts-card.js</code> and select type "JavaScript Module".</li>
-<li>Restart Home Assistant.</li>
+<li>Go to <strong>Settings</strong> &gt; <strong>Dashboards</strong>, open the three-dot menu at the top right and pick <strong>Resources</strong>.</li>
+<li>Click <strong>Add resource</strong>.</li>
+<li>Enter the URL <code>/local/apexcharts-card.js?v=1</code> and pick <strong>JavaScript module</strong>.</li>
+<li>Reload the page with the browser's cache cleared. After each update, change the <code>?v=</code> value of the resource.</li>
 </ol>
 
 

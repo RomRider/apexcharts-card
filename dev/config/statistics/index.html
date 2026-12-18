@@ -267,7 +267,7 @@
         <a href="../../v3/" class="md-tabs__link">
           
   
-  Version 3.0
+  Version 3
 
         </a>
       </li>
@@ -532,7 +532,7 @@
   <span class="md-ellipsis">
     
   
-  Version 3.0
+  Version 3
 
     
   </span>
@@ -548,7 +548,7 @@
               <span class="md-nav__icon md-icon"></span>
               
   
-  Version 3.0
+  Version 3
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -843,6 +843,28 @@
       On this page
     </label>
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#which-type" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Which <code>type</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#with-group_by-and-attribute" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        With <code>group_by</code> and <code>attribute</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
       
         <li class="md-nav__item">
   <a href="#when-the-chart-updates" class="md-nav__link">
@@ -1872,6 +1894,28 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#which-type" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Which <code>type</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#with-group_by-and-attribute" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        With <code>group_by</code> and <code>attribute</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#when-the-chart-updates" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1958,7 +2002,7 @@
 <td><code>type</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"><code>mean</code></td>
-<td>Type of long term statistic to pull. Can be one of <code>min</code>, <code>max</code>, <code>mean</code>, <code>sum</code> <code>state</code> or <code>change</code>. With <code>type: rangeArea</code>, the value shown in the header and the legend, see <a href="../../charts/range-area/">Range area</a></td>
+<td>Type of long term statistic to pull. Can be one of <code>min</code>, <code>max</code>, <code>mean</code>, <code>sum</code>, <code>state</code> or <code>change</code>, see <a href="#which-type">Which <code>type</code></a>. With <code>type: rangeArea</code>, the value shown in the header and the legend, see <a href="../../charts/range-area/">Range area</a></td>
 </tr>
 <tr>
 <td><code>period</code></td>
@@ -1974,6 +2018,36 @@
 </tr>
 </tbody>
 </table>
+<h2 id="which-type">Which <code>type</code><a class="headerlink" href="#which-type" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th><code>type</code></th>
+<th>Use it for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>mean</code>, <code>min</code>, <code>max</code></td>
+<td>Measurements, like a temperature or a power (<code>state_class: measurement</code>): the average, the lowest or the highest value of each period. A meter has none of them</td>
+</tr>
+<tr>
+<td><code>change</code></td>
+<td>Meters, like an energy meter (<code>state_class: total</code> or <code>total_increasing</code>): how much the meter went up in each period, eg. the energy used per day</td>
+</tr>
+<tr>
+<td><code>state</code></td>
+<td>Meters: the reading of the meter at the end of each period</td>
+</tr>
+<tr>
+<td><code>sum</code></td>
+<td>Meters: the running total since Home Assistant started the statistic. It keeps going up when the meter resets</td>
+</tr>
+</tbody>
+</table>
+<h2 id="with-group_by-and-attribute">With <code>group_by</code> and <code>attribute</code><a class="headerlink" href="#with-group_by-and-attribute" title="Permanent link">&para;</a></h2>
+<p>With a <a href="../group-by/"><code>group_by</code></a>, the statistics are grouped into its buckets like states: pick a <code>duration</code> longer than the <code>period</code>, eg. 5-minute statistics in 15-minute buckets.</p>
+<p><code>attribute</code> is ignored: Home Assistant keeps statistics only for the state of an entity.</p>
 <h2 id="when-the-chart-updates">When the chart updates<a class="headerlink" href="#when-the-chart-updates" title="Permanent link">&para;</a></h2>
 <p>Home Assistant computes statistics at its own pace, not when a state changes: every 5 minutes for <code>period: 5minute</code>, and every hour for the other periods. The chart updates when they are ready. Set <a href="../main/"><code>update_interval</code></a> to update at another pace.</p>
 <h2 id="older-than-the-history">Older than the history<a class="headerlink" href="#older-than-the-history" title="Permanent link">&para;</a></h2>
@@ -1988,7 +2062,7 @@
 </ul>
 <p>The 5-minute statistics are deleted along with the history. A line, an area or a range area with <code>period: 5minute</code> shows the hourly statistics up to where they start, and the 5-minute ones after that. You keep the detail of the recent days without loading the whole history of a sensor that changes every few seconds.</p>
 <h2 id="statistics-without-an-entity">Statistics without an entity<a class="headerlink" href="#statistics-without-an-entity" title="Permanent link">&para;</a></h2>
-<p>Some integrations import their data straight into Home Assistant's long-term statistics, without an entity: utility providers that publish yesterday's consumption (Opower, Gazpar, MyElectricalData, ...) are the usual case. Their statistics have ids with a colon in them, like <code>opower:elec_consumption</code>. Since v2.4.0, put that id in <code>entity</code>:</p>
+<p>Some integrations import their data straight into Home Assistant's long-term statistics, without an entity: utility providers that publish yesterday's consumption (Opower, Gazpar, MyElectricalData, ...) are the usual case. Their statistics have ids with a colon in them, like <code>opower:elec_consumption</code>. Put that id in <code>entity</code>:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:apexcharts-card</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nt">graph_span</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">7d</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="nt">span</span><span class="p">:</span>

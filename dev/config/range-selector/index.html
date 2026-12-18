@@ -267,7 +267,7 @@
         <a href="../../v3/" class="md-tabs__link">
           
   
-  Version 3.0
+  Version 3
 
         </a>
       </li>
@@ -532,7 +532,7 @@
   <span class="md-ellipsis">
     
   
-  Version 3.0
+  Version 3
 
     
   </span>
@@ -548,7 +548,7 @@
               <span class="md-nav__icon md-icon"></span>
               
   
-  Version 3.0
+  Version 3
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -2316,7 +2316,7 @@
 </tr>
 </tbody>
 </table>
-<p>A preset's own <code>config</code> can set another bucket size (see below), or set <code>adapt_period: false</code> to keep the series' own everywhere.</p>
+<p>A preset's own <code>config</code> can set another bucket size (see below). To keep the series' own bucket sizes on every preset, set <code>range_selector.adapt_period: false</code>.</p>
 <p>Going back further than Home Assistant's history, the series show their hourly statistics, also where the table above says <code>5minute</code>, see <a href="../statistics/#older-than-the-history">Older than the history</a>.</p>
 <h2 id="presets">Presets<a class="headerlink" href="#presets" title="Permanent link">&para;</a></h2>
 <p>A preset is the name of a built-in preset, or an object:</p>
@@ -2325,6 +2325,7 @@
 <tr>
 <th>Name</th>
 <th style="text-align: center;">Type</th>
+<th style="text-align: center;">Default</th>
 <th>Description</th>
 </tr>
 </thead>
@@ -2332,56 +2333,66 @@
 <tr>
 <td><img alt="✅" aria-hidden="true" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/2705.svg" title=":white_check_mark:" /> <code>name</code></td>
 <td style="text-align: center;">string</td>
+<td style="text-align: center;"></td>
 <td>The name of the preset. With the name of a built-in preset, the preset starts from it, and the rest of the options below change it</td>
 </tr>
 <tr>
 <td><code>label</code></td>
 <td style="text-align: center;">string</td>
-<td>The text of its button or of its line in the dropdown. Default: the built-in preset's (eg. <em>Week</em> for <code>this_week</code>), else the <code>name</code></td>
+<td style="text-align: center;">the built-in preset's (eg. <em>Week</em> for <code>this_week</code>), else the <code>name</code> (<code>calendar</code>: <em>Custom</em>)</td>
+<td>The text of its button or of its line in the dropdown</td>
 </tr>
 <tr>
 <td><code>icon</code></td>
 <td style="text-align: center;">string</td>
+<td style="text-align: center;">none (<code>calendar</code>: <code>mdi:calendar</code>)</td>
 <td>An icon for the button, shown instead of the text, eg. <code>mdi:calendar-month</code>. The dropdown shows the <code>label</code></td>
 </tr>
 <tr>
 <td><code>range_label</code></td>
 <td style="text-align: center;">string</td>
-<td>The text between the arrows (see <a href="#navigation">Navigation</a>) for this preset: a <a href="https://momentjs.com/docs/#/displaying/format/">moment.js format</a> of the start of the period (eg. <code>YYYY</code>, or <code>[Week] W</code>; for weeks that start on Sunday, <code>[Week] w</code>), or <a href="../../advanced/javascript/"><code>[[[ ]]]</code> code</a> with the <code>start</code> and the <code>end</code> of the period (two <code>Date</code>) and <code>hass</code>, eg. <code>[[[ return start.toLocaleDateString(); ]]]</code></td>
+<td style="text-align: center;"></td>
+<td>The text between the arrows (see <a href="#navigation">Navigation</a>) for this preset: a <a href="https://momentjs.com/docs/#/displaying/format/">moment.js format</a> of the start of the period (eg. <code>YYYY</code>, or <code>[Week] W</code>; for weeks that start on Sunday, <code>[Week] w</code>), or <a href="../../advanced/javascript/"><code>[[[ ]]]</code> code</a> with the <code>start</code> and the <code>end</code> of the period (two <code>Date</code>; <code>end</code> is its last moment, eg. 23:59:59.999 for a day) and <code>hass</code>, eg. <code>[[[ return start.toLocaleDateString(); ]]]</code></td>
 </tr>
 <tr>
 <td><code>step</code></td>
 <td style="text-align: center;">string</td>
-<td>How far the arrows move this preset, eg. <code>1d</code>. Default: see <a href="#navigation">Navigation</a></td>
+<td style="text-align: center;">see <a href="#navigation">Navigation</a></td>
+<td>How far the arrows move this preset, eg. <code>1d</code></td>
 </tr>
 <tr>
 <td><code>max</code></td>
 <td style="text-align: center;">number</td>
-<td>How many steps the arrows can go past now, into the future (eg. for forecasts). Default: <code>0</code></td>
+<td style="text-align: center;"><code>0</code></td>
+<td>How many steps the arrows can go past now, into the future (eg. for forecasts)</td>
 </tr>
 <tr>
 <td><code>skip</code></td>
 <td style="text-align: center;">string</td>
-<td><a href="../../advanced/javascript/"><code>[[[ ]]]</code> code</a> with the <code>start</code> and the <code>end</code> of a period (two <code>Date</code>) and <code>hass</code>, which returns <code>true</code> for a period the arrows pass over. See <a href="#skipping-periods">Skipping periods</a></td>
+<td style="text-align: center;"></td>
+<td><a href="../../advanced/javascript/"><code>[[[ ]]]</code> code</a> with the <code>start</code> and the <code>end</code> of a period (two <code>Date</code>; <code>end</code> is its last moment) and <code>hass</code>, which returns <code>true</code> for a period the arrows pass over. See <a href="#skipping-periods">Skipping periods</a></td>
 </tr>
 <tr>
 <td><code>config</code></td>
 <td style="text-align: center;">object</td>
+<td style="text-align: center;"></td>
 <td>The card options this preset changes</td>
 </tr>
 <tr>
 <td><code>sampling</code></td>
 <td style="text-align: center;">boolean</td>
-<td><code>calendar</code> only: <code>false</code> hides the sampling choice of its pop-up. Default: <code>true</code></td>
+<td style="text-align: center;"><code>true</code></td>
+<td><code>calendar</code> only: <code>false</code> hides the sampling choice of its pop-up</td>
 </tr>
 <tr>
 <td><code>ranges</code></td>
 <td style="text-align: center;">array or <code>false</code></td>
-<td><code>calendar</code> only: the presets listed in its pop-up, or <code>false</code> for none. See <a href="#calendar">Calendar</a></td>
+<td style="text-align: center;">see <a href="#calendar">Calendar</a></td>
+<td><code>calendar</code> only: the presets listed in its pop-up, or <code>false</code> for none</td>
 </tr>
 </tbody>
 </table>
-<p><code>config</code> takes any option of the card except <code>type</code>, <code>series</code>, <code>config_templates</code>, <code>section_mode</code>, <code>experimental</code> and <code>range_selector</code>. Objects are merged into the card's options (eg. <code>header: { title: Year }</code> keeps the rest of the <code>header</code>), arrays and <code>span</code> replace them.</p>
+<p><code>config</code> takes the card's display and data options (<code>graph_span</code>, <code>span</code>, <code>header</code>, <code>all_series_config</code>, <code>apex_config</code>, <code>yaxis</code>, <code>now</code>, <code>show</code>, <code>stacked</code>, <code>chart_type</code>, <code>layout</code>, <code>zoom</code>, <code>brush</code>...), and <code>series</code> to change the series (see below). It doesn't take <code>type</code>, <code>config_templates</code>, <code>variables</code>, <code>section_mode</code>, <code>experimental</code>, <code>range_selector</code>, <code>sync</code>, <code>energy_date_selection</code>, <code>chart_id</code>, nor card-level keys like <code>card_mod</code> or <code>grid_options</code>. Objects are merged into the card's options (eg. <code>header: { title: Year }</code> keeps the rest of the <code>header</code>), arrays and <code>span</code> replace them.</p>
 <p>To change the series:</p>
 <ul>
 <li><code>all_series_config</code> in a preset applies to every series, <strong>over</strong> the series' own options (unlike the card's <code>all_series_config</code>, which only gives defaults).</li>
@@ -2443,7 +2454,8 @@
 </span><span id="__span-3-23"><a id="__codelineno-3-23" name="__codelineno-3-23" href="#__codelineno-3-23"></a><span class="w">              </span><span class="nt">offset</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">+9month</span>
 </span><span id="__span-3-24"><a id="__codelineno-3-24" name="__codelineno-3-24" href="#__codelineno-3-24"></a><span class="w">            </span><span class="nt">all_series_config</span><span class="p">:</span>
 </span><span id="__span-3-25"><a id="__codelineno-3-25" name="__codelineno-3-25" href="#__codelineno-3-25"></a><span class="w">              </span><span class="nt">group_by</span><span class="p">:</span>
-</span><span id="__span-3-26"><a id="__codelineno-3-26" name="__codelineno-3-26" href="#__codelineno-3-26"></a><span class="w">                </span><span class="nt">duration</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1w</span>
+</span><span id="__span-3-26"><a id="__codelineno-3-26" name="__codelineno-3-26" href="#__codelineno-3-26"></a><span class="w">                </span><span class="nt">func</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">avg</span>
+</span><span id="__span-3-27"><a id="__codelineno-3-27" name="__codelineno-3-27" href="#__codelineno-3-27"></a><span class="w">                </span><span class="nt">duration</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1w</span>
 </span></code></pre></div>
 <ul>
 <li>The dates picked use the calendar preset's own <code>config</code>, like any preset's. The <code>ranges</code> are presets like the others, with their own <code>config</code>, <code>step</code>, <code>max</code>, <code>skip</code>...: they take nothing from the calendar preset.</li>
@@ -2536,9 +2548,9 @@
 <li>The <code>now</code> line only shows if now is in the period shown.</li>
 <li>A period that has ended isn't updated any more (<code>update_interval</code> and state changes), and the cache isn't used.</li>
 </ul>
-<p>The text between the arrows is in the card's language, except <em>Last…</em> for a period that ends now, which is in English. A preset's <code>range_label</code> replaces it.</p>
+<p>The text between the arrows is in the card's language. A preset's <code>range_label</code> replaces it.</p>
 <h3 id="skipping-periods">Skipping periods<a class="headerlink" href="#skipping-periods" title="Permanent link">&para;</a></h3>
-<p>A preset's <code>skip</code> passes over the periods it returns <code>true</code> for. The arrows go on to the next period that isn't skipped, and when the period of now is skipped, the chart shows the last one before it. For example, the US stock market session in Paris time, one session per click, without the weekends nor a session that hasn't started yet:</p>
+<p>A preset's <code>skip</code> passes over the periods it returns <code>true</code> for. Its <code>end</code> is the last moment of the period (eg. 23:59:59.999 for a day), so <code>end.getDate()</code> is still the period's last day. The arrows go on to the next period that isn't skipped, and when the period of now is skipped, the chart shows the last one before it. For example, the US stock market session in Paris time, one session per click, without the weekends nor a session that hasn't started yet:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="nt">range_selector</span><span class="p">:</span>
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">  </span><span class="nt">navigation</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
 </span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">  </span><span class="nt">presets</span><span class="p">:</span>

@@ -267,7 +267,7 @@
         <a href="../../v3/" class="md-tabs__link">
           
   
-  Version 3.0
+  Version 3
 
         </a>
       </li>
@@ -532,7 +532,7 @@
   <span class="md-ellipsis">
     
   
-  Version 3.0
+  Version 3
 
     
   </span>
@@ -548,7 +548,7 @@
               <span class="md-nav__icon md-icon"></span>
               
   
-  Version 3.0
+  Version 3
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -1832,9 +1832,10 @@
 <p><code>data_generator</code> is an advanced feature. It enables you to build your own data out of the last state of a sensor. It completely bypasses the history retrieval and caching mechanism.</p>
 <p>You'll need to write a javascript function which returns a <code>[timestamp, value][]</code>:</p>
 <ul>
-<li><code>timestamp</code> is the timestamp of the data in ms</li>
+<li><code>timestamp</code> is the time of the point: a number of ms, a <code>Date</code>, or a date string like <code>'2021-01-27T03:43:00'</code></li>
 <li><code>value</code> is the value of the data as a number or a float. A number written as text is read as a number. Other text is a state, drawn like those of an entity: <code>on</code> at <code>1</code>, <code>off</code> at <code>0</code>, the others at their <code>state_map</code> value, see <a href="../../config/series/#on-off-and-other-states">On, off and other states</a></li>
-<li>for a <a href="../../charts/range-area/"><code>rangeArea</code></a> series (since v2.4.0), return <code>[timestamp, [low, high], value][]</code> instead, <code>value</code> being optional</li>
+<li>for a <a href="../../charts/range-area/"><code>rangeArea</code></a> series, return <code>[timestamp, [low, high], value][]</code> instead, <code>value</code> being optional</li>
+<li>for a <a href="../../charts/candlestick/"><code>candlestick</code></a> series, return <code>[timestamp, [open, high, low, close]][]</code>; <code>group_by</code> is then optional and merges the candles of a period</li>
 <li>anything you add after the value, like <code>[timestamp, value, { label: 'Peak' }]</code>, is kept and reaches ApexCharts as part of the point, unless a <code>group_by</code> function merges the points. A custom tooltip or formatter in <code>apex_config</code> can read it from <code>w.config.series[seriesIndex].data[dataPointIndex]</code></li>
 <li>a point can also be an object, ApexCharts' format for options of its own, like the colour of a single column: <code>{ x: timestamp, y: value, fillColor: '#2ecc71' }</code> (not for <code>rangeArea</code> and <code>candlestick</code>). The card reads <code>x</code> and <code>y</code> like <code>timestamp</code> and <code>value</code>, and passes the other options on to ApexCharts, unless a <code>group_by</code> function merges the points</li>
 </ul>
@@ -1847,10 +1848,12 @@
 <li><code>moment</code>: the <a href="https://momentjs.com/">Moment.JS</a> object to help you manipulate time and dates</li>
 <li><code>variables</code>: the card's <a href="../javascript/#variables"><code>variables</code></a></li>
 </ul>
+<p>The code runs as an <code>async</code> function: you can <code>await</code> (eg. <code>await hass.callWS({...})</code>). Returning nothing draws no points.</p>
+<p>Without <code>update_interval</code>, the code runs again when the entity of a series of the card changes. If it reads other entities through <code>hass.states</code>, set <code>update_interval</code>: the code then runs at that interval instead.</p>
 <p>Let's take this example:</p>
 <ul>
 <li>
-<p>My sensor (<code>sensor.test</code>) has this state as its last state:</p>
+<p>My sensor (<code>sensor.test</code>) has these attributes:</p>
 <p><div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">FirstPeak</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">High</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nt">PeakTimes</span><span class="p">:</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">'2021-01-27</span><span class="nv"> </span><span class="s">03:43:00'</span>
@@ -1903,8 +1906,9 @@ The result of this function call would be something like: <br/>
 <code>[[1611718980000, 4.99], [1611743040000, 1.41], [1611763320000, 4.96], ...]</code></p>
 </li>
 <li>
-<p>And this is all you need <img alt="🎉" aria-hidden="true" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/1f389.svg" title=":tada:" /></p>
+<p>The header shows the last point, here the last future tide. Use <code>show: { in_header: before_now }</code> (or <code>after_now</code>) to show the value around now.</p>
 </li>
+<li>And this is all you need <img alt="🎉" aria-hidden="true" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/1f389.svg" title=":tada:" /></li>
 </ul>
 
 

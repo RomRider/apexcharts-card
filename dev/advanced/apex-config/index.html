@@ -267,7 +267,7 @@
         <a href="../../v3/" class="md-tabs__link">
           
   
-  Version 3.0
+  Version 3
 
         </a>
       </li>
@@ -532,7 +532,7 @@
   <span class="md-ellipsis">
     
   
-  Version 3.0
+  Version 3
 
     
   </span>
@@ -548,7 +548,7 @@
               <span class="md-nav__icon md-icon"></span>
               
   
-  Version 3.0
+  Version 3
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -1915,8 +1915,16 @@
 </span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">    </span><span class="nt">dropShadow</span><span class="p">:</span>
 </span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">      </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
 </span></code></pre></div>
+<p>A key with nothing under it (<code>null</code> in YAML) is left out: it doesn't replace the card's or ApexCharts' value.</p>
+<p>Other options take an <code>apex_config</code> of their own, written the same way:</p>
+<ul>
+<li><a href="../../config/brush/"><code>brush</code></a>: for the brush chart only</li>
+<li><a href="../../config/yaxis/"><code>yaxis</code></a>: for each y-axis</li>
+<li>the <code>config</code> of a <a href="../../config/range-selector/"><code>range_selector</code> preset</a>: an <code>apex_config</code> there applies while the preset is picked</li>
+</ul>
+<p>With <a href="../../config/series/#with-apex_config"><code>compare</code></a>, options with one value per series also apply to the compared periods.</p>
 <h2 id="javascript-code">JavaScript code: <code>[[[ ]]]</code><a class="headerlink" href="#javascript-code" title="Permanent link">&para;</a></h2>
-<p>Some options in ApexCharts take a javascript function. Write JavaScript code between <code>[[[</code> and <code>]]]</code>: what it returns becomes the value of the option, so return a function. It can read <code>hass</code>, <code>states</code> and <code>user</code>, see <a href="../javascript/">JavaScript code</a>.</p>
+<p>Some options in ApexCharts take a javascript function. Write JavaScript code between <code>[[[</code> and <code>]]]</code>: what it returns becomes the value of the option, so return a function. It can read <code>hass</code>, <code>states</code>, <code>user</code>, <code>variables</code> and the card as <code>this</code>, see <a href="../javascript/">JavaScript code</a>.</p>
 <p><img alt="⚠" aria-hidden="true" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/26a0.svg" title=":warning:" /> There is no safeguard around this code, so use it at your own risk.</p>
 <p>For example, to show a percentage of the day length as a duration in a <code>radialBar</code>:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">apex_config</span><span class="p">:</span>
@@ -1934,8 +1942,8 @@
 </span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">            </span><span class="no">]]]</span>
 </span></code></pre></div>
 <ul>
-<li>The card follows the entities your functions read with <code>states['...']</code>: when one of them changes, it draws the chart again, so that the text shows its new state.</li>
-<li>The code runs when the chart is drawn, and again when an entity it read changes: the chart is then drawn anew with its new result.</li>
+<li>An entity read when the code runs: when it changes, the code runs again and the chart is drawn anew with its new result.</li>
+<li>An entity read inside the function you return (like <code>sensor.daylight</code> here): when it changes, the chart is only drawn again, and the function reads its new state.</li>
 <li><code>EVAL:</code> followed by a JavaScript expression still works, but is deprecated: see <a href="../../v3/migration/#from-eval-to">From <code>EVAL:</code> to <code>[[[ ]]]</code></a>.</li>
 </ul>
 

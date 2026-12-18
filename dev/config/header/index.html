@@ -267,7 +267,7 @@
         <a href="../../v3/" class="md-tabs__link">
           
   
-  Version 3.0
+  Version 3
 
         </a>
       </li>
@@ -532,7 +532,7 @@
   <span class="md-ellipsis">
     
   
-  Version 3.0
+  Version 3
 
     
   </span>
@@ -548,7 +548,7 @@
               <span class="md-nav__icon md-icon"></span>
               
   
-  Version 3.0
+  Version 3
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -2020,7 +2020,7 @@
 <td><code>title_actions</code></td>
 <td style="text-align: center;">object</td>
 <td style="text-align: center;"></td>
-<td>Actions to perform while tapping the title of the chart. See <a href="#header_actions-or-title_actions-options">title_actions</a></td>
+<td>Actions on tap, hold or double tap of the title. See <a href="#header_actions-or-title_actions-options">title_actions</a></td>
 </tr>
 <tr>
 <td><code>floating</code></td>
@@ -2074,7 +2074,7 @@
 <td><code>standard_format</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>false</code></td>
-<td>Display the title using the standard Home-Assistant card format</td>
+<td>Show the title as Home Assistant's own card title, even with <code>show: false</code>. That title has no <code>icon</code> and no <code>title_actions</code></td>
 </tr>
 <tr>
 <td><code>disable_actions</code></td>
@@ -2222,7 +2222,7 @@
 </tr>
 <tr>
 <td><code>table</code></td>
-<td>A row per series: its name, its value, and a column for each stat any series shows in <code>header_stats</code>. A series without that stat leaves its cell empty. Beside the chart (<code>position: left</code> or <code>right</code>), the table takes half the card</td>
+<td>A row per series: its name, its value, and a column for each stat any series shows in <code>header_stats</code>. A series without that stat leaves its cell empty. With <a href="../series/#comparing-with-previous-periods"><code>compare</code></a>, a last column shows what <a href="../series/#series-show-options"><code>show.header_compare</code></a> sets, against the first compared period (<code>vs -1d</code>). Beside the chart (<code>position: left</code> or <code>right</code>), the table takes half the card</td>
 </tr>
 </tbody>
 </table>
@@ -2307,6 +2307,7 @@
 </span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">  </span><span class="nt">apexcharts-card-header-state-font-size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2.4em</span>
 </span></code></pre></div>
 <h2 id="header_actions-or-title_actions-options"><code>header_actions</code> or <code>title_actions</code> options<a class="headerlink" href="#header_actions-or-title_actions-options" title="Permanent link">&para;</a></h2>
+<p><code>header_actions</code> is set on each <a href="../series/">series</a> and acts on the series' state in the header. The card's own <code>toggle-series</code>, <code>isolate-series</code>, <code>show-series</code> and <code>hide-series</code> only work there.</p>
 <table>
 <thead>
 <tr>

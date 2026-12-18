@@ -267,7 +267,7 @@
         <a href="../../v3/" class="md-tabs__link">
           
   
-  Version 3.0
+  Version 3
 
         </a>
       </li>
@@ -532,7 +532,7 @@
   <span class="md-ellipsis">
     
   
-  Version 3.0
+  Version 3
 
     
   </span>
@@ -548,7 +548,7 @@
               <span class="md-nav__icon md-icon"></span>
               
   
-  Version 3.0
+  Version 3
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -1938,7 +1938,7 @@
 <td><code>id</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"></td>
-<td><strong>Required</strong> if you define multiple yaxis. The identification name of the y-axis used to map it to a series. Needs to be unique.</td>
+<td><strong>Required</strong> with several y-axes, then each series of the chart needs a <a href="../series/"><code>yaxis_id</code></a> naming one of them. The identification name of the y-axis used to map it to a series. Needs to be unique.</td>
 </tr>
 <tr>
 <td><code>show</code></td>
@@ -1956,13 +1956,13 @@
 <td><code>min</code></td>
 <td style="text-align: center;"><code>auto</code>, number or string</td>
 <td style="text-align: center;"><code>auto</code></td>
-<td>If undefined or <code>auto</code>, the <code>min</code> of the y-axis will be automatically calculated based on the min value of all the visible series associated with this axis (a series hidden from the legend doesn't count). See <a href="#minmax-format">below</a> for other formats.</td>
+<td>If undefined or <code>auto</code>, the <code>min</code> of the y-axis will be automatically calculated based on the min value of all the visible series associated with this axis (a series hidden in the chart, from the header, the legend or <code>hidden_by_default</code>, doesn't count). See <a href="#minmax-format">below</a> for other formats.</td>
 </tr>
 <tr>
 <td><code>max</code></td>
 <td style="text-align: center;"><code>auto</code>, number or string</td>
 <td style="text-align: center;"><code>auto</code></td>
-<td>If undefined or <code>auto</code>, the <code>max</code> of the y-axis will be automatically calculated based on the max value of all the visible series associated with this axis (a series hidden from the legend doesn't count). See <a href="#minmax-format">below</a> for other formats.</td>
+<td>If undefined or <code>auto</code>, the <code>max</code> of the y-axis will be automatically calculated based on the max value of all the visible series associated with this axis (a series hidden in the chart, from the header, the legend or <code>hidden_by_default</code>, doesn't count). See <a href="#minmax-format">below</a> for other formats.</td>
 </tr>
 <tr>
 <td><code>decimals</code></td>
@@ -1980,7 +1980,7 @@
 <td><code>align_to</code></td>
 <td style="text-align: center;">number</td>
 <td style="text-align: center;"></td>
-<td>Aligns the yaxis extremas to the closest multiple of <code>align_to</code>. Only valid if <code>min</code> or <code>max</code> are not fixed values.</td>
+<td>Aligns the yaxis extremas to the closest multiple of <code>align_to</code>. Only valid if <code>min</code> or <code>max</code> are not fixed values. It rounds the data's min/max before <code>~</code>, <code>\| \|</code> and code are applied.</td>
 </tr>
 </tbody>
 </table>

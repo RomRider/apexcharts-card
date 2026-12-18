@@ -267,7 +267,7 @@
         <a href="../../v3/" class="md-tabs__link">
           
   
-  Version 3.0
+  Version 3
 
         </a>
       </li>
@@ -532,7 +532,7 @@
   <span class="md-ellipsis">
     
   
-  Version 3.0
+  Version 3
 
     
   </span>
@@ -548,7 +548,7 @@
               <span class="md-nav__icon md-icon"></span>
               
   
-  Version 3.0
+  Version 3
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -1890,8 +1890,8 @@
 <li>With <code>show: { datalabels: true }</code> on a series, its state is written on each bar that is wide enough, in black or white depending on the bar's color.</li>
 <li>The last state lasts until now, not until the end of the chart: with <code>span: end: day</code>, the rest of the day stays empty. Use <code>extend_to: end</code> to change that, or <code>extend_to: false</code> to stop at the last change.</li>
 <li><code>transform</code> can return any value (it becomes the state's text) or <code>null</code> to hide that period.</li>
-<li>The chart is as tall as its rows. Change it with <code>apex_config: { chart: { height: 300 } }</code>, and the bar thickness with <code>apex_config: { plotOptions: { bar: { barHeight: '50%' } } }</code>.</li>
-<li><code>group_by</code> (other than <code>raw</code>), <code>statistics</code>, <code>data_generator</code>, <code>color_threshold</code>, <code>invert</code>, <code>series.type</code>, <code>stacked</code>, <code>yaxis</code> and the brush are not available with <code>timeline</code>.</li>
+<li>Outside a sections view, the chart is as tall as its rows (36px each, plus the time axis): change it with <code>apex_config: { chart: { height: 300 } }</code>. In a sections view, it fills its cell: change it with <code>grid_options.rows</code>. Change the bar thickness with <code>apex_config: { plotOptions: { bar: { barHeight: '50%' } } }</code>.</li>
+<li><code>group_by</code> (other than <code>raw</code>), <code>statistics</code>, <code>data_generator</code>, <code>color_threshold</code>, <code>invert</code>, <code>series.type</code>, <code>stacked</code>, <code>yaxis</code>, <code>compare</code>, <code>show.header_stats</code>, <code>show.chart_stats</code> and the brush are not available with <code>timeline</code>.</li>
 </ul>
 
 

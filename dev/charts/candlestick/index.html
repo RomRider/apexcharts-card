@@ -267,7 +267,7 @@
         <a href="../../v3/" class="md-tabs__link">
           
   
-  Version 3.0
+  Version 3
 
         </a>
       </li>
@@ -532,7 +532,7 @@
   <span class="md-ellipsis">
     
   
-  Version 3.0
+  Version 3
 
     
   </span>
@@ -548,7 +548,7 @@
               <span class="md-nav__icon md-icon"></span>
               
   
-  Version 3.0
+  Version 3
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -1828,7 +1828,7 @@
 
 
 <h1 id="candlestick-series">Candlestick series<a class="headerlink" href="#candlestick-series" title="Permanent link">&para;</a></h1>
-<p>Since v2.4.0, a series with <code>type: candlestick</code> draws a candle for each <a href="../../config/group-by/"><code>group_by</code></a> period: it opens on the first value of the period, closes on the last one, and its wick goes from the lowest to the highest value. A candle is drawn in the "up" color when it closes higher than it opened, in the "down" color otherwise. It can share the chart with line, area and column series.</p>
+<p>A series with <code>type: candlestick</code> draws a candle for each <a href="../../config/group-by/"><code>group_by</code></a> period: it opens on the first value of the period, closes on the last one, and its wick goes from the lowest to the highest value. A candle is drawn in the "up" color when it closes higher than it opened, in the "down" color otherwise. It can share the chart with line, area and column series.</p>
 <p><img alt="candlestick" src="../../images/candlestick.png" /></p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:apexcharts-card</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nt">graph_span</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">12h</span>
@@ -1860,7 +1860,7 @@
 <ul>
 <li><code>group_by.duration</code> is required, except with a <code>data_generator</code>. <code>group_by.func</code> is <code>last</code> (the close), and no other one can be set.</li>
 <li>Empty periods follow <code>group_by.fill</code>: with <code>fill: last</code>, a flat candle at the last close.</li>
-<li><code>invert</code>, <code>transform</code>, <code>group_by.align</code>, extremas and the brush work with candles. <code>extend_to</code> doesn't: copying the last candle would draw a candle that never was. <code>stroke_width</code> is the width of the wick (<code>1</code> by default).</li>
+<li><code>invert</code>, <code>transform</code> (not with a <code>data_generator</code>), <code>group_by.align</code>, extremas and the brush work with candles. <code>extend_to</code> doesn't: copying the last candle would draw a candle that never was. <code>stroke_width</code> is the width of the wick (<code>1</code> by default).</li>
 <li>A <code>candlestick</code> series only works with <code>chart_type: line</code> (the default) and not with <code>stacked: true</code>.</li>
 </ul>
 

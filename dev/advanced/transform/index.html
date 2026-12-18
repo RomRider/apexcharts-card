@@ -267,7 +267,7 @@
         <a href="../../v3/" class="md-tabs__link">
           
   
-  Version 3.0
+  Version 3
 
         </a>
       </li>
@@ -532,7 +532,7 @@
   <span class="md-ellipsis">
     
   
-  Version 3.0
+  Version 3
 
     
   </span>
@@ -548,7 +548,7 @@
               <span class="md-nav__icon md-icon"></span>
               
   
-  Version 3.0
+  Version 3
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -1829,6 +1829,7 @@
 
 <h1 id="transform-option"><code>transform</code> Option<a class="headerlink" href="#transform-option" title="Permanent link">&para;</a></h1>
 <p>With transform, you can modify raw data coming from Home-Assistant's history using a javascript function.</p>
+<p>It runs on the history and the statistics of the entity, not on the points of a <a href="../data-generator/"><code>data_generator</code></a>: transform those in the generator itself.</p>
 <p>Some of the things you can do:</p>
 <ul>
 <li>Transform any state into a number. <code>on</code> and <code>off</code> don't need one, and neither do states with a <code>value</code> in <code>state_map</code>: see <a href="../../config/series/#on-off-and-other-states">On, off and other states</a></li>
@@ -1842,16 +1843,24 @@
 <li><code>entity</code>: the full state object of the entity from the history entry currently being transformed</li>
 <li><code>variables</code>: the card's <a href="../javascript/#variables"><code>variables</code></a></li>
 </ul>
+<p>With <a href="../../config/statistics/"><code>statistics</code></a>, the transform runs on each statistic: <code>x</code> is its value (<code>mean</code>, <code>max</code>..., and the <code>min</code> and <code>max</code> of a range area or a candlestick) and <code>entity</code> is the statistic row (<code>start</code>, <code>end</code>, <code>mean</code>, <code>min</code>, <code>max</code>, <code>sum</code>, <code>state</code>, <code>change</code>). Where the card shows hourly statistics instead of purged history, <code>entity.attributes</code> is empty.</p>
 <p>And should return a <code>number</code>, a <code>float</code> or <code>null</code>. With <code>chart_type: timeline</code>, it can return any value: it becomes the state's text (see <a href="../../charts/timeline/">timeline</a>).</p>
 <p>Some examples:</p>
 <ul>
 <li>
 <p>Scale a sensor:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:apexcharts-card</span>
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nt">update_interval</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1min</span>
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="nt">series</span><span class="p">:</span>
-</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.bandwidth</span>
-</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">    </span><span class="nt">transform</span><span class="p">:</span><span class="w"> </span><span class="s">"return</span><span class="nv"> </span><span class="s">x</span><span class="nv"> </span><span class="s">/</span><span class="nv"> </span><span class="s">1024;"</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nt">series</span><span class="p">:</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.bandwidth</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">    </span><span class="nt">transform</span><span class="p">:</span><span class="w"> </span><span class="s">"return</span><span class="nv"> </span><span class="s">x</span><span class="nv"> </span><span class="s">/</span><span class="nv"> </span><span class="s">1024;"</span>
+</span></code></pre></div>
+</li>
+<li>
+<p>Read an attribute through <code>entity</code>:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:apexcharts-card</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nt">series</span><span class="p">:</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">climate.living_room</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">    </span><span class="nt">transform</span><span class="p">:</span><span class="w"> </span><span class="s">"return</span><span class="nv"> </span><span class="s">entity.attributes.current_temperature;"</span>
 </span></code></pre></div>
 </li>
 </ul>

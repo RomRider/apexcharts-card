@@ -267,7 +267,7 @@
         <a href="../../v3/" class="md-tabs__link">
           
   
-  Version 3.0
+  Version 3
 
         </a>
       </li>
@@ -532,7 +532,7 @@
   <span class="md-ellipsis">
     
   
-  Version 3.0
+  Version 3
 
     
   </span>
@@ -548,7 +548,7 @@
               <span class="md-nav__icon md-icon"></span>
               
   
-  Version 3.0
+  Version 3
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -1832,20 +1832,28 @@
 <thead>
 <tr>
 <th>Name</th>
+<th style="text-align: center;">Type</th>
+<th style="text-align: center;">Default</th>
 <th>Description</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><code>start</code></td>
+<td style="text-align: center;">string</td>
+<td style="text-align: center;"></td>
 <td>Display the graph from the beginning of the <code>minute</code>, <code>day</code>, <code>hour</code>, <code>week</code>, <code>month</code>, <code>year</code>, <code>isoWeek</code>. <code>week</code> starts on the first day of the week of your Home Assistant profile, <code>isoWeek</code> always on Monday</td>
 </tr>
 <tr>
 <td><code>end</code></td>
-<td>Display the graph from the end of the <code>minute</code>, <code>day</code>, <code>hour</code>, <code>week</code>, <code>month</code>, <code>year</code>, <code>isoWeek</code>. <code>week</code> ends the day before the first day of the week of your Home Assistant profile, <code>isoWeek</code> always on Sunday</td>
+<td style="text-align: center;">string</td>
+<td style="text-align: center;"></td>
+<td>The graph ends at the end of the current <code>minute</code>, <code>day</code>, <code>hour</code>, <code>week</code>, <code>month</code>, <code>year</code>, <code>isoWeek</code>, and shows <code>graph_span</code> before it. <code>week</code> ends the day before the first day of the week of your Home Assistant profile, <code>isoWeek</code> always on Sunday</td>
 </tr>
 <tr>
 <td><code>offset</code></td>
+<td style="text-align: center;">string</td>
+<td style="text-align: center;"></td>
 <td>Offset the graph by an amount of time. Start with <code>-</code> to offset in the past, or <code>+</code> in the future. Eg. of valid values: <code>-1day</code>, <code>-12h</code>, <code>+12h</code>, <code>+30min</code>, <code>-1month</code>, <code>-1y</code>, ... A whole number of days, weeks, months or years follows the calendar: <code>span: { end: month }</code> with <code>offset: -1month</code> shows last month.</td>
 </tr>
 </tbody>
@@ -1853,8 +1861,8 @@
 <p>Span enables you to:</p>
 <ul>
 <li>Offset the graph by an amount of time</li>
-<li><code>start</code>: Display the graph from the beginning of the <code>minute</code>, <code>day</code>, <code>hour</code>, <code>week</code>, <code>month</code>, <code>year</code>. In this case, <code>graph_span</code> should be in most cases <code>&lt;=</code> to 1 unit of the unit defined in start.</li>
-<li><code>end</code>: Display the graph from the end of the <code>minute</code>, <code>day</code>, <code>hour</code>, <code>week</code>, <code>month</code>, <code>year</code></li>
+<li><code>start</code>: Display the graph from the beginning of the <code>minute</code>, <code>day</code>, <code>hour</code>, <code>week</code>, <code>month</code>, <code>year</code>, <code>isoWeek</code>. In this case, <code>graph_span</code> should be in most cases <code>&lt;=</code> to 1 unit of the unit defined in start.</li>
+<li><code>end</code>: End the graph at the end of the <code>minute</code>, <code>day</code>, <code>hour</code>, <code>week</code>, <code>month</code>, <code>year</code>, <code>isoWeek</code></li>
 <li>Combined with <code>group_by</code> in a series, the group will begin at the tick of the <code>start</code> unit (+/- <code>offset</code> if defined)</li>
 <li>Only one of <code>start</code> or <code>end</code> is supported at the same time</li>
 <li>With the Home Assistant setting on <em>Auto</em>, the first day of the week comes from the language of your profile: Sunday for English, Monday for English (GB) or French...</li>
@@ -1862,9 +1870,9 @@
 </ul>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">graph_span</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">If start is defined, it should be &lt;= to 1 unit of the one defined in `start`</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nt">span</span><span class="p">:</span>
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="nt">start</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">minute, day, hour, week, month or year</span>
-</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="nt">end</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">minute, day, hour, week, month or year</span>
-</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">  </span><span class="nt">offset</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">To offset in the past, prefix with `-` Timerange like 1day, 12h, 10min, -12h, -1d, ...</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="nt">start</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">minute, hour, day, week, isoWeek, month or year</span><span class="w"> </span><span class="c1"># only one of start or end</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="nt">end</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">minute, hour, day, week, isoWeek, month or year</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">  </span><span class="nt">offset</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">A time interval that starts with - (past) or + (future), like -1d, -12h, +30min</span>
 </span></code></pre></div>
 <p>Eg:</p>
 <ul>

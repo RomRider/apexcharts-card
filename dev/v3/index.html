@@ -269,7 +269,7 @@
         <a href="././" class="md-tabs__link">
           
   
-  Version 3.0
+  Version 3
 
         </a>
       </li>
@@ -535,7 +535,7 @@
   <span class="md-ellipsis">
     
   
-  Version 3.0
+  Version 3
 
     
   </span>
@@ -551,7 +551,7 @@
               <span class="md-nav__icon md-icon"></span>
               
   
-  Version 3.0
+  Version 3
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -2387,8 +2387,8 @@
   
 
 
-<h1 id="whats-new-in-30">What's new in 3.0<a class="headerlink" href="#whats-new-in-30" title="Permanent link">&para;</a></h1>
-<p>3.0.0 gives the card a new look that matches Home Assistant's own charts, new ways to explore your data, and JavaScript code in any option. This page shows the highlights. Each one links to its full documentation.</p>
+<h1 id="whats-new-in-version-3">What's new in version 3<a class="headerlink" href="#whats-new-in-version-3" title="Permanent link">&para;</a></h1>
+<p>Version 3 gives the card a new look that matches Home Assistant's own charts, new ways to explore your data, and JavaScript code in any option. This page shows the highlights. Each one links to its full documentation.</p>
 <p><img alt="The modern layout" src="../images/modern.png" /></p>
 <h2 id="a-new-look">A new look<a class="headerlink" href="#a-new-look" title="Permanent link">&para;</a></h2>
 <h3 id="the-modern-layout-on-by-default">The <code>modern</code> layout, on by default<a class="headerlink" href="#the-modern-layout-on-by-default" title="Permanent link">&para;</a></h3>
@@ -2404,7 +2404,7 @@
 <p><code>show.background: false</code> removes the card's background, border and shadow, so the chart sits straight on the dashboard or on a picture. See <a href="../config/main/#main-show-options">Main <code>show</code> options</a>.</p>
 <h2 id="exploring-your-data">Exploring your data<a class="headerlink" href="#exploring-your-data" title="Permanent link">&para;</a></h2>
 <h3 id="zoom">Zoom<a class="headerlink" href="#zoom" title="Permanent link">&para;</a></h3>
-<p>Drag over the chart to zoom into that time. On a phone, hold your finger still, then drag. On by default with the <code>modern</code> layout, see <a href="../config/main/"><code>zoom</code></a>.</p>
+<p>Drag over the chart to zoom into that time. On a phone, hold your finger still, then drag. On by default with the <code>modern</code> layout, unless the card has a brush, see <a href="../config/main/"><code>zoom</code></a>.</p>
 <h3 id="pick-any-period-with-the-calendar">Pick any period with the calendar<a class="headerlink" href="#pick-any-period-with-the-calendar" title="Permanent link">&para;</a></h3>
 <p>The <code>calendar</code> preset of the <a href="../config/range-selector/#calendar">range selector</a> opens a pop-up to pick any period, its sampling, or one of a list of ranges. Each preset can also set how far its arrows move, and which periods they skip, like weekends.</p>
 <p><img alt="The calendar pop-up" src="../images/range_calendar_popup.png" /></p>
@@ -2421,7 +2421,7 @@
 <h3 id="charts-that-go-further-back">Charts that go further back<a class="headerlink" href="#charts-that-go-further-back" title="Permanent link">&para;</a></h3>
 <p>A chart that starts before Home Assistant keeps its history (10 days by default) used to be empty until there. It now fills that part with the hourly statistics of the entity. See <a href="../config/statistics/#older-than-the-history">Older than the history</a>.</p>
 <h3 id="stats-in-the-header-and-in-the-chart">Stats in the header and in the chart<a class="headerlink" href="#stats-in-the-header-and-in-the-chart" title="Permanent link">&para;</a></h3>
-<p><a href="../config/series/"><code>header_stats</code></a> adds a line of stats under a state, like the minimum, the average or the change in percent (<code>diff_pct</code>), with ups and downs in green and red. <a href="../config/series/"><code>chart_stats</code></a> draws those stats as lines across the chart.</p>
+<p><a href="../config/series/#series-show-options"><code>header_stats</code></a> adds a line of stats under a state, like the minimum, the average or the change in percent (<code>diff_pct</code>), with ups and downs in green and red if you like (<code>header_stats_color</code>). <a href="../config/series/#series-show-options"><code>chart_stats</code></a> draws those stats as lines across the chart.</p>
 <p><img alt="Header stats and an average line" src="../images/examples/header-stats.png" /></p>
 <h3 id="on-off-and-other-states-without-code">On, off and other states without code<a class="headerlink" href="#on-off-and-other-states-without-code" title="Permanent link">&para;</a></h3>
 <p>A <code>binary_sensor</code>, an <code>input_boolean</code> or any series of <code>on</code>/<code>off</code> states draws without a <code>transform</code>, and shows "On" and "Off" in the header, the tooltip and on its y-axis. <code>state_map</code> draws other states and names them. See <a href="../config/series/#on-off-and-other-states">On, off and other states</a>.</p>

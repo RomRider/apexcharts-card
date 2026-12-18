@@ -267,7 +267,7 @@
         <a href="../../v3/" class="md-tabs__link">
           
   
-  Version 3.0
+  Version 3
 
         </a>
       </li>
@@ -532,7 +532,7 @@
   <span class="md-ellipsis">
     
   
-  Version 3.0
+  Version 3
 
     
   </span>
@@ -548,7 +548,7 @@
               <span class="md-nav__icon md-icon"></span>
               
   
-  Version 3.0
+  Version 3
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
@@ -1923,7 +1923,7 @@
 
 <h1 id="downsample-options"><code>downsample</code> Options<a class="headerlink" href="#downsample-options" title="Permanent link">&para;</a></h1>
 <p>A series with many points (a long <code>graph_span</code> of raw history, a sensor that changes every few seconds) is slow to draw and too dense to read. With <code>downsample</code>, the chart only draws enough points to keep the shape of each such series. When you <a href="../main/">zoom</a> in, it draws the points of the zoomed window again, so the detail comes back.</p>
-<p>It changes what's drawn, not the data: the header, the legend, <a href="../series/"><code>chart_stats</code></a> and the <a href="../series/">extrema labels</a> still use every point.</p>
+<p>It changes what's drawn, not the data: the header, the legend, <a href="../series/#series-show-options"><code>chart_stats</code></a> and the <a href="../series/#series-show-options">extrema labels</a> still use every point.</p>
 <p><code>downsample: true</code> uses the defaults below. It's off by default.</p>
 <table>
 <thead>
@@ -1975,7 +1975,7 @@
 <li><strong>Columns</strong> are not evenly spaced anymore, and can get thinner.</li>
 <li>The <strong>tooltip</strong> shows the nearest drawn point, which can be some time away from where you hover.</li>
 <li>An <strong>extrema label</strong> can sit next to the line, when its point wasn't drawn.</li>
-<li><a href="../series/"><code>show.datalabels</code></a> only shows on drawn points.</li>
+<li><a href="../series/#series-show-options"><code>show.datalabels</code></a> only shows on drawn points.</li>
 <li>When you <strong>zoom</strong> in, the y-axis fits the zoomed points, unless <a href="../yaxis/"><code>yaxis</code></a> is set. Without <code>downsample</code>, it doesn't: <code>apex_config: { chart: { zoom: { autoScaleYaxis: true } } }</code> makes it.</li>
 </ul>
 <p><code>downsample</code> sets ApexCharts' <code>chart.dataReducer</code>, so <code>apex_config</code> can still change it.</p>
