@@ -39,7 +39,7 @@ nav = [
     { "Chart types" = "charts/chart-type.md" },
     { "Timeline" = "charts/timeline.md" },
     { "Candlestick" = "charts/candlestick.md" },
-    { "Min/max band" = "charts/range-area.md" },
+    { "Range area" = "charts/range-area.md" },
   ] },
   { "Advanced" = [
     { "Data processing steps" = "advanced/data-processing.md" },
