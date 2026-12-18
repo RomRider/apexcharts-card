@@ -81,18 +81,31 @@ series:
 
 ## Compare data from today with yesterday
 
+The series' `compare` option draws yesterday's line over today's, and adds the change to the header and the tooltip. See [Comparing with previous periods](../config/series.md#comparing-with-previous-periods).
+
 ```yaml
 type: custom:apexcharts-card
 graph_span: 1d
 span:
   start: day
-header:
-  show: false
+series:
+  - entity: sensor.temperature
+    compare: -1d
+```
+
+For full control, add the series a second time with an `offset`: it is a series of its own, with its own name and options.
+
+```yaml
+type: custom:apexcharts-card
+graph_span: 1d
+span:
+  start: day
 series:
   # data from today
   - entity: sensor.temperature
   # data from yesterday offset to be displayed today
   - entity: sensor.temperature
+    name: Yesterday
     offset: -1d
 ```
 
@@ -128,6 +141,8 @@ This requires the [auto-entities card](https://github.com/thomasloven/lovelace-a
 
 ```yaml
 type: custom:auto-entities
+# auto-entities fills the card's `series` with the entities found
+card_param: series
 filter:
   include:
     - entity_id: sensor.temperature*
@@ -141,8 +156,12 @@ card:
 
 This is described in the ApexCharts.js documentation [here](https://apexcharts.com/docs/options/chart/height/) where you can find way more options.
 
+In a sections view, the chart fills the card's rows: set `grid_options.rows` instead, or add `grid_options: {rows: auto}` for `chart.height` to set the height (see [Sections Views](../config/sections.md)).
+
 ```yaml
-type: custom:apexchart-card
+type: custom:apexcharts-card
+grid_options:
+  rows: auto
 apex_config:
   chart:
     height: 250px

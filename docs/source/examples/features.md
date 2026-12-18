@@ -15,7 +15,6 @@ header:
 series:
   - entity: sensor.living_room_temperature
     name: Temperature
-    curve: monotoneCubic
     show:
       header_stats: [min, avg, max]
       chart_stats: [avg]
@@ -34,7 +33,6 @@ graph_span: 2d
 header:
   title: Temperatures
 all_series_config:
-  curve: monotoneCubic
   group_by:
     func: avg
     duration: 30min
@@ -107,7 +105,6 @@ cards:
     header:
       title: Temperatures
     all_series_config:
-      curve: monotoneCubic
       group_by:
         func: avg
         duration: 30min
@@ -136,7 +133,6 @@ series:
   - entity: sensor.living_room_temperature
     name: Temperature
     type: area
-    curve: monotoneCubic
     # An area colors its fill only: no line on top
     stroke_width: 0
     color_threshold:
@@ -163,7 +159,6 @@ header:
 series:
   - entity: sensor.living_room_temperature
     name: Temperature
-    curve: monotoneCubic
     stroke_width: 3
     color_threshold:
       # Blue up to 18.5
@@ -196,7 +191,6 @@ brush:
 series:
   - entity: sensor.living_room_temperature
     name: Temperature
-    curve: monotoneCubic
     show:
       in_brush: true
 ```

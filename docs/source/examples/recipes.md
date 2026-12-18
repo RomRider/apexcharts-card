@@ -156,10 +156,7 @@ series:
     yaxis_id: temperature
     color: '#fb8c00'
     opacity: 0.35
-    curve: monotoneCubic
     stroke_width: 2
-    show:
-      legend_value: false
     # Each day at noon, and the first and last days stretched to the edges of the chart
     data_generator: |
       const days = entity.attributes.forecast.map((day) => [
@@ -174,7 +171,7 @@ series:
     yaxis_id: rain
     color: '#1e88e5'
     opacity: 0.8
-    # In front of the band, drawn over columns by default
+    # In front of the band, which is drawn over the columns by default
     z_index: 1
     # Each day in the middle of its column
     time_delta: +12h
@@ -187,7 +184,7 @@ series:
 
 ## Heating
 
-The temperature of a room against its thermostat's target, with when the heater ran below. Both come from the attributes of the `climate` entity. A `vertical-stack` keeps the two charts aligned: give them the same `graph_span`.
+The temperature of a room against its thermostat's target, with when the heater ran below. Both come from the attributes of the `climate` entity. A `vertical-stack` puts the timeline under the chart; give them the same `graph_span` so they cover the same hours.
 
 ![Heating](../images/examples/heating.png)
 
@@ -204,7 +201,6 @@ cards:
         attribute: current_temperature
         name: Temperature
         unit: °C
-        curve: monotoneCubic
       - entity: climate.living_room
         attribute: temperature
         name: Target
