@@ -1,3 +1,10 @@
+## [3.2.0-dev.4](https://github.com/RomRider/apexcharts-card/compare/v3.2.0-dev.3...v3.2.0-dev.4) (2026-12-19)
+
+### Bug Fixes
+
+* **sections:** a chart with a height in pixels is as high as its content ([#1400](https://github.com/RomRider/apexcharts-card/pull/1400)) ([f33597d](https://github.com/RomRider/apexcharts-card/commit/f33597d43cd093f6bfec6e19c4a019fff3491c7f)), closes [#1383](https://github.com/RomRider/apexcharts-card/issues/1383)
+* **yaxis:** y-axis labels follow the number format of the Home Assistant profile ([#1401](https://github.com/RomRider/apexcharts-card/pull/1401)) ([330695b](https://github.com/RomRider/apexcharts-card/commit/330695b7ace474a223e8b51bc53dc9c2321db96b)), closes [#1398](https://github.com/RomRider/apexcharts-card/issues/1398)
+
 ## [3.2.0-dev.3](https://github.com/RomRider/apexcharts-card/compare/v3.2.0-dev.2...v3.2.0-dev.3) (2026-12-18)
 
 ### Bug Fixes
