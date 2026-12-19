@@ -33,7 +33,7 @@ If you configure your dashboards in YAML, add a reference to `apexcharts-card.js
 lovelace:
   resource_mode: yaml
   resources:
-    - url: /local/apexcharts-card.js?v=1
+    - url: /local/apexcharts-card.js?v=3.2.0
       type: module
 ```
 

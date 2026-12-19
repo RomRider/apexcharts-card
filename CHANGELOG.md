@@ -1,3 +1,42 @@
+## [3.2.0](https://github.com/RomRider/apexcharts-card/compare/v3.1.0...v3.2.0) (2026-12-19)
+
+### Features
+
+* **series:** a rangeArea band can follow other series, or reach the top or bottom of the chart ([#1390](https://github.com/RomRider/apexcharts-card/pull/1390)) ([0076f41](https://github.com/RomRider/apexcharts-card/commit/0076f416b8b9fb5a84323ebc85fd0af4641886dc))
+
+  A rangeArea band can follow the line of another series, or go up to the top or down
+  to the bottom of the chart: for example the heating drawn up to the room temperature
+  while it runs, or the gap between the room and its setpoint.
+
+  ![A heating band drawn between a room and its setpoint](https://github.com/RomRider/apexcharts-card/blob/7af538bfa092ab0208cc77c0c54d7188398072e4/docs/source/images/range_area_series.png?raw=true)
+
+* **series:** on/off and other states without a transform ([#1387](https://github.com/RomRider/apexcharts-card/pull/1387)) ([46bd811](https://github.com/RomRider/apexcharts-card/commit/46bd8117a2ec6dfeb7f80c0cbdff52c1cb0dd778)), closes [#1386](https://github.com/RomRider/apexcharts-card/issues/1386) [#1386](https://github.com/RomRider/apexcharts-card/issues/1386) [#1386](https://github.com/RomRider/apexcharts-card/issues/1386) [#1386](https://github.com/RomRider/apexcharts-card/issues/1386) [#1386](https://github.com/RomRider/apexcharts-card/issues/1386) [#1386](https://github.com/RomRider/apexcharts-card/issues/1386) [#1386](https://github.com/RomRider/apexcharts-card/issues/1386)
+
+  A binary_sensor, an input_boolean or any series of on/off states draws without a transform, and shows "On" and
+  "Off" in the header, the tooltip and on its y-axis. `state_map` draws other states and names them.
+
+  ![A boiler drawn from its on/off states](https://github.com/RomRider/apexcharts-card/blob/3fc876edf4f8b4aedd55a02270532129eaf344ac/docs/source/images/states.png?raw=true)
+
+
+### Bug Fixes
+
+* chart_type: line works like leaving it out ([#1379](https://github.com/RomRider/apexcharts-card/pull/1379)) ([27b6933](https://github.com/RomRider/apexcharts-card/commit/27b69339fd5aa63f0b58d120a5317a9f1eccf430)), closes [#1378](https://github.com/RomRider/apexcharts-card/issues/1378)
+* charts load at once when apex_config code fails before the data is there ([#1384](https://github.com/RomRider/apexcharts-card/pull/1384)) ([e4e231a](https://github.com/RomRider/apexcharts-card/commit/e4e231ad168c2f41b8b3987523037917b6389c4f)), closes [#1381](https://github.com/RomRider/apexcharts-card/issues/1381)
+* **group_by:** a series whose entity becomes unavailable stops there, also at the end of the chart ([#1397](https://github.com/RomRider/apexcharts-card/pull/1397)) ([c75e99a](https://github.com/RomRider/apexcharts-card/commit/c75e99a0f955fef79dd8c49f2487eb9ce6231932)), closes [#1395](https://github.com/RomRider/apexcharts-card/issues/1395)
+* **range-area:** steps of a stepline band between two entities ([#1396](https://github.com/RomRider/apexcharts-card/pull/1396)) ([151c1f7](https://github.com/RomRider/apexcharts-card/commit/151c1f702c1c0cbe6233c87c9134b045197f21b5))
+* **sections:** a chart with a height in pixels is as high as its content ([#1400](https://github.com/RomRider/apexcharts-card/pull/1400)) ([f33597d](https://github.com/RomRider/apexcharts-card/commit/f33597d43cd093f6bfec6e19c4a019fff3491c7f)), closes [#1383](https://github.com/RomRider/apexcharts-card/issues/1383)
+* **sections:** the card keeps the rows set in grid_options ([#1385](https://github.com/RomRider/apexcharts-card/pull/1385)) ([50acc8c](https://github.com/RomRider/apexcharts-card/commit/50acc8c687b5836fc11ac23c63f3e7bd97c49ea6)), closes [#1383](https://github.com/RomRider/apexcharts-card/issues/1383)
+* **yaxis:** stacked lines and areas are two stacks ([#1382](https://github.com/RomRider/apexcharts-card/pull/1382)) ([86faec8](https://github.com/RomRider/apexcharts-card/commit/86faec86bfb5525887805f0e782b39c9ee5d2c73)), closes [#1377](https://github.com/RomRider/apexcharts-card/issues/1377)
+* **yaxis:** stacked lines and areas no longer leave empty room on the y-axis ([#1380](https://github.com/RomRider/apexcharts-card/pull/1380)) ([da68286](https://github.com/RomRider/apexcharts-card/commit/da68286ca6e1b77027eca26241939250da1aed4d)), closes [#1377](https://github.com/RomRider/apexcharts-card/issues/1377)
+* **yaxis:** y-axis labels follow the number format of the Home Assistant profile ([#1401](https://github.com/RomRider/apexcharts-card/pull/1401)) ([330695b](https://github.com/RomRider/apexcharts-card/commit/330695b7ace474a223e8b51bc53dc9c2321db96b)), closes [#1398](https://github.com/RomRider/apexcharts-card/issues/1398)
+
+### Documentation
+
+* fix errors and fill gaps across the documentation ([#1393](https://github.com/RomRider/apexcharts-card/pull/1393)) ([e5b225b](https://github.com/RomRider/apexcharts-card/commit/e5b225b00f00c87c2680373b50e1014750d5629c))
+* fix the installation guide link in the README ([bc683db](https://github.com/RomRider/apexcharts-card/commit/bc683db6828382f0333b6d5440889a204a597638))
+* install from the Home Assistant Marketplace instead of HACS ([3ce89e5](https://github.com/RomRider/apexcharts-card/commit/3ce89e527d23270ae6de8bcbd1a1d00b68c63a68))
+* **range-area:** rename the page and document the full range option ([#1392](https://github.com/RomRider/apexcharts-card/pull/1392)) ([061173e](https://github.com/RomRider/apexcharts-card/commit/061173e22c2be929e5e039e7eafd05f4bcb62ca3))
+
 ## [3.2.0-dev.4](https://github.com/RomRider/apexcharts-card/compare/v3.2.0-dev.3...v3.2.0-dev.4) (2026-12-19)
 
 ### Bug Fixes
