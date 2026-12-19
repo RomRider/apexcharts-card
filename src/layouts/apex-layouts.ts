@@ -93,7 +93,7 @@ export function getLayoutConfig(
     series: getSeries(config, hass, false),
     labels: getLabels(config, hass),
     xaxis: getXAxis(config, hass),
-    yaxis: getYAxis(config),
+    yaxis: getYAxis(config, getHass),
     tooltip: {
       x: {
         formatter: getXTooltipFormatter(config, getHass),
@@ -234,9 +234,10 @@ function keepDefaultLocale(merged: ApexOptions, defaultLocales: ApexLocale[]): A
 
 export function getBrushLayoutConfig(
   config: ChartCardConfig,
-  hass: HomeAssistant | undefined = undefined,
+  getHass: () => HomeAssistant | undefined,
   id: string,
 ): ApexOptions {
+  const hass = getHass();
   const def = {
     chart: {
       ...baseChart(config, hass),
@@ -264,6 +265,9 @@ export function getBrushLayoutConfig(
     yaxis: {
       tickAmount: 2,
       decimalsInFloat: DEFAULT_FLOAT_PRECISION,
+      ...((config.brush?.apex_config?.yaxis as ApexCharts.ApexYAxis | undefined)?.decimalsInFloat === undefined
+        ? { labels: { formatter: autoDecimalsFormatter(0, () => getHass()?.locale) } }
+        : {}),
     },
     tooltip: {
       enabled: false,
@@ -339,10 +343,13 @@ function getXAxis(config: ChartCardConfig, hass: HomeAssistant | undefined) {
   };
 }
 
-function getYAxis(config: ChartCardConfig) {
+function getYAxis(config: ChartCardConfig, getHass: () => HomeAssistant | undefined) {
   if (Array.isArray(config.apex_config?.yaxis) || config.yaxis) return undefined;
   if (config.apex_config?.yaxis?.decimalsInFloat !== undefined) return { decimalsInFloat: DEFAULT_FLOAT_PRECISION };
-  return { decimalsInFloat: DEFAULT_FLOAT_PRECISION, labels: { formatter: autoDecimalsFormatter(0) } };
+  return {
+    decimalsInFloat: DEFAULT_FLOAT_PRECISION,
+    labels: { formatter: autoDecimalsFormatter(0, () => getHass()?.locale) },
+  };
 }
 
 function getDateTimeFormatter(hours12: boolean | undefined): unknown {

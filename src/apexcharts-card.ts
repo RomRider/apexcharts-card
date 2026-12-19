@@ -2426,7 +2426,7 @@ class ChartsCard extends LitElement {
       const promises: Promise<unknown>[] = [];
       promises.push(this._apexChart.render());
       if (this._config.series_in_brush.length && brush) {
-        this._apexBrush = new ApexCharts(brush as HTMLElement, getBrushLayoutConfig(this._config, this._hass, chartId));
+        this._apexBrush = new ApexCharts(brush as HTMLElement, getBrushLayoutConfig(this._config, () => this._hass, chartId));
         drawColumnsInOrder(this._apexBrush, ownPositions(this._config.series_in_brush));
         if (card) holdHeight(this._apexBrush, card);
         this._apexBrush.addEventListener('updated', () => this._applyZIndex(brush, this._config?.series_in_brush));

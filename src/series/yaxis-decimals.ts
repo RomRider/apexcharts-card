@@ -1,3 +1,6 @@
+import { FrontendLocaleData } from 'custom-card-helpers';
+import { myFormatNumber } from '../utils/utils';
+
 // The y-axis labels without `decimals`: one decimal (none with whole-number data, as ApexCharts does) rounded a
 // finer step onto the same labels, 0.05 and 0.1 both "0.1", and ApexCharts hid the repeats. Each axis now gets more
 // decimals when its labels need them.
@@ -28,14 +31,21 @@ interface AxisChart {
   globals: { yAxisScale: { result: number[] }[]; yValueDecimal: number };
 }
 
-// The labels of the y-axis at `index`. ApexCharts passes the chart only when it draws or measures the axis; its other
-// calls (tooltips, exports) get the decimals found last.
-export function autoDecimalsFormatter(index: number) {
-  let decimals = 1;
+// The labels of the y-axis at `index`, in the number format of the profile `getLocale` gives when they are drawn.
+// ApexCharts passes the chart only when it draws or measures the axis; its other calls (tooltips, exports) get the
+// decimals found last. `fixed` decimals (the axis' `decimals`) are shown the way ApexCharts shows them.
+export function autoDecimalsFormatter(index: number, getLocale: () => FrontendLocaleData | undefined = () => undefined, fixed?: number) {
+  let decimals = fixed ?? 1;
   return (value: number, _options?: unknown, w?: AxisChart): string => {
     if (typeof value !== 'number') return value;
     const ticks = w?.globals?.yAxisScale?.[index]?.result;
-    if (ticks) decimals = tickDecimals(ticks, w.globals.yValueDecimal === 0 ? 0 : 1);
-    return value.toFixed(decimals);
+    if (fixed !== undefined && w?.globals) decimals = w.globals.yValueDecimal !== 0 ? fixed : Number.isInteger(value) ? 0 : 1;
+    else if (ticks) decimals = tickDecimals(ticks, w.globals.yValueDecimal === 0 ? 0 : 1);
+    // Rounded first: no "-0.0" from -0 or a tick a hair below zero
+    const rounded = Number(value.toFixed(decimals)) || 0;
+    const locale = getLocale();
+    // HA's `none` format ignores decimals, which the labels of an axis need to line up
+    if (locale?.number_format === 'none') return rounded.toFixed(decimals);
+    return myFormatNumber(rounded, locale, decimals) ?? String(value);
   };
 }

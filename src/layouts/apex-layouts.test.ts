@@ -435,7 +435,7 @@ describe('curve', () => {
     config.series = config.series_in_graph = config.series_in_brush = [config.series[0], smooth];
     const curves = ['monotoneCubic', 'smooth'];
     expect(getLayoutConfig(config, () => hass, undefined).stroke?.curve).toEqual(curves);
-    expect(getBrushLayoutConfig(config, hass, 'brush').stroke?.curve).toEqual(curves);
+    expect(getBrushLayoutConfig(config, () => hass, 'brush').stroke?.curve).toEqual(curves);
   });
 });
 
@@ -465,7 +465,7 @@ describe('brush stroke dashes', () => {
   }
 
   it("uses the brush's own series", () => {
-    expect(getBrushLayoutConfig(brushConfig(), hass, 'chart').stroke?.dashArray).toEqual([0]);
+    expect(getBrushLayoutConfig(brushConfig(), () => hass, 'chart').stroke?.dashArray).toEqual([0]);
   });
 
   it('leaves the main chart as it is', () => {
@@ -864,5 +864,27 @@ describe('time tooltip', () => {
   it('is only for time charts', () => {
     expect(custom({ ...makeConfig(), chart_type: 'pie' } as ChartCardConfig)).toBeUndefined();
     expect(custom(makeConfig(), 'none')).toBeUndefined();
+  });
+});
+
+describe('y-axis number format (#1398)', () => {
+  const comma = { ...hass, locale: { language: 'de', number_format: 'decimal_comma' } } as unknown as HomeAssistant;
+  const label = (yaxis: unknown, value: number) =>
+    (yaxis as { labels: { formatter: (value: number) => string } }).labels.formatter(value);
+  it('labels the default y-axis with the number format of the profile', () => {
+    expect(label(getLayoutConfig(makeConfig(), () => comma, undefined).yaxis, 0.5)).toBe('0,5');
+  });
+  it("labels the brush's y-axis with it, with the decimals of its ticks", () => {
+    const config = { ...makeConfig(), experimental: { brush: true } } as ChartCardConfig;
+    const yaxis = getBrushLayoutConfig(config, () => comma, 'chart').yaxis as unknown as { labels: { formatter: (value: number, index: number, w: unknown) => string } };
+    const w = { globals: { yAxisScale: [{ result: [0, 0.05, 0.1] }], yValueDecimal: 2 } };
+    expect(yaxis.labels.formatter(0.05, 0, w)).toBe('0,05');
+    expect(yaxis.labels.formatter(0.1, 0, w)).toBe('0,10');
+  });
+  it("leaves the brush's apex_config decimals alone", () => {
+    const config = { ...makeConfig(), brush: { apex_config: { yaxis: { decimalsInFloat: 2 } } } } as unknown as ChartCardConfig;
+    const yaxis = getBrushLayoutConfig(config, () => comma, 'chart').yaxis as ApexYAxis;
+    expect(yaxis.labels?.formatter).toBeUndefined();
+    expect(yaxis.decimalsInFloat).toBe(2);
   });
 });

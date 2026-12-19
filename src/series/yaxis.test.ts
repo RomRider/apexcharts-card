@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HomeAssistant } from 'custom-card-helpers';
+import { FrontendLocaleData, HomeAssistant } from 'custom-card-helpers';
 import { getLayoutConfig } from '../layouts/apex-layouts';
 import { ChartCardConfig, ChartCardSeriesConfig, ChartCardYAxis, minmax_type } from '../types/types';
 import { liveHass } from '../data/eval-hass';
@@ -140,10 +140,24 @@ describe('generateYAxes', () => {
   });
 
   it('keeps the decimals set with `decimals` or in `apex_config`', () => {
-    expect(generateYAxes(makeConfig([{}], { yaxis: [{ decimals: 1 }] }))?.apexYAxes[0].labels?.formatter).toBeUndefined();
+    const fixed = generateYAxes(makeConfig([{}], { yaxis: [{ decimals: 2 }] }))?.apexYAxes[0];
+    expect((fixed?.labels?.formatter as (value: number) => string)(0.5)).toBe('0.50');
     const fromApex = generateYAxes(makeConfig([{}], { yaxis: [{ apex_config: { decimalsInFloat: 3 } }] }))?.apexYAxes[0];
     expect(fromApex?.labels?.formatter).toBeUndefined();
     expect(fromApex?.decimalsInFloat).toBe(3);
+  });
+});
+
+describe('generateYAxes number format (#1398)', () => {
+  const comma = () => ({ language: 'de', number_format: 'decimal_comma' }) as unknown as FrontendLocaleData;
+  it.each([[{}], [{ decimals: 2 }]])('labels %j with the number format of the profile', (yaxis) => {
+    const axis = generateYAxes(makeConfig([{}], { yaxis: [yaxis] }), comma)?.apexYAxes[0];
+    const format = axis?.labels?.formatter as unknown as (value: number, index: number, w: unknown) => string;
+    expect(format(0.5, 0, { globals: { yAxisScale: [{ result: [0, 0.25, 0.5] }], yValueDecimal: 2 } })).toBe('0,50');
+  });
+  it("leaves apex_config's own decimals alone", () => {
+    const axis = generateYAxes(makeConfig([{}], { yaxis: [{ apex_config: { decimalsInFloat: 3 } }] }), comma)?.apexYAxes[0];
+    expect(axis?.labels?.formatter).toBeUndefined();
   });
 });
 
@@ -785,6 +799,15 @@ describe('updateYAxisRanges', () => {
 
 describe('parseYAxes', () => {
   const hass = {} as HomeAssistant;
+
+  it("labels the axes with the number format of the card's current hass (#1398)", () => {
+    let current = { locale: { language: 'en', number_format: 'comma_decimal' } } as unknown as HomeAssistant;
+    const { apexYAxes } = parseYAxes(makeConfig([{}], { yaxis: [{ decimals: 1 }] }), liveHass(() => current).hass);
+    const format = apexYAxes[0].labels?.formatter as (value: number) => string;
+    expect(format(0.5)).toBe('0.5');
+    current = { locale: { language: 'de', number_format: 'decimal_comma' } } as unknown as HomeAssistant;
+    expect(format(0.5)).toBe('0,5');
+  });
 
   it('reads the bounds of each axis', () => {
     const { axes, apexYAxes } = parseYAxes(makeConfig([{}], { yaxis: [{ min: '~0', max: 20 }] } as Partial<ChartCardConfig>), hass);
