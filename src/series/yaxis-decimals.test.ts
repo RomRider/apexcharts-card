@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { FrontendLocaleData } from 'custom-card-helpers';
 import { autoDecimalsFormatter, tickDecimals } from './yaxis-decimals';
 
 describe('tickDecimals', () => {
@@ -52,5 +53,41 @@ describe('autoDecimalsFormatter', () => {
   });
   it('leaves what is not a number alone', () => {
     expect(autoDecimalsFormatter(0)('a' as unknown as number)).toBe('a');
+  });
+});
+
+describe('autoDecimalsFormatter with the number format of the profile (#1398)', () => {
+  const w = (result: number[], yValueDecimal = 3) => ({ globals: { yAxisScale: [{ result }], yValueDecimal } });
+  const locale = (number_format: string) => () => ({ language: 'fr', number_format }) as unknown as FrontendLocaleData;
+  const ticks = w([0, 1000, 2000]);
+  it.each([
+    ['decimal_comma', '0,25', '1.234,5'],
+    ['space_comma', '0,25', '1\u00a0234,5'],
+    ['comma_decimal', '0.25', '1,234.5'],
+    ['quote_decimal', '0.25', "1'234.5"],
+    ['none', '0.25', '1234.5'],
+  ])('follows %s', (format, small, big) => {
+    expect(autoDecimalsFormatter(0, locale(format))(0.25, 0, w([0, 0.25, 0.5]))).toBe(small);
+    expect(autoDecimalsFormatter(0, locale(format))(1234.5, 0, ticks).replace(/\s/g, ' ')).toBe(big.replace(/\s/g, ' '));
+  });
+  it('reads the number format each time a label is drawn', () => {
+    let current = 'comma_decimal';
+    const format = autoDecimalsFormatter(0, () => locale(current)());
+    expect(format(0.5, 0, ticks)).toBe('0.5');
+    current = 'decimal_comma';
+    expect(format(0.5, 0, ticks)).toBe('0,5');
+  });
+  it('never shows a negative zero', () => {
+    const format = autoDecimalsFormatter(0, locale('decimal_comma'));
+    expect(format(-0, 0, ticks)).toBe('0,0');
+    expect(format(-1e-17, 0, ticks)).toBe('0,0');
+  });
+  it('keeps fixed decimals the way ApexCharts shows them', () => {
+    const format = autoDecimalsFormatter(0, locale('decimal_comma'), 2);
+    expect(format(1.5, 0, w([0, 1, 2]))).toBe('1,50');
+    expect(format(1.5)).toBe('1,50');
+    // Whole-number data: whole labels, one decimal for a label between two whole numbers
+    expect(format(2, 0, w([0, 1, 2], 0))).toBe('2');
+    expect(format(2.5, 0, w([0, 2.5, 5], 0))).toBe('2,5');
   });
 });

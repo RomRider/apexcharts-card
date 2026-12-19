@@ -1,5 +1,5 @@
 import { DEFAULT_FLOAT_PRECISION } from '../card/const';
-import { HomeAssistant } from 'custom-card-helpers';
+import { FrontendLocaleData, HomeAssistant } from 'custom-card-helpers';
 import {
   ChartCardConfig,
   ChartCardSeriesConfig,
@@ -20,6 +20,7 @@ import { autoDecimalsFormatter } from './yaxis-decimals';
 // an axis only once all of its series are hidden.
 export function generateYAxes(
   config: ChartCardConfig,
+  getLocale?: () => FrontendLocaleData | undefined,
 ): { axes: ChartCardYAxis[]; apexYAxes: ApexCharts.ApexYAxis[] } | undefined {
   const yaxes = config.yaxis;
   if (!yaxes) return undefined;
@@ -41,8 +42,8 @@ export function generateYAxes(
     delete yAxisDup.apex_config;
     delete yAxisDup.decimals;
     yAxisDup.decimalsInFloat = yaxis.decimals === undefined ? DEFAULT_FLOAT_PRECISION : yaxis.decimals;
-    if (yaxis.decimals === undefined && (yaxis.apex_config as ApexCharts.ApexYAxis)?.decimalsInFloat === undefined) {
-      yAxisDup.labels = { ...(yAxisDup.labels as object), formatter: autoDecimalsFormatter(idx) };
+    if ((yaxis.apex_config as ApexCharts.ApexYAxis)?.decimalsInFloat === undefined) {
+      yAxisDup.labels = { ...(yAxisDup.labels as object), formatter: autoDecimalsFormatter(idx, getLocale, yaxis.decimals) };
     }
     if (yaxis.apex_config) {
       yAxisDup = mergeDeep(yAxisDup, yaxis.apex_config) as Record<string, unknown>;
@@ -411,7 +412,7 @@ export function parseYAxes(
       throw new Error(`Multiple yaxis detected: Some yaxis are missing an 'id'.`);
     }
   }
-  const { axes, apexYAxes } = generateYAxes(config) ?? { axes: [], apexYAxes: [] };
+  const { axes, apexYAxes } = generateYAxes(config, () => hass.locale) ?? { axes: [], apexYAxes: [] };
   axes.forEach((yaxis, index) => {
     const min = parseYAxisBound(yaxis.min, hass);
     const max = parseYAxisBound(yaxis.max, hass);
