@@ -1,0 +1,2767 @@
+
+
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://romrider.github.io/apexcharts-card/v3.2/config/series/">
+      
+      
+      
+      
+        <link rel="prev" href="../main/">
+      
+      
+        <link rel="next" href="../header/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="zensical-0.1.6">
+    
+    
+      
+        <title>Series - apexcharts-card documentation</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.66234c7e.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/modern/palette.b60ce83d.min.css">
+      
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,500,500i,700,700i%7CJetBrains+Mono:400,400i,700,700i&amp;display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"JetBrains Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce((e,t)=>(e<<5)-e+t.charCodeAt(0),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-hidden="true"></label>
+    <div data-md-component="skip">
+      <a href="#__skip" class="md-skip">
+        Skip to content
+      </a>
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+          <aside class="md-banner md-banner--warning">
+            <div class="md-banner__inner md-grid md-typeset">
+              
+  You're not viewing the latest stable documentation.
+  <a href="../../..">
+    <strong>Click here to go to stable.</strong>
+  </a>
+
+            </div>
+            <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL("../..",location),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
+          </aside>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="apexcharts-card documentation" class="md-header__button md-logo" aria-label="apexcharts-card documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-chart-spline" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M7 16c.5-2 1.5-7 4-7 2 0 2 3 4 3 2.5 0 4.5-5 5-7"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+      <span class="md-visually-hidden">Navigation</span>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            apexcharts-card documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Series
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to system preference"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Switch to system preference" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+          <span class="md-visually-hidden">Search</span>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/RomRider/apexcharts-card" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    RomRider/apexcharts-card
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../installation/" class="md-tabs__link">
+        
+  
+  Installation
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+      
+    
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../v3/" class="md-tabs__link">
+          
+  
+  Version 3
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+      
+    
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../main/" class="md-tabs__link">
+          
+  
+  Configuration
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+      
+    
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../charts/chart-type/" class="md-tabs__link">
+          
+  
+  Chart types
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+      
+    
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../advanced/data-processing/" class="md-tabs__link">
+          
+  
+  Advanced
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+      
+    
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../examples/basics/" class="md-tabs__link">
+          
+  
+  Examples
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../changelog/" class="md-tabs__link">
+        
+  
+  Changelog
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../licence/" class="md-tabs__link">
+        
+  
+  Licence
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="apexcharts-card documentation" class="md-nav__button md-logo" aria-label="apexcharts-card documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-chart-spline" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M7 16c.5-2 1.5-7 4-7 2 0 2 3 4 3 2.5 0 4.5-5 5-7"/></svg>
+
+    </a>
+    apexcharts-card documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/RomRider/apexcharts-card" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    RomRider/apexcharts-card
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Installation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Version 3
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Version 3
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../v3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What's new
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../v3/migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Migrating from v2
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Configuration
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Configuration
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../main/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Main options
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Series
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="././" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Series
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#colors" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Colors
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#on-off-and-other-states" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        On, off and other states
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#comparing-with-previous-periods" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Comparing with previous periods
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Comparing with previous periods">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#same-period-last-year" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Same period last year
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#with-apex_config" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        With <code>apex_config</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#series-names" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Series names
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#series-show-options" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        series' <code>show</code> Options
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../header/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Header
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../actions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Actions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../statistics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Statistics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../group-by/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Grouping data
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../span/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Span
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../range-selector/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Range selector
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../yaxis/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Y axis
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../color-threshold/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Color threshold
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../brush/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Brush
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sync/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Synchronized cards
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../energy-date/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Energy date picker
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../downsample/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Downsampling
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tooltip/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tooltip
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../now/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Now marker
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../layouts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Layouts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sections/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sections views
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chart types
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Chart types
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../charts/chart-type/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chart types
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../charts/timeline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Timeline
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../charts/candlestick/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Candlestick
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../charts/range-area/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Range area
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Advanced
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Advanced
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/data-processing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Data processing steps
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/transform/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Transform
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/data-generator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Data generator
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/apex-config/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ApexCharts options
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/javascript/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  JavaScript code
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/templates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Configuration templates
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Examples
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Examples
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/basics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Basic examples
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/features/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Feature examples
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/recipes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Recipes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Changelog
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../licence/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Licence
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#colors" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Colors
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#on-off-and-other-states" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        On, off and other states
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#comparing-with-previous-periods" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Comparing with previous periods
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Comparing with previous periods">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#same-period-last-year" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Same period last year
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#with-apex_config" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        With <code>apex_config</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#series-names" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Series names
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#series-show-options" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        series' <code>show</code> Options
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                <a id="__skip" tabindex="-1"></a>
+                
+                  
+
+  
+    <a href="https://github.com/RomRider/apexcharts-card/edit/dev/docs/source/config/series.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <span aria-hidden="true">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-file-pen" viewBox="0 0 24 24"><path d="M12.659 22H18a2 2 0 0 0 2-2V8a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 14 2H6a2 2 0 0 0-2 2v9.34"/><path d="M14 2v5a1 1 0 0 0 1 1h5M10.378 12.622a1 1 0 0 1 3 3.003L8.36 20.637a2 2 0 0 1-.854.506l-2.867.837a.5.5 0 0 1-.62-.62l.836-2.869a2 2 0 0 1 .506-.853z"/></svg>
+      </span>
+      <span class="md-visually-hidden">Edit this page</span>
+    </a>
+  
+  
+    
+      
+    
+    <a href="https://github.com/RomRider/apexcharts-card/raw/dev/docs/source/config/series.md" title="View source of this page" class="md-content__button md-icon">
+      
+      <span aria-hidden="true">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-file-code-2" viewBox="0 0 24 24"><path d="M4 12.15V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.706.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2h-3.35"/><path d="M14 2v5a1 1 0 0 0 1 1h5M5 16l-3 3 3 3M9 22l3-3-3-3"/></svg>
+      </span>
+      <span class="md-visually-hidden">View source of this page</span>
+    </a>
+  
+
+
+<h1 id="series-options"><code>series</code> Options<a class="headerlink" href="#series-options" title="Permanent link">&para;</a></h1>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th style="text-align: center;">Type</th>
+<th style="text-align: center;">Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img alt="✅" aria-hidden="true" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/2705.svg" title=":white_check_mark:" /> <code>entity</code></td>
+<td style="text-align: center;">string</td>
+<td style="text-align: center;"></td>
+<td>The <code>entity_id</code> of the sensor to display. With <a href="../statistics/"><code>statistics</code></a>, it can also be the id of a statistic that has no entity. Optional for a <code>rangeArea</code> series whose <a href="../../charts/range-area/#the-range-option"><code>range</code></a> gives both edges an entity</td>
+</tr>
+<tr>
+<td><code>attribute</code></td>
+<td style="text-align: center;">string</td>
+<td style="text-align: center;"></td>
+<td>Instead of retrieving the state, it will retrieve an <code>attribute</code> of the entity.</td>
+</tr>
+<tr>
+<td><code>name</code></td>
+<td style="text-align: center;">string, object or list</td>
+<td style="text-align: center;"></td>
+<td>Override the name of the entity. It defaults to the name the Home Assistant cards show, and it can be built from the entity, device, area or floor names, see <a href="#series-names">Series names</a></td>
+</tr>
+<tr>
+<td><code>stack_group</code></td>
+<td style="text-align: center;">string</td>
+<td style="text-align: center;"></td>
+<td>When <code>stacked</code> is <code>true</code>, groups the different series with the name <code>stack_group</code> together. Only works for <code>type: column</code>.</td>
+</tr>
+<tr>
+<td><code>z_index</code></td>
+<td style="text-align: center;">number</td>
+<td style="text-align: center;"><code>0</code></td>
+<td>Which series is drawn in front of the others: a higher <code>z_index</code> in front of a lower one, whatever their <code>type</code>. Without it, the chart draws the areas at the back, then the columns, the <code>rangeArea</code> bands, the lines and the candlesticks on top, and series of the same type in the order of <code>series</code>. Series with the same <code>z_index</code> keep that order. Eg. <code>z_index: 1</code> on an area draws it in front of the columns</td>
+</tr>
+<tr>
+<td><code>color</code></td>
+<td style="text-align: center;">string</td>
+<td style="text-align: center;"></td>
+<td>Color of the series: a Home Assistant color name like <code>light-green</code>, or any CSS color. See <a href="#colors">Colors</a></td>
+</tr>
+<tr>
+<td><code>opacity</code></td>
+<td style="text-align: center;">number</td>
+<td style="text-align: center;"><code>0.5</code> for an <code>area</code> that fades (<code>modern</code> layout), <code>0.7</code> for other <code>area</code>s and <code>rangeArea</code>, else <code>1</code></td>
+<td>The opacity of the line or filled area, between <code>0</code> and <code>1</code></td>
+</tr>
+<tr>
+<td><code>fade</code></td>
+<td style="text-align: center;">boolean</td>
+<td style="text-align: center;"><code>true</code></td>
+<td>With the <code>modern</code> layout, an <code>area</code> fades out towards zero, upwards when it's below zero. With <code>false</code>, it's drawn flat at its <code>opacity</code>, like in the <code>classic</code> layout. See <a href="../layouts/">Layouts</a></td>
+</tr>
+<tr>
+<td><code>stroke_width</code></td>
+<td style="text-align: center;">number</td>
+<td style="text-align: center;"><code>2</code> for <code>line</code> and <code>area</code> (<code>5</code> with the <code>classic</code> and <code>minimal</code> layouts), <code>1</code> for <code>candlestick</code>, else <code>0</code></td>
+<td>Change the width of the line. Only works for <code>area</code>, <code>line</code>, <code>rangeArea</code> (the edges of the band) and <code>candlestick</code> (the wick)</td>
+</tr>
+<tr>
+<td><code>stroke_dash</code></td>
+<td style="text-align: center;">number or array</td>
+<td style="text-align: center;"><code>0</code></td>
+<td>Creates a dashed line. The higher the number, the bigger the dash. An array can be used to specify more complex patterns.</td>
+</tr>
+<tr>
+<td><code>type</code></td>
+<td style="text-align: center;">string</td>
+<td style="text-align: center;"><code>line</code></td>
+<td><code>line</code>, <code>area</code> or <code>column</code>. <code>rangeArea</code> draws a band between a low and a high edge, see <a href="../../charts/range-area/">Range area</a>, and <code>candlestick</code> draws <a href="../../charts/candlestick/">candles</a></td>
+</tr>
+<tr>
+<td><code>curve</code></td>
+<td style="text-align: center;">string</td>
+<td style="text-align: center;"><code>monotoneCubic</code></td>
+<td><code>monotoneCubic</code> (a curve through the points that never goes above or below them), <code>smooth</code> (a curve that flattens at each point), <code>straight</code> (direct line between points) or <code>stepline</code> (flat line until next point then straight up or down)</td>
+</tr>
+<tr>
+<td><code>extend_to</code></td>
+<td style="text-align: center;">boolean or string</td>
+<td style="text-align: center;"><code>end</code></td>
+<td>If the value is <code>end</code>, it will extend the line/area to the end of the chart. With <code>now</code>, it will extend it to the current time (usefull for chart showing current and future data). If <code>false</code> it will not do anything. Only for <code>line</code>, <code>area</code> and <code>rangeArea</code> series (not <code>column</code> nor <code>candlestick</code>), and for <a href="../../charts/timeline/">timeline</a> charts, where the default is <code>now</code>.</td>
+</tr>
+<tr>
+<td><code>unit</code></td>
+<td style="text-align: center;">string</td>
+<td style="text-align: center;"></td>
+<td>Override the unit of the sensor</td>
+</tr>
+<tr>
+<td><code>float_precision</code></td>
+<td style="text-align: center;">number</td>
+<td style="text-align: center;">up to 1 decimal</td>
+<td>The number of decimals shown in the header, the legend and the tooltip. Without it, values show up to 1 decimal, without trailing zeros. It doesn't change what is drawn</td>
+</tr>
+<tr>
+<td><code>fill_raw</code></td>
+<td style="text-align: center;">string</td>
+<td style="text-align: center;"><code>'null'</code></td>
+<td>If there is any missing value in the history, <code>last</code> will replace them with the last non-empty state, <code>zero</code> will fill missing values with <code>0</code>, <code>'null'</code> will fill missing values with <code>null</code>. This is applied before <code>group_by</code> options. It also applies to <code>statistics</code>: a period without statistics (the entity was unavailable all along) is a missing value</td>
+</tr>
+<tr>
+<td><code>group_by</code></td>
+<td style="text-align: center;">object</td>
+<td style="text-align: center;"></td>
+<td>See <a href="../group-by/">group_by</a></td>
+</tr>
+<tr>
+<td><code>invert</code></td>
+<td style="text-align: center;">boolean</td>
+<td style="text-align: center;"><code>false</code></td>
+<td>Negates the data (<code>1</code> -&gt; <code>-1</code>). Useful to display opposite values like network in (standard)/out (inverted)</td>
+</tr>
+<tr>
+<td><code>transform</code></td>
+<td style="text-align: center;">string</td>
+<td style="text-align: center;"></td>
+<td>Transform your raw data in any way you like. See <a href="../../advanced/transform/">transform</a></td>
+</tr>
+<tr>
+<td><code>data_generator</code></td>
+<td style="text-align: center;">string</td>
+<td style="text-align: center;"></td>
+<td>See <a href="../../advanced/data-generator/">data_generator</a></td>
+</tr>
+<tr>
+<td><code>statistics</code></td>
+<td style="text-align: center;">object</td>
+<td style="text-align: center;"></td>
+<td>Use HA statistical data (long-term). See <a href="../statistics/">statistics</a></td>
+</tr>
+<tr>
+<td><code>offset</code></td>
+<td style="text-align: center;">string</td>
+<td style="text-align: center;"></td>
+<td>This is different from the main <code>offset</code> parameter. This is at the series level. It is only useful if you want to display data from for eg. yesterday on top of the data from today for the same sensor and compare the data. The time displayed in the tooltip will be wrong as will the x-axis information, unless you also set <code>time_delta</code> to the same value. Valid values are any time string starting with <code>-</code> or <code>+</code>, eg: <code>-1h</code>, <code>-12min</code>, <code>-1d</code>, <code>-1h25</code>, <code>-10sec</code>, <code>-1month</code>, <code>-1y</code>, <code>+15min</code>, ... Combined with <code>group_by</code>, it also shifts where this series' buckets start, see <a href="../group-by/">group_by</a>.<br/><code>-1span</code>, <code>+2span</code>... is a number of <code>graph_span</code>s: with <code>graph_span: 1w</code>, <code>-1span</code> is <code>-1w</code>. It follows the <code>graph_span</code> shown, so with a <a href="../range-selector/">range selector</a> the series always shows the period before the one on screen.<br/>With a whole number of days, weeks, months or years, each point keeps its date: with <code>-1y</code>, last year's 1 March is drawn on this year's 1 March, and with <code>-1month</code> the 15th of last month on the 15th of this one. A date the graph doesn't have is left out: 29 February drawn in a year without one, or 29 to 31 January drawn in February. Monthly and yearly <code>group_by</code> buckets always start on the 1st, so they are never left out: 29 February counts in last year's February.</td>
+</tr>
+<tr>
+<td><code>compare</code></td>
+<td style="text-align: center;">boolean, number, string or list</td>
+<td style="text-align: center;"></td>
+<td><code>true</code>: the series is drawn again over the previous period, one <code>graph_span</code> back. A number: over that many previous periods. An offset, or a list of them (<code>-1y</code>, <code>[-1span, -1y]</code>): over the period that far back, like a series <code>offset</code>. See <a href="#comparing-with-previous-periods">Comparing with previous periods</a></td>
+</tr>
+<tr>
+<td><code>time_delta</code></td>
+<td style="text-align: center;">string</td>
+<td style="text-align: center;"></td>
+<td>This applies a time delta to all the data points of your chart <strong>after</strong> fetching them. You can cumulate it with <code>offset</code>. Valid values are any time strings starting with <code>+</code> or <code>-</code>, eg: <code>-30min</code>, <code>+2h</code>, <code>-2d</code>, ...<br/>It only moves what is drawn: <code>before_now</code> and <code>after_now</code> (<a href="#series-show-options"><code>in_header</code></a>, <code>legend_value</code>) take the points at their own time, before <code>time_delta</code>.</td>
+</tr>
+<tr>
+<td><code>min</code></td>
+<td style="text-align: center;">number</td>
+<td style="text-align: center;"><code>0</code></td>
+<td>Only used when <code>chart_type = radialBar</code>, see <a href="../../charts/chart-type/">chart_type</a>. Used to convert the value into a percentage. Minimum value of the sensor</td>
+</tr>
+<tr>
+<td><code>max</code></td>
+<td style="text-align: center;">number</td>
+<td style="text-align: center;"><code>100</code></td>
+<td>Only used when <code>chart_type = radialBar</code>, see <a href="../../charts/chart-type/">chart_type</a>. Used to convert the value into a percentage. Maximum value of the sensor</td>
+</tr>
+<tr>
+<td><code>color_threshold</code></td>
+<td style="text-align: center;">object</td>
+<td style="text-align: center;"></td>
+<td>See <a href="../color-threshold/">color_threshold</a>. A <code>value</code> can be a percentage of the series range, an entity or <code>[[[ ]]]</code> code, see <a href="../color-threshold/">color_threshold</a></td>
+</tr>
+<tr>
+<td><code>state_map</code></td>
+<td style="text-align: center;">object</td>
+<td style="text-align: center;"></td>
+<td>The number and the text of each state that isn't a number, see <a href="#on-off-and-other-states">On, off and other states</a>. With <code>chart_type: timeline</code>, the color and text of each state, see <a href="../../charts/timeline/">timeline</a></td>
+</tr>
+<tr>
+<td><code>range</code></td>
+<td style="text-align: center;">object</td>
+<td style="text-align: center;"></td>
+<td>The <code>low</code> and <code>high</code> edges of a <code>rangeArea</code> band: entities or attributes, other series, or the <code>top</code> or <code>bottom</code> of the chart. See <a href="../../charts/range-area/#the-range-option">The <code>range</code> option</a></td>
+</tr>
+<tr>
+<td><code>id</code></td>
+<td style="text-align: center;">string</td>
+<td style="text-align: center;"></td>
+<td>Names the series, for <a href="../range-selector/">range selector presets</a>, <a href="../actions/#hide-or-show-series-from-another-card">buttons of other cards</a> and the <a href="../../charts/range-area/#band-along-other-series">bands that follow it</a>. Two series of the card can't have the same <code>id</code>. Not in <code>all_series_config</code></td>
+</tr>
+<tr>
+<td><code>yaxis_id</code></td>
+<td style="text-align: center;">string</td>
+<td style="text-align: center;"></td>
+<td>The identification name of the y-axis to which this series should be associated. See <a href="../yaxis/">yaxis</a></td>
+</tr>
+<tr>
+<td><code>show</code></td>
+<td style="text-align: center;">object</td>
+<td style="text-align: center;"></td>
+<td>See <a href="#series-show-options">the series' <code>show</code> options</a></td>
+</tr>
+<tr>
+<td><code>header_actions</code></td>
+<td style="text-align: center;">object</td>
+<td style="text-align: center;"></td>
+<td>See <a href="../header/#header_actions-or-title_actions-options">header_actions</a></td>
+</tr>
+</tbody>
+</table>
+<h2 id="colors">Colors<a class="headerlink" href="#colors" title="Permanent link">&para;</a></h2>
+<p>The colors of the card's own options (a series, <code>color_list</code>, <a href="../color-threshold/"><code>color_threshold</code></a>, <a href="../../charts/timeline/"><code>state_map</code></a>, <a href="../now/"><code>now</code></a>) take the color names of Home Assistant's cards:</p>
+<p><code>primary</code>, <code>accent</code>, <code>red</code>, <code>pink</code>, <code>purple</code>, <code>deep-purple</code>, <code>indigo</code>, <code>blue</code>, <code>light-blue</code>, <code>cyan</code>, <code>teal</code>, <code>green</code>, <code>light-green</code>, <code>lime</code>, <code>yellow</code>, <code>amber</code>, <code>orange</code>, <code>deep-orange</code>, <code>brown</code>, <code>light-grey</code>, <code>grey</code>, <code>dark-grey</code>, <code>blue-grey</code>, <code>black</code>, <code>white</code>, <code>primary-text</code>, <code>secondary-text</code> and <code>disabled</code>.</p>
+<p>They follow your theme: <code>red</code> is the red of your theme (<code>var(--red-color)</code>), not the CSS one. For the pure CSS red, write <code>'#ff0000'</code>.</p>
+<p>Any other color is a CSS color: <code>tomato</code>, <code>'#aabbcc'</code> (with quotes, or YAML reads it as a comment), <code>rgb(128, 128, 128)</code> or <code>var(--css-color-variable)</code>.</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">series</span><span class="p">:</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.temperature</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="nt">color</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">deep-orange</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.humidity</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">    </span><span class="nt">color</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">light-blue</span>
+</span></code></pre></div>
+<p>In <a href="../../advanced/apex-config/"><code>apex_config</code></a>, colors go straight to ApexCharts, which doesn't know the Home Assistant names.</p>
+<h2 id="on-off-and-other-states">On, off and other states<a class="headerlink" href="#on-off-and-other-states" title="Permanent link">&para;</a></h2>
+<p>A series draws states that aren't numbers without a <a href="../../advanced/transform/"><code>transform</code></a>: <code>on</code> at <code>1</code> and <code>off</code> at <code>0</code>, like those of a <code>binary_sensor</code>, an <code>input_boolean</code> or a <code>switch</code>. Wherever the card shows a value of the series, it shows the state instead, in Home Assistant's words ("On", "Off", "Detected" for a motion sensor...): in the header, the legend, the tooltip, the data labels, and the <a href="#series-show-options"><code>header_stats</code> and <code>chart_stats</code></a> that are values of the series (<code>min</code>, <code>max</code>, <code>first</code>, <code>last</code>, <code>median</code> and percentiles). A y-axis whose series all draw states shows the states too, from the lowest to the highest.</p>
+<p><img alt="A boiler drawn from its on/off states" src="../../images/states.png" /></p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:apexcharts-card</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nt">header</span><span class="p">:</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span><span class="nt">show</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span><span class="nt">title</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Living room</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">  </span><span class="nt">show_states</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="nt">yaxis</span><span class="p">:</span>
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">temperature</span>
+</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">boiler</span>
+</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">    </span><span class="nt">opposite</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="nt">series</span><span class="p">:</span>
+</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.living_room_temperature</span>
+</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">    </span><span class="nt">yaxis_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">temperature</span>
+</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">binary_sensor.boiler</span>
+</span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="w">    </span><span class="nt">yaxis_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">boiler</span>
+</span><span id="__span-1-15"><a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">area</span>
+</span><span id="__span-1-16"><a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="w">    </span><span class="nt">curve</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">stepline</span>
+</span><span id="__span-1-17"><a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="w">    </span><span class="nt">stroke_width</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0</span>
+</span><span id="__span-1-18"><a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a><span class="w">    </span><span class="nt">opacity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.3</span>
+</span></code></pre></div>
+<p><code>state_map</code> draws other states, and gives any state its own text:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">series</span><span class="p">:</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">climate.living_room</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="nt">attribute</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">hvac_action</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">    </span><span class="nt">curve</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">stepline</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">    </span><span class="nt">state_map</span><span class="p">:</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">      </span><span class="nt">heating</span><span class="p">:</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">        </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">        </span><span class="nt">label</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Heating</span>
+</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">      </span><span class="nt">idle</span><span class="p">:</span>
+</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">        </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">      </span><span class="s">'off'</span><span class="p p-Indicator">:</span>
+</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">        </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0</span>
+</span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th style="text-align: center;">Type</th>
+<th style="text-align: center;">Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>value</code></td>
+<td style="text-align: center;">number</td>
+<td style="text-align: center;"><code>1</code> for <code>on</code>, <code>0</code> for <code>off</code></td>
+<td>The number the state is drawn at. A state without one isn't drawn</td>
+</tr>
+<tr>
+<td><code>label</code></td>
+<td style="text-align: center;">string</td>
+<td style="text-align: center;">Home Assistant's text of the state</td>
+<td>The text shown for the state</td>
+</tr>
+<tr>
+<td><code>color</code></td>
+<td style="text-align: center;">string</td>
+<td style="text-align: center;"></td>
+<td>Only with <code>chart_type: timeline</code>, see <a href="../../charts/timeline/">timeline</a></td>
+</tr>
+</tbody>
+</table>
+<p>Unquoted <code>on</code> and <code>off</code> keys work too: Home Assistant's YAML reads them as <code>true</code> and <code>false</code>, which the card matches to <code>on</code> and <code>off</code>.</p>
+<ul>
+<li>A value that isn't the number of a state shows as a number: a <a href="../group-by/"><code>group_by</code></a> bucket where the boiler was on for 20 minutes of the hour is <code>0.33</code>. So do the stats that aren't values of the series: <code>avg</code>, <code>sum</code>, <code>diff</code>... <code>time_avg</code> is the share of the time the state was <code>on</code>.</li>
+<li>A y-axis shared with a series of numbers keeps its numbers, and so does one whose <code>apex_config</code> sets its own <code>labels.formatter</code>. When the series of a y-axis draw different states at the same number, the axis names them all: "On / Eco".</li>
+<li><code>in_header: raw</code> and <code>legend_value: raw</code> show the entity's state.</li>
+<li>A <a href="../../advanced/transform/"><code>transform</code></a> still decides what is drawn. The text comes from the numbers of the states: a transform that draws <code>on</code> at <code>100</code> needs <code>state_map: {'on': {value: 100}}</code> for the card to show "On".</li>
+<li>A <a href="../../advanced/data-generator/"><code>data_generator</code></a> can return states as text: <code>[[timestamp, 'on'], [timestamp, 'off']]</code>.</li>
+</ul>
+<h2 id="comparing-with-previous-periods">Comparing with previous periods<a class="headerlink" href="#comparing-with-previous-periods" title="Permanent link">&para;</a></h2>
+<p>With <code>compare</code>, a series is drawn again over its previous periods, each one <code>graph_span</code> further back: yesterday and the day before on a chart of today, the last weeks on a chart of this week. Set it in <code>all_series_config</code> to compare every series.</p>
+<p><img alt="compare" src="../../images/compare.png" /></p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:apexcharts-card</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="nt">graph_span</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1w</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="nt">span</span><span class="p">:</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">  </span><span class="nt">start</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">isoWeek</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="nt">series</span><span class="p">:</span>
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.energy_consumption</span>
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">column</span>
+</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">    </span><span class="nt">compare</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
+</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">    </span><span class="nt">statistics</span><span class="p">:</span>
+</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w">      </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">change</span>
+</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="w">      </span><span class="nt">period</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">day</span>
+</span></code></pre></div>
+<ul>
+<li>Each previous period is in the series' colour, fainter the further back it is: a lighter column, or a thinner line, dashed, then dotted, then dash-dot. A line fades only with a hex colour (<code>#ff9800</code>; the default colours are hex, except the first series' accent colour). A named, CSS or theme colour keeps its strength, and only the dash and width change. Its name says how far back it is: <code>Consumption (-1w)</code>. It isn't in the header.</li>
+<li>Beside the series' value, the header shows the change against the same moment of the first compared period: <code>▼ 2.3% vs -1d</code>. <a href="#series-show-options"><code>show.header_compare</code></a> shows the change in the series' unit instead (<code>diff</code>: <code>▼ 0.5 °C vs -1d</code>), the compared value (<code>last</code>: <code>-1d: 20.8 °C</code>), or nothing (<code>false</code>). In a <code>table</code> header (<code>header.mode: table</code>), it's a <code>vs -1d</code> column. <a href="#series-show-options"><code>show.header_stats_color</code></a> colours the change. The moment is the one of the value shown: now, or a later point when the header shows one, like the last point of a forecast (<code>data_generator</code>) or the next point with <code>in_header: after_now</code>.</li>
+<li>A series whose buckets add up (<code>statistics: { type: change }</code> by day, week or month, or a <code>group_by</code> with <code>sum</code>, <code>delta</code>, <code>diff</code> or <code>increase</code>) shows in the header a bucket still filling up: today so far. Its compared bucket is then counted up to the same moment too, today until 14:37 against yesterday until 14:37, not against the whole of yesterday. This is only while the chart shows now: in a past period, whole buckets are compared. Statistics are counted in whole hours, like the bucket of today, which Home Assistant fills hour by hour: until 14:00 at 14:37, and nothing yet in the first hour of the period. The chart and the tooltip still show whole buckets.</li>
+<li>In the tooltip, the previous periods are listed under their series, with how far back they are, the change of the series' value against them, and a sample of their line or column: <code>-1w +12.4%  29.2 kWh</code>. <a href="#series-show-options"><code>show.tooltip_compare</code></a> shows the change in the series' unit instead (<code>diff</code>), or nothing (<code>false</code>). <a href="#series-show-options"><code>show.header_stats_color</code></a> colours the change too. When the series itself has no value at that time, they keep their full name.</li>
+<li>With a <a href="../range-selector/"><code>range_selector</code></a>, the periods follow the preset shown: the days before on <code>today</code>, the weeks before on <code>this_week</code>.</li>
+<li>With <code>stacked: true</code>, the columns of each previous period have their own stack, beside the current one. Lines and areas aren't compared in a stacked chart: their previous period would be stacked on the current one.</li>
+<li>A series with an <code>offset</code> of its own isn't compared, and series are only compared with the default <code>chart_type</code> (<code>line</code>): not in <code>scatter</code>, <code>timeline</code>, <code>pie</code>, <code>donut</code> or <code>radialBar</code> charts.</li>
+</ul>
+<p><img alt="compare_tooltip" src="../../images/compare_tooltip.png" /></p>
+<h3 id="same-period-last-year">Same period last year<a class="headerlink" href="#same-period-last-year" title="Permanent link">&para;</a></h3>
+<p>Give <code>compare</code> an offset instead of a number of periods, and the series is drawn again that far back: <code>-1y</code> is the same period last year, whatever the <code>graph_span</code> or <a href="../range-selector/">range selector</a> preset shown. A list draws several, in its order: the header's change is against the first one.</p>
+<p><img alt="compare_yoy" src="../../images/compare_yoy.png" /></p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nt">series</span><span class="p">:</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.energy_consumption</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">column</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">    </span><span class="c1"># the previous period, and the same period last year</span>
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">    </span><span class="nt">compare</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">-1span</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">-1y</span><span class="p p-Indicator">]</span>
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">    </span><span class="nt">statistics</span><span class="p">:</span>
+</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">      </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">change</span>
+</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">      </span><span class="nt">period</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">day</span>
+</span></code></pre></div>
+<ul>
+<li>Offsets are written like a series <code>offset</code>: <code>-1y</code>, <code>-2y</code>, <code>-6month</code>... <code>-1span</code> is one <code>graph_span</code> back, so <code>compare: [-1span, -2span]</code> is the same as <code>compare: 2</code>.</li>
+<li><code>-1y</code> keeps the dates: on a chart of a week, last year's week starts on another day. <code>-52w</code> keeps the days of the week instead.</li>
+<li>Home Assistant purges the history after 10 days (<code>purge_keep_days</code>). Older periods are drawn from its hourly long-term statistics, for entities that have a <code>state_class</code>. Without one, there's nothing to draw a year back.</li>
+</ul>
+<h3 id="with-apex_config">With <code>apex_config</code><a class="headerlink" href="#with-apex_config" title="Permanent link">&para;</a></h3>
+<p>Write your <code>apex_config</code> as if there was no <code>compare</code>. When an option has one value per series, each previous period uses the value of its associated series:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nt">graph_span</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1d</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="nt">series</span><span class="p">:</span>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.consumption</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">    </span><span class="nt">compare</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.production</span>
+</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">    </span><span class="nt">compare</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="nt">apex_config</span><span class="p">:</span>
+</span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="w">  </span><span class="nt">stroke</span><span class="p">:</span>
+</span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="w">    </span><span class="c1"># smooth for consumption and its previous day, stepline for production and its previous day</span>
+</span><span id="__span-5-10"><a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="w">    </span><span class="nt">curve</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">smooth</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">stepline</span><span class="p p-Indicator">]</span>
+</span></code></pre></div>
+<p>If you use <code>seriesIndex</code> in a function, the previous periods are numbered after all your series. Here:</p>
+<table>
+<thead>
+<tr>
+<th><code>seriesIndex</code></th>
+<th>Series</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0</code></td>
+<td>Consumption</td>
+</tr>
+<tr>
+<td><code>1</code></td>
+<td>Production</td>
+</tr>
+<tr>
+<td><code>2</code></td>
+<td>Consumption (-1d)</td>
+</tr>
+<tr>
+<td><code>3</code></td>
+<td>Production (-1d)</td>
+</tr>
+</tbody>
+</table>
+<p>So <code>0</code> and <code>1</code> are always your own series, even when comparing is turned on or off from the <a href="../range-selector/#comparing"><code>range_selector</code></a>.</p>
+<h2 id="series-names">Series names<a class="headerlink" href="#series-names" title="Permanent link">&para;</a></h2>
+<p>When you don't set a <code>name</code>, a series is named the same way as in the Home Assistant cards (tile card, history graph, ...): from your entity, device and area names. The name follows them when you rename any of them. This shows in the header, the legend and the tooltip.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>This requires Home Assistant 2025.11 or later. On older versions, the card uses the entity's <code>friendly_name</code>.</p>
+</div>
+<p>Instead of a fixed text, <code>name</code> can be a list of parts. Each part is replaced by the matching name from Home Assistant, and the parts are joined with a space. Parts that don't exist for this entity are skipped.</p>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Shows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>entity</code></td>
+<td>The name of the entity</td>
+</tr>
+<tr>
+<td><code>device</code></td>
+<td>The name of the device the entity belongs to</td>
+</tr>
+<tr>
+<td><code>parent_device</code></td>
+<td>The name of the parent device, for entities of a sub-device (for example the power strip of an outlet)</td>
+</tr>
+<tr>
+<td><code>area</code></td>
+<td>The name of the area</td>
+</tr>
+<tr>
+<td><code>floor</code></td>
+<td>The name of the floor</td>
+</tr>
+<tr>
+<td><code>text</code></td>
+<td>Your own text, set with <code>text:</code></td>
+</tr>
+</tbody>
+</table>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:apexcharts-card</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="nt">series</span><span class="p">:</span>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.living_room_temperature</span>
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span>
+</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">area</span>
+</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">entity</span>
+</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.bedroom_temperature</span>
+</span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span>
+</span><span id="__span-6-9"><a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">text</span>
+</span><span id="__span-6-10"><a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="w">        </span><span class="nt">text</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Temperature in</span>
+</span><span id="__span-6-11"><a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">area</span>
+</span><span id="__span-6-12"><a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.outside_temperature</span>
+</span><span id="__span-6-13"><a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span>
+</span><span id="__span-6-14"><a id="__codelineno-6-14" name="__codelineno-6-14" href="#__codelineno-6-14"></a><span class="w">      </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">device</span>
+</span></code></pre></div>
+<p>This is the same format the Home Assistant card editor uses for names, so you can copy a <code>name</code> from the YAML of another card. In <code>all_series_config</code>, it gives every series a name built the same way, from its own entity:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:apexcharts-card</span>
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="nt">all_series_config</span><span class="p">:</span>
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span>
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">area</span>
+</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="nt">series</span><span class="p">:</span>
+</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.living_room_temperature</span>
+</span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.bedroom_temperature</span>
+</span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.outside_temperature</span>
+</span><span id="__span-7-9"><a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Outside</span>
+</span></code></pre></div>
+<p>A <code>name</code> in a series replaces the one from <code>all_series_config</code>.</p>
+<h2 id="series-show-options">series' <code>show</code> Options<a class="headerlink" href="#series-show-options" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th style="text-align: center;">Type</th>
+<th style="text-align: center;">Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>legend_value</code></td>
+<td style="text-align: center;">boolean or string</td>
+<td style="text-align: center;"><code>true</code></td>
+<td>Show/Hide the state in the legend. Will still display the name. With <code>true</code>, the legend shows the last value of the series. Like <code>in_header</code>: <code>raw</code> shows the latest state of the entity, bypassing any grouping/transformation done by the card, and if the graph spans into the future (using <code>data_generator</code>), <code>before_now</code> shows the value just before the current time and <code>after_now</code> the value just after it</td>
+</tr>
+<tr>
+<td><code>in_legend</code></td>
+<td style="text-align: center;">boolean</td>
+<td style="text-align: center;"><code>true</code></td>
+<td>If <code>false</code>, hides the series from the legend: no name, no value, no marker. The series is still drawn in the chart</td>
+</tr>
+<tr>
+<td><code>as_duration</code></td>
+<td style="text-align: center;">string</td>
+<td style="text-align: center;"></td>
+<td>Will pretty print the states as durations. Doesn't affect the graph, only the tooltip/legend/header display. You provide the source unit of your sensor. Valid values are <code>millisecond</code>, <code>second</code>, <code>minute</code>, <code>hour</code>, <code>day</code>, <code>week</code>, <code>month</code>, <code>year</code>.<br/>Eg: if the state is <code>345</code> and <code>as_duration</code> is set to <code>minute</code> then it would display <code>5h 45m</code></td>
+</tr>
+<tr>
+<td><code>in_header</code></td>
+<td style="text-align: center;">boolean or string</td>
+<td style="text-align: center;"><code>true</code></td>
+<td>If <code>show_states</code> is enabled, this would show/hide this specific series in the header. If set to <code>raw</code>, it would display the latest raw state of the entity in the header bypassing any grouping/transformation done by the card. If the graph spans into the future (using <code>data_generator</code>): <code>before_now</code> would display the value just before the current time and <code>after_now</code> would display the value just after the current time</td>
+</tr>
+<tr>
+<td><code>name_in_header</code></td>
+<td style="text-align: center;">boolean</td>
+<td style="text-align: center;"><code>true</code></td>
+<td>Only valid if <code>in_header: true</code>. If <code>false</code>, it will hide the name of the series under its state in the header</td>
+</tr>
+<tr>
+<td><code>highlight_on_hover</code></td>
+<td style="text-align: center;">boolean</td>
+<td style="text-align: center;"><code>true</code></td>
+<td>Only with the <a href="../layouts/"><code>modern</code> layout</a> and <code>in_header</code> enabled. Hovering the series in the header fades the other series of the chart. If <code>false</code>, hovering it doesn't</td>
+</tr>
+<tr>
+<td><code>null_in_header</code></td>
+<td style="text-align: center;">boolean</td>
+<td style="text-align: center;"><code>true</code></td>
+<td>Only valid if <code>in_header: true</code>. If <code>false</code>, it will hide the name of the series in the header if the value is null</td>
+</tr>
+<tr>
+<td><code>zero_in_header</code></td>
+<td style="text-align: center;">boolean</td>
+<td style="text-align: center;"><code>true</code></td>
+<td>Only valid if <code>in_header: true</code>. If <code>false</code>, it will hide the name of the series in the header if the value is zero</td>
+</tr>
+<tr>
+<td><code>header_stats</code></td>
+<td style="text-align: center;">array</td>
+<td style="text-align: center;"></td>
+<td>Only valid if <code>in_header</code> is enabled. Stats shown in a small line under the state in the header, in the order of the list. They are computed over the points the chart shows: after <code>group_by</code> and <code>transform</code>, between the start and the end of the chart. Eg. <code>header_stats: [min, avg, max]</code>. Each stat:<ul><li><code>min</code> (↓), <code>max</code> (↑)</li><li><code>avg</code> (⌀): the mean of the points</li><li><code>time_avg</code> (⌀ₜ): the average weighted by how long each value held, until the next point (the last one until the end of the chart). Better than <code>avg</code> for a sensor that reports more often at some times than others</li><li><code>median</code> (x̃)</li><li><code>first</code> (⇤), <code>last</code> (⇥): the first and the last value the chart shows</li><li><code>sum</code> (Σ)</li><li><code>diff</code> (Δ): the last value minus the first, with a <code>+</code> when it went up</li><li><code>diff_pct</code> (Δ%): <code>diff</code> in percent of the first value, eg. <code>+25%</code> from 4 to 5, with a <code>+</code> when it went up. Nothing when the first value is 0</li><li><code>range</code> (↕): the max minus the min</li><li><code>p&lt;N&gt;</code> (P with N in subscript, eg. P₉₅): the Nth percentile, from <code>p0</code> to <code>p100</code>, decimals allowed. Eg. <code>p95</code> is the value 95% of the points are below</li></ul></td>
+</tr>
+<tr>
+<td><code>header_stats_color</code></td>
+<td style="text-align: center;">boolean | <code>inverted</code></td>
+<td style="text-align: center;"><code>false</code></td>
+<td>If <code>true</code>, the values of <code>diff</code> and <code>diff_pct</code> in <code>header_stats</code> are written in green when the series went up and red when it went down, in the theme's <code>success-color</code> and <code>error-color</code>. <code>inverted</code>: red when it went up and green when it went down, for a series where less is better (eg. energy use)</td>
+</tr>
+<tr>
+<td><code>header_compare</code></td>
+<td style="text-align: center;"><code>diff_pct</code> | <code>diff</code> | <code>last</code> | boolean</td>
+<td style="text-align: center;"><code>diff_pct</code></td>
+<td>With <a href="#comparing-with-previous-periods"><code>compare</code></a>, what the header shows beside the value, against the same moment of the first compared period: <code>diff_pct</code> the change in percent (<code>▼ 2.3% vs -1d</code>), <code>diff</code> the change in the series' unit (<code>▼ 0.5 °C vs -1d</code>), <code>last</code> the compared period's value (<code>-1d: 20.8 °C</code>). <code>false</code> shows nothing, <code>true</code> is <code>diff_pct</code>. The tooltip has its own <a href="#series-show-options"><code>tooltip_compare</code></a></td>
+</tr>
+<tr>
+<td><code>tooltip_compare</code></td>
+<td style="text-align: center;"><code>diff_pct</code> | <code>diff</code> | boolean</td>
+<td style="text-align: center;"><code>diff_pct</code></td>
+<td>With <a href="#comparing-with-previous-periods"><code>compare</code></a>, what each compared row of the tooltip shows beside the compared value: <code>diff_pct</code> the change of the series' value in percent (<code>-1w +12.4%  29.2 kWh</code>), <code>diff</code> the change in the series' unit (<code>-1w +3.2 kWh  29.2 kWh</code>). <code>false</code> shows nothing, <code>true</code> is <code>diff_pct</code></td>
+</tr>
+<tr>
+<td><code>chart_stats</code></td>
+<td style="text-align: center;">array</td>
+<td style="text-align: center;"></td>
+<td>Draws a dashed line across the chart in the color of the series at each stat of the list, with its value on the right. The same stats as <code>header_stats</code>, except <code>sum</code>, <code>diff</code>, <code>diff_pct</code> and <code>range</code> which are not a level of the series. Eg. <code>chart_stats: [avg]</code> for an average line, <code>chart_stats: [p5, p95]</code> for the band most values stay in. Lines of a series hidden from the legend or the header are hidden too. Not with <code>stacked: true</code> nor <code>chart_type: timeline</code></td>
+</tr>
+<tr>
+<td><code>header_color_threshold</code></td>
+<td style="text-align: center;">boolean</td>
+<td style="text-align: center;"><code>false</code></td>
+<td>If <code>true</code> and the series has a <code>color_threshold</code>, it will colorize the header's state based on the threshold (ignoring opacity).</td>
+</tr>
+<tr>
+<td><code>in_chart</code></td>
+<td style="text-align: center;">boolean</td>
+<td style="text-align: center;"><code>true</code></td>
+<td>If <code>false</code>, hides the series from the chart</td>
+</tr>
+<tr>
+<td><code>in_tooltip</code></td>
+<td style="text-align: center;">boolean</td>
+<td style="text-align: center;"><code>true</code></td>
+<td>If <code>false</code>, leaves the series out of the tooltip: it gets no row and no highlight there. Only on time charts (<code>line</code>, <code>scatter</code>), not with <code>chart_type: timeline</code>. With ApexCharts' own tooltip (<code>modern_tooltip.enabled: false</code>) and <code>shared: false</code>, hovering a point of that series shows no tooltip</td>
+</tr>
+<tr>
+<td><code>datalabels</code></td>
+<td style="text-align: center;">boolean or string</td>
+<td style="text-align: center;"><code>false</code></td>
+<td>If <code>true</code> will show the value of each point for this series directly in the chart. Don't use it if you have a lot of points displayed, it will be a mess. If you set it to <code>total</code>, it will display the stacked total value (only works when <code>stacked: true</code>). If you set it to <code>percent</code>, it will display the percentage of the series instead of the value in the case of a <code>pie</code> or <code>donut</code> chart. With <code>chart_type: timeline</code>, it writes the state on each bar that is wide enough (see <a href="../../charts/timeline/">timeline</a>).</td>
+</tr>
+<tr>
+<td><code>hidden_by_default</code></td>
+<td style="text-align: center;">boolean</td>
+<td style="text-align: center;"><code>false</code></td>
+<td>If <code>true</code>, the series starts hidden, as if you had clicked its name in the legend. Click it, or tap it in the header, to show it. See <a href="../../examples/features/#show-and-hide-series-from-the-header">the example</a></td>
+</tr>
+<tr>
+<td><code>extremas</code></td>
+<td style="text-align: center;">boolean or string</td>
+<td style="text-align: center;"><code>false</code></td>
+<td>If <code>true</code>, will show the min and the max of the series in the chart.  If the value is <code>time</code>, it will display also the time of the min/max value next to the value. <code>min</code> or <code>max</code> will display the min or the max only and <code>min+time</code> or <code>max+time</code> will display the time of the min or the max. Displaying the time doesn't work with <code>stacked: true</code>. The labels of the min are shown below the line and those of the max above it, so they don't cover the line, while the labels of a column stay past the end of its bar. Labels that would not fit inside the chart on their side are shown on the other side, and the chart leaves a little more room above the plot when the time is shown.</td>
+</tr>
+<tr>
+<td><code>in_brush</code></td>
+<td style="text-align: center;">boolean</td>
+<td style="text-align: center;"><code>false</code></td>
+<td>See <a href="../brush/">brush</a></td>
+</tr>
+<tr>
+<td><code>offset_in_name</code></td>
+<td style="text-align: center;">boolean</td>
+<td style="text-align: center;"><code>true</code></td>
+<td>If <code>true</code>, it appends the offset information to the name of the series. If <code>false</code>, it doesn't</td>
+</tr>
+<tr>
+<td><code>unit</code></td>
+<td style="text-align: center;">boolean or string</td>
+<td style="text-align: center;"><code>true</code></td>
+<td>If <code>false</code>, the unit won't be displayed. If set to <code>before_value</code>, the unit will be displayed in front of the value. Does nothing when <code>as_duration</code> is set</td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-circle-arrow-up" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16 12-4-4-4 4M12 16V8"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../main/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Main options">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Main options
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../header/" class="md-footer__link md-footer__link--next" aria-label="Next: Header">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Header
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/RomRider/apexcharts-card" target="_blank" rel="noopener" title="GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+    </a>
+  
+    
+    
+    
+    
+    <a href="https://community.home-assistant.io/t/apexcharts-card-a-highly-customizable-graph-card/272877" target="_blank" rel="noopener" title="HA Community" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M384 144c0 97.2-86 176-192 176-26.7 0-52.1-5-75.2-14l-81.6 43.2c-9.3 4.9-20.7 3.2-28.2-4.2s-9.2-18.9-4.2-28.2l35.6-67.2C14.3 220.2 0 183.6 0 144 0 46.8 86-32 192-32s192 78.8 192 176m0 368c-94.1 0-172.4-62.1-188.8-144 120-1.5 224.3-86.9 235.8-202.7 83.3 19.2 145 88.3 145 170.7 0 39.6-14.3 76.2-38.4 105.6l35.6 67.2c4.9 9.3 3.2 20.7-4.2 28.2s-18.9 9.2-28.2 4.2L459.2 498c-23.1 9-48.5 14-75.2 14"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+      
+<div class="md-progress" data-md-component="progress" role="progressbar" aria-label="Loading"></div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["navigation.instant","navigation.instant.progress","navigation.instant.prefetch","navigation.tracking","navigation.tabs","navigation.tabs.sticky","navigation.sections","navigation.expand","navigation.top","navigation.footer","toc.follow","content.code.copy","content.code.annotate","content.action.edit","content.action.view","search.highlight"],"redirect":null,"search":"../../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":{"alias":true,"default":"stable","provider":"mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.6e080b7b.min.js"></script>
+      
+      
+    
+  </body>
+</html>
