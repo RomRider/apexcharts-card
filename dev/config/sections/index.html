@@ -1831,13 +1831,18 @@
 <p>In a Home Assistant sections view, the card aligns with the grid of the section: it takes the full width and 6 rows, and the chart fills that height. This is automatic.
 You can also define the <code>grid_options</code> manually as with any other card and it will change the size of the card in the dashboard.
 With <code>section_mode: false</code>, the card keeps the height of its content instead.
-<code>grid_options.rows: auto</code> does the same: the card is as high as its content, so set the chart's height with <code>apex_config.chart.height</code>.</p>
+<code>grid_options.rows: auto</code> does the same: the card is as high as its content, so set the chart's height with <code>apex_config.chart.height</code>.
+A chart height in pixels in <code>apex_config.chart.height</code> (eg. <code>360</code> or <code>360px</code>) does it too, unless you set <code>grid_options.rows</code> or <code>section_mode</code> yourself: the chart can't both keep that height and fill a cell. A height set by code is only known once the chart is drawn: add <code>grid_options.rows: auto</code> with it.</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:apexcharts-card</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nt">grid_options</span><span class="p">:</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="nt">rows</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">4</span><span class="w"> </span><span class="c1"># default is 6</span>
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="nt">columns</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">6</span><span class="w"> </span><span class="c1"># default is 12</span>
 </span></code></pre></div>
-<p>When you resize the card, it can't be made smaller than what it shows around the chart needs, so the chart keeps some height: 2 rows for a chart alone, 3 with a title or a line of states, 4 with Home Assistant's title (<code>standard_format</code>) and the states, 5 with a <code>range_selector</code> too. A table of states adds rows with the series, and a brush asks for at least 6 rows. A <code>grid_options.rows</code> you set yourself is kept, even when it is smaller (down to 1 row): the chart then gets less room.</p>
+<p>When you resize the card, it can't be made smaller than what it shows around the chart needs, so the chart keeps some height: 2 rows for a chart alone, 3 with a title or a line of states, 4 with Home Assistant's title (<code>standard_format</code>) and the states, 5 with a <code>range_selector</code> too. A table of states adds rows with the series, and a brush asks for at least 6 rows, more when its own <code>apex_config.chart.height</code> makes it higher than 120px. A <code>grid_options.rows</code> you set yourself is kept, even when it is smaller (down to 1 row): the chart then gets less room.</p>
+<div class="admonition note">
+<p class="admonition-title">Known limit</p>
+<p>The card counts one line of header states. When they wrap on several lines (many series, or a narrow section), the chart gets less room, and with a small <code>grid_options.rows</code> the bottom of the card can be cut off. Home Assistant asks for the card's size before the card knows its width. Use <code>grid_options.rows: auto</code> or more rows in that case.</p>
+</div>
 <p><img alt="sections" src="../../images/sections.png" /></p>
 
 
