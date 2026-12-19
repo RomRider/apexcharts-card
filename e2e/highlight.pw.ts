@@ -6,12 +6,16 @@ import { mountCard, openHarness } from './harness';
 
 const VALUES = [5, 0, 3, 0.02, 4];
 
-async function mountColumns(page: Page, stroke_width?: number) {
+async function mountColumns(page: Page, stroke_width?: number, apex_config?: Record<string, unknown>) {
   await openHarness(page);
   const data_generator = `return ${JSON.stringify(VALUES)}.map((v, i) => [start.getTime() + (i + 1) * 2 * 3600 * 1000, v]);`;
   await mountCard(
     page,
-    { graph_span: '12h', series: [{ entity: 'sensor.temperature', type: 'column', color: '#6464c8', stroke_width, data_generator }] },
+    {
+      graph_span: '12h',
+      apex_config,
+      series: [{ entity: 'sensor.temperature', type: 'column', color: '#6464c8', stroke_width, data_generator }],
+    },
     { kind: 'masonry', width: 500 },
   );
 }
@@ -73,8 +77,10 @@ for (const value of [0, 0.02])
   });
 
 // The card stops the mouseouts that stay in the chart, so ApexCharts didn't hide its tooltip over an axis
+// With `chart.type: bar`, ApexCharts' defaults for bars (shared: false, intersect: true) put its tooltip's listeners on
+// the columns, not on the chart: only a mouseout hides it then
 test('the tooltip goes away when the pointer leaves the plot, for an axis or out of the card', async ({ page }) => {
-  await mountColumns(page);
+  await mountColumns(page, undefined, { chart: { type: 'bar' } });
   const tooltip = page.locator('apexcharts-card .apexcharts-tooltip');
   const plot = (await page.locator('#graph .apexcharts-grid').boundingBox())!;
   const x = plot.x + plot.width / 2;
