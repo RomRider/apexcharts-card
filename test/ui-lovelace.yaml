@@ -98,3 +98,4 @@ views:
   - !include views/five-minute-hourly.yaml
   - !include views/state-values.yaml
   - !include views/band-edges.yaml
+  - !include views/data-action.yaml

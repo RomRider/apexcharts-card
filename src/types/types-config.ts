@@ -217,6 +217,7 @@ export interface ChartCardAllSeriesExternalConfig {
   unit?: string;
   invert?: boolean;
   data_generator?: string;
+  data_action?: ChartCardDataActionConfig;
   statistics?: ChartCardStatisticsConfig;
   float_precision?: number;
   min?: number;
@@ -245,6 +246,13 @@ export interface ChartCardAllSeriesExternalConfig {
     low?: ChartCardRangeEdgeConfig | string;
     high?: ChartCardRangeEdgeConfig | string;
   };
+}
+
+// A Home Assistant action that returns data, for the data_generator. Home Assistant checks the target and the data
+export interface ChartCardDataActionConfig {
+  action: string;
+  target?: unknown;
+  data?: unknown;
 }
 
 // An edge of the band of a rangeArea series

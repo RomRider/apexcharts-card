@@ -9,6 +9,7 @@ import {
 import { ChartCardConfig, ChartCardSeriesConfig } from '../types/types';
 import { ChartCardExternalConfig, ChartCardSeriesExternalConfig, ChartCardSeriesShowConfigExt } from '../types/types-config';
 import { mergeDeep, mergeDeepConfig, seriesShowWithDefaults, validateInterval } from '../utils/utils';
+import { dataActionConfigError } from '../data/data-action';
 import { statsConfigError } from '../header/header-stats';
 import { zoomConfigError } from '../interaction/zoom';
 import { candlestickConfigError } from '../series/candlestick';
@@ -47,6 +48,7 @@ export function configError(config: ChartCardExternalConfig): string | undefined
     rangeAreaConfigError(config) ||
     candlestickConfigError(config) ||
     statsConfigError(config) ||
+    dataActionConfigError(config) ||
     zoomConfigError(config) ||
     seriesIdError(config)
   );

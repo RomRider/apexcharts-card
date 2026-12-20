@@ -97,6 +97,10 @@
   "series.header_actions.hold_action": { "label": "Hold" },
   "series.header_actions.double_tap_action": { "label": "Double tap" },
   "series.header_actions.entity": { "label": "Entity", "helper": "The entity of more-info. Default: the entity of the series" },
+  "series.data_action": { "label": "Data action", "helper": "A Home Assistant action whose answer the data generator gets as response" },
+  "series.data_action.action": { "label": "Action", "helper": "An action that returns data, eg. weather.get_forecasts" },
+  "series.data_action.target": { "label": "Target", "helper": "Default: the entity of the series" },
+  "series.data_action.data": { "label": "Data", "helper": "The options of the action. [[[ ]]] code gets start and end, the period of the chart" },
   "series.data_generator": { "label": "Data generator", "helper": "JavaScript that returns the data of the series instead of the history" },
   "series.transform": { "label": "Transform", "helper": "JavaScript that changes each state, eg. return x / 1000;" },
 

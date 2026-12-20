@@ -35,6 +35,12 @@ export function log(message: unknown): void {
   console.warn('apexcharts-card: ', message);
 }
 
+// What an error says. Home Assistant rejects with `{ code, message }`, or with `{ error: { code, message } }` when the connection is lost
+export function errorText(e: unknown): string {
+  const { message, error } = (e ?? {}) as { message?: string; error?: { message?: string } };
+  return message ?? error?.message ?? String(e);
+}
+
 /**
  * Performs a deep merge of `source` into `target`.
  * Mutates `target` only but not its objects and arrays.

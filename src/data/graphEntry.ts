@@ -1,4 +1,5 @@
 import { CodeScope, liveHass, variablesOf } from './eval-hass';
+import { callDataAction, DataActionError } from './data-action';
 import { timeWeightedAverage } from './time-weighted';
 import { HomeAssistant } from 'custom-card-helpers';
 import {
@@ -14,7 +15,7 @@ import {
   Statistics,
   StatisticValue,
 } from '../types/types';
-import { isUsingServerTimezone, log, pointFromObject } from '../utils/utils';
+import { errorText, isUsingServerTimezone, log, pointFromObject } from '../utils/utils';
 import { addDuration, bucketStarts, Duration, historyStart, parseDuration, subtractDuration } from './duration';
 import { periodStart, pointsToDate, sumToDate } from './to-date';
 import { drawnAt, statisticsPeriodDuration } from './column-buckets';
@@ -205,12 +206,15 @@ export default class GraphEntry {
   public loaded = false;
   // Whether the series met states that aren't numbers (on, off, a state_map's): its values show as these states
   public hasStates = false;
+  // Why the last `data_action` failed, for the card to show
+  public actionError?: string;
   // The end of the window it came for
   private _loadedTo?: number;
 
   // The series' `transform`, compiled once: it runs for every point of the history
   private _transform?: Transform;
 
+  private _codeHass: HomeAssistant;
   private _variables: Record<string, unknown>;
 
   constructor(
@@ -222,7 +226,8 @@ export default class GraphEntry {
     scope: CodeScope = {},
   ) {
     // The card's `variables`, for transform and data_generator: their code reads the hass of the moment
-    this._variables = variablesOf(liveHass(() => this._hass, scope).hass);
+    this._codeHass = liveHass(() => this._hass, scope).hass;
+    this._variables = variablesOf(this._codeHass);
     const aggregateFuncMap = {
       avg: this._average,
       max: this._maximum,
@@ -243,7 +248,7 @@ export default class GraphEntry {
     this._func = aggregateFuncMap[config.group_by.func];
     this._groupByDuration = parseDuration(config.group_by.duration, `series[${index}].group_by.duration`);
     // The values of the `variables` too, when the code that makes the points uses them
-    const variables = [config.transform, config.data_generator].some((code) => /\bvariables\b/.test(code ?? '')) && scope.variables;
+    const variables = [config.transform, config.data_generator, JSON.stringify(config.data_action)].some((code) => /\bvariables\b/.test(code ?? '')) && scope.variables;
     // A state_map's labels and colors are its look, its values are data
     const stateMap = config.state_map && stateTable(config.state_map);
     this.dataKey = SparkMD5.hash(
@@ -952,7 +957,21 @@ export default class GraphEntry {
     return this._hass?.callApi('GET', url);
   }
 
+  // The answer of the `data_action`, if any
+  private async _actionResponse(start: Date, end: Date): Promise<unknown> {
+    if (!this._config.data_action) return undefined;
+    try {
+      const response = await callDataAction(this._config.data_action, this._entityID, this._codeHass, start, end);
+      this.actionError = undefined;
+      return response;
+    } catch (e) {
+      if (e instanceof DataActionError) this.actionError = e.message;
+      throw e;
+    }
+  }
+
   private async _generateData(start: Date, end: Date): Promise<EntityEntryCache> {
+    const response = await this._actionResponse(start, end);
     const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
     let data;
     try {
@@ -963,14 +982,16 @@ export default class GraphEntry {
         'hass',
         'moment',
         'variables',
+        // Only with a data_action: a generator may have its own `const response`, which would be a syntax error
+        ...(this._config.data_action ? ['response'] : []),
         `'use strict'; ${this._config.data_generator}`,
       );
       // Nothing, like an attribute that isn't there yet: no points
-      data = (await datafn(this._entityState, start, end, this._hass, moment, this._variables)) ?? [];
+      data = (await datafn(this._entityState, start, end, this._hass, moment, this._variables, response)) ?? [];
     } catch (e) {
       const generator = this._config.data_generator || '';
       const funcTrimmed = generator.length <= 100 ? generator.trim() : `${generator.trim().substring(0, 98)}...`;
-      if (!(e instanceof Error)) throw new Error(`${e} in '${funcTrimmed}'`);
+      if (!(e instanceof Error)) throw new Error(`${errorText(e)} in '${funcTrimmed}'`);
       e.message = `${e.name}: ${e.message} in '${funcTrimmed}'`;
       e.name = 'Error';
       throw e;

@@ -481,6 +481,15 @@ describe('GraphEntry data_generator errors', () => {
     );
   });
 
+  // Home Assistant rejects with an object
+  it.each([
+    ["{ code: 'not_found', message: 'Not found' }", 'Not found in '],
+    ["'text'", 'text in '],
+  ])('says what a generator threw: %s', async (thrown, message) => {
+    const entry = makeEntry({}, { data_generator: `throw ${thrown};` });
+    await expect(entry._generateData(new Date(T0), new Date(T0 + HOUR))).rejects.toThrow(message);
+  });
+
   it.each(['return null;', 'return entity?.attributes.prices;'])('has no points when it returns nothing (%s)', async (data_generator) => {
     const entry = makeEntry({}, { data_generator });
     entry.hass = { states: { 'sensor.test': { state: '1', attributes: {}, last_updated: '2026' } } };
@@ -514,6 +523,48 @@ describe('GraphEntry data_generator errors', () => {
     );
     const { data } = await (entry as any)._generateData(new Date(T0), new Date(T0 + HOUR));
     expect(data).toEqual([[T0, 42]]);
+  });
+});
+
+describe('GraphEntry data_action', () => {
+  const data_action = { action: 'weather.get_forecasts' };
+  const load = async (extra: Record<string, unknown>, callWS: () => Promise<unknown>) => {
+    const entry = makeEntry({ func: 'raw' }, extra);
+    entry.hass = {
+      states: { 'sensor.test': { state: '1', attributes: {}, last_updated: '2026' } },
+      services: { weather: { get_forecasts: {} } },
+      callWS,
+    };
+    const update = () => entry._updateHistory(new Date(T0), new Date(T0 + HOUR));
+    return { entry, update };
+  };
+
+  it('gives the answer to the data_generator, as `response`', async () => {
+    const { entry, update } = await load(
+      { data_action, data_generator: 'return response.list.map((v, i) => [start.getTime() + i, v]);' },
+      async () => ({ response: { list: [4, 5] } }),
+    );
+    await update();
+    expect(entry.history).toEqual([
+      [T0, 4],
+      [T0 + 1, 5],
+    ]);
+  });
+
+  it('leaves the name `response` to the generators without a data_action', async () => {
+    const { entry, update } = await load({ data_generator: 'const response = [[start.getTime(), 1]]; return response;' }, vi.fn());
+    await update();
+    expect(entry.history).toEqual([[T0, 1]]);
+  });
+
+  it('keeps the message of a failed action until one works', async () => {
+    let answer = async (): Promise<unknown> => Promise.reject({ code: 'not_found', message: 'Not found' });
+    const { entry, update } = await load({ data_action, data_generator: 'return [];' }, () => answer());
+    await expect(update()).rejects.toThrow('Not found');
+    expect(entry.actionError).toBe('data_action weather.get_forecasts: Not found');
+    answer = async () => ({ response: {} });
+    await update();
+    expect(entry.actionError).toBeUndefined();
   });
 });
 
@@ -1698,6 +1749,7 @@ describe('GraphEntry.dataKey: whether two configs of a series load the same data
     ['type', { type: 'column' }],
     ['transform', { transform: 'return x * 2;' }],
     ['data_generator', { data_generator: 'return [];' }],
+    ['data_action', { data_action: { action: 'a.b' } }],
     ['statistics', { statistics: { type: 'mean' } }],
     ['offset', { offset: '-1d' }],
     ['fill_raw', { fill_raw: 'zero' }],
@@ -1729,6 +1781,8 @@ describe('GraphEntry.dataKey: whether two configs of a series load the same data
     const data_generator = 'return [[start.getTime(), variables.factor]];';
     expect(entry({ transform }, 1)).not.toBe(entry({ transform }, 10));
     expect(entry({ data_generator }, 1)).not.toBe(entry({ data_generator }, 10));
+    const data_action = { action: 'a.b', data: { x: '[[[ return variables.factor ]]]' } };
+    expect(entry({ data_action }, 1)).not.toBe(entry({ data_action }, 10));
     expect(entry({ transform }, 1)).toBe(entry({ transform }, 1));
     // Nothing to load again when only another option uses them
     expect(entry({ transform: 'return x * 2;' }, 1)).toBe(entry({ transform: 'return x * 2;' }, 10));

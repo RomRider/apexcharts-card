@@ -65,7 +65,7 @@ async (page) => {
     });
     await setState('input_number.cheap_hours', '4.0', { min: 1, max: 12, step: 1, mode: 'slider', friendly_name: 'Cheap hours' });
 
-    // A daily weather forecast stored by a template sensor
+    // The daily forecast of a weather entity, which only its action gives
     const forecast = Array.from({ length: 7 }, (_, i) => {
       const high = 7 + 4 * Math.sin(i / 1.3) + (i % 3) * 0.8;
       return {
@@ -76,7 +76,13 @@ async (page) => {
         condition: ['sunny', 'rainy', 'pouring', 'cloudy', 'partlycloudy', 'sunny', 'rainy'][i],
       };
     });
-    await setState('sensor.weather_forecast_daily', forecast[0].condition, { friendly_name: 'Forecast', forecast });
+    await setState('weather.home', forecast[0].condition, { friendly_name: 'Home', temperature: forecast[0].temperature, supported_features: 1 });
+    // Home Assistant has no such entity: its answer is made here, for this page only
+    const { callWS } = hass;
+    hass.callWS = (msg) =>
+      msg.service === 'get_forecasts' && msg.target.entity_id === 'weather.home'
+        ? Promise.resolve({ response: { 'weather.home': { forecast } } })
+        : callWS(msg);
 
     // Energy: a year and a bit of hourly statistics for sensor.energy_consumption
     const hour = 3600 * 1000;
