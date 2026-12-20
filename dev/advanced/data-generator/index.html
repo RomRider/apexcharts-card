@@ -1457,6 +1457,23 @@
         
       
       
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Data generator
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
       <a href="././" class="md-nav__link md-nav__link--active">
         
   
@@ -1472,6 +1489,54 @@
   
 
       </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#data-from-a-home-assistant-action" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Data from a Home Assistant action
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Data from a Home Assistant action">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-period-of-the-chart" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The period of the chart
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
       
     </li>
   
@@ -1778,6 +1843,11 @@
                       
                     
                     
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
                   
                   <div class="md-sidebar__inner">
                     
@@ -1789,6 +1859,42 @@
   
     
   
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#data-from-a-home-assistant-action" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Data from a Home Assistant action
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Data from a Home Assistant action">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-period-of-the-chart" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The period of the chart
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
   
 </nav>
                   </div>
@@ -1830,14 +1936,51 @@
 <h1 id="data_generator-option"><code>data_generator</code> Option<a class="headerlink" href="#data_generator-option" title="Permanent link">&para;</a></h1>
 <p>Before we start, to learn javascript, google is your friend or ask for help on the <a href="https://community.home-assistant.io/t/apexcharts-card-a-highly-customizable-graph-card/272877">forum</a> <img alt="🙂" aria-hidden="true" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/1f642.svg" title=":slightly_smiling_face:" /></p>
 <p><code>data_generator</code> is an advanced feature. It enables you to build your own data out of the last state of a sensor. It completely bypasses the history retrieval and caching mechanism.</p>
-<p>You'll need to write a javascript function which returns a <code>[timestamp, value][]</code>:</p>
+<p>You'll need to write a javascript function which returns a list of points. Their format depends on the series:</p>
+<table>
+<thead>
+<tr>
+<th>Series</th>
+<th>Return</th>
+<th>Good to know</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>line</code>, <code>area</code>, <code>column</code>, and <a href="../../charts/chart-type/"><code>scatter</code></a> charts</td>
+<td><code>[timestamp, value][]</code></td>
+<td><code>null</code> leaves a gap</td>
+</tr>
+<tr>
+<td><a href="../../charts/range-area/#from-a-data_generator"><code>rangeArea</code></a></td>
+<td><code>[timestamp, [low, high], value][]</code></td>
+<td><code>value</code> is optional: the header and the legend show it. A <code>null</code> low or high leaves a gap</td>
+</tr>
+<tr>
+<td><a href="../../charts/candlestick/"><code>candlestick</code></a></td>
+<td><code>[timestamp, [open, high, low, close]][]</code></td>
+<td><code>group_by</code> is optional and merges the candles of a period</td>
+</tr>
+<tr>
+<td><a href="../../charts/timeline/#schedules-and-future-states"><code>timeline</code></a> charts</td>
+<td><code>[timestamp, state][]</code></td>
+<td><code>state</code> is a text and lasts until the next point. <code>null</code> leaves a gap</td>
+</tr>
+<tr>
+<td><a href="../../charts/chart-type/"><code>pie</code>, <code>donut</code> and <code>radialBar</code></a> charts</td>
+<td><code>[timestamp, value][]</code></td>
+<td>Only the last point counts: <code>return [[Date.now(), 42]];</code></td>
+</tr>
+</tbody>
+</table>
 <ul>
 <li><code>timestamp</code> is the time of the point: a number of ms, a <code>Date</code>, or a date string like <code>'2021-01-27T03:43:00'</code></li>
 <li><code>value</code> is the value of the data as a number or a float. A number written as text is read as a number. Other text is a state, drawn like those of an entity: <code>on</code> at <code>1</code>, <code>off</code> at <code>0</code>, the others at their <code>state_map</code> value, see <a href="../../config/series/#on-off-and-other-states">On, off and other states</a></li>
-<li>for a <a href="../../charts/range-area/"><code>rangeArea</code></a> series, return <code>[timestamp, [low, high], value][]</code> instead, <code>value</code> being optional</li>
-<li>for a <a href="../../charts/candlestick/"><code>candlestick</code></a> series, return <code>[timestamp, [open, high, low, close]][]</code>; <code>group_by</code> is then optional and merges the candles of a period</li>
-<li>anything you add after the value, like <code>[timestamp, value, { label: 'Peak' }]</code>, is kept and reaches ApexCharts as part of the point, unless a <code>group_by</code> function merges the points. A custom tooltip or formatter in <code>apex_config</code> can read it from <code>w.config.series[seriesIndex].data[dataPointIndex]</code></li>
-<li>a point can also be an object, ApexCharts' format for options of its own, like the colour of a single column: <code>{ x: timestamp, y: value, fillColor: '#2ecc71' }</code> (not for <code>rangeArea</code> and <code>candlestick</code>). The card reads <code>x</code> and <code>y</code> like <code>timestamp</code> and <code>value</code>, and passes the other options on to ApexCharts, unless a <code>group_by</code> function merges the points</li>
+</ul>
+<p>The points of <code>line</code>, <code>area</code>, <code>column</code> and <code>scatter</code> can also carry options of their own, unless a <code>group_by</code> function merges the points:</p>
+<ul>
+<li>anything you add after the value, like <code>[timestamp, value, { label: 'Peak' }]</code>, reaches ApexCharts as part of the point. A custom tooltip or formatter in <code>apex_config</code> can read it from <code>w.config.series[seriesIndex].data[dataPointIndex]</code></li>
+<li>a point can be an object, ApexCharts' format for options like the colour of a single column: <code>{ x: timestamp, y: value, fillColor: '#2ecc71' }</code>. The card reads <code>x</code> and <code>y</code> like <code>timestamp</code> and <code>value</code>, and passes the other options on to ApexCharts</li>
 </ul>
 <p>Inside your javascript code, you'll have access to those variables:</p>
 <ul>
@@ -1847,6 +1990,7 @@
 <li><code>hass</code>: the complete <code>hass</code> object</li>
 <li><code>moment</code>: the <a href="https://momentjs.com/">Moment.JS</a> object to help you manipulate time and dates</li>
 <li><code>variables</code>: the card's <a href="../javascript/#variables"><code>variables</code></a></li>
+<li><code>response</code>: the answer of the series' <code>data_action</code>, only when it has one: see <a href="#data-from-a-home-assistant-action">Data from a Home Assistant action</a></li>
 </ul>
 <p>The code runs as an <code>async</code> function: you can <code>await</code> (eg. <code>await hass.callWS({...})</code>). Returning nothing draws no points.</p>
 <p>Without <code>update_interval</code>, the code runs again when the entity of a series of the card changes. If it reads other entities through <code>hass.states</code>, set <code>update_interval</code>: the code then runs at that interval instead.</p>
@@ -1910,6 +2054,82 @@ The result of this function call would be something like: <br/>
 </li>
 <li>And this is all you need <img alt="🎉" aria-hidden="true" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/1f389.svg" title=":tada:" /></li>
 </ul>
+<h2 id="data-from-a-home-assistant-action">Data from a Home Assistant action<a class="headerlink" href="#data-from-a-home-assistant-action" title="Permanent link">&para;</a></h2>
+<p>Some data isn't in the state or the attributes of an entity: Home Assistant only gives it as the answer of an action. The forecast of a weather entity comes from <code>weather.get_forecasts</code>, the events of a calendar from <code>calendar.get_events</code>. With <code>data_action</code>, the card performs the action itself and gives the answer to the <code>data_generator</code>, as <code>response</code>. No template sensor needed:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:apexcharts-card</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="nt">graph_span</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">7d</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="nt">span</span><span class="p">:</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">  </span><span class="nt">start</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">day</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="nt">series</span><span class="p">:</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">weather.home</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Temperature</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">    </span><span class="nt">data_action</span><span class="p">:</span>
+</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">      </span><span class="nt">action</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">weather.get_forecasts</span>
+</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">      </span><span class="nt">data</span><span class="p">:</span>
+</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">        </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">daily</span>
+</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">    </span><span class="nt">data_generator</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+</span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="w">      </span><span class="no">return response[entity.entity_id].forecast.map((day) =&gt; [day.datetime, day.temperature]);</span>
+</span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>action</code></td>
+<td>string</td>
+<td><strong>Required</strong></td>
+<td>The action, eg. <code>weather.get_forecasts</code>. Only an action that returns data works: Home Assistant refuses the others, like <code>light.turn_on</code>, without performing them</td>
+</tr>
+<tr>
+<td><code>target</code></td>
+<td>object</td>
+<td>the series' <code>entity</code></td>
+<td>What the action is for, like <code>entity_id: weather.home</code>. An action that takes no target gets none by default</td>
+</tr>
+<tr>
+<td><code>data</code></td>
+<td>object</td>
+<td></td>
+<td>The options of the action</td>
+</tr>
+</tbody>
+</table>
+<p>Try the action in Home Assistant first, in <strong>Developer tools</strong> &gt; <strong>Actions</strong>: its YAML mode shows the <code>action</code>, <code>target</code> and <code>data</code> to copy into the card, and you see the answer that <code>response</code> holds.</p>
+<ul>
+<li>The action is performed each time the series updates: when an entity of the card's series changes, or at each <a href="../../config/main/"><code>update_interval</code></a>. Set an <code>update_interval</code>, like <code>30min</code>, for an action that is slow, limited or paid.</li>
+<li>Series that ask for the same thing share one call. To write it once for all the series, put <code>data_action</code> in <a href="../../config/main/"><code>all_series_config</code></a>, like in the <a href="../../examples/recipes/#weather-forecast">weather forecast recipe</a>.</li>
+<li>When the action fails, the card shows the message of Home Assistant above the chart until the action works again. The other series are still drawn.</li>
+</ul>
+<h3 id="the-period-of-the-chart">The period of the chart<a class="headerlink" href="#the-period-of-the-chart" title="Permanent link">&para;</a></h3>
+<p><code>[[[ ]]]</code> code in <code>data_action</code> gets <code>start</code> and <code>end</code>, the period the series shows, beside <a href="../javascript/#in-every">the usual names</a>. With the arrows of a <a href="../../config/range-selector/">range selector</a>, the card asks again for the period you move to. Here, the events of a calendar as the bars of a <a href="../../charts/timeline/">timeline</a>:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:apexcharts-card</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="nt">chart_type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">timeline</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="nt">graph_span</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">7d</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="nt">span</span><span class="p">:</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">  </span><span class="nt">start</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">day</span>
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="nt">header</span><span class="p">:</span>
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">  </span><span class="nt">show_states</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="nt">series</span><span class="p">:</span>
+</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">calendar.family</span>
+</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w">    </span><span class="nt">data_action</span><span class="p">:</span>
+</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="w">      </span><span class="nt">action</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">calendar.get_events</span>
+</span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="w">      </span><span class="nt">data</span><span class="p">:</span>
+</span><span id="__span-3-13"><a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="w">        </span><span class="nt">start_date_time</span><span class="p">:</span><span class="w"> </span><span class="s">"[[[</span><span class="nv"> </span><span class="s">return</span><span class="nv"> </span><span class="s">start;</span><span class="nv"> </span><span class="s">]]]"</span>
+</span><span id="__span-3-14"><a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a><span class="w">        </span><span class="nt">end_date_time</span><span class="p">:</span><span class="w"> </span><span class="s">"[[[</span><span class="nv"> </span><span class="s">return</span><span class="nv"> </span><span class="s">end;</span><span class="nv"> </span><span class="s">]]]"</span>
+</span><span id="__span-3-15"><a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="w">    </span><span class="c1"># Each event from its start to its end, then nothing until the next one</span>
+</span><span id="__span-3-16"><a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a><span class="w">    </span><span class="nt">data_generator</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+</span><span id="__span-3-17"><a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a><span class="w">      </span><span class="no">return response[entity.entity_id].events.flatMap((event) =&gt; [</span>
+</span><span id="__span-3-18"><a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a><span class="w">        </span><span class="no">[event.start, event.summary],</span>
+</span><span id="__span-3-19"><a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a><span class="w">        </span><span class="no">[event.end, null],</span>
+</span><span id="__span-3-20"><a id="__codelineno-3-20" name="__codelineno-3-20" href="#__codelineno-3-20"></a><span class="w">      </span><span class="no">]);</span>
+</span></code></pre></div>
+<p>This code runs each time the action is performed. A change of another entity it reads counts from the next update on.</p>
 
 
 
