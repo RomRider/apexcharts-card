@@ -43,7 +43,7 @@ import { stylesApex } from './card/styles';
 import { HassEntityState } from 'home-assistant-js-websocket';
 import { brushSelection, Span } from './interaction/brush-selection';
 import { runApexConfig, getBrushLayoutConfig, getLayoutConfig, timeTooltipOn } from './layouts/apex-layouts';
-import { historyState, legendStates, rawState } from './series/series-state';
+import { historyState, legendStates, rawState, timelineHeaderState } from './series/series-state';
 import { deepEqual } from './utils/deep-equal';
 import { missedUpdates, sameWindow } from './data/kept-data';
 import { nextUpdate } from './data/next-update';
@@ -3056,6 +3056,7 @@ class ChartsCard extends LitElement {
     const chartStart = this._chartTime(start.getTime());
     const chartEnd = this._chartTime(end.getTime());
     const chartNow = this._chartTime(now.getTime());
+    const viewNow = this._viewNow(now.getTime());
     const rows: TimelineRow[] = [];
     const headerText: ({ label: string; color: string } | null)[] = [];
     this._graphs?.forEach((graph, index) => {
@@ -3068,7 +3069,16 @@ class ChartsCard extends LitElement {
         const rowEnd = timelineRowEnd(serie.extend_to, states[states.length - 1][0], chartNow, chartEnd);
         row.segments = toSegments(states, chartStart, rowEnd);
       }
-      const current = graph.lastStateText;
+      const source = serie.show.in_header;
+      const entity = this._hass?.states[serie.entity];
+      const current = timelineHeaderState(
+        source,
+        graph.states,
+        viewNow + (this._seriesOffset[index] || 0),
+        serie.attribute ? entity?.attributes[serie.attribute] : entity?.state,
+      );
+      // The entity's own state is not the transform's result
+      const headerFormat = source === 'raw' ? this._stateFormatter({ ...serie, transform: undefined }) : format;
       // Colors are given in row order, so that a state gets the same color in the header and the chart
       const colorOf = (state: string) => computeColor(colors.color(state, serie.state_map), this);
       if (serie.show.in_chart) {
@@ -3076,7 +3086,7 @@ class ChartsCard extends LitElement {
         rows.push(row);
       }
       headerText[index] =
-        current === null ? null : { label: stateLabel(current, serie.state_map, format), color: colorOf(current) };
+        current === null ? null : { label: stateLabel(current, serie.state_map, headerFormat), color: colorOf(current) };
     });
     this._headerText = headerText;
     return timelineSeries(

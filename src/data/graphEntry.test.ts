@@ -610,14 +610,35 @@ describe('GraphEntry timeline states', () => {
     expect(entry.states).toEqual([]);
   });
 
-  it('gives the current state as text', async () => {
-    const { entry } = timelineEntry({}, [
-      { state: 'off', last_changed: iso(T0), last_updated: iso(T0) },
-      { state: 'on', last_changed: iso(T0 + HOUR), last_updated: iso(T0 + HOUR) },
-    ]);
-    expect(entry.lastStateText).toBeNull();
-    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
-    expect(entry.lastStateText).toBe('on');
+  describe('with a data_generator', () => {
+    const generated = async (code: string) => {
+      const { entry, calls } = timelineEntry({ data_generator: code });
+      const hasData = await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+      expect(calls).toEqual([]);
+      return { hasData, states: entry.states };
+    };
+
+    it('takes its states as text, in order, without reading the history', async () => {
+      const code = `const t = start.getTime();
+        return [[t + 7200000, null], [new Date(t), entity.state], { x: t + 3600000, y: 2, fillColor: 'red' }];`;
+      expect(await generated(code)).toEqual({
+        hasData: true,
+        states: [
+          [T0, 'on'],
+          [T0 + HOUR, '2'],
+          [T0 + 2 * HOUR, null],
+        ],
+      });
+    });
+
+    it('is empty when it returns nothing', async () => {
+      expect(await generated('return undefined;')).toEqual({ hasData: false, states: [] });
+      expect(await generated('return [];')).toEqual({ hasData: false, states: [] });
+    });
+
+    it.each(["return 'on';", "return ['on'];", "return [[undefined, 'on']];"])('refuses %s', async (code) => {
+      await expect(generated(code)).rejects.toThrow('data_generator of a timeline series must return [timestamp, state] points');
+    });
   });
 });
 

@@ -2,9 +2,17 @@ import { HassEntityState } from 'home-assistant-js-websocket';
 import { truncateFloat } from '../utils/utils';
 import { ChartCardStateMap } from '../types/types-config';
 import { stateValue } from './state-values';
+import { StatePoint, timelineState } from './timeline';
 
 // Which value of a series the header (`in_header`) or the legend (`legend_value`) shows
 export type StateSource = boolean | 'raw' | 'before_now' | 'after_now';
+
+/** The value in effect at `now` (the last one, when the data stops before it) or, without `before`, the next one */
+export function valueAtNow<T>(points: [number, T][], now: number, before: boolean): T | null {
+  const next = points.findIndex(([x]) => x > now);
+  const index = before ? (next === -1 ? points.length : next) - 1 : next;
+  return points[index]?.[1] ?? null;
+}
 
 /**
  * The value of a series taken from the card's history: its last value, or the one just before
@@ -20,6 +28,13 @@ export function historyState(
   if (!graph) return null;
   if (source === 'before_now' || source === 'after_now') return graph.nowValue(now, source === 'before_now');
   return graph.lastState;
+}
+
+/** The state the header shows for a timeline series' `in_header`: `raw` is the entity's own state, null is no state */
+export function timelineHeaderState(source: StateSource, states: StatePoint[], now: number, raw: unknown): string | null {
+  if (source === 'raw') return timelineState(raw);
+  if (source === 'before_now' || source === 'after_now') return valueAtNow(states, now, source === 'before_now');
+  return states[states.length - 1]?.[1] ?? null;
 }
 
 // The entity's own state (or attribute), as `raw` shows it, bypassing the card's grouping and transforms
