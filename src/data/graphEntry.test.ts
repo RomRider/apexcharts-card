@@ -1985,9 +1985,9 @@ describe('GraphEntry text states', () => {
     expect(entry.history).toEqual([[T0, 1, { label: 'x' }]]);
   });
 
-  it('has no states with numbers only', async () => {
+  it.each(['1', 'on'])('has no states with numbers only, its entity being %s', async (state) => {
     const entry = makeEntry({ func: 'raw' }, { data_generator: `return [[${T0}, 1], [${T0 + HOUR}, '2']];` });
-    entry.hass = hass();
+    entry.hass = hass(state);
     await entry._updateHistory(new Date(T0), new Date(T0 + 2 * HOUR));
     expect(entry.history).toEqual([
       [T0, 1],
@@ -2000,6 +2000,15 @@ describe('GraphEntry text states', () => {
     const entry = makeEntry();
     entry.hass = hass('off');
     expect(entry.hasStates).toBe(true);
+  });
+
+  it("knows whether its entity's own state is one, whatever the points are", () => {
+    const entry = makeEntry({}, { data_generator: 'return [];', state_map: { eco: { value: 2 } } });
+    const raw = (state?: string) => {
+      entry.hass = state === undefined ? { states: {} } : hass(state);
+      return entry.rawIsState;
+    };
+    expect(['on', 'eco', '1', 'unavailable', undefined].map(raw)).toEqual([true, true, false, false, false]);
   });
 
   it('draws the state of a series that ignores the history', async () => {

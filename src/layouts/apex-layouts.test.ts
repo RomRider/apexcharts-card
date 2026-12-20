@@ -75,6 +75,21 @@ describe('values of a series with states', () => {
     expect((layout().legend?.formatter as any)('', { seriesIndex: 0, w })).toEqual(['Energy:', '<strong>Burning</strong>']);
   });
 
+  it("show the entity's state with legend_value: raw, the numbers of a data_generator otherwise", () => {
+    const legend = (legend_value: 'raw' | 'before_now', graph: object) => {
+      const config = makeConfig({ unit: true, in_legend: true, legend_value });
+      const formatter = getLayoutConfig(config, () => hass, [graph] as any, () => 1).legend?.formatter as any;
+      return formatter('', { seriesIndex: 0, w: {} })[1];
+    };
+    const numbers = { hasStates: false, rawIsState: true };
+    expect(legend('raw', numbers)).toBe('<strong>on</strong>');
+    expect(legend('before_now', numbers)).toBe('<strong>1 kWh</strong>');
+    // Words from the data_generator, on an entity of numbers
+    const words = { hasStates: true, rawIsState: false };
+    expect(legend('raw', words)).toBe('<strong>1 kWh</strong>');
+    expect(legend('before_now', words)).toBe('<strong>on</strong>');
+  });
+
   it('show their state in the data labels', () => {
     expect((layout().dataLabels?.formatter as any)(1, { seriesIndex: 0, dataPointIndex: 0, w: {} })).toBe('Burning');
   });

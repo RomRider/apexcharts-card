@@ -84,6 +84,23 @@ cards:
                   header_stats: [min, max, first, last, median, p90, avg, time_avg]
                   chart_stats: [max, time_avg]
 
+          # Numbers from a data_generator stay numbers on an entity that is on or off: no On at 1, no Off at 0. raw is the toggle
+          - type: custom:apexcharts-card
+            graph_span: 6h
+            header: { show: true, title: 'Generator of numbers: hours, and raw', show_states: true }
+            all_series_config:
+              entity: input_boolean.test_boolean
+              type: column
+              unit: h
+              data_generator: |
+                const t = end.getTime();
+                return [1, 3, 0, 2, 1].map((hours, i) => [t - (5 - i) * 3.6e6, hours]);
+            series:
+              - name: Numbers
+                show: { header_stats: [min, max, last] }
+              - name: Raw
+                show: { in_chart: false, in_header: raw }
+
           # The four in_header modes on a chart that goes 2 hours into the future: true and after_now show the last
           # and the next state of the generator, raw the toggle's state, before_now the state now
           - type: custom:apexcharts-card

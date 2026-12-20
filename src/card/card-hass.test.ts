@@ -146,3 +146,33 @@ describe('chart_type: line', () => {
     expect(series().map(([type]: string[]) => type)).toEqual(['area', 'column', 'area']);
   });
 });
+
+// Numbers are numbers and words are states, whatever the state of the entity
+describe('the header of a data_generator on an entity that is on', () => {
+  const header = async (data_generator: string, in_header: boolean | string) => {
+    const c = new Card();
+    c._initialLoad = vi.fn();
+    c.setConfig({
+      type: 'custom:apexcharts-card',
+      series: [{ entity: 'sensor.a', unit: 'h', data_generator, show: { in_header } }],
+    });
+    c.hass = { ...hassWith('on'), formatEntityState: (_: unknown, state: string) => `«${state}»` };
+    await c._graphs[0]._updateHistory(new Date(0), new Date(1000));
+    if (in_header !== 'raw') c._headerState = [c._graphs[0].lastState];
+    const text = (part: any): string =>
+      part?.values ? part.values.map(text).join('') : typeof part === 'string' || typeof part === 'number' ? String(part) : '';
+    return text(c._renderStateValue(c._config.series[0]));
+  };
+
+  it('shows its numbers with their unit', async () => {
+    expect(await header('return [[start, 1]];', true)).toContain('1h');
+  });
+
+  it('shows its words as states', async () => {
+    expect(await header("return [[start, 'on']];", true)).toContain('«on»');
+  });
+
+  it("shows the entity's state with in_header: raw", async () => {
+    expect(await header('return [[start, 5]];', 'raw')).toContain('«on»');
+  });
+});

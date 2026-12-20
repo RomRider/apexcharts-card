@@ -2279,7 +2279,9 @@ class ChartsCard extends LitElement {
       </div>`;
     }
     // A state shows as its text, without the unit (#1386)
-    const label = valueLabel(this._headerState?.[index], serie, this._graphs?.[index]?.hasStates, this._hass);
+    const graph = this._graphs?.[index];
+    const isState = serie.show.in_header === 'raw' ? graph?.rawIsState : graph?.hasStates;
+    const label = valueLabel(this._headerState?.[index], serie, isState, this._hass);
     const unit = label === undefined && !serie.show.as_duration;
     return html`<div id="state__value">
       ${unit && serie.show.unit === 'before_value'

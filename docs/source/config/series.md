@@ -113,7 +113,7 @@ Unquoted `on` and `off` keys work too: Home Assistant's YAML reads them as `true
 * A y-axis shared with a series of numbers keeps its numbers, and so does one whose `apex_config` sets its own `labels.formatter`. When the series of a y-axis draw different states at the same number, the axis names them all: "On / Eco".
 * `in_header: raw` and `legend_value: raw` show the entity's state.
 * A [`transform`](../advanced/transform.md) still decides what is drawn. The text comes from the numbers of the states: a transform that draws `on` at `100` needs `state_map: {'on': {value: 100}}` for the card to show "On".
-* A [`data_generator`](../advanced/data-generator.md) can return states as text: `[[timestamp, 'on'], [timestamp, 'off']]`.
+* A [`data_generator`](../advanced/data-generator.md) can return states as text: `[[timestamp, 'on'], [timestamp, 'off']]`. The numbers it returns show as numbers, also when its entity is on or off.
 
 ## Comparing with previous periods
 

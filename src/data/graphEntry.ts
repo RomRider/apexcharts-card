@@ -268,12 +268,16 @@ export default class GraphEntry {
   set hass(hass: HomeAssistant) {
     this._hass = hass;
     this._entityState = this._hass.states[this._entityID];
-    if (this._entityState && stateValue(this._rawState(this._entityState), this._config.state_map) !== undefined) {
-      this.hasStates = true;
-    }
+    // Not with a data_generator: its points tell, a calendar that is on may have numbers
+    if (this.rawIsState && !this._config.data_generator) this.hasStates = true;
     // Home Assistant's feed leaves out the first state of an entity that comes back: opened again then
     if (!this._entityState) this._closeFeed();
     this._edges?.forEach((edge) => (edge.hass = hass));
+  }
+
+  /** Whether the entity's own state, which `raw` shows, is one that isn't a number */
+  get rawIsState(): boolean {
+    return !!this._entityState && stateValue(this._rawState(this._entityState), this._config.state_map) !== undefined;
   }
 
   /** Called when the history has new states, for the next update */

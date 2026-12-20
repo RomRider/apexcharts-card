@@ -512,7 +512,7 @@ function formatValue(
   uom = computeUom(0, [serie], undefined, hass?.states[serie.entity]),
   graphs?: (GraphEntry | undefined)[],
 ): string {
-  return formatState(serie.invert && value ? -value : value, serie, hass, uom, graphs);
+  return formatState(serie.invert && value ? -value : value, serie, hass, uom, graphs?.[serie.index]?.hasStates);
 }
 
 // Same as `formatValue`, for a value that doesn't come from the chart, so was never inverted
@@ -520,11 +520,11 @@ function formatState(
   value: number,
   serie: ChartCardSeriesConfig,
   hass: HomeAssistant | undefined,
-  uom = computeUom(0, [serie], undefined, hass?.states[serie.entity]),
-  graphs?: (GraphEntry | undefined)[],
+  uom: string,
+  hasStates: boolean | undefined,
 ): string {
   // A state, without the unit (#1386)
-  const label = valueLabel(value, serie, graphs?.[serie.index]?.hasStates, hass);
+  const label = valueLabel(value, serie, hasStates, hass);
   if (label !== undefined) return `<strong>${label}</strong>`;
   if (serie.show.as_duration) return `<strong>${prettyPrintTime(value, serie.show.as_duration)}</strong>`;
   return valueHtml(myFormatNumber(value, hass?.locale, serie.float_precision), uom, serie.show.unit);
@@ -662,7 +662,9 @@ function getLegendFormatter(
     const state = getLegendState?.(serie.index);
     if (state !== undefined) {
       const uom = computeUom(0, [serie], undefined, entity);
-      return [name + ':', state === null ? valueHtml(NO_VALUE, uom, serie.show.unit) : formatState(state, serie, hass, uom, graphs)];
+      const graph = graphs?.[serie.index];
+      const isState = source === 'raw' ? graph?.rawIsState : graph?.hasStates;
+      return [name + ':', state === null ? valueHtml(NO_VALUE, uom, serie.show.unit) : formatState(state, serie, hass, uom, isState)];
     }
     const series = opts.w.globals.series[opts.seriesIndex];
     const value = Array.isArray(series) ? series[series.length - 1] : series;
