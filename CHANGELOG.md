@@ -1,3 +1,22 @@
+## [3.3.0-dev.1](https://github.com/RomRider/apexcharts-card/compare/v3.2.0...v3.3.0-dev.1) (2026-12-20)
+
+### Features
+
+* **data_generator:** `data_action` charts weather forecasts, calendars... without a template sensor ([#1405](https://github.com/RomRider/apexcharts-card/pull/1405)) ([ac75c04](https://github.com/RomRider/apexcharts-card/commit/ac75c04e41f0b1d5390804ac406075a9df20a3cf))
+
+  Chart a weather forecast or a calendar without a template sensor: `data_action` performs a Home Assistant action, like `weather.get_forecasts`, and your `data_generator` reads its answer as `response`. See [Data from a Home Assistant action](https://romrider.github.io/apexcharts-card/stable/advanced/data-generator/#data-from-a-home-assistant-action).
+
+* **series:** numbers show as numbers instead of On/Off, and `state_map` can name them ([#1407](https://github.com/RomRider/apexcharts-card/pull/1407)) ([841f141](https://github.com/RomRider/apexcharts-card/commit/841f141645147f3266924fe20b961699291ce430))
+
+  A `state_map` gives names to numbers: a sensor that reports `0`, `1` and `2` can show "Idle", "Heating" and
+  "Boost" in the header, the tooltip and on the y-axis. A number without a name shows as a number, also from a
+  `transform` or a `data_generator` on an entity that is on or off: remove a `transform` like
+  `x === 'on' ? 1 : 0` to see "On" and "Off".
+
+* **timeline:** rows from a `data_generator`, with future states, and `in_header` picks the state shown ([#1404](https://github.com/RomRider/apexcharts-card/pull/1404)) ([0ab0dc5](https://github.com/RomRider/apexcharts-card/commit/0ab0dc5ed6b9cb2232ab76eb856f3018407693db)), closes [#137](https://github.com/RomRider/apexcharts-card/issues/137)
+
+  A timeline row can now show a schedule: return `[timestamp, state]` points from a `data_generator`, with `null` where a run ends. `in_header: before_now` shows the state in effect now in the header.
+
 ## [3.2.0](https://github.com/RomRider/apexcharts-card/compare/v3.1.0...v3.2.0) (2026-12-19)
 
 ### Features
