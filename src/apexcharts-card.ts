@@ -2566,7 +2566,7 @@ class ChartsCard extends LitElement {
           };
           data =
             serie.type === 'rangeArea'
-              ? bandPoints(serie, graph, options, !serie.band_only && !!graph.hasStates, (id) => {
+              ? bandPoints(serie, graph, options, !serie.band_only && graph.ofStates, (id) => {
                   const side = chartSide(id);
                   if (side) return chartSideValue(this._bandYAxis(serie), side);
                   const followed = edgeSeriesIndex(series, id);

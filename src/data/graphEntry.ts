@@ -204,8 +204,8 @@ export default class GraphEntry {
 
   // Whether the data came once
   public loaded = false;
-  // Whether the series met states that aren't numbers (on, off, a state_map's): its values show as these states
-  public hasStates = false;
+  // Whether the series met states that aren't numbers (on, off, a state_map's), whatever a transform makes of them
+  public ofStates = false;
   // Why the last `data_action` failed, for the card to show
   public actionError?: string;
   // The end of the window it came for
@@ -269,10 +269,15 @@ export default class GraphEntry {
     this._hass = hass;
     this._entityState = this._hass.states[this._entityID];
     // Not with a data_generator: its points tell, a calendar that is on may have numbers
-    if (this.rawIsState && !this._config.data_generator) this.hasStates = true;
+    if (this.rawIsState && !this._config.data_generator) this.ofStates = true;
     // Home Assistant's feed leaves out the first state of an entity that comes back: opened again then
     if (!this._entityState) this._closeFeed();
     this._edges?.forEach((edge) => (edge.hass = hass));
+  }
+
+  /** Whether its values show as these states: not with a transform, which returns numbers (not run on a data_generator) */
+  get hasStates(): boolean {
+    return this.ofStates && (!this._config.transform || !!this._config.data_generator);
   }
 
   /** Whether the entity's own state, which `raw` shows, is one that isn't a number */
@@ -912,7 +917,7 @@ export default class GraphEntry {
   // The number drawn for a state: what the transform returns, else the number of a state that isn't one (stateValue)
   private _value(state: unknown, item?: HassHistoryEntry | StatisticValue | HassEntityState): number | null {
     const mapped = stateValue(state, this._config.state_map);
-    if (mapped !== undefined) this.hasStates = true;
+    if (mapped !== undefined) this.ofStates = true;
     if (this._config.transform && item) return parseState(this._applyTransform(state, item));
     return mapped ?? parseState(state);
   }

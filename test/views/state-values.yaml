@@ -12,13 +12,15 @@ cards:
         columns: 2
         square: false
         cards:
-          # #1386 as reported: a transform to 1/0 on its own axis. The header said 1 or 0, the axis 0 to 1
+          # The config of #1386: a transform to 1/0 on its own axis shows numbers, the same series without it On and Off
           - type: custom:apexcharts-card
             graph_span: 6h
-            header: { show: true, title: '#1386 as reported: transform, own axis', show_states: true }
+            header: { show: true, title: 'transform to 1/0: numbers, without it: On/Off', show_states: true }
             yaxis:
               - id: temperature
               - id: stato
+                opposite: true
+              - id: senza
                 opposite: true
             series:
               - entity: sensor.random0_100
@@ -33,6 +35,15 @@ cards:
                 opacity: 0.15
                 color: '#ff9800'
                 transform: "return x === 'on' || x == 1 ? 1 : 0;"
+                show:
+                  header_stats: [max, last, time_avg]
+              - entity: input_boolean.test_boolean
+                yaxis_id: senza
+                name: No transform
+                type: area
+                curve: stepline
+                stroke_width: 0
+                opacity: 0.15
                 show:
                   header_stats: [max, last, time_avg]
 
@@ -249,19 +260,19 @@ cards:
                 curve: stepline
                 data_generator: *onoff
 
-          # The toggle's history with a transform that draws on at 100: the card shows On only once state_map says so
+          # The toggle's history with on drawn at 100: numbers with a transform, On and Off with a value in state_map
           - type: custom:apexcharts-card
             graph_span: 6h
-            header: { show: true, title: 'transform to 100: needs state_map value', show_states: true }
+            header: { show: true, title: 'on at 100: transform, state_map value', show_states: true }
             all_series_config:
               entity: input_boolean.test_boolean
               type: line
               curve: stepline
-              transform: "return x === 'on' ? 100 : 0;"
               show:
                 header_stats: [max]
             series:
-              - name: Without state_map
-              - name: With value 100
+              - name: transform
+                transform: "return x === 'on' ? 100 : 0;"
+              - name: state_map
                 state_map:
                   'on': { value: 100 }

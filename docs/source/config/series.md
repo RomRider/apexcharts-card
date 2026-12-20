@@ -112,7 +112,7 @@ Unquoted `on` and `off` keys work too: Home Assistant's YAML reads them as `true
 * A value that isn't the number of a state shows as a number: a [`group_by`](group-by.md) bucket where the boiler was on for 20 minutes of the hour is `0.33`. So do the stats that aren't values of the series: `avg`, `sum`, `diff`... `time_avg` is the share of the time the state was `on`.
 * A y-axis shared with a series of numbers keeps its numbers, and so does one whose `apex_config` sets its own `labels.formatter`. When the series of a y-axis draw different states at the same number, the axis names them all: "On / Eco".
 * `in_header: raw` and `legend_value: raw` show the entity's state.
-* A [`transform`](../advanced/transform.md) still decides what is drawn. The text comes from the numbers of the states: a transform that draws `on` at `100` needs `state_map: {'on': {value: 100}}` for the card to show "On".
+* The numbers a [`transform`](../advanced/transform.md) returns show as numbers: with `return x === 'on' ? 1 : 0;`, the card shows `1` and `0`. Remove the transform to see "On" and "Off". That transform also draws `unavailable` at `0`, where the line has a gap without it: `fill_raw: zero` fills the gap. To draw `on` at another number, use a `value` in `state_map` instead of a transform.
 * A [`data_generator`](../advanced/data-generator.md) can return states as text: `[[timestamp, 'on'], [timestamp, 'off']]`. The numbers it returns show as numbers, also when its entity is on or off.
 
 ## Comparing with previous periods

@@ -430,10 +430,12 @@ describe('data pipeline: on/off states', () => {
     expect(entry.history.map((point) => point[1])).toEqual([0, 10, null, 0]);
   });
 
-  it('draws what a transform returns, and still knows the states', async () => {
-    const entry = await load({ transform: "return x === 'on' ? 5 : 2;" });
-    expect(entry.history.map((point) => point[1])).toEqual([2, 5, 2, 2]);
-    expect(entry.hasStates).toBe(true);
+  it('draws what a transform returns: numbers, not states', async () => {
+    const entry = await load({ transform: "return x === 'on' ? 1 : 0;" });
+    expect(entry.history.map((point) => point[1])).toEqual([0, 1, 0, 0]);
+    expect(entry.hasStates).toBe(false);
+    // A band is still only drawn while its entity is on
+    expect(entry.ofStates).toBe(true);
   });
 
   it('has no states for a sensor of numbers', async () => {

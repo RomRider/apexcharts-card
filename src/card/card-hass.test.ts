@@ -148,31 +148,37 @@ describe('chart_type: line', () => {
 });
 
 // Numbers are numbers and words are states, whatever the state of the entity
-describe('the header of a data_generator on an entity that is on', () => {
-  const header = async (data_generator: string, in_header: boolean | string) => {
+describe('the header of an entity that is on', () => {
+  const header = async (serie: object, in_header: boolean | string = true) => {
     const c = new Card();
     c._initialLoad = vi.fn();
     c.setConfig({
       type: 'custom:apexcharts-card',
-      series: [{ entity: 'sensor.a', unit: 'h', data_generator, show: { in_header } }],
+      cache: false,
+      series: [{ entity: 'sensor.a', unit: 'h', ...serie, show: { in_header } }],
     });
-    c.hass = { ...hassWith('on'), formatEntityState: (_: unknown, state: string) => `«${state}»` };
+    const callApi = async () => [[{ state: 'on', last_updated: new Date(0), last_changed: new Date(0) }]];
+    c.hass = { ...hassWith('on'), callApi, formatEntityState: (_: unknown, state: string) => `«${state}»` };
     await c._graphs[0]._updateHistory(new Date(0), new Date(1000));
     if (in_header !== 'raw') c._headerState = [c._graphs[0].lastState];
     const text = (part: any): string =>
       part?.values ? part.values.map(text).join('') : typeof part === 'string' || typeof part === 'number' ? String(part) : '';
     return text(c._renderStateValue(c._config.series[0]));
   };
+  const transform = { transform: "return x === 'on' ? 1 : 0;" };
 
-  it('shows its numbers with their unit', async () => {
-    expect(await header('return [[start, 1]];', true)).toContain('1h');
+  it('shows the numbers of a data_generator and a transform with their unit', async () => {
+    expect(await header({ data_generator: 'return [[start, 1]];' })).toContain('1h');
+    expect(await header(transform)).toContain('1h');
   });
 
-  it('shows its words as states', async () => {
-    expect(await header("return [[start, 'on']];", true)).toContain('«on»');
+  it('shows the words of a data_generator, and the states without a transform, as states', async () => {
+    expect(await header({ data_generator: "return [[start, 'on']];" })).toContain('«on»');
+    expect(await header({})).toContain('«on»');
   });
 
   it("shows the entity's state with in_header: raw", async () => {
-    expect(await header('return [[start, 5]];', 'raw')).toContain('«on»');
+    expect(await header({ data_generator: 'return [[start, 5]];' }, 'raw')).toContain('«on»');
+    expect(await header(transform, 'raw')).toContain('«on»');
   });
 });

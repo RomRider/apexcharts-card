@@ -2002,6 +2002,17 @@ describe('GraphEntry text states', () => {
     expect(entry.hasStates).toBe(true);
   });
 
+  it('has no states with a transform, except those of a data_generator, which it does not run on', async () => {
+    const transform = "return x === 'on' ? 1 : 0;";
+    const entry = makeEntry({ func: 'raw' }, { transform });
+    entry.hass = hass('on');
+    expect([entry.hasStates, entry.ofStates, entry.rawIsState]).toEqual([false, true, true]);
+    const generated = makeEntry({ func: 'raw' }, { transform, data_generator: `return [[${T0}, 'on']];` });
+    generated.hass = hass('on');
+    await generated._updateHistory(new Date(T0), new Date(T0 + HOUR));
+    expect(generated.hasStates).toBe(true);
+  });
+
   it("knows whether its entity's own state is one, whatever the points are", () => {
     const entry = makeEntry({}, { data_generator: 'return [];', state_map: { eco: { value: 2 } } });
     const raw = (state?: string) => {

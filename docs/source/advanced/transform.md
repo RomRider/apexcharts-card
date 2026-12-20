@@ -6,7 +6,7 @@ It runs on the history and the statistics of the entity, not on the points of a 
 
 Some of the things you can do:
 
-* Transform any state into a number. `on` and `off` don't need one, and neither do states with a `value` in `state_map`: see [On, off and other states](../config/series.md#on-off-and-other-states)
+* Transform any state into a number, which the card shows as a number. To see the state itself ("On", "Off", "Heating"...), don't use a transform: `on` and `off` don't need one, and neither do states with a `value` in `state_map`, see [On, off and other states](../config/series.md#on-off-and-other-states)
 * Apply a different scale to your data (eg: divide by 1024 to convert bits into Kbits)
 * Do anything that javascript allows with the value
 
