@@ -4,15 +4,23 @@ Before we start, to learn javascript, google is your friend or ask for help on t
 
 `data_generator` is an advanced feature. It enables you to build your own data out of the last state of a sensor. It completely bypasses the history retrieval and caching mechanism.
 
-You'll need to write a javascript function which returns a `[timestamp, value][]`:
+You'll need to write a javascript function which returns a list of points. Their format depends on the series:
+
+| Series | Return | Good to know |
+| ------ | ------ | ------------ |
+| `line`, `area`, `column`, and [`scatter`](../charts/chart-type.md) charts | `[timestamp, value][]` | `null` leaves a gap |
+| [`rangeArea`](../charts/range-area.md#from-a-data_generator) | `[timestamp, [low, high], value][]` | `value` is optional: the header and the legend show it. A `null` low or high leaves a gap |
+| [`candlestick`](../charts/candlestick.md) | `[timestamp, [open, high, low, close]][]` | `group_by` is optional and merges the candles of a period |
+| [`timeline`](../charts/timeline.md#schedules-and-future-states) charts | `[timestamp, state][]` | `state` is a text and lasts until the next point. `null` leaves a gap |
+| [`pie`, `donut` and `radialBar`](../charts/chart-type.md) charts | `[timestamp, value][]` | Only the last point counts: `return [[Date.now(), 42]];` |
 
 * `timestamp` is the time of the point: a number of ms, a `Date`, or a date string like `'2021-01-27T03:43:00'`
 * `value` is the value of the data as a number or a float. A number written as text is read as a number. Other text is a state, drawn like those of an entity: `on` at `1`, `off` at `0`, the others at their `state_map` value, see [On, off and other states](../config/series.md#on-off-and-other-states)
-* for a [`rangeArea`](../charts/range-area.md) series, return `[timestamp, [low, high], value][]` instead, `value` being optional
-* for a [`candlestick`](../charts/candlestick.md) series, return `[timestamp, [open, high, low, close]][]`; `group_by` is then optional and merges the candles of a period
-* for a [`timeline`](../charts/timeline.md#schedules-and-future-states) chart, return `[timestamp, state][]`: `state` is a text, and lasts until the next point. `null` leaves a gap
-* anything you add after the value, like `[timestamp, value, { label: 'Peak' }]`, is kept and reaches ApexCharts as part of the point, unless a `group_by` function merges the points. A custom tooltip or formatter in `apex_config` can read it from `w.config.series[seriesIndex].data[dataPointIndex]`
-* a point can also be an object, ApexCharts' format for options of its own, like the colour of a single column: `{ x: timestamp, y: value, fillColor: '#2ecc71' }` (not for `rangeArea` and `candlestick`). The card reads `x` and `y` like `timestamp` and `value`, and passes the other options on to ApexCharts, unless a `group_by` function merges the points
+
+The points of `line`, `area`, `column` and `scatter` can also carry options of their own, unless a `group_by` function merges the points:
+
+* anything you add after the value, like `[timestamp, value, { label: 'Peak' }]`, reaches ApexCharts as part of the point. A custom tooltip or formatter in `apex_config` can read it from `w.config.series[seriesIndex].data[dataPointIndex]`
+* a point can be an object, ApexCharts' format for options like the colour of a single column: `{ x: timestamp, y: value, fillColor: '#2ecc71' }`. The card reads `x` and `y` like `timestamp` and `value`, and passes the other options on to ApexCharts
 
 Inside your javascript code, you'll have access to those variables:
 
