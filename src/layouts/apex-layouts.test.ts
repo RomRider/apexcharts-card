@@ -76,18 +76,36 @@ describe('values of a series with states', () => {
   });
 
   it("show the entity's state with legend_value: raw, the numbers of a data_generator otherwise", () => {
-    const legend = (legend_value: 'raw' | 'before_now', graph: object) => {
+    const legend = (legend_value: 'raw' | 'before_now', graph: object, state: string) => {
       const config = makeConfig({ unit: true, in_legend: true, legend_value });
-      const formatter = getLayoutConfig(config, () => hass, [graph] as any, () => 1).legend?.formatter as any;
+      const withState = { states: { 'sensor.s0': { ...hass.states['sensor.s0'], state } } } as unknown as HomeAssistant;
+      const formatter = getLayoutConfig(config, () => withState, [graph] as any, () => 1).legend?.formatter as any;
       return formatter('', { seriesIndex: 0, w: {} })[1];
     };
-    const numbers = { hasStates: false, rawIsState: true };
-    expect(legend('raw', numbers)).toBe('<strong>on</strong>');
-    expect(legend('before_now', numbers)).toBe('<strong>1 kWh</strong>');
+    const numbers = { hasStates: false };
+    expect(legend('raw', numbers, 'on')).toBe('<strong>on</strong>');
+    expect(legend('before_now', numbers, 'on')).toBe('<strong>1 kWh</strong>');
     // Words from the data_generator, on an entity of numbers
-    const words = { hasStates: true, rawIsState: false };
-    expect(legend('raw', words)).toBe('<strong>1 kWh</strong>');
-    expect(legend('before_now', words)).toBe('<strong>on</strong>');
+    const words = { hasStates: true };
+    expect(legend('raw', words, '1')).toBe('<strong>1 kWh</strong>');
+    expect(legend('before_now', words, '1')).toBe('<strong>on</strong>');
+  });
+
+  it('show the name the state_map gives to a number, not to a percentage', () => {
+    const config = makeConfig({ unit: true, in_legend: true, legend_value: true, datalabels: true });
+    config.series_in_graph[0].state_map = { 1: { label: 'Heating' } };
+    const shown = (value: number, chart_type: 'line' | 'radialBar' = 'line') => {
+      const { tooltip, legend, dataLabels } = getLayoutConfig({ ...config, chart_type }, () => hass, [{ hasStates: false }] as any);
+      const opts = { seriesIndex: 0, dataPointIndex: 0, w: { globals: { series: [[value]] } } };
+      return [
+        (tooltip?.y as any).formatter(value, opts)[0],
+        (legend?.formatter as any)('', opts)[1],
+        (dataLabels?.formatter as any)?.(value, opts),
+      ];
+    };
+    expect(shown(1)).toEqual(['<strong>Heating</strong>', '<strong>Heating</strong>', 'Heating']);
+    expect(shown(2)).toEqual(['<strong>2 kWh</strong>', '<strong>2 kWh</strong>', '2']);
+    expect(shown(1, 'radialBar').slice(0, 2)).toEqual(['<strong>1 kWh</strong>', '<strong>1 %</strong>']);
   });
 
   it('show their state in the data labels', () => {

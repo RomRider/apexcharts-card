@@ -358,6 +358,7 @@ export interface ChartCardStateMapEntry {
   value?: number;
 }
 
+// By state. A number gives its name to that number: `1: { label: Heating }`
 export interface ChartCardStateMap {
   [state: string]: ChartCardStateMapEntry;
 }

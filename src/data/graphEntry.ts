@@ -206,6 +206,8 @@ export default class GraphEntry {
   public loaded = false;
   // Whether the series met states that aren't numbers (on, off, a state_map's), whatever a transform makes of them
   public ofStates = false;
+  // `onlyNamed`, for the history it was read from
+  private _named?: { history: EntityCachePoints; only: boolean };
   // Why the last `data_action` failed, for the card to show
   public actionError?: string;
   // The end of the window it came for
@@ -269,7 +271,8 @@ export default class GraphEntry {
     this._hass = hass;
     this._entityState = this._hass.states[this._entityID];
     // Not with a data_generator: its points tell, a calendar that is on may have numbers
-    if (this.rawIsState && !this._config.data_generator) this.ofStates = true;
+    const state = this._entityState && this._rawState(this._entityState);
+    if (stateValue(state, this._config.state_map) !== undefined && !this._config.data_generator) this.ofStates = true;
     // Home Assistant's feed leaves out the first state of an entity that comes back: opened again then
     if (!this._entityState) this._closeFeed();
     this._edges?.forEach((edge) => (edge.hass = hass));
@@ -280,9 +283,14 @@ export default class GraphEntry {
     return this.ofStates && (!this._config.transform || !!this._config.data_generator);
   }
 
-  /** Whether the entity's own state, which `raw` shows, is one that isn't a number */
-  get rawIsState(): boolean {
-    return !!this._entityState && stateValue(this._rawState(this._entityState), this._config.state_map) !== undefined;
+  /** Whether all its values are numbers the state_map names, of two or more: its y-axis shows the names, like states */
+  get onlyNamed(): boolean {
+    if (this._named?.history !== this.history) {
+      const names = stateTable(this._config.state_map, false).map(([, value]) => value);
+      const values = names.length > 1 ? this._filterNulls(this.history) : [];
+      this._named = { history: this.history, only: values.length > 0 && values.every(([, value]) => names.includes(value)) };
+    }
+    return this._named.only;
   }
 
   /** Called when the history has new states, for the next update */

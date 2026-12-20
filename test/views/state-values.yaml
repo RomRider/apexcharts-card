@@ -260,6 +260,66 @@ cards:
                 curve: stepline
                 data_generator: *onoff
 
+          # Numbers with a name in state_map: from a sensor-like generator (the axis only shows the names), from a transform
+          - type: custom:apexcharts-card
+            graph_span: 12h
+            header: { show: true, title: 'Named numbers: generator, transform', show_states: true }
+            yaxis:
+              - id: mode
+              - id: valve
+                opposite: true
+            series:
+              - entity: sensor.random0_100
+                name: Mode
+                yaxis_id: mode
+                curve: stepline
+                state_map: &mode_names
+                  0: { label: Idle }
+                  1: { label: Heating }
+                  2: { label: Boost }
+                data_generator: &numbers |
+                  // 0, 1 and 2 in turn, 20 to 70 minutes each
+                  const modes = [0, 1, 2, 1];
+                  const pts = [];
+                  const last = Math.min(end.getTime(), Date.now());
+                  let i = Math.floor(start.getTime() / 3.6e6);
+                  for (let t = i * 3.6e6 - 3.6e6; t <= last; i++) {
+                    pts.push([t, modes[i % modes.length]]);
+                    t += (20 + ((i * 7) % 6) * 10) * 60000;
+                  }
+                  return pts;
+                show:
+                  header_stats: [min, max, last, median, avg]
+              - entity: input_boolean.test_boolean
+                name: Valve
+                yaxis_id: valve
+                type: area
+                curve: stepline
+                stroke_width: 0
+                transform: "return x === 'on' ? 1 : 0;"
+                state_map:
+                  0: { label: Closed }
+                  1: { label: Open }
+                show:
+                  header_stats: [max, last]
+
+          # Classic layout, default axis. Hourly averages have numbers without a name: the axis and the data labels mix both
+          - type: custom:apexcharts-card
+            layout: classic
+            graph_span: 12h
+            header: { show: true, title: 'Named numbers: hourly average, classic', show_states: true }
+            series:
+              - entity: sensor.random0_100
+                name: Mode
+                type: column
+                group_by: { func: avg, duration: 1h }
+                state_map: *mode_names
+                data_generator: *numbers
+                show:
+                  datalabels: true
+                  legend_value: true
+                  header_stats: [min, max, avg]
+
           # The toggle's history with on drawn at 100: numbers with a transform, On and Off with a value in state_map
           - type: custom:apexcharts-card
             graph_span: 6h

@@ -103,17 +103,35 @@ series:
 
 | Name | Type | Default | Description |
 | ---- | :--: | :-----: | ----------- |
-| `value` | number | `1` for `on`, `0` for `off` | The number the state is drawn at. A state without one isn't drawn |
+| `value` | number | `1` for `on`, `0` for `off` | The number the state is drawn at. A state without one isn't drawn, unless it is a number |
 | `label` | string | Home Assistant's text of the state | The text shown for the state |
 | `color` | string | | Only with `chart_type: timeline`, see [timeline](../charts/timeline.md) |
+
+A number can have a name too. A number shows as a number, unless `state_map` has a `label` for it:
+
+```yaml
+series:
+  - entity: sensor.heat_pump_mode # reports 0, 1 or 2
+    curve: stepline
+    state_map:
+      0:
+        label: Idle
+      1:
+        label: Heating
+      2:
+        label: Boost
+```
+
+The card then shows "Heating" instead of `1` in the same places as the states above. This works for the numbers of a sensor, a [`transform`](../advanced/transform.md) or a [`data_generator`](../advanced/data-generator.md). A number is always drawn at itself: a `value` does nothing there.
 
 Unquoted `on` and `off` keys work too: Home Assistant's YAML reads them as `true` and `false`, which the card matches to `on` and `off`.
 
 * A value that isn't the number of a state shows as a number: a [`group_by`](group-by.md) bucket where the boiler was on for 20 minutes of the hour is `0.33`. So do the stats that aren't values of the series: `avg`, `sum`, `diff`... `time_avg` is the share of the time the state was `on`.
+* When every number a series draws has a name, its y-axis only shows the names, from the lowest to the highest. Otherwise it shows a name where there is one, and numbers elsewhere.
 * A y-axis shared with a series of numbers keeps its numbers, and so does one whose `apex_config` sets its own `labels.formatter`. When the series of a y-axis draw different states at the same number, the axis names them all: "On / Eco".
 * `in_header: raw` and `legend_value: raw` show the entity's state.
-* The numbers a [`transform`](../advanced/transform.md) returns show as numbers: with `return x === 'on' ? 1 : 0;`, the card shows `1` and `0`. Remove the transform to see "On" and "Off". That transform also draws `unavailable` at `0`, where the line has a gap without it: `fill_raw: zero` fills the gap. To draw `on` at another number, use a `value` in `state_map` instead of a transform.
-* A [`data_generator`](../advanced/data-generator.md) can return states as text: `[[timestamp, 'on'], [timestamp, 'off']]`. The numbers it returns show as numbers, also when its entity is on or off.
+* The numbers a [`transform`](../advanced/transform.md) returns show as numbers: with `return x === 'on' ? 1 : 0;`, the card shows `1` and `0`. Remove the transform to see "On" and "Off", or name the numbers in `state_map`. That transform also draws `unavailable` at `0`, where the line has a gap without it: `fill_raw: zero` fills the gap. To draw `on` at another number, use a `value` in `state_map` instead of a transform.
+* A [`data_generator`](../advanced/data-generator.md) can return states as text: `[[timestamp, 'on'], [timestamp, 'off']]`. The numbers it returns show as numbers, also when its entity is on or off, unless `state_map` names them.
 
 ## Comparing with previous periods
 

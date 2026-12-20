@@ -38,7 +38,7 @@ import { changePct } from '../header/header-stats';
 import { tooltipChange, tooltipCompareFunc } from '../header/header-compare';
 import { zoomOn } from '../interaction/zoom';
 import { dataReducer } from '../data/downsample';
-import { valueLabel } from '../series/state-values';
+import { rawLabel, valueLabel } from '../series/state-values';
 
 // `card` is `this` in the card's code.
 // `getHass` returns the card's current `hass`: formatters run long after the chart is built,
@@ -512,7 +512,8 @@ function formatValue(
   uom = computeUom(0, [serie], undefined, hass?.states[serie.entity]),
   graphs?: (GraphEntry | undefined)[],
 ): string {
-  return formatState(serie.invert && value ? -value : value, serie, hass, uom, graphs?.[serie.index]?.hasStates);
+  const own = serie.invert && value ? -value : value;
+  return formatState(own, serie, hass, uom, valueLabel(own, serie, graphs?.[serie.index]?.hasStates, hass));
 }
 
 // Same as `formatValue`, for a value that doesn't come from the chart, so was never inverted
@@ -521,13 +522,18 @@ function formatState(
   serie: ChartCardSeriesConfig,
   hass: HomeAssistant | undefined,
   uom: string,
-  hasStates: boolean | undefined,
+  label: string | undefined,
 ): string {
   // A state, without the unit (#1386)
-  const label = valueLabel(value, serie, hasStates, hass);
   if (label !== undefined) return `<strong>${label}</strong>`;
   if (serie.show.as_duration) return `<strong>${prettyPrintTime(value, serie.show.as_duration)}</strong>`;
   return valueHtml(myFormatNumber(value, hass?.locale, serie.float_precision), uom, serie.show.unit);
+}
+
+// A radialBar draws a percentage, which isn't one of the numbers a state_map names
+function drawnSerie(config: ChartCardConfig, index: number, graphs: (GraphEntry | undefined)[] | undefined): ChartCardSeriesConfig {
+  const serie = config.series_in_graph[index];
+  return config.chart_type === 'radialBar' && !graphs?.[serie.index]?.hasStates ? { ...serie, state_map: undefined } : serie;
 }
 
 function getYTooltipFormatter(
@@ -538,7 +544,7 @@ function getYTooltipFormatter(
   return function (value: number | null | undefined, opts: CandleTooltipOptions) {
     // An empty bucket, such as the ones that fill the rest of a column chart (#1130): no value to show
     if (value === null || value === undefined) return [''];
-    const serie = config.series_in_graph[opts.seriesIndex];
+    const serie = drawnSerie(config, opts.seriesIndex, graphs);
     if (serie.type === 'candlestick') return [candleTooltip(serie, getHass(), getLang(config, getHass()), opts)];
     return [formatValue(value, serie, getHass(), undefined, graphs)];
   };
@@ -662,9 +668,9 @@ function getLegendFormatter(
     const state = getLegendState?.(serie.index);
     if (state !== undefined) {
       const uom = computeUom(0, [serie], undefined, entity);
-      const graph = graphs?.[serie.index];
-      const isState = source === 'raw' ? graph?.rawIsState : graph?.hasStates;
-      return [name + ':', state === null ? valueHtml(NO_VALUE, uom, serie.show.unit) : formatState(state, serie, hass, uom, isState)];
+      const label =
+        source === 'raw' ? rawLabel(entity, serie, hass) : valueLabel(state, serie, graphs?.[serie.index]?.hasStates, hass);
+      return [name + ':', state === null ? valueHtml(NO_VALUE, uom, serie.show.unit) : formatState(state, serie, hass, uom, label)];
     }
     const series = opts.w.globals.series[opts.seriesIndex];
     const value = Array.isArray(series) ? series[series.length - 1] : series;
@@ -673,7 +679,7 @@ function getLegendFormatter(
       name + ':',
       value === undefined || value === null
         ? valueHtml(NO_VALUE, uom, serie.show.unit)
-        : formatValue(value, serie, hass, uom, graphs),
+        : formatValue(value, drawnSerie(config, opts.seriesIndex, graphs), hass, uom, graphs),
     ];
   };
 }

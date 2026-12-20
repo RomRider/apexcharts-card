@@ -2006,20 +2006,30 @@ describe('GraphEntry text states', () => {
     const transform = "return x === 'on' ? 1 : 0;";
     const entry = makeEntry({ func: 'raw' }, { transform });
     entry.hass = hass('on');
-    expect([entry.hasStates, entry.ofStates, entry.rawIsState]).toEqual([false, true, true]);
+    expect([entry.hasStates, entry.ofStates]).toEqual([false, true]);
     const generated = makeEntry({ func: 'raw' }, { transform, data_generator: `return [[${T0}, 'on']];` });
     generated.hass = hass('on');
     await generated._updateHistory(new Date(T0), new Date(T0 + HOUR));
     expect(generated.hasStates).toBe(true);
   });
 
-  it("knows whether its entity's own state is one, whatever the points are", () => {
-    const entry = makeEntry({}, { data_generator: 'return [];', state_map: { eco: { value: 2 } } });
-    const raw = (state?: string) => {
-      entry.hass = state === undefined ? { states: {} } : hass(state);
-      return entry.rawIsState;
+  it('knows whether all its values have a name, at each update', async () => {
+    const state_map = { 0: { label: 'Idle' }, 1: { label: 'Heating' } };
+    const onlyNamed = async (points: string, map: object = state_map) => {
+      const entry = makeEntry({ func: 'raw' }, { data_generator: `return hass.points ?? ${points};`, state_map: map });
+      entry.hass = hass('on');
+      await entry._updateHistory(new Date(T0), new Date(T0 + 2 * HOUR));
+      return entry;
     };
-    expect(['on', 'eco', '1', 'unavailable', undefined].map(raw)).toEqual([true, true, false, false, false]);
+    const entry = await onlyNamed(`[[${T0}, 1], [${T0 + HOUR}, null]]`);
+    expect(entry.onlyNamed).toBe(true);
+    entry.hass = { ...hass('on'), points: [[T0, 1], [T0 + HOUR, 0.5]] };
+    await entry._updateHistory(new Date(T0), new Date(T0 + 2 * HOUR));
+    expect(entry.onlyNamed).toBe(false);
+    expect((await onlyNamed('[]')).onlyNamed).toBe(false);
+    expect((await onlyNamed(`[[${T0}, 1]]`, {})).onlyNamed).toBe(false);
+    // One name is not a range for an axis
+    expect((await onlyNamed(`[[${T0}, 1]]`, { 1: { label: 'Heating' } })).onlyNamed).toBe(false);
   });
 
   it('draws the state of a series that ignores the history', async () => {

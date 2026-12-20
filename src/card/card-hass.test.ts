@@ -181,4 +181,20 @@ describe('the header of an entity that is on', () => {
     expect(await header({ data_generator: 'return [[start, 5]];' }, 'raw')).toContain('«on»');
     expect(await header(transform, 'raw')).toContain('«on»');
   });
+
+  it('shows the names the state_map gives to numbers, without the unit', async () => {
+    const state_map = { 0: { label: 'Closed' }, 1: { label: 'Open' } };
+    const shown = await header({ ...transform, state_map });
+    expect(shown).toContain('Open');
+    expect(shown).not.toContain('Openh');
+    expect(await header({ transform: 'return 2;', state_map })).toContain('2h');
+  });
+
+  it('names the stats that are values of the series', () => {
+    const c = new Card();
+    c.setConfig({ type: 'custom:apexcharts-card', series: [{ entity: 'sensor.a', state_map: { 2: { label: 'Boost' } } }] });
+    c.hass = hassWith('2');
+    const stat = (name: string) => c._statText(c._config.series[0], name, 2);
+    expect([stat('max'), stat('avg')]).toEqual(['Boost', '2']);
+  });
 });

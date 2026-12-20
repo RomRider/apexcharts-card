@@ -72,7 +72,7 @@ A chart that starts before Home Assistant keeps its history (10 days by default)
 
 ### On, off and other states without code
 
-A `binary_sensor`, an `input_boolean` or any series of `on`/`off` states draws without a `transform`, and shows "On" and "Off" in the header, the tooltip and on its y-axis. `state_map` draws other states and names them. See [On, off and other states](../config/series.md#on-off-and-other-states).
+A `binary_sensor`, an `input_boolean` or any series of `on`/`off` states draws without a `transform`, and shows "On" and "Off" in the header, the tooltip and on its y-axis. `state_map` draws other states and names them, and gives names to numbers. See [On, off and other states](../config/series.md#on-off-and-other-states).
 
 ![A boiler drawn from its on/off states](../images/states.png)
 
