@@ -303,9 +303,14 @@ cards:
         bar:
           # Thinner columns: ApexCharts leaves a column's width empty at each end of the chart
           columnWidth: 50%
+    all_series_config:
+      entity: weather.home
+      data_action:
+        action: weather.get_forecasts
+        data:
+          type: daily
     series:
-      - entity: sensor.weather_forecast_daily
-        name: Temperature
+      - name: Temperature
         type: rangeArea
         unit: °C
         yaxis_id: temperature
@@ -314,13 +319,12 @@ cards:
         stroke_width: 2
         # Each day at noon, and the first and last days stretched to the edges of the chart
         data_generator: |
-          const days = entity.attributes.forecast.map((day) => [
-            new Date(day.datetime).getTime() + 12 * 3600 * 1000,
+          const days = response[entity.entity_id].forecast.map((day) => [
+            new Date(day.datetime).setHours(12, 0, 0, 0),
             [day.templow, day.temperature],
           ]);
           return [[start.getTime(), days[0][1]], ...days, [end.getTime(), days.at(-1)[1]]];
-      - entity: sensor.weather_forecast_daily
-        name: Rain
+      - name: Rain
         type: column
         unit: mm
         yaxis_id: rain
@@ -328,11 +332,9 @@ cards:
         opacity: 0.8
         # In front of the band, which is drawn over the columns by default
         z_index: 1
-        # Each day in the middle of its column
-        time_delta: +12h
         data_generator: |
-          return entity.attributes.forecast.map((day) => [
-            new Date(day.datetime).getTime(),
+          return response[entity.entity_id].forecast.map((day) => [
+            new Date(day.datetime).setHours(12, 0, 0, 0),
             day.precipitation,
           ]);
   # heating.png

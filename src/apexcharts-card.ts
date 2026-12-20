@@ -1841,6 +1841,7 @@ class ChartsCard extends LitElement {
             <div></div>
           </div>
         </div>
+        ${this._actionErrors().map((error) => html`<ha-alert alert-type="warning">${error}</ha-alert>`)}
         <div class=${classMap(wrapperClasses)} style=${wrapperStyle(chartBottomSpace(config))}>
           ${headerShown ? this._renderHeader(range, statesAt === 'top' && !rangeBar) : html``}
           ${this._renderRange(range, 'top')}
@@ -1858,6 +1859,12 @@ class ChartsCard extends LitElement {
         ${this._renderLastUpdated()} ${this._renderVersion()} ${this._renderCalendar()}
       </ha-card>
     `;
+  }
+
+  // Why the `data_action`s of the series failed, once for the series that share one
+  private _actionErrors(): string[] {
+    const errors = (this._graphs ?? []).map((graph) => graph?.actionError);
+    return [...new Set(errors.filter((error): error is string => !!error))];
   }
 
   private _renderWarnings(): TemplateResult {
@@ -2611,8 +2618,8 @@ class ChartsCard extends LitElement {
         });
         graphData.labels = names;
       }
-      // After a failed load, it isn't known: loaded again later
-      const noData = { text: this._t(this._loadFailed ? 'loading' : 'no_data') };
+      // After a failed load, it isn't known: loaded again later. The card tells why a data_action failed
+      const noData = { text: this._t(this._loadFailed && !this._actionErrors().length ? 'loading' : 'no_data') };
       if (this._config.apex_config?.noData?.text === undefined) graphData.noData = noData;
       if (this._config.brush?.apex_config?.noData?.text === undefined) brushData.noData = noData;
       graphData.colors = this._computeChartColors(false);

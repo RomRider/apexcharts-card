@@ -79,6 +79,7 @@ These options call their code each time they need it, and give it the values the
 | [`modern_tooltip`](../config/tooltip.md#custom-tooltip) `custom` | `time`, `title`, `rows`, `points`, `w`: see [Custom tooltip](../config/tooltip.md#custom-tooltip) | each hover | the tooltip's HTML |
 | [`range_selector`](../config/range-selector.md#skipping-periods) `skip` | `start`, `end`: the period (two `Date`) | for each period the arrows reach | `true` to pass over the period |
 | [`range_selector`](../config/range-selector.md) `range_label` | `start`, `end`: the period shown (two `Date`) | each time the period changes | the text between the arrows |
+| [`data_action`](data-generator.md#data-from-a-home-assistant-action), any option | `start`, `end`: the period the series shows (two `Date`) | each time the action is performed | the value of the option |
 | [`apex_config`](apex-config.md), any option | none | when the chart is drawn, and again when an entity the code read changes | the value of the option: a function for an option that takes one |
 
 Don't declare a variable of one of these names, or `hass`, `states`, `user` or `variables`, with `let` or `const` in your code: it already exists.

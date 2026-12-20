@@ -30,6 +30,7 @@ Inside your javascript code, you'll have access to those variables:
 * `hass`: the complete `hass` object
 * `moment`: the [Moment.JS](https://momentjs.com/) object to help you manipulate time and dates
 * `variables`: the card's [`variables`](javascript.md#variables)
+* `response`: the answer of the series' `data_action`, only when it has one: see [Data from a Home Assistant action](#data-from-a-home-assistant-action)
 
 The code runs as an `async` function: you can `await` (eg. `await hass.callWS({...})`). Returning nothing draws no points.
 
@@ -95,3 +96,64 @@ Let's take this example:
 
 * The header shows the last point, here the last future tide. Use `show: { in_header: before_now }` (or `after_now`) to show the value around now.
 * And this is all you need :tada:
+
+## Data from a Home Assistant action
+
+Some data isn't in the state or the attributes of an entity: Home Assistant only gives it as the answer of an action. The forecast of a weather entity comes from `weather.get_forecasts`, the events of a calendar from `calendar.get_events`. With `data_action`, the card performs the action itself and gives the answer to the `data_generator`, as `response`. No template sensor needed:
+
+```yaml
+type: custom:apexcharts-card
+graph_span: 7d
+span:
+  start: day
+series:
+  - entity: weather.home
+    name: Temperature
+    data_action:
+      action: weather.get_forecasts
+      data:
+        type: daily
+    data_generator: |
+      return response[entity.entity_id].forecast.map((day) => [day.datetime, day.temperature]);
+```
+
+| Name | Type | Default | Description |
+| ---- | ---- | ------- | ----------- |
+| `action` | string | **Required** | The action, eg. `weather.get_forecasts`. Only an action that returns data works: Home Assistant refuses the others, like `light.turn_on`, without performing them |
+| `target` | object | the series' `entity` | What the action is for, like `entity_id: weather.home`. An action that takes no target gets none by default |
+| `data` | object | | The options of the action |
+
+Try the action in Home Assistant first, in **Developer tools** > **Actions**: its YAML mode shows the `action`, `target` and `data` to copy into the card, and you see the answer that `response` holds.
+
+* The action is performed each time the series updates: when an entity of the card's series changes, or at each [`update_interval`](../config/main.md). Set an `update_interval`, like `30min`, for an action that is slow, limited or paid.
+* Series that ask for the same thing share one call. To write it once for all the series, put `data_action` in [`all_series_config`](../config/main.md), like in the [weather forecast recipe](../examples/recipes.md#weather-forecast).
+* When the action fails, the card shows the message of Home Assistant above the chart until the action works again. The other series are still drawn.
+
+### The period of the chart
+
+`[[[ ]]]` code in `data_action` gets `start` and `end`, the period the series shows, beside [the usual names](javascript.md#in-every). With the arrows of a [range selector](../config/range-selector.md), the card asks again for the period you move to. Here, the events of a calendar as the bars of a [timeline](../charts/timeline.md):
+
+```yaml
+type: custom:apexcharts-card
+chart_type: timeline
+graph_span: 7d
+span:
+  start: day
+header:
+  show_states: false
+series:
+  - entity: calendar.family
+    data_action:
+      action: calendar.get_events
+      data:
+        start_date_time: "[[[ return start; ]]]"
+        end_date_time: "[[[ return end; ]]]"
+    # Each event from its start to its end, then nothing until the next one
+    data_generator: |
+      return response[entity.entity_id].events.flatMap((event) => [
+        [event.start, event.summary],
+        [event.end, null],
+      ]);
+```
+
+This code runs each time the action is performed. A change of another entity it reads counts from the next update on.

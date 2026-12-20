@@ -1,8 +1,8 @@
 """Rebuild the "Docs examples" view (test/views/docs-examples.yaml) from the documentation.
 
 Each YAML block that follows an `<!-- example: <name> -->` line in docs/source/examples/*.md
-becomes a card of the view (except a `template:` block, which is configuration), in the order of
-the pages. Screenshot each card at a 540px viewport into docs/source/images/examples/<name>.png.
+becomes a card of the view, in the order of the pages. Screenshot each card at a 540px viewport
+into docs/source/images/examples/<name>.png.
 Data: test/docs-data.py, then test/docs-data.js.
 
 Usage: python3 test/docs-examples.py
@@ -23,8 +23,6 @@ cards:
 for page in sorted(glob.glob(os.path.join(root, 'docs', 'source', 'examples', '*.md'))):
     text = open(page, encoding='utf-8').read()
     for name, block in re.findall(r'<!-- example: ([\w-]+) -->\n```yaml\n(.*?)```', text, flags=re.S):
-        if block.startswith('template:'):
-            continue
         lines = block.rstrip('\n').split('\n')
         view += f'  # {name}.png\n  - {lines[0]}\n'
         view += ''.join(f'    {line}\n' if line else '\n' for line in lines[1:])

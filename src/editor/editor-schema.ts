@@ -191,6 +191,14 @@ const seriesFields: FormField[] = [
   },
   { name: 'state_map', selector: yaml },
   { name: 'header_actions', selector: actions },
+  {
+    name: 'data_action',
+    selector: single([
+      { name: 'action', required: true, selector: text },
+      { name: 'target', selector: yaml },
+      { name: 'data', selector: yaml },
+    ]),
+  },
   { name: 'data_generator', selector: multiline },
   { name: 'transform', selector: multiline },
 ];

@@ -53,3 +53,17 @@ describe('a series that fails to load', () => {
     expect(c._rangeEnded()).toBe(true);
   });
 });
+
+describe('a data_action that fails', () => {
+  it('is told once by the card, for all the series that share it', () => {
+    const c = cardWith(works, works, works);
+    expect(c._actionErrors()).toEqual([]);
+    c._graphs[0].actionError = c._graphs[2].actionError = 'Not found';
+    expect(c._actionErrors()).toEqual(['Not found']);
+  });
+
+  it('is refused without a data_generator', () => {
+    const series = [{ entity: 'weather.home', data_action: { action: 'weather.get_forecasts' } }];
+    expect(() => new Card().setConfig({ type: 'custom:apexcharts-card', series })).toThrow('series[0]: data_action needs a data_generator');
+  });
+});
