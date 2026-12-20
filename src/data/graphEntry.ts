@@ -14,7 +14,7 @@ import {
   Statistics,
   StatisticValue,
 } from '../types/types';
-import { isUsingServerTimezone, log, pointFromObject } from '../utils/utils';
+import { errorText, isUsingServerTimezone, log, pointFromObject } from '../utils/utils';
 import { addDuration, bucketStarts, Duration, historyStart, parseDuration, subtractDuration } from './duration';
 import { periodStart, pointsToDate, sumToDate } from './to-date';
 import { drawnAt, statisticsPeriodDuration } from './column-buckets';
@@ -970,7 +970,7 @@ export default class GraphEntry {
     } catch (e) {
       const generator = this._config.data_generator || '';
       const funcTrimmed = generator.length <= 100 ? generator.trim() : `${generator.trim().substring(0, 98)}...`;
-      if (!(e instanceof Error)) throw new Error(`${e} in '${funcTrimmed}'`);
+      if (!(e instanceof Error)) throw new Error(`${errorText(e)} in '${funcTrimmed}'`);
       e.message = `${e.name}: ${e.message} in '${funcTrimmed}'`;
       e.name = 'Error';
       throw e;

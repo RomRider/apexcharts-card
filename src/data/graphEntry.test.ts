@@ -481,6 +481,15 @@ describe('GraphEntry data_generator errors', () => {
     );
   });
 
+  // Home Assistant rejects with an object
+  it.each([
+    ["{ code: 'not_found', message: 'Not found' }", 'Not found in '],
+    ["'text'", 'text in '],
+  ])('says what a generator threw: %s', async (thrown, message) => {
+    const entry = makeEntry({}, { data_generator: `throw ${thrown};` });
+    await expect(entry._generateData(new Date(T0), new Date(T0 + HOUR))).rejects.toThrow(message);
+  });
+
   it.each(['return null;', 'return entity?.attributes.prices;'])('has no points when it returns nothing (%s)', async (data_generator) => {
     const entry = makeEntry({}, { data_generator });
     entry.hass = { states: { 'sensor.test': { state: '1', attributes: {}, last_updated: '2026' } } };
