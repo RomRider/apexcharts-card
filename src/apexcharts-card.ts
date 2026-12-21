@@ -2360,6 +2360,7 @@ class ChartsCard extends LitElement {
         (index) => this._legendState[index],
         () => this._pointerX,
         this,
+        (index, time) => this._outsideChart(index, time),
       );
       // First: a scroll's moves don't reach the tooltip
       this._chartListeners?.abort();
@@ -2788,6 +2789,18 @@ class ChartsCard extends LitElement {
       const moved = offset ? offsetPointTime(ts + delta, offset, timezone) : ts + delta;
       return moved === undefined || !chartTime ? moved : this._chartTime(moved);
     };
+  }
+
+  // Whether the point that series `index`, or a series its band follows, draws at `time` is outside the chart
+  private _outsideChart(index: number, time: number): boolean {
+    const graphs = this._graphs ?? [];
+    const graph = graphs[index];
+    if (!graph) return false;
+    const drawnAt = this._drawnAt(index);
+    return (
+      graph.outsideTimes.some((ts) => drawnAt(ts) === time) ||
+      !!graph.followed?.some((followed) => !!followed && this._outsideChart(graphs.indexOf(followed), time))
+    );
   }
 
   private _computeAnnotations(start: Date, end: Date, now: Date) {

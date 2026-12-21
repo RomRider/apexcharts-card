@@ -45,6 +45,7 @@ import { rawLabel, valueLabel } from '../series/state-values';
 // and must use today's names, units and number format, not those of when the chart was created.
 // `getLegendState` returns the value the card computed for a series' `legend_value: raw|before_now|after_now`
 // at its last update (see `legendStates`), `undefined` if it computed none.
+// `outsideChart`: whether a series' point drawn at this time only draws its line in or out of the chart: it gets no label.
 /**
  * Room (px) added above the plot when a series shows the time of its extremas: the time label of a
  * point at the top of the chart then fits above it, past the end of a column's bar.
@@ -65,6 +66,7 @@ export function getLayoutConfig(
   getLegendState?: (index: number) => number | null | undefined,
   getPointerX?: () => number | undefined,
   card?: unknown,
+  outsideChart?: (index: number, time: number) => boolean,
 ): ApexOptions {
   const hass = getHass();
   if (config.chart_type === 'timeline') {
@@ -143,7 +145,21 @@ export function getLayoutConfig(
     ...(getPointerX && timeTooltipOn(config) ? { states: { hover: { filter: { type: 'none' } } } } : {}),
   };
 
-  return withLayoutAndApexConfig(config, def as unknown as ApexOptions);
+  const layout = withLayoutAndApexConfig(config, def as unknown as ApexOptions);
+  const format = layout.dataLabels?.formatter;
+  // Around the formatter of `apex_config` too, which replaces the card's
+  if (outsideChart && typeof format === 'function') {
+    layout.dataLabels = {
+      ...layout.dataLabels,
+      formatter: function (this: unknown, value, opts) {
+        const { seriesIndex, dataPointIndex, w } = opts as unknown as FormatterOptions;
+        const time = w.globals.seriesX?.[seriesIndex]?.[dataPointIndex];
+        const outside = time !== undefined && outsideChart(config.series_in_graph[seriesIndex].index, time);
+        return outside ? '' : format.call(this, value, opts);
+      },
+    };
+  }
+  return layout;
 }
 
 // The chart options every chart of the card starts from: the locale it is shown in, its colors, no toolbar
@@ -597,7 +613,7 @@ function getDataLabelsEnabled(config: ChartCardConfig): boolean {
 interface FormatterOptions {
   seriesIndex: number;
   dataPointIndex: number;
-  w: { globals: { series: (number | number[])[]; stackedSeriesTotals: number[] } };
+  w: { globals: { series: (number | number[])[]; seriesX?: number[][]; stackedSeriesTotals: number[] } };
 }
 
 function getDataLabelsFormatter(

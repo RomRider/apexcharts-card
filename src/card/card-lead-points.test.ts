@@ -64,4 +64,20 @@ describe('the points of statistics outside the chart', () => {
     c._resolveThresholds(new Date(START), new Date(END));
     expect(c._config.series[0].thresholds.map((t: { value: number }) => t.value)).toEqual([10, 20]);
   });
+
+  // #1412
+  it('have no data label, where the chart draws them', () => {
+    const c = cardWithStatistics();
+    const outside = (...times: number[]) => times.map((time) => c._outsideChart(0, time));
+    expect(outside(START - HOUR, START, START + 3 * HOUR, END)).toEqual([true, false, false, true]);
+    // Moved by its time_delta
+    c._seriesTimeDelta = [HOUR];
+    expect(outside(START - HOUR, START, END, END + HOUR)).toEqual([false, true, false, true]);
+  });
+
+  it('have no data label on a band that follows their line', () => {
+    const c = cardWithStatistics();
+    c._graphs.push(Object.assign(new GraphEntry(1, 4 * HOUR, false, { ...c._config.series[0], type: 'rangeArea' }, undefined), { followed: [c._graphs[0], undefined] }));
+    expect([START - HOUR, START, END].map((time) => c._outsideChart(1, time))).toEqual([true, false, true]);
+  });
 });

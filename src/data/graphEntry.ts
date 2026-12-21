@@ -369,6 +369,13 @@ export default class GraphEntry {
     return this.history.slice(this._leadIn, this.history.length - this._leadOut);
   }
 
+  /** The times of the points left out of historyInside, or of a band's edges */
+  get outsideTimes(): number[] {
+    const [points = []] = this._points(false);
+    const [before, after] = this._computedLow ? [this._bandLeadIn, this._bandLeadOut] : [this._leadIn, this._leadOut];
+    return [...points.slice(0, before), ...points.slice(points.length - after)].map(([ts]) => ts);
+  }
+
   get lastState(): number | null {
     const history = this.historyInside;
     return history.length > 0 ? history[history.length - 1][1] : null;
