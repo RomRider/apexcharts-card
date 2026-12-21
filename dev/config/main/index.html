@@ -1973,6 +1973,12 @@
 <td>Define the array of <a href="../series/#colors">colors</a> applied to the series. Will be overridden by each series's color if defined. Useful for <code>config_templates</code> mainly.</td>
 </tr>
 <tr>
+<td><code>ha_label_contrast</code></td>
+<td style="text-align: center;">boolean</td>
+<td style="text-align: center;"><code>false</code></td>
+<td>The labels drawn on a color are written in black or white: the states on the bars of a <a href="../../charts/timeline/">timeline</a>, and the labels of <a href="../now/"><code>now</code></a>, <code>extremas</code> and <code>chart_stats</code>. By default, the card goes by how bright the color looks. <code>true</code> makes the same choice as Home Assistant's history graph: white on more colors, like the grey of <code>off</code></td>
+</tr>
+<tr>
 <td><code>all_series_config</code></td>
 <td style="text-align: center;">object</td>
 <td style="text-align: center;"></td>
