@@ -4,26 +4,17 @@ import { ChartCardExternalConfig, ChartCardSeriesExternalConfig } from '../types
 import { validateInterval } from '../utils/utils';
 import { parseOffset } from './duration';
 
-// The fill of a compared copy: its series', this much for the previous period, fading for each period further back
-const COMPARE_OPACITY = 0.35;
-const COMPARE_FADE = 0.65;
-// A line's: its colour's alpha for the previous period, fading the same way further back
-const LINE_ALPHA = 0.6;
-const LINE_FADE = 0.6;
+// The opacity of a compared copy: its series', this much for the previous period, fading for each period further back
+const COMPARE_OPACITY = 0.5;
+// A line's, thinner than a fill: stronger
+const LINE_OPACITY = 0.8;
+const COMPARE_FADE = 0.75;
 // The dash of each period back, then again: dashed, dotted, dash-dot
 const LINE_DASHES = [
   [6, 4],
   [2, 3],
   [8, 3, 2, 3],
 ];
-
-// A hex colour (#rgb or #rrggbb) with that alpha. undefined for another colour, which can't be faded this way
-function withAlpha(color: string, alpha: number): string | undefined {
-  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color)?.[1];
-  if (!hex) return undefined;
-  const full = hex.length === 3 ? [...hex].map((c) => c + c).join('') : hex;
-  return `#${full}${Math.round(alpha * 255).toString(16).padStart(2, '0')}`;
-}
 
 const CALENDAR_UNITS: [moment.unitOfTime.Diff, string][] = [
   ['years', 'y'],
@@ -153,9 +144,8 @@ export function compareSeries(
         const width = serie.stroke_width ?? defaultLineWidth(config.layout ?? 'modern');
         copy.stroke_width = Math.max(1, width * (0.75 - 0.25 * period));
       }
-      if (type === 'line') copy.color = withAlpha(color, LINE_ALPHA * LINE_FADE ** period) ?? color;
-      const fade = COMPARE_OPACITY * COMPARE_FADE ** period;
-      if (type !== 'line' && (type !== 'area' || serie.opacity !== undefined)) copy.opacity = (serie.opacity ?? 1) * fade;
+      const fade = (type === 'line' ? LINE_OPACITY : COMPARE_OPACITY) * COMPARE_FADE ** period;
+      if (type !== 'area' || serie.opacity !== undefined) copy.opacity = (serie.opacity ?? 1) * fade;
       copies.push(copy);
     });
     const original = { ...serie };

@@ -15,7 +15,7 @@ import {
 import { HomeAssistant } from 'custom-card-helpers';
 import { purgeLater } from './data/history-cache';
 import * as pjson from '../package.json';
-import { computeColor, computeColors, haColor } from './series/color';
+import { computeColor, computeColors, fadeTransparent, haColor } from './series/color';
 import {
   computeName,
   seriesNames,
@@ -2956,6 +2956,8 @@ class ChartsCard extends LitElement {
             colors[index],
             this,
           );
+      } else if (serie.compare_of !== undefined && (serie.type === 'line' || serie.type === 'column')) {
+        chartColors[index] = fadeTransparent(chartColors[index] as string, serie.opacity ?? 1);
       }
     });
     return chartColors.slice(0, series.length);

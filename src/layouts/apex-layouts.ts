@@ -88,7 +88,7 @@ export function getLayoutConfig(
     fill: {
       opacity: getFillOpacity(config, false),
       type: getFillType(config, false),
-      ...getModernAreaGradient(config, false),
+      ...getFillGradient(config, false),
     },
     series: getSeries(config, hass, false),
     labels: getLabels(config, hass),
@@ -258,7 +258,7 @@ export function getBrushLayoutConfig(
     fill: {
       opacity: getFillOpacity(config, true),
       type: getFillType(config, true),
-      ...getModernAreaGradient(config, true),
+      ...getFillGradient(config, true),
     },
     series: getSeries(config, hass, true),
     xaxis: getXAxis(config, hass),
@@ -431,7 +431,6 @@ function getTimeTooltip(
     if (serie.compare_of === undefined) return undefined;
     const of = config.series_in_graph.findIndex((s) => s.index === serie.compare_of);
     if (of < 0 || !serie.offset) return undefined;
-    const line = serie.stroke_dash !== undefined;
     // The change of its series' value against it (show.tooltip_compare), coloured like the header's
     const base = config.series_in_graph[of];
     const colored = base.show.header_stats_color;
@@ -442,7 +441,8 @@ function getTimeTooltip(
       color: haColor(serie.color ?? ''),
       dash: serie.stroke_dash,
       width: serie.stroke_width,
-      opacity: line ? undefined : serie.opacity,
+      // The line around an area or a band isn't faded: the opacity is their fill's
+      opacity: serie.type !== 'line' && serie.stroke_dash !== undefined ? undefined : serie.opacity,
       change: (own: number, compared: number) => {
         const hass = getHass();
         return tooltipChange(func, own, compared, {
@@ -725,7 +725,7 @@ function getFillType(config: ChartCardConfig, brush: boolean) {
   } else {
     const series = brush ? config.series_in_brush : config.series_in_graph;
     return series.map((serie) => {
-      // The modern layout fades areas out, see `getModernAreaGradient`
+      // The modern layout fades areas out, see `getFillGradient`
       if (modern && fadesOut(serie)) return 'gradient';
       if (
         !(config.chart_type && PLAIN_COLOR_TYPES.includes(config.chart_type)) &&
@@ -743,9 +743,14 @@ function getFillType(config: ChartCardConfig, brush: boolean) {
 
 // With `layout: modern`, areas fade out from their opacity at the top to nothing at the bottom, in their own color.
 // Once there is data, the card makes them end at zero instead: see `seriesGradientStops`.
-function getModernAreaGradient(config: ChartCardConfig, brush: boolean): { gradient?: ApexCharts.ApexFill['gradient'] } {
-  if (config.layout !== 'modern') return {};
+function getFillGradient(config: ChartCardConfig, brush: boolean): { gradient?: ApexCharts.ApexFill['gradient'] } {
   const series = brush ? config.series_in_brush : config.series_in_graph;
+  if (config.layout !== 'modern') {
+    if (!series.some((serie) => serie.compare_of !== undefined)) return {};
+    // `fill.type: gradient` in apex_config: ApexCharts' gradients don't follow the opacity, the compared periods would not fade
+    const opacity = series.map((serie) => (serie.compare_of === undefined ? 1 : (serie.opacity ?? 1)));
+    return { gradient: { opacityFrom: opacity, opacityTo: opacity } };
+  }
   return {
     gradient: {
       type: 'vertical',

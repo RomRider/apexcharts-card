@@ -165,7 +165,7 @@ describe('timeTooltip', () => {
 
   describe('compared series (series compare)', () => {
     // Power is Humidity one day back
-    const power = { of: 0, label: '-1d', color: '#ff980099', dash: [2, 3], width: 1 };
+    const power = { of: 0, label: '-1d', color: 'var(--accent-color)', dash: [2, 3], width: 1, opacity: 0.7 };
     const compared = [undefined, power];
 
     it('shows a previous period as a sub-entry under its series: its offset and its value, without a dot', () => {
@@ -176,9 +176,9 @@ describe('timeTooltip', () => {
       expect(html.indexOf('Humidity')).toBeLessThan(html.indexOf('-1d'));
     });
 
-    it("shows, in place of the dot, a sample of the period's line: its colour, its dash", () => {
+    it("shows, in place of the dot, a sample of the period's line: its colour, its dash, faded", () => {
       const html = timeTooltip(w(), 27, formatX, formatY, undefined, compared);
-      expect(html).toContain('<line x1="0" y1="6" x2="12" y2="6" stroke="#ff980099" stroke-width="1.5" stroke-dasharray="2 3"/>');
+      expect(html).toContain('<line x1="0" y1="6" x2="12" y2="6" stroke="var(--accent-color)" stroke-opacity="0.7" stroke-width="1.5" stroke-dasharray="2 3"/>');
     });
 
     it("shows a column's as a square of its colour, faded", () => {

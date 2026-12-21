@@ -119,7 +119,7 @@ describe('compareSeries, series drawn again over their previous periods', () => 
       offset: '-1w',
       compare_of: 0,
       color: DEFAULT_COLORS[0],
-      opacity: 0.35,
+      opacity: 0.5,
       show: { in_header: false, offset_in_name: true },
     });
     expect(compareOf(series[5])).toBe(1);
@@ -136,22 +136,23 @@ describe('compareSeries, series drawn again over their previous periods', () => 
       ],
     });
     // a, b, c, a -1, a -2, b -1, c -1
-    expect(series[3]).toMatchObject({ color: 'red', opacity: 0.35 });
-    expect(series[4].opacity).toBeLessThan(0.35);
+    expect(series[3]).toMatchObject({ color: 'red', opacity: 0.5 });
+    expect(series[4].opacity).toBeCloseTo(0.375);
     expect(series[5]).toMatchObject({ color: 'green', stroke_dash: [6, 4] });
-    expect(series[5].opacity).toBeUndefined();
+    expect(series[5].opacity).toBe(0.8);
     expect(series[6]).toMatchObject({ color: 'pink', stroke_dash: [6, 4] });
-    expect(series[6].opacity).toBeCloseTo(0.21);
+    expect(series[6].opacity).toBeCloseTo(0.3);
 
   });
 
   it('draws the lines of each period back fainter, thinner, and dashed then dotted', () => {
     const series = compareSeries({ ...card, series: [{ entity: 'sensor.a', color: '#ff9800', compare: 3 }] });
-    expect(series.slice(1).map((s) => [s.color, s.stroke_width, s.stroke_dash])).toEqual([
-      ['#ff980099', 1.5, [6, 4]],
-      ['#ff98005c', 1, [2, 3]],
-      ['#ff980037', 1, [8, 3, 2, 3]],
+    expect(series.slice(1).map((s) => [s.stroke_width, s.stroke_dash])).toEqual([
+      [1.5, [6, 4]],
+      [1, [2, 3]],
+      [1, [8, 3, 2, 3]],
     ]);
+    [0.8, 0.6, 0.45].forEach((opacity, i) => expect(series[i + 1].opacity).toBeCloseTo(opacity));
   });
 
   it("thins the lines from the series' own width, or the layout's", () => {
@@ -161,16 +162,16 @@ describe('compareSeries, series drawn again over their previous periods', () => 
     expect(classic[1].stroke_width).toBe(3.75);
   });
 
-  it('fades a short hex colour too, and keeps any other colour as it is', () => {
-    const series = compareSeries({
-      ...card,
-      series: [
-        { entity: 'sensor.a', color: '#f90', compare: 1 },
-        { entity: 'sensor.b', color: 'var(--accent-color)', compare: 1 },
-      ],
-    });
-    expect(series[2].color).toBe('#ff990099');
-    expect(series[3].color).toBe('var(--accent-color)');
+  it.each(['#ff9800', '#f90', 'var(--accent-color)', 'red', 'rgb(255, 0, 0)'])('fades a line in %s, keeping its colour', (color) => {
+    const series = compareSeries({ ...card, series: [{ entity: 'sensor.a', color, compare: 1 }] });
+    expect(series[1]).toMatchObject({ color, opacity: 0.8 });
+  });
+
+  it("fades a line from its series' own opacity", () => {
+    const opacities = (opacity: number) =>
+      compareSeries({ ...card, series: [{ entity: 'sensor.a', opacity, compare: 1 }] }).map((s) => s.opacity);
+    expect(opacities(0.5)).toEqual([0.5, 0.4]);
+    expect(opacities(0)).toEqual([0, 0]);
   });
 
   it("keeps the series' own show options", () => {
@@ -243,7 +244,7 @@ describe('compareSeries, series drawn again over their previous periods', () => 
       ['sensor.b', '-1y', 1],
     ]);
     // Faded by their place in the list
-    expect(copies[0].opacity).toBe(0.35);
+    expect(copies[0].opacity).toBe(0.5);
     expect(copies[1].stroke_dash).toEqual([6, 4]);
     expect(copies[2].stroke_dash).toEqual([2, 3]);
   });

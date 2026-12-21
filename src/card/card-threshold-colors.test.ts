@@ -46,3 +46,21 @@ describe('color_threshold of a column series', () => {
     expect([radial(65, { min: -100 }), radial(80, { min: -100 })]).toEqual(['#00ff00', '#ff0000']);
   });
 });
+
+describe('colors of the compared periods', () => {
+  const colors = (serie: Record<string, unknown>) => {
+    const c = new Card();
+    c.setConfig({ type: 'custom:apexcharts-card', series: [{ entity: 'sensor.a', compare: 1, ...serie }] });
+    return c._computeChartColors(false);
+  };
+
+  it('are fainter when the color is transparent, which ApexCharts draws without the opacity of the series', () => {
+    expect(colors({ color: 'rgba(255, 152, 0, 0.5)' })).toEqual(['#ff980080', '#ff980066']);
+    expect(colors({ color: 'rgba(255, 152, 0, 0.5)', type: 'column' })).toEqual(['#ff980080', '#ff980040']);
+  });
+
+  it('are those of the series otherwise, and for an area, whose line does not fade', () => {
+    expect(colors({ color: '#ff9800' })).toEqual(['#ff9800', '#ff9800']);
+    expect(colors({ color: 'rgba(255, 152, 0, 0.5)', type: 'area', opacity: 0.5 })).toEqual(['#ff980080', '#ff980080']);
+  });
+});

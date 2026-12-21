@@ -84,6 +84,14 @@ describe('apexForCompared, the lists of apex_config with compared periods', () =
     });
   });
 
+  it('fades the copies from an opacity given once for every series too', () => {
+    const series = chart({ opacity: 0.5 }, {}, { compare_of: 0, opacity: 0.4 }, { compare_of: 1, opacity: 0.6 });
+    const apex = { fill: { opacity: 0.5, gradient: { opacityFrom: 1, opacityTo: 0 } } };
+    expect(apexForCompared(apex, series)).toEqual({
+      fill: { opacity: [0.5, 0.5, 0.4, 0.3], gradient: { opacityFrom: [1, 1, 0.8, 0.6], opacityTo: [0, 0, 0, 0] } },
+    });
+  });
+
   it('keeps color stops given once for every series', () => {
     const apex = { fill: { gradient: { colorStops: [{ offset: 0, color: 'red', opacity: 1 }] } } };
     expect(apexForCompared(apex, copied)).toEqual(apex);
