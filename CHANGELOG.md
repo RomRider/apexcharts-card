@@ -1,3 +1,9 @@
+## [3.3.0-dev.3](https://github.com/RomRider/apexcharts-card/compare/v3.3.0-dev.2...v3.3.0-dev.3) (2026-12-21)
+
+### Bug Fixes
+
+* **statistics:** data labels no longer show values from outside the chart ([#1413](https://github.com/RomRider/apexcharts-card/pull/1413)) ([8851141](https://github.com/RomRider/apexcharts-card/commit/88511415d74fe1487d87dadedd2080ed7f877765)), closes [#1412](https://github.com/RomRider/apexcharts-card/issues/1412)
+
 ## [3.3.0-dev.2](https://github.com/RomRider/apexcharts-card/compare/v3.3.0-dev.1...v3.3.0-dev.2) (2026-12-21)
 
 ### Features
