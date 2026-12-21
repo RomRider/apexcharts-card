@@ -1753,6 +1753,7 @@ describe('GraphEntry.dataKey: whether two configs of a series load the same data
     ['statistics', { statistics: { type: 'mean' } }],
     ['offset', { offset: '-1d' }],
     ['fill_raw', { fill_raw: 'zero' }],
+    ['extend_to', { extend_to: false }],
     ['range', { range: { low: { entity: 'sensor.low' } } }],
     ['an option it does not know', { some_new_option: 1 }],
   ])('differs with another %s', (_name, extra) => {

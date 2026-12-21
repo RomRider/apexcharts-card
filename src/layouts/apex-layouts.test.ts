@@ -182,6 +182,21 @@ describe('data labels', () => {
     expect(label(12, 0, 1)).toBe('200.46');
   });
 
+  // #1412: the points of statistics that only draw the line in and out of the chart
+  it('are not written on the points outside the chart, also with the formatter of apex_config', () => {
+    const labels = (apex_config?: ChartCardConfig['apex_config']) => {
+      const config = { ...makeConfig({ datalabels: true }), apex_config };
+      // The series' place in the config, not in the chart
+      config.series_in_graph[0].index = 3;
+      const outside = (index: number, time: number) => index === 3 && time === 30;
+      const format = getLayoutConfig(config, () => hass, undefined, undefined, undefined, undefined, outside).dataLabels?.formatter as any;
+      const w = { globals: { seriesX: [[10, 20, 30]] } };
+      return [1, 2, 3].map((value, dataPointIndex) => format(value, { seriesIndex: 0, dataPointIndex, w }));
+    };
+    expect(labels()).toEqual(['1', '2', '']);
+    expect(labels({ dataLabels: { formatter: (value: number) => `${value} €` } })).toEqual(['1 €', '2 €', '']);
+  });
+
   it("show the series' value in a pie, its share with percent, nothing with false", () => {
     for (const type of ['pie', 'donut']) {
       const { options, label } = dataLabels(type, [{}, { datalabels: 'percent' }, { datalabels: false }], [7, 8, 9]);
