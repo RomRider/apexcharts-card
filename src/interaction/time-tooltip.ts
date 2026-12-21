@@ -115,7 +115,7 @@ export interface TooltipContext {
 }
 
 // A series drawn over a previous period of another (series `compare`): that series' index, the offset, and how it's
-// drawn: a line with its `dash` and `width`, else a column of that `opacity`. `change`: how the series' value `own`
+// drawn: a line with its `dash` and `width`, else a column, of that `opacity`. `change`: how the series' value `own`
 // against this period's `compared` shows (show.tooltip_compare), undefined when it shows nothing
 export interface ComparedSeries {
   of: number;
@@ -132,7 +132,7 @@ function swatch({ color, dash, width, opacity }: ComparedSeries): string {
   const fill = escape(color);
   const shape =
     dash !== undefined
-      ? `<line x1="0" y1="6" x2="12" y2="6" stroke="${fill}" stroke-width="${Math.max(1.5, width ?? 2)}" stroke-dasharray="${[dash].flat().join(' ')}"/>`
+      ? `<line x1="0" y1="6" x2="12" y2="6" stroke="${fill}" stroke-opacity="${opacity ?? 1}" stroke-width="${Math.max(1.5, width ?? 2)}" stroke-dasharray="${[dash].flat().join(' ')}"/>`
       : `<rect x="1" y="1" width="10" height="10" rx="2" fill="${fill}" fill-opacity="${opacity ?? 1}"/>`;
   return `<svg width="12" height="12" viewBox="0 0 12 12">${shape}</svg>`;
 }

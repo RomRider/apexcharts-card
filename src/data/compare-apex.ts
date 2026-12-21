@@ -50,6 +50,8 @@ const PER_SERIES = [
 // Those of them where the first value stands for the missing ones of a list too short: ApexCharts' rule, or a width it
 // needs as a number
 const FIRST_REPEATED = ['fill.image.src', 'markers.size', 'stroke.width'];
+// Those where one number stands for every series: made a list, for the copies to fade from it
+const FADED = ['fill.opacity', 'fill.gradient.opacityFrom', 'fill.gradient.opacityTo'];
 // Those that list positions of series
 const POSITIONS = ['chart.dropShadow.enabledOnSeries', 'dataLabels.enabledOnSeries', 'tooltip.enabledOnSeries'];
 
@@ -59,12 +61,12 @@ export function ownPositions(series: Series[]): number[] {
   return series.map((serie) => own.indexOf(serie.compare_of ?? serie.index));
 }
 
-// A copy of the options with the list at `path` changed, if there is one
-function mapList(options: Options, [key, ...rest]: string[], change: (list: unknown[]) => unknown[]): Options {
-  const value = options[key];
+// A copy of the options with the list at `path` changed, if there is one. `repeat`: a number there is a list of as many
+function mapList(options: Options, [key, ...rest]: string[], change: (list: unknown[]) => unknown[], repeat = 0): Options {
+  const value = repeat && typeof options[key] === 'number' ? Array(repeat).fill(options[key]) : options[key];
   if (!rest.length) return Array.isArray(value) ? { ...options, [key]: change(value) } : options;
   if (!value || typeof value !== 'object' || Array.isArray(value)) return options;
-  return { ...options, [key]: mapList(value as Options, rest, change) };
+  return { ...options, [key]: mapList(value as Options, rest, change, repeat) };
 }
 
 // The value of a copy, from its series': as thin, dashed or faint as compareSeries made the copy
@@ -73,7 +75,7 @@ function copyValue(path: string, value: unknown, copy: Series, of: Series | unde
   if (path === 'stroke.dashArray') return copy.stroke_dash ?? value;
   if (copy.opacity === undefined) return value;
   const fade = copy.opacity / (of?.opacity || 1);
-  if (['fill.opacity', 'fill.gradient.opacityFrom', 'fill.gradient.opacityTo'].includes(path)) {
+  if (FADED.includes(path)) {
     return typeof value === 'number' ? value * fade : value;
   }
   if (path === 'fill.gradient.colorStops' && Array.isArray(value)) {
@@ -102,7 +104,7 @@ export function apexForCompared<T extends object | undefined>(apexConfig: T, ser
         if (serie.compare_of === undefined) return value;
         return copyValue(path, value, serie, series[positions[index]]);
       });
-    });
+    }, FADED.includes(path) ? series.length : 0);
   });
   POSITIONS.forEach((path) => {
     result = mapList(result, path.split('.'), (list) =>

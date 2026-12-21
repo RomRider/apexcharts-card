@@ -824,6 +824,25 @@ describe('time tooltip', () => {
     expect(enabledOn({ ...twoSeries([true, false]), chart_type: 'pie' } as ChartCardConfig)).toBeUndefined();
   });
 
+  it("fades a compared period's sample as it is drawn: the line around an area or a band keeps its strength", () => {
+    const sample = (copy: Partial<ChartCardSeriesConfig>) => {
+      const own = makeConfig().series[0];
+      const series = [own, { ...own, index: 1, compare_of: 0, offset: '-1d', color: 'red', opacity: 0.8, ...copy }];
+      const draw = custom({ ...makeConfig(), series, series_in_graph: series }) as (opts: unknown) => string;
+      const w = {
+        config: { series: [], tooltip: {} },
+        globals: { seriesNames: ['a', 'b'], colors: ['red', 'red'], collapsedSeriesIndices: [] },
+        seriesData: { seriesX: [[27], [27]], series: [[1], [2]] },
+      };
+      return /(?:stroke|fill)-opacity="([^"]+)"/.exec(draw({ w, seriesIndex: 0, dataPointIndex: 0 }))?.[1];
+    };
+    expect(sample({ type: 'line', stroke_dash: [6, 4] })).toBe('0.8');
+    expect(sample({ type: 'column' })).toBe('0.8');
+    expect(sample({ type: 'rangeArea' })).toBe('0.8');
+    expect(sample({ type: 'area', stroke_dash: [6, 4] })).toBe('1');
+    expect(sample({ type: 'rangeArea', stroke_dash: 4 })).toBe('1');
+  });
+
   it('follows the mouse, so it does not cover the highlight', () => {
     const tooltip = (config: ChartCardConfig) =>
       getLayoutConfig(config, () => hass, undefined, undefined, pointerX).tooltip;
@@ -919,5 +938,19 @@ describe('y-axis number format (#1398)', () => {
     const yaxis = getBrushLayoutConfig(config, () => comma, 'chart').yaxis as ApexYAxis;
     expect(yaxis.labels?.formatter).toBeUndefined();
     expect(yaxis.decimalsInFloat).toBe(2);
+  });
+});
+
+describe('gradients of the compared periods', () => {
+  const gradient = (layout: string | undefined, ...series: Partial<ChartCardSeriesConfig>[]) => {
+    const config = { ...makeConfig(), layout, series, series_in_graph: series } as unknown as ChartCardConfig;
+    series.forEach((serie, index) => Object.assign(serie, { ...makeConfig().series[0], index, ...serie }));
+    return getLayoutConfig(config, () => hass, undefined).fill?.gradient;
+  };
+
+  it('fade outside the modern layout too, for a fill.type: gradient in apex_config', () => {
+    expect(gradient('classic', {}, { compare_of: 0, opacity: 0.8 })).toEqual({ opacityFrom: [1, 0.8], opacityTo: [1, 0.8] });
+    expect(gradient('classic', { type: 'area' }, { type: 'area', compare_of: 0 })).toEqual({ opacityFrom: [1, 1], opacityTo: [1, 1] });
+    expect(gradient('classic', {}, {})).toBeUndefined();
   });
 });
