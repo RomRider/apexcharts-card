@@ -1,3 +1,13 @@
+## [3.3.0-dev.2](https://github.com/RomRider/apexcharts-card/compare/v3.3.0-dev.1...v3.3.0-dev.2) (2026-12-21)
+
+### Features
+
+* **labels:** `ha_label_contrast` writes labels in black or white like Home Assistant's history graph ([#1410](https://github.com/RomRider/apexcharts-card/pull/1410)) ([de57da8](https://github.com/RomRider/apexcharts-card/commit/de57da8ed37d36edd8d9e20ca1f8a714588b14bf)), closes [#1408](https://github.com/RomRider/apexcharts-card/issues/1408)
+
+### Bug Fixes
+
+* **compare:** previous periods fade with any colour, theme colours included ([#1411](https://github.com/RomRider/apexcharts-card/pull/1411)) ([4c1a419](https://github.com/RomRider/apexcharts-card/commit/4c1a419670ae6e68a109a433387ee4f9b22b1c62))
+
 ## [3.3.0-dev.1](https://github.com/RomRider/apexcharts-card/compare/v3.2.0...v3.3.0-dev.1) (2026-12-20)
 
 ### Features
