@@ -103,7 +103,6 @@ const LOOK: { [option in keyof ChartCardSeriesConfig]?: undefined } = {
   stack_group: undefined,
   z_index: undefined,
   yaxis_id: undefined,
-  extend_to: undefined,
   invert: undefined,
   unit: undefined,
   float_precision: undefined,
@@ -746,7 +745,8 @@ export default class GraphEntry {
             let keep = first;
             while (keep > 0 && newStateHistory[keep][0] > from) keep--;
             let stop = last;
-            while (stop >= 0 && stop < rows.length - 1 && newStateHistory[stop][0] < to) stop++;
+            // With `extend_to: false`, the line ends at its last point in the chart (#1412)
+            while (this._config.extend_to !== false && stop >= 0 && stop < rows.length - 1 && newStateHistory[stop][0] < to) stop++;
             const empty = first === -1 || first > last;
             [leadIn, leadOut] = empty ? [0, 0] : [first - keep, stop - last];
             const cut = (points: EntityCachePoints) => (empty ? [] : points.slice(keep, stop + 1));

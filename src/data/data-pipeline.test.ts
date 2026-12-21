@@ -903,6 +903,17 @@ describe('data pipeline: statistics', () => {
   });
 
   // #1412
+  it('a past window with extend_to: false: ends at its last point, still led in by the one before the start', async () => {
+    const series = statsEntry({ type: 'mean', period: 'hour', align: 'start' }, past, '6h', { extend_to: false });
+    const { start, end } = await load(series, now, '6h', past);
+    const last = series.history[series.history.length - 1];
+    expect(last[0]).toBe(end - (end % HOUR));
+    expect(series.lastState).toBe(last[1]);
+    expect(series.history[0][0]).toBeLessThan(start);
+    // The y-axis doesn't fit a point that isn't drawn
+    expect(series.minMaxWithTimestampForYAxis(start, end)?.max).toEqual(last);
+  });
+
   it('gives the times of its points outside the chart, on its start too', async () => {
     const outside = async (statistics: Record<string, unknown>, span: ChartCardSpanExtConfig, extra = {}) => {
       const series = statsEntry({ period: 'hour', ...statistics }, span, '6h', extra);
