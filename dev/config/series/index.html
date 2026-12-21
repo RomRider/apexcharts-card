@@ -2130,7 +2130,7 @@
 <td><code>extend_to</code></td>
 <td style="text-align: center;">boolean or string</td>
 <td style="text-align: center;"><code>end</code></td>
-<td>If the value is <code>end</code>, it will extend the line/area to the end of the chart. With <code>now</code>, it will extend it to the current time (usefull for chart showing current and future data). If <code>false</code> it will not do anything. Only for <code>line</code>, <code>area</code> and <code>rangeArea</code> series (not <code>column</code> nor <code>candlestick</code>), and for <a href="../../charts/timeline/">timeline</a> charts, where the default is <code>now</code>.</td>
+<td>If the value is <code>end</code>, it will extend the line/area to the end of the chart. With <code>now</code>, it will extend it to the current time (usefull for chart showing current and future data). If <code>false</code> it will not do anything: the line ends at its last point in the chart, also with <a href="../statistics/"><code>statistics</code></a>, whose line otherwise goes on towards the next period in a chart that ends in the past. Only for <code>line</code>, <code>area</code> and <code>rangeArea</code> series (not <code>column</code> nor <code>candlestick</code>), and for <a href="../../charts/timeline/">timeline</a> charts, where the default is <code>now</code>.</td>
 </tr>
 <tr>
 <td><code>unit</code></td>
