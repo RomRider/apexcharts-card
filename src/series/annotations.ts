@@ -12,6 +12,7 @@ export function extremaAnnotations(
     yAxisIndex: number;
     color: string;
     cardBackground: string;
+    haContrast?: boolean;
     plot?: ExtremaPlot;
     // Where a point is drawn, undefined for one the chart has no date for (see offsetPointTime)
     drawnAt: (ts: number) => number | undefined;
@@ -55,7 +56,7 @@ export function extremaAnnotations(
           borderWidth: 2,
           style: {
             background: o.color,
-            color: computeTextColor(o.color),
+            color: computeTextColor(o.color, o.haContrast),
           },
         },
       },
@@ -75,7 +76,7 @@ export function extremaAnnotations(
           borderWidth: 0,
           style: {
             background,
-            color: computeTextColor(background),
+            color: computeTextColor(background, o.haContrast),
             fontSize: '8px',
             fontWeight: 200,
           },
@@ -87,7 +88,12 @@ export function extremaAnnotations(
 }
 
 /** The line of `now`, with its label. `color` is a plain one (see computeColor) */
-export function nowAnnotation(x: number, text: string | undefined, color: string): ApexCharts.XAxisAnnotations {
+export function nowAnnotation(
+  x: number,
+  text: string | undefined,
+  color: string,
+  haContrast?: boolean,
+): ApexCharts.XAxisAnnotations {
   return {
     x,
     strokeDashArray: 3,
@@ -96,7 +102,7 @@ export function nowAnnotation(x: number, text: string | undefined, color: string
       borderColor: 'var(--card-background-color)',
       borderWidth: 2,
       style: {
-        color: computeTextColor(color),
+        color: computeTextColor(color, haContrast),
         background: color,
       },
     },

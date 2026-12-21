@@ -158,9 +158,11 @@ export function computeUom(
   return '';
 }
 
-export function computeTextColor(backgroundColor: string): string {
+// `haContrast`: the rule of Home Assistant's history graph (state-history-chart-timeline-data.ts)
+export function computeTextColor(backgroundColor: string, haContrast = false): string {
   const colorObj = new TinyColor(backgroundColor);
-  if (colorObj.isValid && colorObj.isLight()) {
+  const isLight = haContrast ? colorObj.getLuminance() > 0.5 : colorObj.isLight();
+  if (colorObj.isValid && isLight) {
     return '#000'; // bright colors - black font
   } else {
     return '#fff'; // dark colors - white font

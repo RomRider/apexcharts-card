@@ -309,6 +309,25 @@ describe('timelineSeries', () => {
     expect(row.data.map((point) => point.textColor)).toEqual(['#fff', '#000', '#abcdef', '#abcdef']);
   });
 
+  it('follows ha_label_contrast, except on a mostly transparent bar', () => {
+    const rows = [
+      {
+        name: 'Door',
+        segments: [
+          { start: 0, end: H, state: 'off' },
+          { start: H, end: 2 * H, state: 'faint' },
+        ],
+        stateMap: { off: { color: '#9e9e9e' }, faint: { color: '#9e9e9e33' } },
+      },
+    ];
+    const textColors = (haContrast?: boolean) =>
+      timelineSeries(rows, new StateColors(['#111111']), (color) => color, '#abcdef', haContrast)[0].data.map(
+        (point) => point.textColor,
+      );
+    expect(textColors()).toEqual(['#000', '#abcdef']);
+    expect(textColors(true)).toEqual(['#fff', '#abcdef']);
+  });
+
   it('makes one series per row, one bar per segment, with its color and label', () => {
     const colors = new StateColors(['#111111']);
     const series = timelineSeries(

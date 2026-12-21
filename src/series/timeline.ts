@@ -163,7 +163,7 @@ export interface TimelinePoint {
 /**
  * The series given to ApexCharts: one per row, one bar per segment. `resolve` turns the
  * colors into ones ApexCharts can draw (see computeColor()). Labels written on the bars are
- * black or white, whichever reads better on the bar; on a (mostly) transparent bar, they
+ * black or white, depending on the bar (see computeTextColor); on a (mostly) transparent bar, they
  * use `transparentText`, the card's text color.
  */
 export function timelineSeries(
@@ -171,6 +171,7 @@ export function timelineSeries(
   colors: StateColors,
   resolve: (color: string) => string = (color) => color,
   transparentText = '#000',
+  haContrast?: boolean,
 ): { name: string; data: TimelinePoint[] }[] {
   return rows.map((row) => ({
     name: row.name,
@@ -183,7 +184,7 @@ export function timelineSeries(
         fillColor,
         state: segment.state,
         label: stateLabel(segment.state, row.stateMap, row.format),
-        textColor: fill.isValid && fill.getAlpha() >= 0.5 ? computeTextColor(fillColor) : transparentText,
+        textColor: fill.isValid && fill.getAlpha() >= 0.5 ? computeTextColor(fillColor, haContrast) : transparentText,
       };
     }),
   }));

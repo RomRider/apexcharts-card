@@ -2848,7 +2848,7 @@ class ChartsCard extends LitElement {
       const color = computeColor(this._colors[index], this);
       return statLines(serie.show.chart_stats, this._chartStats[index], {
         color,
-        textColor: computeTextColor(color),
+        textColor: computeTextColor(color, this._config?.ha_label_contrast),
         yAxisIndex: this._yAxisIndex(index),
         format: (value, stat) => this._statText(serie, stat, value),
         invert: serie.invert,
@@ -2886,6 +2886,7 @@ class ChartsCard extends LitElement {
         yAxisIndex: this._yAxisIndex(index),
         color: computeColor(this._colors[index], this),
         cardBackground: computeColor('var(--card-background-color)', this),
+        haContrast: this._config?.ha_label_contrast,
         plot: extremaPlot(axes, index, plotHeight, spaceAbove),
         drawnAt: this._drawnAt(serie.index, true, false),
         formatValue: (value) => myFormatNumber(value, this._hass?.locale, serie.float_precision) ?? undefined,
@@ -2903,7 +2904,7 @@ class ChartsCard extends LitElement {
       const color = computeColor(evalText(nowColor, this._evalHass.hass, 'now', real) || 'var(--primary-color)', this);
       return {
         xaxis: [
-          nowAnnotation(now.getTime(), evalText(label, this._evalHass.hass, 'now', real), color),
+          nowAnnotation(now.getTime(), evalText(label, this._evalHass.hass, 'now', real), color, this._config.ha_label_contrast),
           ...(this._config?.apex_config?.annotations?.xaxis || []),
         ],
       };
@@ -3103,6 +3104,7 @@ class ChartsCard extends LitElement {
       colors,
       (color) => computeColor(color, this),
       computeColor('var(--primary-text-color)', this),
+      config.ha_label_contrast,
     );
   }
 

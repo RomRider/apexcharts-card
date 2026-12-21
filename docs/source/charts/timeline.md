@@ -109,7 +109,7 @@ series:
 ## Other things to know
 
 * The header shows the last state of each series. Choose another one with [`in_header`](../config/series.md#series-show-options): `before_now` for the state in effect now, `after_now` for the next one, or `raw` for the entity's own state.
-* With `show: { datalabels: true }` on a series, its state is written on each bar that is wide enough, in black or white depending on the bar's color.
+* With `show: { datalabels: true }` on a series, its state is written on each bar that is wide enough, in black or white depending on the bar's color. To get the same choice as in Home Assistant's history graph, set [`ha_label_contrast: true`](../config/main.md) on the card.
 * A last state in the past lasts until now, not until the end of the chart: with `span: end: day`, the rest of the day stays empty. Use `extend_to: end` to change that, or `extend_to: false` to stop at the last change.
 * `transform` can return any value (it becomes the state's text) or `null` to hide that period.
 * Outside a sections view, the chart is as tall as its rows (36px each, plus the time axis): change it with `apex_config: { chart: { height: 300 } }`. In a sections view, it fills its cell: change it with `grid_options.rows`. Change the bar thickness with `apex_config: { plotOptions: { bar: { barHeight: '50%' } } }`.

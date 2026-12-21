@@ -162,6 +162,7 @@
   "downsample.points": { "label": "Points", "helper": "Points drawn per series in the visible window. Default: 500" },
   "stacked": { "label": "Stacked", "helper": "Stacks the values of the series of the same type" },
   "color_list": { "label": "Colours", "helper": "The colours given to the series, in order. A series can also have its own, with its Colour option, which comes first" },
+  "ha_label_contrast": { "label": "Label contrast as in Home Assistant", "helper": "Picks black or white for the text of the labels drawn on a colour as Home Assistant's history graph does" },
   "layout": { "label": "Layout" },
   "locale": { "label": "Language", "helper": "Default: the language of Home Assistant, eg. en, fr" },
   "hours_12": { "label": "12-hour time", "helper": "Default: as in your Home Assistant profile" },
