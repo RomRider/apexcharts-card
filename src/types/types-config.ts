@@ -1,6 +1,8 @@
 // The options of the card that a `range_selector` preset can change too
 export interface ChartCardOptionsExternalConfig {
   color_list?: string[];
+  // Picks black or white for the labels drawn on a color as Home Assistant's history graph does
+  ha_label_contrast?: boolean;
   locale?: string;
   hours_12?: boolean;
   chart_type?: ChartCardChartType;

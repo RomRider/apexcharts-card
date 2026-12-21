@@ -364,6 +364,7 @@ export const configForm = {
     { name: 'chart_id', selector: text },
     { name: 'stacked', selector: boolean },
     { name: 'color_list', selector: { text: { multiple: true } } },
+    { name: 'ha_label_contrast', selector: boolean },
     { name: 'layout', selector: select('modern', 'classic', 'minimal') },
     { name: 'locale', selector: text },
     { name: 'hours_12', selector: boolean },
@@ -396,7 +397,7 @@ export const GROUPS: { id: string; fields: string[] }[] = [
   { id: 'chart', fields: ['chart_type', 'graph_span', 'span', 'downsample'] },
   { id: 'series', fields: ['stacked', 'series', 'all_series_config', 'yaxis'] },
   { id: 'header', fields: ['header', 'range_selector', 'now', 'brush', 'zoom', 'sync', 'energy_date_selection'] },
-  { id: 'appearance', fields: ['layout', 'color_list', 'show', 'locale', 'hours_12', 'modern_tooltip', 'section_mode'] },
+  { id: 'appearance', fields: ['layout', 'color_list', 'ha_label_contrast', 'show', 'locale', 'hours_12', 'modern_tooltip', 'section_mode'] },
   { id: 'updates', fields: ['update_interval', 'cache'] },
   { id: 'advanced', fields: ['chart_id', 'config_templates', 'variables', 'experimental', 'apex_config'] },
 ];
