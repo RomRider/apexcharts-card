@@ -2,12 +2,12 @@
 
 | Name | Description |
 | ---- | ----------- |
-| `line` | This is the default and will show the values over time. It works with `series.type` = `line`, `area`, `column`, [`rangeArea`](range-area.md) and [`candlestick`](candlestick.md). A `bar` chart takes `column`, `line`, `area` and `scatter`, the other [category charts](category.md) refuse `series.type`, and the rest ignore it |
+| `line` | This is the default and will show the values over time. It works with `series.type` = `line`, `area`, `column`, [`rangeArea`](range-area.md) and [`candlestick`](candlestick.md). A `bar` chart takes `column`, `line`, `area` and `scatter`, and the other [category charts](category.md) refuse `series.type`. The other chart types ignore `line`, `area` and `column`, and refuse `rangeArea`, `candlestick` and `scatter` |
 | `scatter` | Displays a cloud of points without a line between the values |
 | `pie` | This will display a pie chart with the last value computed for each sensor |
 | `donut` | This will display a donut chart with the last value computed of each sensor, the same as pie but with a hole in the center |
 | `radialBar` | This will display a radial bar chart with the last value computed for each sensor. Each value is shown as a percentage of its series' `min` (default `0`) to `max` (default `100`): set them for sensors that aren't already in percent |
-| `bar` | Values side by side in named slots (rooms, devices...) instead of over time, as columns, lines, areas or points. See [category charts](category.md) |
+| `bar` | Values side by side in named slots (rooms, devices...) instead of over time, one value each, as columns, lines, areas or points. See [category charts](category.md). For columns over time, like the energy of each day, keep the default `line` chart with `type: column` on the series |
 | `radar` | Each slot is an axis and each series a shape. See [radar](category.md#radar) |
 | `polarArea` | One value per slice, each slice as long as its value. See [polar area](category.md#polar-area-and-funnel) |
 | `funnel` | One value per stage, each stage as wide as its value. See [funnel](category.md#polar-area-and-funnel) |

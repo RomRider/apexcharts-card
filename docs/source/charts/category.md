@@ -5,9 +5,9 @@
 * without `group_by` or `statistics`, the entity's current state
 * with a [`group_by`](../config/group-by.md) `func` and no `duration`, one value over the whole period of the chart: the max of the day, the sum of the week...
 * with a `duration`, the value of the last bucket
-* with [`statistics`](../config/statistics.md), the same from Home Assistant's long-term statistics, eg. the energy used in the period
+* with [`statistics`](../config/statistics.md), Home Assistant's long-term statistics instead of the states: without `group_by`, the last statistics period, eg. the energy of the last hour with `type: change`; with `group_by: {func: sum}`, the energy of the whole period
 
-The period is the chart's [`graph_span`](../config/main.md), with [`span`](../config/span.md) and `offset`. A [`range_selector`](../config/range-selector.md), the [energy date picker](../config/energy-date.md) or a [`sync`](../config/sync.md) group with `follow` change it, like on charts over time.
+The period is the chart's [`graph_span`](../config/main.md), the last 24 hours by default. [`span`](../config/span.md) lines it up with the calendar or moves it back, eg. `graph_span: 1w` with `span: {start: week}` for this week. A [`range_selector`](../config/range-selector.md), the [energy date picker](../config/energy-date.md) or a [`sync`](../config/sync.md) group with `follow` change it, like on charts over time. They give `statistics` their period too, but `group_by` keeps its own: without `duration`, one value over the whole period. A slot that shows the current state doesn't change with the period.
 
 ## Series with entities
 
@@ -62,26 +62,26 @@ A series with `entities` needs a `name`. Each entry takes the options of its ser
 | Name | Type | Default | Description |
 | ---- | :--: | :-----: | ----------- |
 | `entity` | string | the series' | The entity of the slot. Leave it out to read the series' `entity`, eg. with a `transform` of the entry's own |
-| `name` | string or object | the entity's name | The label of the slot. Name parts work as in a series' [`name`](../config/series.md#series-names). Two entries of a series can't have the same name |
+| `name` | string or object | the entity's name | The label of the slot. Name parts work as in a series' [`name`](../config/series.md#series-names). Two entries of a series can't have the same name; two that get the same one from their entities keep a slot each |
 | `attribute` | string | the series' | An attribute of the entity instead of its state |
 | `statistics` | object | the series' | See [statistics](../config/statistics.md) |
 | `group_by` | object | the series' | See [group_by](../config/group-by.md) and above |
 | `transform` | string | the series' | See [transform](../advanced/transform.md) |
-| `offset` | string | the series' | The entry's period moved in time, eg. `-1d` for the day before. An entry with its own `offset` isn't [compared](#comparing-with-previous-periods) |
+| `offset` | string | the series' | The entry's period moved in time, eg. `-1d` for the day before, or `-1span` for the period before. The slot keeps the entry's name, without the offset. An entry with its own `offset` isn't [compared](#comparing-with-previous-periods) |
 | `invert` | boolean | the series' | Draws the opposite of the value |
 | `state_map` | object | the series' | The value of a state that isn't a number, see [On, off and other states](../config/series.md#on-off-and-other-states) |
 | `fill_raw` | string | the series' | See [series options](../config/series.md) |
 | `data_generator` | string | | Code that makes the entry's points, see [data_generator](../advanced/data-generator.md). The slot shows the last one. A series with `entities` can't have one: give it to the entries |
 | `data_action` | object | | A Home Assistant action whose answer the entry's `data_generator` gets, see [data_generator](../advanced/data-generator.md) |
-| `show.in_header` | boolean or string | the series' | `true` or `raw`: shows the entry's value in the header, see [Header and tooltip](#header-and-tooltip) |
+| `show.in_header` | boolean or string | `false`, or the series' if set | `true` or `raw`: shows the entry's value in the header, see [Header and tooltip](#header-and-tooltip) |
 
-The card option `categories` sets the order of the slots, eg. `categories: [Living room, Kitchen]`. A slot in the list is always shown, even when no series has a value for it. Slots not in the list follow, in the order they first appear in `series`.
+The card option `categories` sets the order of the slots, eg. `categories: [Living room, Kitchen]`. A slot in the list is always shown, even when no series has a value for it (not on a treemap, which has no tile without a value). Slots not in the list follow, in the order they first appear in `series`.
 
 ## Over a period
 
-`group_by` and `statistics` give each slot a value over the chart's period. Here the energy each device used, from hourly statistics, with the week before beside it. The range selector picks the period of every slot.
+A `group_by` `func` without `duration` gives each slot a value over the chart's period, from the states or from `statistics`. Here the energy each device used, the sum of its hourly statistics, with the week before beside it. The range selector picks the period of every slot.
 
-![Energy per device, this week and the week before](../images/examples/category-energy.png)
+![Energy per device, last week and the week before](../images/examples/category-energy.png)
 
 <!-- example: category-energy -->
 ```yaml
@@ -122,11 +122,13 @@ range_selector:
 
 ## Bar charts
 
-The series of a bar chart sit side by side in each slot, and the columns of a slot close up when a series has no value there. `stacked: true` stacks them, and [`stack_group`](../config/series.md) stacks only some.
+The series of a bar chart sit side by side in each slot. Where a series has no value, the other columns of the slot close up, without a gap. `stacked: true` piles the columns of all the series into one stack per slot, and with it [`stack_group`](../config/series.md) splits them into several stacks, side by side. Lines, areas and points aren't stacked.
 
-A series' `type` can be `column` (the default), `line`, `area`, or `scatter` for points only. Lines and areas run across the slots, and a line or an area of a single value (a series without `entities`) draws its point.
+A series' `type` can be `column` (the default), `line`, `area`, or `scatter` for points only. Lines and areas run across the slots. A `line` or `area` series without `entities` has a single value, so it is drawn as a point.
 
-`horizontal: true` draws the bars sideways, with columns only. [`color_threshold`](../config/color-threshold.md) colors each bar by its value.
+All the columns of a series have its `color`. For a color per slot, draw each slot as a series without `entities`, with its own `color`, or color each column by its value with [`color_threshold`](../config/color-threshold.md): on columns only, its percentages are of the values of the series' entries.
+
+`horizontal: true` draws the bars sideways, with columns only and one `yaxis`: its `min`, `max` and `decimals` apply to the values along the bottom.
 
 ![Battery levels](../images/examples/category-batteries.png)
 
@@ -172,9 +174,9 @@ series:
 
 ## Radar
 
-Each slot is an axis and each series a shape, which fills the card. Values of different units can share a radar once a `transform` puts them on the same scale: here each sensor in percent of its comfort limit. The limit is a series of its own: every entry reads the series' `entity` and draws `100`, as a dashed red line without a fill, without points (`show.points: false`) and behind the rooms (`z_index: -1`).
+Each slot is an axis and each series a shape, which fills the card. Values of different units can share a radar once a `transform` puts them on the same scale: here each sensor in percent of its comfort limit. The limit is a series of its own. An entry needs an entity, so its entries read the series' `entity` (any one works: the `transform` replaces its value) and draw `100`, as a dashed red line without a fill, without points (`show.points: false`) and behind the rooms (`z_index: -1`).
 
-A slot without a value is drawn at the center. The `modern` layout hides the numbers of the scale, the `classic` one shows them.
+A slot without a value is drawn at the center. The `modern` layout hides the numbers of the scale, also with a `yaxis` (`show: true` on it shows them); the `classic` one shows them. The radar fills its plot: `apex_config` `plotOptions.radar.size` sets its size instead, and `offsetY` there leaves that much room above it (under it when negative).
 
 ![Air quality of two rooms](../images/examples/category-air-quality.png)
 
@@ -241,7 +243,7 @@ series:
 
 ## Polar area and funnel
 
-A polar area and a funnel draw one row of values: either one series with `entities`, each entry a slice or a stage, or series without `entities`, one each. Not both. Each slice takes the next color of `color_list` (or of the default colors), and a series without `entities` can set its own `color`. Their values are written on them: `show.datalabels: false` hides them.
+A polar area and a funnel take either one series with `entities`, each entry a slice or a stage, or series without `entities`, each a slice or a stage. Not both, but a series in the header only (`show.in_chart: false`) can be added. Each slice takes the next color of `color_list` (or of the default colors), and a series without `entities` can set its own `color`. Their values are written on them: `show.datalabels: false` hides them.
 
 The slices of a polar area are a little transparent: set the series' `opacity` to change it.
 
@@ -349,22 +351,26 @@ series:
 
 On a bar chart and a radar, [`compare`](../config/series.md#comparing-with-previous-periods) draws the previous periods of a series beside it: lighter columns next to each of its own, or dashed shapes without points on a radar. The header and the tooltip show the change. An entry with its own `offset` isn't compared.
 
+A polar area, a funnel and a treemap have no room for a previous period: they refuse `compare` and `range_selector.compare`, and the energy date picker's comparison leaves them as they are.
+
 ## Header and tooltip
 
-`show.in_header` on a series with `entities` shows the value of each entry in the header, named after both, eg. `Energy · Oven`. Set it on an entry to show only that one. `before_now` and `after_now` don't apply: there is no time axis.
+The entries of a series aren't in the header by default. `show.in_header: true` (or `raw`) on a series with `entities` shows each of them, named after both, eg. `Energy · Oven`, and on an entry only that one. A series without `entities` is in the header as on any chart. `before_now` and `after_now` don't apply: there is no time axis.
 
-In the `modern` layout, tapping a state in the header hides or shows what it draws: its series on a bar chart or a radar, its slice on a polar area, its group on a treemap. A funnel's stages and a treemap's tiles of their own stay.
+In the `modern` layout, the legend shows when the header doesn't name every series, eg. with `entities`. A treemap has none: its tiles carry their names.
 
-Hovering a slot shows the value of every series there, under the slot's name. In a [`modern_tooltip.custom`](../config/tooltip.md#custom-tooltip), `category` is the slot's name, and `time` is not set.
+In the `modern` layout, tapping a state in the header hides or shows what it draws: its series on a bar chart or a radar, its slice on a polar area, its group on a treemap. Tapping doesn't hide a funnel's stages, nor the tiles of the series without `entities` on a treemap. The [buttons of other cards](../config/actions.md#hide-or-show-series-from-another-card) reach the same: they pick a series with `entities` by its `id` or `index`, and an entry by its `entity`. `show.hidden_by_default` works on bar charts and radars only.
+
+Hovering a slot shows the value of every series there, under the slot's name. In a [`modern_tooltip.custom`](../config/tooltip.md#custom-tooltip), `category` is the slot's name, and `time` is not set. On a polar area, a funnel and a treemap, `w` only has `globals.seriesNames` and `globals.colors`, and `seriesIndex` is `0`.
 
 ## What doesn't apply
 
 These options need a time axis: a category chart refuses them, with an error that names them:
 
-* `brush`, `now`, `downsample`
+* `brush`, `now`, `downsample`, `zoom: true`: a category chart isn't zoomed
 * the series' `extend_to`, `time_delta`, `min`, `max`, `range`
 * `show.extremas` and `show.chart_stats`
 
-A series' `type`, `stacked` and `stack_group` only work on a bar chart, and `compare` on a bar chart and a radar. `entities` only work on these chart types.
+A series' `type`, `stacked` and `stack_group` only work on a bar chart, `color_threshold` only on its columns, and `compare` on a bar chart and a radar. `entities` only work on these chart types.
 
 In a [`sync`](../config/sync.md) group, a category chart takes the group's presets and arrows. Hovering or zooming another chart of the group doesn't change it.

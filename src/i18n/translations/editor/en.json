@@ -1,7 +1,7 @@
 {
-  "chart_type": { "label": "Chart type", "helper": "line (the default), scatter, pie, donut, radialBar or timeline over time; bar, radar, polarArea, treemap or funnel with a slot per series or per entry of its entities (in YAML)" },
+  "chart_type": { "label": "Chart type", "helper": "line (the default), scatter or timeline over time; pie, donut or radialBar for the last values; bar, radar, polarArea, treemap or funnel side by side, one slot per series or per entry of its entities (entities in YAML)" },
   "horizontal": { "label": "Horizontal bars", "helper": "bar charts: the bars go across, with columns only" },
-  "categories": { "label": "Categories", "helper": "Bar, radar, polarArea, treemap and funnel charts: the slots in this order, kept when empty. The other labels come after them" },
+  "categories": { "label": "Categories", "helper": "Bar, radar, polarArea, treemap and funnel charts: the slots in this order, shown even when empty (not on a treemap). The other slots come after them" },
   "graph_span": { "label": "Time span", "helper": "How much time the chart shows, eg. 24h, 7d, 1month" },
   "span": { "label": "Start and end of the period" },
   "span.start": { "label": "Start at the beginning of the", "helper": "The chart starts at the beginning of the current minute, hour, day, week, month or year" },
