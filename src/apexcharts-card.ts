@@ -136,6 +136,7 @@ import {
   categorySlots,
   entrySeries,
   hasSlotAxis,
+  isCategoryChart,
   isOneRow,
   oneRow,
   oneRowName,
@@ -524,8 +525,8 @@ class ChartsCard extends LitElement {
       if (this._rangeSelector?.navigation && shift !== this._rangeShift) this._moveRange(shift - this._rangeShift);
     },
     zoom: (window) => {
-      // Not the chart about to be replaced: the new one gets the group's zoom when it joins
-      if (!this._swap) this._apexChart?.zoomX(window?.min as number, window?.max as number);
+      // Not the chart about to be replaced: the new one gets the group's zoom when it joins. Not slots: no time to zoom
+      if (!this._swap && !isCategoryChart(this._config?.chart_type)) this._apexChart?.zoomX(window?.min as number, window?.max as number);
     },
   };
 

@@ -611,3 +611,25 @@ cards:
           - entity: sensor.random0_100
           - entity: sensor.carbon_monoxide
             float_precision: 1
+
+      - type: vertical-stack
+        cards:
+          - type: custom:apexcharts-card
+            graph_span: 24h
+            header: { show: true, title: 'sync: a time chart leads a bar chart (presets, arrows; its hover and zoom stay on it)' }
+            sync: { group: category-sync }
+            range_selector: { presets: [last_24h, today, yesterday] }
+            series:
+              - entity: sensor.outside_humidity
+              - entity: sensor.random0_100
+          - type: custom:apexcharts-card
+            chart_type: bar
+            graph_span: 24h
+            sync: { group: category-sync, follow: true }
+            header: { show: true, title: 'sync follow: the bar chart, max over the time chart''s period' }
+            series:
+              - name: Max
+                group_by: { func: max }
+                entities:
+                  - { entity: sensor.outside_humidity, name: Humidity }
+                  - { entity: sensor.random0_100, name: Random }

@@ -265,3 +265,12 @@ describe('the chart series a state of the header acts on', () => {
     expect(card._inChart(card._config.series[0])).toBe(-1);
   });
 });
+
+describe('in a sync group', () => {
+  it("doesn't take the group's zoom, a window of time its slots don't have", async () => {
+    const { card } = await drawn({ sync: { group: 'g' }, series: [{ name: 'Temperature', entities: [{ entity: 'sensor.kitchen' }] }] });
+    card._apexChart = { zoomX: vi.fn() };
+    card._syncMember.zoom({ min: 1, max: 2 });
+    expect(card._apexChart.zoomX).not.toHaveBeenCalled();
+  });
+});
