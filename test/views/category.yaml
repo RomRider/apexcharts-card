@@ -539,3 +539,41 @@ cards:
         series:
           - name: Levels
             entities: *levels
+
+      - type: custom:apexcharts-card
+        chart_type: treemap
+        header: { show: true, title: 'treemap: a group per series with entities, series of their own in one, in the header' }
+        series:
+          - name: Levels
+            show: { in_header: true }
+            entities: *levels
+          - name: Batteries
+            entities:
+              - { entity: sensor.outside_temperature_battery, name: Thermometer }
+              - { entity: sensor.carbon_dioxide_battery, name: CO2 sensor }
+          - entity: sensor.carbon_monoxide
+          - entity: sensor.random0_100
+            color: teal
+
+      - type: custom:apexcharts-card
+        chart_type: treemap
+        layout: classic
+        categories: [CO2 sensor, Garage]
+        header: { show: true, title: 'treemap: classic, CO2 sensor first from categories, Garage empty, names only' }
+        series:
+          - name: Levels
+            show: { datalabels: false }
+            entities: *levels
+
+      - type: custom:apexcharts-card
+        chart_type: treemap
+        header: { show: true, title: 'treemap: series of their own, modern_tooltip.custom' }
+        modern_tooltip:
+          custom: |
+            [[[ return `<div class="apexcharts-tooltip-title">${category}</div>` +
+              rows.map((row) => `<div style="padding: 4px 12px">${row.name || 'value'}: ${row.text}</div>`).join('') ]]]
+        series:
+          - entity: sensor.outside_humidity
+          - entity: sensor.random0_100
+          - entity: sensor.carbon_monoxide
+            float_precision: 1

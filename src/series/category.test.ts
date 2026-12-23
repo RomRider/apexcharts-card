@@ -15,6 +15,8 @@ import {
   isOneRow,
   oneRow,
   slotLane,
+  treemapGroups,
+  treemapSeries,
 } from './category';
 import { ChartCardExternalConfig } from '../types/types-config';
 import { ChartCardSeriesConfig } from '../types/types';
@@ -454,6 +456,53 @@ describe('oneRow', () => {
     expect(oneRow(slots)).toEqual({ labels: ['Garage', 'Kitchen', 'Panel'], data: [[null, 21, 7]], sources: [[undefined, 0, 1]] });
     expect(['polarArea', 'funnel'].every((type) => isOneRow(type as never))).toBe(true);
     expect(['bar', 'radar', 'pie', undefined].some((type) => isOneRow(type as never))).toBe(false);
+  });
+});
+
+describe('treemapGroups', () => {
+  const rooms = { labels: ['Kitchen', 'Bedroom', 'Hall'], values: [21, null, 9], indexes: [3, 4, 5] };
+  const panel = { labels: ['Panel'], values: [7], indexes: [1] };
+  const garage = { labels: ['Garage'], values: [12], indexes: [2] };
+
+  it("makes a group of a series' entries, named after it, and one of the series of their own, at the first one's place", () => {
+    const groups = treemapGroups(undefined, [panel, rooms, garage], ['Panel', 'Rooms', 'Garage'], [false, true, false]);
+    expect(groups).toEqual([
+      { name: '', labels: ['Panel', 'Garage'], values: [7, 12], sources: [1, 2] },
+      // A slot without a value has no tile
+      { name: 'Rooms', labels: ['Kitchen', 'Hall'], values: [21, 9], sources: [3, 5] },
+    ]);
+  });
+
+  it('lays out the tiles of each group in the order of categories, then the others in theirs', () => {
+    const groups = treemapGroups(['Hall', 'Garage'], [rooms, panel, garage], ['Rooms', 'Panel', 'Garage'], [true, false, false]);
+    expect(groups.map((group) => group.labels)).toEqual([
+      ['Hall', 'Kitchen'],
+      ['Garage', 'Panel'],
+    ]);
+  });
+
+  it('keeps two series of the same name, each its tile', () => {
+    const groups = treemapGroups(undefined, [panel, { ...panel, values: [3], indexes: [2] }], ['Panel', 'Panel'], [false, false]);
+    expect(groups).toEqual([{ name: '', labels: ['Panel', 'Panel'], values: [7, 3], sources: [1, 2] }]);
+  });
+});
+
+describe('treemapSeries', () => {
+  it('gives ApexCharts a series of tiles per group, a tile its own colour where `fill` gives one', () => {
+    const groups = [
+      { name: '', labels: ['Panel'], values: [7], sources: [1] },
+      { name: 'Rooms', labels: ['Kitchen', 'Hall'], values: [21, 9], sources: [3, 5] },
+    ];
+    expect(treemapSeries(groups, (source) => (source === 1 ? 'teal' : undefined))).toEqual([
+      { name: '', data: [{ x: 'Panel', y: 7, fillColor: 'teal' }] },
+      {
+        name: 'Rooms',
+        data: [
+          { x: 'Kitchen', y: 21, fillColor: undefined },
+          { x: 'Hall', y: 9, fillColor: undefined },
+        ],
+      },
+    ]);
   });
 });
 

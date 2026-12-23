@@ -142,6 +142,8 @@ import {
   POLAR_OPACITY,
   headerName,
   headerOrder,
+  treemapGroups,
+  treemapSeries,
 } from './series/category';
 import { apexForCompared, comparedYAxes, drawColumnsInOrder, ownPositions } from './data/compare-apex';
 import {
@@ -281,12 +283,14 @@ type TimelineSeries = ReturnType<typeof timelineSeries>;
 
 // What the card sends to ApexCharts on each update
 interface ChartUpdate extends Omit<ApexCharts.ApexOptions, 'series'> {
-  // number[]: one value per series, for pie, donut and radialBar charts; rows of bars for a timeline
-  series: SeriesUpdate[] | number[] | TimelineSeries;
+  // number[]: one value per series, for pie, donut and radialBar charts; rows of bars for a timeline, groups of tiles
+  // for a treemap
+  series: SeriesUpdate[] | number[] | TimelineSeries | ReturnType<typeof treemapSeries>;
 }
 
-// The points of a series: pie, donut and radialBar series have a single value instead, timeline rows have bars
-function seriesData(serie: SeriesUpdate | TimelineSeries[number] | number | undefined): ChartPoints | undefined {
+// The points of a series: pie, donut and radialBar series have a single value instead, timeline rows have bars,
+// treemap groups tiles
+function seriesData(serie: ChartUpdate['series'][number] | undefined): ChartPoints | undefined {
   if (typeof serie !== 'object') return undefined;
   const data: unknown[] = serie.data;
   return data.every((point) => Array.isArray(point)) ? (data as ChartPoints) : undefined;
@@ -2273,6 +2277,20 @@ class ChartsCard extends LitElement {
     return (!!serie.show.null_in_header || state !== null) && (!!serie.show.zero_in_header || state !== 0);
   }
 
+  // The chart's series a state of the header shows and hides: its series' (an entry's is drawn by its series), a polar
+  // area's slice, a treemap's group of an entry. -1 when it has none of its own: a funnel's stages are the points of
+  // one series, the series of their own share a treemap's group
+  private _inChart(serie: ChartCardSeriesConfig): number {
+    const type = this._config?.chart_type;
+    if (type === 'polarArea') return this._slotSources?.[0]?.indexOf(serie.index) ?? -1;
+    if (type === 'funnel') return -1;
+    if (type === 'treemap') {
+      return serie.entry_of === undefined ? -1 : (this._slotSources?.findIndex((sources) => sources.includes(serie.index)) ?? -1);
+    }
+    const drawn = serie.entry_of ?? serie.index;
+    return this._config?.series_in_graph.findIndex((graphSerie) => graphSerie.index === drawn) ?? -1;
+  }
+
   // What tapping and hovering the state of a series does, and its classes
   private _stateEntry(serie: ChartCardSeriesConfig) {
     const actions = headerActions(
@@ -2282,7 +2300,7 @@ class ChartsCard extends LitElement {
     );
     // An entry's value is drawn by its series
     const drawn = serie.entry_of ?? serie.index;
-    const inChart = this._config?.series_in_graph.findIndex((graphSerie) => graphSerie.index === drawn) ?? -1;
+    const inChart = this._inChart(serie);
     const hidden = inChart >= 0 && this._hiddenInChart.includes(inChart);
     const disabled = !!this._config?.header?.disable_actions || noActions(actions);
     const right = stateOnRight(headerForStates(this._config?.header, this._statesOnTop), this._config?.yaxis, serie);
@@ -2651,6 +2669,11 @@ class ChartsCard extends LitElement {
         );
         graphData.xaxis = { categories: slots.labels };
         if (this._yAxisConfig) graphData.yaxis = this._categoryYAxis(series, rows, names);
+      } else if (this._config.chart_type === 'treemap') {
+        const { groups = [] } = this._categoryData();
+        // A series of its own has its colour, an entry its series', which ApexCharts shades
+        const series = this._config.series;
+        graphData.series = treemapSeries(groups, (source) => (series[source].entry_of === undefined ? this._headerColors[source] : undefined));
       } else if (isOneRow(this._config.chart_type)) {
         const { slots } = this._categoryData();
         const [values] = slots.data;
@@ -2999,8 +3022,14 @@ class ChartsCard extends LitElement {
     const rows = categoryRows(config.series, (index) => this._graphs?.[index]?.lastState ?? null, label);
     const all = categorySlots(config.categories, rows);
     const slots = isOneRow(config.chart_type) ? oneRow(all) : all;
-    this._slotSources = slots.sources;
-    return { series: config.series_in_graph, rows, slots };
+    // A treemap's series are groups of tiles, each a slot with a value
+    const drawn = config.series_in_graph;
+    const groups =
+      config.chart_type === 'treemap'
+        ? treemapGroups(config.categories, rows, drawn.map(label), drawn.map((serie) => !!serie.entities))
+        : undefined;
+    this._slotSources = groups ? groups.map((group) => group.sources) : slots.sources;
+    return { series: drawn, rows, slots, groups };
   }
 
   // The series whose value is drawn in slot `dataPointIndex` of the chart's series `seriesIndex`: an entry, or the
@@ -3058,6 +3087,11 @@ class ChartsCard extends LitElement {
     if (!brush && isOneRow(this._config?.chart_type) && this._slotSources) {
       const defColors = this._config?.color_list || DEFAULT_COLORS;
       return this._slotSources[0].map((source, slot) => (source === undefined ? haColor(defColors[slot % defColors.length]) : this._headerColors[source]));
+    }
+    // A treemap's groups: their series' colour
+    if (!brush && this._config?.chart_type === 'treemap' && this._slotSources) {
+      // An entry has its series' colour: see setConfig
+      return this._slotSources.map(([first]) => (first === undefined ? 'transparent' : this._headerColors[first]));
     }
     const colors = brush ? this._brushColors : this._colors;
     const chartColors: (string | (({ value }) => string))[] = computeColors(colors, this);
@@ -3442,8 +3476,13 @@ class ChartsCard extends LitElement {
         // The series' compared periods go with it
         const compared = this._comparedInChart(index);
         if (own === TOGGLE_SERIES) toggleSeriesAt(chart, inChart, compared);
-        else if (own === ISOLATE_SERIES)
-          isolateSeriesAt(chart, inChart, this._config?.series_in_graph.length ?? 0, compared);
+        else if (own === ISOLATE_SERIES) {
+          // The chart's series: a polar area's slices, a treemap's groups (see _inChart)
+          const type = this._config?.chart_type;
+          const slots = this._slotSources ?? [];
+          const count = type === 'polarArea' ? (slots[0]?.length ?? 0) : type === 'treemap' ? slots.length : (this._config?.series_in_graph.length ?? 0);
+          isolateSeriesAt(chart, inChart, count, compared);
+        }
         else setSeriesHiddenAt(chart, [inChart, ...compared], own === HIDE_SERIES);
       }
       return;

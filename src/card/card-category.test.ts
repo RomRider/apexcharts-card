@@ -221,3 +221,47 @@ describe('a polar area or a funnel', () => {
     expect(bar.card._headerColors[1]).toEqual(bar.card._headerColors[2]);
   });
 });
+
+describe('a treemap', () => {
+  it("draws a group of tiles per series with entities, one for the series of their own, each tile its series'", async () => {
+    const { card, groups } = await drawn({
+      chart_type: 'treemap',
+      series: [{ entity: 'sensor.panel' }, { name: 'T', entities: [{ entity: 'sensor.kitchen' }, { entity: 'sensor.bedroom', name: 'Room' }] }],
+    });
+    expect(groups).toEqual([
+      { name: '', labels: ['Panel'], values: [7], sources: [0] },
+      { name: 'T', labels: ['Kitchen', 'Room'], values: [21, 19], sources: [2, 3] },
+    ]);
+    expect(card._slotSerie(1, 1)).toBe(card._config.series[3]);
+    // A group in its series' colour, which ApexCharts shades
+    expect(card._computeChartColors(false)).toEqual([card._headerColors[0], card._headerColors[1]]);
+  });
+});
+
+describe('the chart series a state of the header acts on', () => {
+  const entries = { name: 'T', entities: [{ entity: 'sensor.kitchen' }, { entity: 'sensor.bedroom', name: 'Room' }] };
+
+  it("is an entry's series in a bar chart", async () => {
+    const { card } = await drawn({ series: [{ entity: 'sensor.panel' }, entries] });
+    expect(card._inChart(card._config.series[3])).toBe(1);
+    expect(card._inChart(card._config.series[0])).toBe(0);
+  });
+
+  it("is a polar area's slice of the series or the entry", async () => {
+    const own = await drawn({ chart_type: 'polarArea', categories: ['Garage'], series: [{ entity: 'sensor.kitchen' }, { entity: 'sensor.panel' }] });
+    expect(own.card._inChart(own.card._config.series[1])).toBe(2);
+    const entry = await drawn({ chart_type: 'polarArea', series: [entries] });
+    expect(entry.card._inChart(entry.card._config.series[2])).toBe(1);
+  });
+
+  it("is none in a funnel, whose stages are the points of one series", async () => {
+    const { card } = await drawn({ chart_type: 'funnel', series: [entries] });
+    expect(card._inChart(card._config.series[1])).toBe(-1);
+  });
+
+  it("is an entry's group in a treemap, none for a series of its own, whose group the others share", async () => {
+    const { card } = await drawn({ chart_type: 'treemap', series: [{ entity: 'sensor.panel' }, entries] });
+    expect(card._inChart(card._config.series[3])).toBe(1);
+    expect(card._inChart(card._config.series[0])).toBe(-1);
+  });
+});

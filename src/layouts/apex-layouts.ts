@@ -100,8 +100,8 @@ export function getLayoutConfig(
     grid: {
       strokeDashArray: 3,
       ...(showsExtremaTime(config) ? { padding: { top: EXTREMA_TIME_PADDING } } : {}),
-      // ApexCharts draws the widest stage of a funnel from edge to edge: keep the header's margins
-      ...(config.chart_type === 'funnel' ? { padding: { left: 16, right: 16 } } : {}),
+      // ApexCharts draws the widest stage of a funnel, a treemap's tiles, from edge to edge: keep the header's margins
+      ...(config.chart_type === 'funnel' || config.chart_type === 'treemap' ? { padding: { left: 16, right: 16 } } : {}),
     },
     fill: {
       opacity: getFillOpacity(config, false),
@@ -165,7 +165,8 @@ export function getLayoutConfig(
       position: 'bottom',
       // The modern header already names every series with its value: apex_config.legend.show brings the legend back.
       // Not the series of a category chart that has entries, which stay out of the header unless asked
-      show: config.layout !== 'modern' || (isCategoryChart(config.chart_type) && !headerShowsDots(config)),
+      // Nor a treemap's groups: its tiles have their names
+      show: config.chart_type !== 'treemap' && (config.layout !== 'modern' || (isCategoryChart(config.chart_type) && !headerShowsDots(config))),
       formatter: getLegendFormatter(config, getHass, graphs, getLegendState, slotSerie),
       markers: getLegendMarkers(config),
       // The groups of a bar chart's columns are the card's own (see barGroup)
@@ -174,7 +175,7 @@ export function getLayoutConfig(
     stroke: {
       curve: getStrokeCurve(config, false),
       lineCap: config.chart_type === 'radialBar' ? 'round' : 'butt',
-      colors: ['pie', 'donut', 'polarArea'].includes(config.chart_type ?? '') ? ['var(--card-background-color)'] : undefined,
+      colors: ['pie', 'donut', 'polarArea', 'treemap'].includes(config.chart_type ?? '') ? ['var(--card-background-color)'] : undefined,
       width: getStrokeWidth(config, false),
       dashArray: getStrokeDash(config, false),
     },
@@ -374,6 +375,8 @@ export function getBrushLayoutConfig(
 function getFillOpacity(config: ChartCardConfig, brush: boolean): number[] | number {
   // Its slices', once they are known
   if (config.chart_type === 'polarArea') return POLAR_OPACITY;
+  // ApexCharts shades a treemap's tiles from it, one for all
+  if (config.chart_type === 'treemap') return 1;
   const series = brush ? config.series_in_brush : config.series_in_graph;
   return series.map((serie) =>
     serie.opacity !== undefined ? serie.opacity : config.chart_type === 'radar' ? RADAR_OPACITY : defaultOpacity(serie.type),
@@ -631,6 +634,17 @@ function getCategoryTooltip(
       return slotTooltip({ value, color: String(w.globals.colors[j]), name }, j, label, (y) => formatY(y, 0, j), custom);
     };
   }
+  if (config.chart_type === 'treemap') {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return ({ w, seriesIndex, dataPointIndex }: { w: any; seriesIndex: number; dataPointIndex: number }) => {
+      // A tile: a point of its group's series, in its own colour or its group's
+      const tile = w.config.series[seriesIndex]?.data?.[dataPointIndex];
+      const color = String(tile?.fillColor ?? w.globals.colors[seriesIndex]);
+      const slot = { value: w.seriesData.series[seriesIndex]?.[dataPointIndex], color, name: w.globals.seriesNames[seriesIndex] ?? '' };
+      const formatY = tooltipFormatY(w);
+      return slotTooltip(slot, dataPointIndex, String(tile?.x ?? ''), (y) => formatY(y, seriesIndex, dataPointIndex), custom);
+    };
+  }
   const compared = comparedSeries(config, getHass, slotSerie);
   // ApexCharts' `w`, not typed by it
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -789,6 +803,15 @@ function getDataLabelsFormatter(
       return polar ? text : `${opts.w.globals.labels?.[slot] ?? ''}: ${text}`;
     };
   }
+  if (config.chart_type === 'treemap') {
+    // ApexCharts gives a tile's name, and its value in the options
+    return function (label: string, opts: { value: number; seriesIndex: number; dataPointIndex: number }) {
+      const serie = slotSerie?.(opts.seriesIndex, opts.dataPointIndex);
+      if (!serie || serie.show.datalabels === false) return label;
+      const shown = serie.invert && opts.value ? -opts.value : opts.value;
+      return [label, myFormatNumber(shown, getHass()?.locale, serie.float_precision)];
+    };
+  }
   if (config.chart_type === 'pie' || config.chart_type === 'donut') {
     return function (value: number, opts: FormatterOptions) {
       const serie = config.series_in_graph[opts.seriesIndex];
@@ -916,8 +939,9 @@ function getStrokeCurve(config: ChartCardConfig, brush: boolean) {
 }
 
 function getDataLabels_enabledOnSeries(config: ChartCardConfig) {
-  // One row's slots are the points of one series: every one is labelled, the formatter leaves out the slots without
-  if (isOneRow(config.chart_type)) return undefined;
+  // One row's slots are the points of one series, a treemap's series its groups: every one is labelled, the formatter
+  // leaves out the slots without
+  if (isOneRow(config.chart_type) || config.chart_type === 'treemap') return undefined;
   return config.series_in_graph.flatMap((serie, index) => (serie.show.datalabels ? [index] : []));
 }
 

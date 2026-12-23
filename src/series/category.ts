@@ -242,6 +242,51 @@ export function oneRow(slots: ReturnType<typeof categorySlots>): ReturnType<type
   };
 }
 
+// A treemap's group of tiles: an ApexCharts series. Each tile is a slot with a value, of the series `sources`
+export interface TreemapGroup {
+  name: string;
+  labels: string[];
+  values: number[];
+  sources: number[];
+}
+
+/**
+ * The groups of a treemap from the rows of its series, named in `names`: a series with entities (`withEntities`) is a
+ * group named after it, the series of their own share one without a name, at the first one's place. ApexCharts lays
+ * out the tiles in their order: the order of `categories`, then the others in theirs. A slot without a value has none.
+ */
+export function treemapGroups(
+  categories: string[] | undefined,
+  rows: CategoryRow[],
+  names: string[],
+  withEntities: boolean[],
+): TreemapGroup[] {
+  const groups: { name: string; rows: CategoryRow[] }[] = [];
+  let own: { name: string; rows: CategoryRow[] } | undefined;
+  rows.forEach((row, r) => {
+    if (withEntities[r]) groups.push({ name: names[r], rows: [row] });
+    else if (own) own.rows.push(row);
+    else groups.push((own = { name: '', rows: [row] }));
+  });
+  const order = categories ?? [];
+  const rank = (label: string) => (order.includes(label) ? order.indexOf(label) : order.length);
+  return groups.map(({ name, rows }) => {
+    const tiles = rows
+      .flatMap((row) => row.labels.map((label, k) => ({ label, value: row.values[k], source: row.indexes[k] })))
+      .filter((tile): tile is { label: string; value: number; source: number } => tile.value !== null)
+      .sort((a, b) => rank(a.label) - rank(b.label));
+    return { name, labels: tiles.map((tile) => tile.label), values: tiles.map((tile) => tile.value), sources: tiles.map((tile) => tile.source) };
+  });
+}
+
+// ApexCharts' series of a treemap's groups: a tile in the colour `fill` gives its series, else shaded from its group's
+export function treemapSeries(groups: TreemapGroup[], fill: (source: number) => string | undefined) {
+  return groups.map((group) => ({
+    name: group.name,
+    data: group.labels.map((x, k) => ({ x, y: group.values[k], fillColor: fill(group.sources[k]) })),
+  }));
+}
+
 /**
  * The stack of a column series in a bar chart. ApexCharts stacks the columns of a group and sets the groups side by
  * side in each slot, where a group without a value leaves its place empty: each series has its own, those of one slot

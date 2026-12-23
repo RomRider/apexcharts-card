@@ -1238,7 +1238,7 @@ describe('radar charts', () => {
   });
 });
 
-describe('polarArea and funnel charts', () => {
+describe('polarArea, funnel and treemap charts', () => {
   const unitHass = {
     states: {
       'sensor.a': { entity_id: 'sensor.a', state: '21', attributes: { unit_of_measurement: '°C' } },
@@ -1330,6 +1330,45 @@ describe('polarArea and funnel charts', () => {
     const lines = 'var(--divider-color)';
     expect(options('polarArea').plotOptions?.polarArea).toEqual({ rings: { strokeColor: lines }, spokes: { connectorColors: lines } });
     expect(options('polarArea', { layout: 'classic' }).plotOptions?.polarArea).toBeUndefined();
+  });
+
+  it('draws a treemap of tiles without a legend, between gaps in the background colour', () => {
+    const treemap = options('treemap');
+    expect(treemap.chart?.type).toBe('treemap');
+    expect(treemap.series).toEqual([]);
+    expect(treemap.legend?.show).toBe(false);
+    expect(treemap.stroke?.colors).toEqual(['var(--card-background-color)']);
+    // A tile's shade is made from it: one for every group
+    expect(treemap.fill?.opacity).toBe(1);
+    expect(treemap.dataLabels?.enabledOnSeries).toBeUndefined();
+    // ApexCharts' treemap fills the card's width
+    expect(treemap.grid?.padding).toEqual({ left: 16, right: 16 });
+  });
+
+  it("writes a tile's name and value, its name only without data labels", () => {
+    const opts = { value: 21.4, seriesIndex: 0, dataPointIndex: 0 };
+    expect((options('treemap').dataLabels?.formatter as Fn)('Kitchen', opts)).toEqual(['Kitchen', '21']);
+    const off = options('treemap', {}, [{ ...rooms, show: { datalabels: false } }]).dataLabels;
+    expect((off?.formatter as Fn)('Kitchen', opts)).toBe('Kitchen');
+  });
+
+  it('shows the hovered tile in the modern tooltip, in its colour and its own unit, named after its group', () => {
+    const tooltip = options('treemap').tooltip;
+    const w = {
+      globals: { seriesNames: ['Rooms'], colors: ['red'], collapsedSeriesIndices: [] },
+      seriesData: { seriesX: [], series: [[21, 50]] },
+      config: {
+        series: [{ name: 'Rooms', data: [{ x: 'Kitchen', y: 21 }, { x: 'Bedroom', y: 50, fillColor: 'teal' }] }],
+        tooltip: { y: tooltip?.y },
+      },
+    };
+    const tile = (tooltip?.custom as Fn)({ w, seriesIndex: 0, dataPointIndex: 1 });
+    expect(tile).toContain('<div class="apexcharts-tooltip-title">Bedroom</div>');
+    expect(tile).toContain('Rooms');
+    expect(tile).toContain('50 %');
+    expect(tile).toContain('teal');
+    // A tile without a colour of its own: its group's
+    expect((tooltip?.custom as Fn)({ w, seriesIndex: 0, dataPointIndex: 0 })).toContain('red');
   });
 
   it("writes the whole numbers of a polar area's scale whole: ApexCharts gives its formatter no ticks", () => {
