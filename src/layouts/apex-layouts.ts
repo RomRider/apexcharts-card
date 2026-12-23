@@ -26,7 +26,7 @@ import {
   validateInterval,
 } from '../utils/utils';
 import { layoutMinimal } from './minimal';
-import { pointerTime, spansDays, timeTooltip, TooltipContext } from '../interaction/time-tooltip';
+import { categoryTooltip, ComparedSeries, pointerTime, spansDays, timeTooltip, TooltipContext } from '../interaction/time-tooltip';
 import { defaultLineWidth, headerShowsDots, layoutModern, MODERN_AREA_OPACITY, modernBar } from './modern';
 import { barGroup, isCategoryChart } from '../series/category';
 import { getLocales, getDefaultLocale, resolveLocaleName } from '../i18n/locales';
@@ -68,6 +68,8 @@ export function getLayoutConfig(
   getPointerX?: () => number | undefined,
   card?: unknown,
   outsideChart?: (index: number, time: number) => boolean,
+  // Category charts: the series whose value is drawn in slot `dataPointIndex` of the chart's series `seriesIndex`
+  slotSerie?: SlotSerie,
 ): ApexOptions {
   const hass = getHass();
   if (config.chart_type === 'timeline') {
@@ -103,9 +105,11 @@ export function getLayoutConfig(
         formatter: getXTooltipFormatter(config, getHass),
       },
       y: {
-        formatter: getYTooltipFormatter(config, getHass, graphs),
+        formatter: getYTooltipFormatter(config, getHass, graphs, slotSerie),
       },
-      custom: getTimeTooltip(config, getPointerX, getHass, card),
+      custom: getTimeTooltip(config, getPointerX, getHass, card) ?? getCategoryTooltip(config, getHass, card),
+      // Category charts: the series of the slot under the pointer, anywhere in it
+      ...(categoryTooltipOn(config) ? { shared: true, intersect: false } : {}),
       enabledOnSeries: getTooltipEnabledOnSeries(config),
       // Next to the nearest point, as ApexCharts places it, it can cover the points its highlight shows
       ...(getPointerX && timeTooltipOn(config) ? { followCursor: true } : {}),
@@ -113,7 +117,7 @@ export function getLayoutConfig(
     dataLabels: {
       enabled: getDataLabelsEnabled(config),
       enabledOnSeries: getDataLabels_enabledOnSeries(config),
-      formatter: getDataLabelsFormatter(config, graphs, getHass),
+      formatter: getDataLabelsFormatter(config, graphs, getHass, slotSerie),
     },
     plotOptions: {
       radialBar: getPlotOptions_radialBar(config, getHass),
@@ -184,6 +188,9 @@ function baseChart(config: ChartCardConfig, hass: HomeAssistant | undefined) {
     toolbar: { show: false },
   };
 }
+
+// Category charts: the series whose value is drawn in slot `dataPointIndex` of the chart's series `seriesIndex`
+export type SlotSerie = (seriesIndex: number, dataPointIndex: number) => ChartCardSeriesConfig | undefined;
 
 // The card's options, then the `layout`'s, then the user's `apex_config`.
 function withLayoutAndApexConfig(config: ChartCardConfig, def: ApexOptions): ApexOptions {
@@ -411,7 +418,7 @@ function getXTooltipFormatter(
   getHass: () => HomeAssistant | undefined,
   withDate = validateInterval(config.graph_span, 'graph_span') >= HOUR_24 || !!config.span?.offset,
 ): ((val: number) => string) | undefined {
-  if (config.apex_config?.tooltip?.x?.format) return undefined;
+  if (config.apex_config?.tooltip?.x?.format || isCategoryChart(config.chart_type)) return undefined;
   const dateOptions = withDate ? DATE_OPTIONS : {};
   return function (val) {
     const hass = getHass();
@@ -438,10 +445,21 @@ export function timeTooltipOn(config: ChartCardConfig): boolean {
   );
 }
 
-// `show.in_tooltip: false` leaves a series out of the tooltip, ApexCharts' and the time tooltip. Time charts only: the
-// other charts' tooltips list their series differently. undefined when every series is shown
+// Bar charts: the modern tooltip lists the series of the hovered slot, the way the time tooltip does (see
+// categoryTooltip). Not when apex_config sets its own tooltip
+export function categoryTooltipOn(config: ChartCardConfig): boolean {
+  return config.chart_type === 'bar' && !config.apex_config?.tooltip?.custom && (config.modern_tooltip?.enabled ?? true);
+}
+
+// The card's own tooltip, of time or of category charts: the card styles it (see `time-tooltip` in styles.ts)
+export function modernTooltipOn(config: ChartCardConfig): boolean {
+  return timeTooltipOn(config) || categoryTooltipOn(config);
+}
+
+// `show.in_tooltip: false` leaves a series out of the tooltip, ApexCharts' and the time tooltip. Time and bar charts
+// only: the other charts' tooltips list their series differently. undefined when every series is shown
 function getTooltipEnabledOnSeries(config: ChartCardConfig): number[] | undefined {
-  if (!TIMESERIES_TYPES.includes(config.chart_type)) return undefined;
+  if (!TIMESERIES_TYPES.includes(config.chart_type) && config.chart_type !== 'bar') return undefined;
   const shown = config.series_in_graph.flatMap((serie, index) => (serie.show.in_tooltip === false ? [] : [index]));
   return shown.length === config.series_in_graph.length ? undefined : shown;
 }
@@ -470,8 +488,42 @@ function getTimeTooltip(
   if (!getPointerX || !timeTooltipOn(config)) return undefined;
   const timeFormatter = tooltipTimeFormatter(config, getHass, card);
   const custom = tooltipCustom(config, getHass, card);
-  // Series `compare`: the copies under their series, by their index in the chart
-  const compared = config.series_in_graph.map((serie) => {
+  const compared = comparedSeries(config, getHass);
+  // ApexCharts' `w`, not typed by it
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return ({ w, seriesIndex, dataPointIndex }: { w: any; seriesIndex: number; dataPointIndex: number }) => {
+    const pointerX = getPointerX();
+    const time =
+      (pointerX !== undefined ? pointerTime(w, pointerX) : undefined) ??
+      w.seriesData.seriesX[seriesIndex]?.[dataPointIndex];
+    const tooltip = w.config.tooltip;
+    // The card's own time format shows the day when the chart covers more than one day
+    const ownFormatter =
+      !config.apex_config?.tooltip?.x?.formatter &&
+      getXTooltipFormatter(config, getHass, spansDays(w.globals.minX, w.globals.maxX));
+    const formatX =
+      timeFormatter ||
+      ownFormatter ||
+      tooltip.x?.formatter ||
+      ((value: number) => new Date(value).toLocaleString());
+    return timeTooltip(w, time, formatX, tooltipFormatY(w), custom, compared);
+  };
+}
+
+// The parts of a value of the series `i` at point `j` the tooltip shows, from the tooltip's formatters
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function tooltipFormatY(w: any): (value: number, i: number, j: number) => string[] {
+  const tooltip = w.config.tooltip;
+  return (value, i, j) => {
+    const formatter = Array.isArray(tooltip.y) ? tooltip.y[i]?.formatter : tooltip.y?.formatter;
+    const text = formatter ? formatter(value, { seriesIndex: i, dataPointIndex: j, w }) : value;
+    return Array.isArray(text) ? text : [String(text)];
+  };
+}
+
+// Series `compare`: the copies under their series, by their index in the chart
+function comparedSeries(config: ChartCardConfig, getHass: () => HomeAssistant | undefined): (ComparedSeries | undefined)[] {
+  return config.series_in_graph.map((serie) => {
     if (serie.compare_of === undefined) return undefined;
     const of = config.series_in_graph.findIndex((s) => s.index === serie.compare_of);
     if (of < 0 || !serie.offset) return undefined;
@@ -498,28 +550,24 @@ function getTimeTooltip(
       },
     };
   });
+}
+
+// Bar charts: the series of the hovered slot (see categoryTooltip), under its label
+function getCategoryTooltip(config: ChartCardConfig, getHass: () => HomeAssistant | undefined, card: unknown) {
+  if (!categoryTooltipOn(config)) return undefined;
+  const custom = tooltipCustom(config, getHass, card);
+  const compared = comparedSeries(config, getHass);
   // ApexCharts' `w`, not typed by it
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return ({ w, seriesIndex, dataPointIndex }: { w: any; seriesIndex: number; dataPointIndex: number }) => {
-    const pointerX = getPointerX();
-    const time =
-      (pointerX !== undefined ? pointerTime(w, pointerX) : undefined) ??
-      w.seriesData.seriesX[seriesIndex]?.[dataPointIndex];
-    const tooltip = w.config.tooltip;
-    // The card's own time format shows the day when the chart covers more than one day
-    const ownFormatter =
-      !config.apex_config?.tooltip?.x?.formatter &&
-      getXTooltipFormatter(config, getHass, spansDays(w.globals.minX, w.globals.maxX));
-    const formatX =
-      timeFormatter ||
-      ownFormatter ||
-      tooltip.x?.formatter ||
-      ((value: number) => new Date(value).toLocaleString());
-    return timeTooltip(w, time, formatX, (value, i, j) => {
-      const formatter = Array.isArray(tooltip.y) ? tooltip.y[i]?.formatter : tooltip.y?.formatter;
-      const text = formatter ? formatter(value, { seriesIndex: i, dataPointIndex: j, w }) : value;
-      return Array.isArray(text) ? text : [String(text)];
-    }, custom, compared);
+  return ({ w, dataPointIndex }: { w: any; dataPointIndex: number }) => {
+    // With a line, ApexCharts keeps the labels in globals.categoryLabels, not in the axis' categories
+    const label = String(
+      w.globals.categoryLabels?.[dataPointIndex] ??
+        w.config.xaxis?.categories?.[dataPointIndex] ??
+        w.globals.labels?.[dataPointIndex] ??
+        '',
+    );
+    return categoryTooltip(w, dataPointIndex, label, tooltipFormatY(w), custom, compared);
   };
 }
 
@@ -533,7 +581,7 @@ function tooltipCustom(
   const code = config.modern_tooltip?.custom;
   if (!code) return undefined;
   const hass = liveHass(getHass, { card, variables: config.variables }).hass;
-  const fn = evalString(code, hass, '{ time, title, rows, points, w }') as (
+  const fn = evalString(code, hass, '{ time, category, title, rows, points, w }') as (
     context: TooltipContext & { hass: HomeAssistant },
   ) => unknown;
   return (context) => fn({ ...context, hass });
@@ -584,11 +632,13 @@ function getYTooltipFormatter(
   config: ChartCardConfig,
   getHass: () => HomeAssistant | undefined,
   graphs: (GraphEntry | undefined)[] | undefined,
+  slotSerie?: SlotSerie,
 ) {
   return function (value: number | null | undefined, opts: CandleTooltipOptions) {
     // An empty bucket, such as the ones that fill the rest of a column chart (#1130): no value to show
     if (value === null || value === undefined) return [''];
-    const serie = drawnSerie(config, opts.seriesIndex, graphs);
+    // An entry has its own unit, invert and states
+    const serie = slotSerie?.(opts.seriesIndex, opts.dataPointIndex) ?? drawnSerie(config, opts.seriesIndex, graphs);
     if (serie.type === 'candlestick') return [candleTooltip(serie, getHass(), getLang(config, getHass()), opts)];
     return [formatValue(value, serie, getHass(), undefined, graphs)];
   };
@@ -649,6 +699,7 @@ function getDataLabelsFormatter(
   config: ChartCardConfig,
   graphs: (GraphEntry | undefined)[] | undefined,
   getHass: () => HomeAssistant | undefined,
+  slotSerie?: SlotSerie,
 ) {
   if (config.chart_type === 'pie' || config.chart_type === 'donut') {
     return function (value: number, opts: FormatterOptions) {
@@ -660,7 +711,9 @@ function getDataLabelsFormatter(
     };
   }
   return function (value: number | null, opts: FormatterOptions) {
-    const serie = config.series_in_graph[opts.seriesIndex];
+    const drawn = config.series_in_graph[opts.seriesIndex];
+    // An entry has its own invert and states; the series' labels show or not
+    const serie = { ...(slotSerie?.(opts.seriesIndex, opts.dataPointIndex) ?? drawn), show: drawn.show };
     const locale = getHass()?.locale;
     if (serie.show.datalabels === 'total') {
       return myFormatNumber(opts.w.globals.stackedSeriesTotals[opts.dataPointIndex], locale, serie.float_precision);

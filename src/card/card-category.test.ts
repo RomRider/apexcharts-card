@@ -58,7 +58,15 @@ describe('a bar chart', () => {
         [21, 19, null],
         [null, null, 7],
       ],
+      sources: [
+        [2, 3, undefined],
+        [undefined, undefined, 1],
+      ],
     });
+    // The unit and the states of a value are those of its entry
+    expect(card._slotSerie(0, 1)).toBe(card._config.series[3]);
+    expect(card._slotSerie(1, 2)).toBe(card._config.series[1]);
+    expect(card._slotSerie(1, 0)).toBeUndefined();
     // The series with entities loads nothing of its own
     expect(card._graphs.map((graph: unknown) => !!graph)).toEqual([false, true, true, true]);
   });
@@ -73,6 +81,6 @@ describe('a bar chart', () => {
 
   it('starts with the categories', async () => {
     const { slots } = await drawn({ categories: ['Garage', 'Room'], series: [{ name: 'T', entities: [{ entity: 'sensor.kitchen' }, { entity: 'sensor.bedroom', name: 'Room' }] }] });
-    expect(slots).toEqual({ labels: ['Garage', 'Room', 'Kitchen'], data: [[null, 19, 21]] });
+    expect(slots).toEqual({ labels: ['Garage', 'Room', 'Kitchen'], data: [[null, 19, 21]], sources: [[undefined, 2, 1]] });
   });
 });

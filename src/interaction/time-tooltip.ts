@@ -105,9 +105,11 @@ export interface TooltipRow {
 }
 
 // What `modern_tooltip.custom` gets: `rows` the series listed, `points` every visible series, those with
-// `in_tooltip: false` too. `time` and `title`: the time of the point nearest the mouse, and as formatted
+// `in_tooltip: false` too. `title`: as shown. Time charts: `time`, the time of the point nearest the mouse. Category
+// charts: `category`, the label of the slot
 export interface TooltipContext {
-  time: Date;
+  time?: Date;
+  category?: string;
   title: string;
   rows: TooltipRow[];
   points: TooltipRow[];
@@ -137,54 +139,60 @@ function swatch({ color, dash, width, opacity }: ComparedSeries): string {
   return `<svg width="12" height="12" viewBox="0 0 12 12">${shape}</svg>`;
 }
 
-// The tooltip's HTML, in ApexCharts' own markup so it looks the same. `formatY` returns ApexCharts' parts of a value
-// (see the y formatter), `formatX` the time. Empty when no series has a value. `custom` gives the HTML instead, when
-// it returns some. `compared`, by series index: the previous periods, shown under their series with their offset
-export function timeTooltip(
+// The row of the point `j` of series `i`, in ApexCharts' own markup so it looks the same. `formatY` returns
+// ApexCharts' parts of a value (see the y formatter). undefined when the value shows nothing
+function tooltipRow(
   w: TimeTooltipW,
-  time: number,
-  formatX: (time: number) => string,
+  i: number,
+  j: number,
   formatY: (value: number, seriesIndex: number, dataPointIndex: number) => string[],
+): TooltipRow | undefined {
+  const value = w.seriesData.series[i]?.[j];
+  const point = w.config?.series[i]?.data?.[j];
+  const range = (point as [number, unknown] | undefined)?.[1];
+  const own = bandValue(w, i, j);
+  const band = own === undefined && Array.isArray(range) && range.length === 2;
+  const text =
+    own !== undefined
+      ? formatY(own as number, i, j).join('')
+      : band
+        ? `${formatY(range[0], i, j).join('')} – ${formatY(range[1], i, j).join('')}`
+        : formatY(value as number, i, j).join('');
+  if (!text) return undefined;
+  const color = seriesColor(w, i);
+  const name = w.globals.seriesNames[i] ?? '';
+  const html =
+    `<div class="apexcharts-tooltip-series-group apexcharts-active" style="display: flex;">` +
+    `<span class="apexcharts-tooltip-marker" style="background-color: ${color}; color: ${color}; border-radius: 50%;"></span>` +
+    `<div class="apexcharts-tooltip-text"><div class="apexcharts-tooltip-y-group">` +
+    `<span class="apexcharts-tooltip-text-y-label">${escape(name)}</span>` +
+    `<span class="apexcharts-tooltip-text-y-value">${text}</span></div></div></div>`;
+  return { seriesIndex: i, dataPointIndex: j, name, color, value: own ?? (band ? range : value), text, point, html };
+}
+
+const listedOn = (w: TimeTooltipW, i: number) => {
+  const enabledOn = w.config?.tooltip?.enabledOnSeries;
+  return !Array.isArray(enabledOn) || enabledOn.includes(i);
+};
+
+// The tooltip of `points` (every series, those out of the tooltip too) under `title`, escaped. `custom` gives the
+// HTML instead, when it returns some. `compared`, by series index: the previous periods, shown under their series
+// with their offset
+function tooltipHtml(
+  w: TimeTooltipW,
+  points: TooltipRow[],
+  title: string,
+  context: Pick<TooltipContext, 'time' | 'category'>,
   custom?: (context: TooltipContext) => unknown,
   compared?: (ComparedSeries | undefined)[],
 ): string {
-  const enabledOn = w.config?.tooltip?.enabledOnSeries;
-  let nearest: number | undefined;
-  const points = hoveredPoints(w, time, true).flatMap(({ i, j }): TooltipRow[] => {
-    const x = w.seriesData.seriesX[i][j];
-    const value = w.seriesData.series[i][j];
-    const point = w.config?.series[i]?.data?.[j];
-    const range = (point as [number, unknown] | undefined)?.[1];
-    const own = bandValue(w, i, j);
-    const band = own === undefined && Array.isArray(range) && range.length === 2;
-    const text =
-      own !== undefined
-        ? formatY(own as number, i, j).join('')
-        : band
-          ? `${formatY(range[0], i, j).join('')} – ${formatY(range[1], i, j).join('')}`
-          : formatY(value as number, i, j).join('');
-    if (!text) return [];
-    const listed = !Array.isArray(enabledOn) || enabledOn.includes(i);
-    if (listed && (nearest === undefined || Math.abs(x - time) < Math.abs(nearest - time))) nearest = x;
-    const color = seriesColor(w, i);
-    const name = w.globals.seriesNames[i] ?? '';
-    const html =
-      `<div class="apexcharts-tooltip-series-group apexcharts-active" style="display: flex;">` +
-      `<span class="apexcharts-tooltip-marker" style="background-color: ${color}; color: ${color}; border-radius: 50%;"></span>` +
-      `<div class="apexcharts-tooltip-text"><div class="apexcharts-tooltip-y-group">` +
-      `<span class="apexcharts-tooltip-text-y-label">${escape(name)}</span>` +
-      `<span class="apexcharts-tooltip-text-y-value">${text}</span></div></div></div>`;
-    return [{ seriesIndex: i, dataPointIndex: j, name, color, value: own ?? (band ? range : value), text, point, html }];
-  });
-  if (nearest === undefined) return '';
   // The compared periods come after all the series in the chart: here, right after their own
   const place = ({ seriesIndex }: TooltipRow) => compared?.[seriesIndex]?.of ?? seriesIndex;
   points.sort((a, b) => place(a) - place(b) || a.seriesIndex - b.seriesIndex);
-  const rows = points.filter(({ seriesIndex }) => !Array.isArray(enabledOn) || enabledOn.includes(seriesIndex));
-  const title = escape(formatX(nearest));
+  const rows = points.filter(({ seriesIndex }) => listedOn(w, seriesIndex));
   if (custom) {
     try {
-      const html = custom({ time: new Date(nearest), title, rows, points, w });
+      const html = custom({ ...context, title, rows, points, w });
       if (html) return String(html);
     } catch (e) {
       console.error('apexcharts-card: modern_tooltip.custom failed', e);
@@ -210,6 +218,48 @@ export function timeTooltip(
     );
   });
   return `<div class="apexcharts-tooltip-title">${title}</div>${html.join('')}`;
+}
+
+// The tooltip of a time chart at `time`, `formatX` its time. Empty when no series has a value there
+export function timeTooltip(
+  w: TimeTooltipW,
+  time: number,
+  formatX: (time: number) => string,
+  formatY: (value: number, seriesIndex: number, dataPointIndex: number) => string[],
+  custom?: (context: TooltipContext) => unknown,
+  compared?: (ComparedSeries | undefined)[],
+): string {
+  let nearest: number | undefined;
+  const points = hoveredPoints(w, time, true).flatMap(({ i, j }): TooltipRow[] => {
+    const row = tooltipRow(w, i, j, formatY);
+    if (!row) return [];
+    const x = w.seriesData.seriesX[i][j];
+    if (listedOn(w, i) && (nearest === undefined || Math.abs(x - time) < Math.abs(nearest - time))) nearest = x;
+    return [row];
+  });
+  if (nearest === undefined) return '';
+  return tooltipHtml(w, points, escape(formatX(nearest)), { time: new Date(nearest) }, custom, compared);
+}
+
+// The tooltip of a category chart over the slot `j` named `label`: every visible series with a value there. Empty
+// when none has one
+export function categoryTooltip(
+  w: TimeTooltipW,
+  j: number,
+  label: string,
+  formatY: (value: number, seriesIndex: number, dataPointIndex: number) => string[],
+  custom?: (context: TooltipContext) => unknown,
+  compared?: (ComparedSeries | undefined)[],
+): string {
+  const points = w.seriesData.series.flatMap((data, i): TooltipRow[] => {
+    if (w.globals.collapsedSeriesIndices.includes(i)) return [];
+    const value = data?.[j];
+    if (value === null || value === undefined) return [];
+    const row = tooltipRow(w, i, j, formatY);
+    return row ? [row] : [];
+  });
+  if (!points.some(({ seriesIndex }) => listedOn(w, seriesIndex))) return '';
+  return tooltipHtml(w, points, escape(label), { category: label }, custom, compared);
 }
 
 // Of `points`, the one nearest `time`: the first of them on a tie

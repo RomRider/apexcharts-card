@@ -43,7 +43,7 @@ import ApexCharts from 'apexcharts';
 import { stylesApex } from './card/styles';
 import { HassEntityState } from 'home-assistant-js-websocket';
 import { brushSelection, Span } from './interaction/brush-selection';
-import { runApexConfig, getBrushLayoutConfig, getLayoutConfig, timeTooltipOn } from './layouts/apex-layouts';
+import { runApexConfig, getBrushLayoutConfig, getLayoutConfig, modernTooltipOn } from './layouts/apex-layouts';
 import { historyState, legendStates, rawState, timelineHeaderState } from './series/series-state';
 import { deepEqual } from './utils/deep-equal';
 import { missedUpdates, sameWindow } from './data/kept-data';
@@ -451,6 +451,8 @@ class ChartsCard extends LitElement {
 
   // The x of the pointer on the page, last seen over the chart: see the time tooltip
   private _pointerX?: number;
+  // Category charts: the series of each value of the chart, by series and slot (see _slotSerie)
+  private _slotSources?: (number | undefined)[][];
 
   // `show.header_stats` of each series, in the order it asks for them, computed at each update
   private _headerStats: (number | null)[][] = [];
@@ -1815,7 +1817,7 @@ class ChartsCard extends LitElement {
       section: !!config.section_mode,
       modern: config.layout === 'modern',
       minimal: config.layout === 'minimal',
-      'time-tooltip': timeTooltipOn(config),
+      'time-tooltip': modernTooltipOn(config),
       'no-background': config.show?.background === false,
       'range-bar': !!this._rawConfig && isRangeBar(this._rawConfig),
     };
@@ -2369,6 +2371,7 @@ class ChartsCard extends LitElement {
         () => this._pointerX,
         this,
         (index, time) => this._outsideChart(index, time),
+        (seriesIndex, dataPointIndex) => this._slotSerie(seriesIndex, dataPointIndex),
       );
       // First: a scroll's moves don't reach the tooltip
       this._chartListeners?.abort();
@@ -2954,7 +2957,16 @@ class ChartsCard extends LitElement {
       (index) => this._graphs?.[index]?.lastState ?? null,
       (serie) => computeName(serie.index, config.series, this._hass, this._hass?.states[serie.entity]),
     );
-    return { series: config.series_in_graph, rows, slots: categorySlots(config.categories, rows) };
+    const slots = categorySlots(config.categories, rows);
+    this._slotSources = slots.sources;
+    return { series: config.series_in_graph, rows, slots };
+  }
+
+  // The series whose value is drawn in slot `dataPointIndex` of the chart's series `seriesIndex`: an entry, or the
+  // series itself
+  private _slotSerie(seriesIndex: number, dataPointIndex: number): ChartCardSeriesConfig | undefined {
+    const index = this._slotSources?.[seriesIndex]?.[dataPointIndex];
+    return index === undefined ? undefined : this._config?.series[index];
   }
 
   // The card's `yaxis` of a category chart, its range from the values in its slots

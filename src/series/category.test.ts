@@ -293,8 +293,8 @@ describe('categorySlots', () => {
   it('puts the labels in order of appearance, a row of values each series', () => {
     expect(
       categorySlots(undefined, [
-        { labels: ['Kitchen', 'Bedroom'], values: [21, 19] },
-        { labels: ['Bedroom', 'Office'], values: [50, 45] },
+        { labels: ['Kitchen', 'Bedroom'], values: [21, 19], indexes: [2, 3] },
+        { labels: ['Bedroom', 'Office'], values: [50, 45], indexes: [4, 5] },
       ]),
     ).toEqual({
       labels: ['Kitchen', 'Bedroom', 'Office'],
@@ -302,13 +302,19 @@ describe('categorySlots', () => {
         [21, 19, null],
         [null, 50, 45],
       ],
+      // The series of each value, for its unit and its states
+      sources: [
+        [2, 3, undefined],
+        [undefined, 4, 5],
+      ],
     });
   });
 
   it('starts with `categories`, in their order, kept when empty', () => {
-    expect(categorySlots(['Office', 'Garage', 'Kitchen'], [{ labels: ['Kitchen', 'Bedroom'], values: [21, 19] }])).toEqual({
+    expect(categorySlots(['Office', 'Garage', 'Kitchen'], [{ labels: ['Kitchen', 'Bedroom'], values: [21, 19], indexes: [1, 2] }])).toEqual({
       labels: ['Office', 'Garage', 'Kitchen', 'Bedroom'],
       data: [[null, null, 21, 19]],
+      sources: [[undefined, undefined, 1, 2]],
     });
   });
 });
@@ -326,8 +332,8 @@ describe('categoryRows', () => {
     const values: Record<number, number | null> = { 1: 7, 2: 21, 3: null };
     const rows = categoryRows(series, (index) => values[index] ?? null, (serie) => String(serie.name));
     expect(rows).toEqual([
-      { labels: ['Kitchen', 'Bedroom'], values: [21, null] },
-      { labels: ['Panel'], values: [7] },
+      { labels: ['Kitchen', 'Bedroom'], values: [21, null], indexes: [2, 3] },
+      { labels: ['Panel'], values: [7], indexes: [1] },
     ]);
   });
 
@@ -335,7 +341,7 @@ describe('categoryRows', () => {
     const series = filled([
       { name: 'T', invert: true, entities: [{ entity: 'sensor.a', name: 'A' }, { entity: 'sensor.b', name: 'B', invert: false }] },
     ]);
-    expect(categoryRows(series, () => 5, (serie) => String(serie.name))).toEqual([{ labels: ['A', 'B'], values: [-5, 5] }]);
+    expect(categoryRows(series, () => 5, (serie) => String(serie.name))).toEqual([{ labels: ['A', 'B'], values: [-5, 5], indexes: [1, 2] }]);
   });
 });
 

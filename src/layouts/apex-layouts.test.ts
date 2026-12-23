@@ -1044,6 +1044,79 @@ describe('bar charts', () => {
     expect(layout({ stacked: true }, [{ ...rooms, stack_group: 'a' }]).legend?.clusterGroupedSeries).toBe(false);
   });
 
+  describe('modern tooltip', () => {
+    // The slots' series, as the card knows them once the data is drawn
+    const unitHass = {
+      states: {
+        'sensor.a': { entity_id: 'sensor.a', state: '21', attributes: { unit_of_measurement: '°C' } },
+        'sensor.b': { entity_id: 'sensor.b', state: '50', attributes: { unit_of_measurement: '%' } },
+      },
+    } as unknown as HomeAssistant;
+    const tooltipOf = (card: Record<string, unknown>, series: Record<string, unknown>[]) => {
+      const config = bar(card, series);
+      // series[1] and series[2]: the entries Kitchen and Bedroom of series[0]
+      const slotSerie = (i: number, j: number) => (i === 0 ? config.series[1 + j] : undefined);
+      return getLayoutConfig(config, () => unitHass, undefined, undefined, undefined, undefined, undefined, slotSerie).tooltip;
+    };
+    const two = { name: 'T', entities: [{ entity: 'sensor.a', name: 'Kitchen' }, { entity: 'sensor.b', name: 'Bedroom' }] };
+    const w = {
+      globals: { seriesNames: ['T'], colors: ['orange'], collapsedSeriesIndices: [], labels: ['Kitchen', 'Bedroom'] },
+      seriesData: { seriesX: [], series: [[21, 50]] },
+      config: { series: [{}], tooltip: {}, xaxis: { categories: ['Kitchen', 'Bedroom'] } },
+    };
+
+    it('lists the series of the hovered slot, shared over the whole slot', () => {
+      const tooltip = tooltipOf({}, [two]);
+      expect(tooltip?.shared).toBe(true);
+      expect(tooltip?.intersect).toBe(false);
+      const custom = tooltip?.custom as (o: unknown) => string;
+      w.config.tooltip = { y: tooltip?.y };
+      const html = custom({ w, seriesIndex: 0, dataPointIndex: 1 });
+      expect(html).toContain('<div class="apexcharts-tooltip-title">Bedroom</div>');
+      // The unit of the slot's own entity
+      expect(html).toContain('50 %');
+    });
+
+    it('takes the label of the slot where ApexCharts keeps it on a chart with lines (globals.categoryLabels)', () => {
+      const tooltip = tooltipOf({}, [two, { name: 'L', type: 'line' }]);
+      const combo = {
+        ...w,
+        globals: { ...w.globals, labels: [1, 2], categoryLabels: ['Kitchen', 'Bedroom'] },
+        config: { ...w.config, tooltip: { y: tooltip?.y }, xaxis: { categories: [] } },
+      };
+      const html = (tooltip?.custom as (o: unknown) => string)({ w: combo, seriesIndex: 0, dataPointIndex: 1 });
+      expect(html).toContain('<div class="apexcharts-tooltip-title">Bedroom</div>');
+    });
+
+    it('leaves the x of the tooltip to ApexCharts: a slot is no time', () => {
+      expect(tooltipOf({}, [two])?.x?.formatter).toBeUndefined();
+    });
+
+    it("formats a value with its slot's entry: its unit, its invert", () => {
+      const formatter = (tooltipOf({}, [{ ...two, entities: [two.entities[0], { ...two.entities[1], invert: true }] }])?.y as unknown as {
+        formatter: (value: number, opts: { seriesIndex: number; dataPointIndex: number }) => string[];
+      }).formatter;
+      expect(formatter(21, { seriesIndex: 0, dataPointIndex: 0 }).join('')).toContain('21 °C');
+      expect(formatter(-50, { seriesIndex: 0, dataPointIndex: 1 }).join('')).toContain('50 %');
+    });
+
+    it('gives modern_tooltip.custom code the label of the slot', () => {
+      const tooltip = tooltipOf({ modern_tooltip: { custom: '[[[ return `${category}: ${rows.length}`; ]]]' } }, [two]);
+      w.config.tooltip = { y: tooltip?.y };
+      expect((tooltip?.custom as (o: unknown) => string)({ w, seriesIndex: 0, dataPointIndex: 0 })).toBe('Kitchen: 1');
+    });
+
+    it("leaves the tooltip to ApexCharts with apex_config's own, or modern_tooltip.enabled: false", () => {
+      const own = () => 'mine';
+      expect(tooltipOf({ apex_config: { tooltip: { custom: own } } }, [two])?.custom).toBe(own);
+      expect(tooltipOf({ modern_tooltip: { enabled: false } }, [two])?.custom).toBeUndefined();
+    });
+
+    it('leaves out the series with show.in_tooltip: false', () => {
+      expect(tooltipOf({}, [two, { ...two, show: { in_tooltip: false } }])?.enabledOnSeries).toEqual([0]);
+    });
+  });
+
   it('writes the values on the columns with show.datalabels', () => {
     expect(layout({}, [rooms]).dataLabels?.enabled).toBe(false);
     expect(layout({}, [{ ...rooms, show: { datalabels: true } }]).dataLabels?.enabled).toBe(true);

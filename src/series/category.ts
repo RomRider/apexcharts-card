@@ -141,10 +141,12 @@ export function entrySeries(config: ChartCardExternalConfig): ChartCardSeriesExt
   return entries.length ? [...series, ...entries] : config.series;
 }
 
-// The labels and values of a series drawn in a category chart, slot by slot
+// The labels and values of a series drawn in a category chart, slot by slot, and the index of the series (an entry,
+// or itself) of each
 export interface CategoryRow {
   labels: string[];
   values: (number | null)[];
+  indexes: number[];
 }
 
 /**
@@ -164,23 +166,32 @@ export function categoryRows(
   return series
     .filter((serie) => serie.show.in_chart && serie.entry_of === undefined)
     .map((serie) => {
-      if (!serie.entities) return { labels: [label(serie)], values: [drawn(serie)] };
+      if (!serie.entities) return { labels: [label(serie)], values: [drawn(serie)], indexes: [serie.index] };
       const entries = series.filter((entry) => entry.entry_of === serie.index);
-      return { labels: entries.map(label), values: entries.map(drawn) };
+      return { labels: entries.map(label), values: entries.map(drawn), indexes: entries.map((entry) => entry.index) };
     });
 }
 
 /**
  * The slots of a category chart: `categories` in their order, then the other labels of the rows in order of
- * appearance; and the values of each row in these slots, null where a row has none.
+ * appearance; and the values of each row in these slots, null where a row has none, with the index of their series.
  */
-export function categorySlots(categories: string[] | undefined, rows: CategoryRow[]): { labels: string[]; data: (number | null)[][] } {
+export function categorySlots(
+  categories: string[] | undefined,
+  rows: CategoryRow[],
+): { labels: string[]; data: (number | null)[][]; sources: (number | undefined)[][] } {
   const labels = [...new Set([...(categories ?? []), ...rows.flatMap((row) => row.labels)])];
-  const data = rows.map((row) => {
-    const values = new Map(row.labels.map((label, index) => [label, row.values[index]]));
-    return labels.map((label) => values.get(label) ?? null);
-  });
-  return { labels, data };
+  const slotsOf = (row: CategoryRow) => new Map(row.labels.map((label, index) => [label, index]));
+  const slots = rows.map(slotsOf);
+  const cell = <T>(row: number, values: T[], label: string) => {
+    const index = slots[row].get(label);
+    return index === undefined ? undefined : values[index];
+  };
+  return {
+    labels,
+    data: rows.map((row, r) => labels.map((label) => cell(r, row.values, label) ?? null)),
+    sources: rows.map((row, r) => labels.map((label) => cell(r, row.indexes, label))),
+  };
 }
 
 /**

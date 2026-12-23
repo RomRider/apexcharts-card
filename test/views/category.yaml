@@ -201,3 +201,43 @@ cards:
             entities:
               - { entity: sensor.outside_humidity, name: Living room }
               - { entity: sensor.outside_humidity, name: Kitchen }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        graph_span: 1h
+        header: { show: true, title: 'bar tooltip: units of the entries, Max out of the tooltip' }
+        series:
+          - name: Now
+            entities: &mixed
+              - { entity: sensor.outside_temperature, name: Temperature }
+              - { entity: sensor.outside_humidity, name: Humidity }
+              - { entity: sensor.carbon_dioxide, name: CO2 }
+          - name: Min
+            type: line
+            group_by: { func: min }
+            entities: *mixed
+          - name: Max
+            group_by: { func: max }
+            show: { in_tooltip: false }
+            entities: *mixed
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        header: { show: true, title: 'bar tooltip: modern_tooltip.custom' }
+        modern_tooltip:
+          custom: |
+            [[[ return `<div class="apexcharts-tooltip-title">${category}</div>` +
+              rows.map((row) => `<div style="padding: 4px 12px">${row.name}: ${row.text}</div>`).join('') ]]]
+        series:
+          - name: Battery
+            entities:
+              - { entity: sensor.outside_temperature_battery, name: Thermometer }
+              - { entity: sensor.carbon_dioxide_battery, name: CO2 sensor }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        horizontal: true
+        header: { show: true, title: 'bar tooltip: horizontal' }
+        series:
+          - name: Now
+            entities: *mixed
