@@ -299,6 +299,26 @@ cards:
       - type: custom:apexcharts-card
         chart_type: bar
         graph_span: 1h
+        header: { show: true, title: 'bar slots: columns closed up in the middle; Random after the hour before of Avg in Humidity' }
+        series:
+          - name: Avg
+            group_by: { func: avg }
+            compare: true
+            entities:
+              - { entity: sensor.outside_temperature, name: Temperature }
+              - { entity: sensor.outside_humidity, name: Humidity }
+          - name: Random
+            group_by: { func: avg }
+            entities:
+              - { entity: sensor.random0_100, name: Humidity }
+              - { entity: sensor.random0_100, name: Random }
+          - entity: sensor.random_0_1000
+            name: Alone
+            transform: return x / 10;
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        graph_span: 1h
         stacked: true
         header: { show: true, title: 'bar compare: stacked, two hours back' }
         series:

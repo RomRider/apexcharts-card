@@ -1,4 +1,4 @@
-import { ApexLocale, ApexOptions } from 'apexcharts';
+import { ApexLocale, ApexOptions, ApexPlotOptions } from 'apexcharts';
 import { HomeAssistant } from 'custom-card-helpers';
 import {
   DEFAULT_FLOAT_PRECISION,
@@ -28,7 +28,8 @@ import {
 import { layoutMinimal } from './minimal';
 import { categoryTooltip, ComparedSeries, pointerTime, spansDays, timeTooltip, TooltipContext } from '../interaction/time-tooltip';
 import { defaultLineWidth, headerShowsDots, layoutModern, MODERN_AREA_OPACITY, modernBar } from './modern';
-import { barGroup, isCategoryChart } from '../series/category';
+import { barGroup, isCategoryChart, slotLane } from '../series/category';
+import { ownPositions } from '../data/compare-apex';
 import { getLocales, getDefaultLocale, resolveLocaleName } from '../i18n/locales';
 import GraphEntry from '../data/graphEntry';
 import { legendClusterGroupedSeries } from '../series/yaxis';
@@ -121,8 +122,15 @@ export function getLayoutConfig(
     },
     plotOptions: {
       radialBar: getPlotOptions_radialBar(config, getHass),
-      ...(config.layout === 'modern' || config.horizontal
-        ? { bar: { ...(config.layout === 'modern' ? modernBar : {}), ...(config.horizontal ? { horizontal: true } : {}) } }
+      ...(config.layout === 'modern' || config.chart_type === 'bar'
+        ? {
+            bar: {
+              ...(config.layout === 'modern' ? modernBar : {}),
+              ...(config.horizontal ? { horizontal: true } : {}),
+              // Read by the build patch scripts/slot-lanes.mjs
+              ...(config.chart_type === 'bar' ? { slotLane: slotLane(ownPositions(config.series_in_graph)) } : {}),
+            } as ApexPlotOptions['bar'],
+          }
         : {}),
     },
     legend: {

@@ -232,6 +232,37 @@ export function barGroup(
   return serie.compare_of === undefined ? 'slots' : `slots ${serie.offset}`;
 }
 
+/** What slotLane reads of ApexCharts' chart */
+export interface LaneChart {
+  seriesData: { series: (number | null)[][] };
+  labelData: { seriesGroupIndex: number[] };
+  globals: { barGroups: number[]; collapsedSeriesIndices: number[] };
+}
+
+/**
+ * The place of a column in its slot, in column widths, for the build patch of ApexCharts' stacked columns
+ * (scripts/slot-lanes.mjs), which gives `lane`, the group's place in every slot. Here the groups with a value in the
+ * slot close up in the middle of it: in the order of `order` (ownPositions: a previous period beside its series),
+ * hidden series and lines left out. A series without a value keeps `lane`.
+ */
+export function slotLane(order: number[]) {
+  return (w: LaneChart, realIndex: number, j: number, lane: number): number => {
+    const groupOf = w.labelData.seriesGroupIndex;
+    const { barGroups, collapsedSeriesIndices } = w.globals;
+    const shown = (r: number) =>
+      w.seriesData.series[r]?.[j] != null && !collapsedSeriesIndices.includes(r) && barGroups.includes(groupOf[r]);
+    if (!shown(realIndex)) return lane;
+    // Each group by its first series in the slot
+    const first = new Map<number, number>();
+    w.seriesData.series.forEach((_, r) => {
+      const at = first.get(groupOf[r]);
+      if (shown(r) && (at === undefined || order[r] < order[at])) first.set(groupOf[r], r);
+    });
+    const groups = [...first].sort(([, a], [, b]) => order[a] - order[b] || a - b).map(([group]) => group);
+    return (barGroups.length - groups.length) / 2 + groups.indexOf(groupOf[realIndex]);
+  };
+}
+
 /**
  * The range of the values drawn in the slots of a series, for its y-axis: with their slots, from 0 with columns (as
  * ApexCharts starts them), and of the values before `invert`, which the y-axis turns over again (see updateYAxisRanges)

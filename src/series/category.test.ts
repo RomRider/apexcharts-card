@@ -11,6 +11,7 @@ import {
   headerName,
   headerOrder,
   isCategoryChart,
+  slotLane,
 } from './category';
 import { ChartCardExternalConfig } from '../types/types-config';
 import { ChartCardSeriesConfig } from '../types/types';
@@ -431,6 +432,52 @@ describe('barGroup', () => {
 
   it('gives no group to lines, areas and points', () => {
     for (const type of ['line', 'area', 'scatter']) expect(barGroup(card(), { index: 0, type } as never)).toBeUndefined();
+  });
+});
+
+describe('slotLane', () => {
+  // ApexCharts' state as slotLane reads it: the values of each series by slot, their groups, the hidden series
+  const chart = (series: (number | null)[][], groups: number[], hidden: number[] = [], lines: number[] = []) => ({
+    seriesData: { series },
+    labelData: { seriesGroupIndex: groups },
+    globals: { barGroups: [...new Set(groups.filter((_, r) => !lines.includes(r)))], collapsedSeriesIndices: hidden },
+  });
+  // The place of each series in each slot; -1: ApexCharts' own, for a series without a value there
+  const places = (w: ReturnType<typeof chart>, order: number[]) =>
+    w.seriesData.series.map((data, r) => data.map((_, j) => slotLane(order)(w, r, j, -1)));
+  // Avg in Temperature and Humidity, Random alone in its slot, then the 2 previous periods of Avg
+  const avg = [15, 54, null];
+  const order = [0, 1, 0, 0];
+
+  it('closes up the groups with a value in each slot, in its middle, the previous periods beside their series', () => {
+    expect(places(chart([avg, [null, null, 100], avg, avg], [0, 1, 2, 3]), order)).toEqual([
+      [0.5, 0.5, -1],
+      [-1, -1, 1.5],
+      [1.5, 1.5, -1],
+      [2.5, 2.5, -1],
+    ]);
+  });
+
+  it('puts a series after the previous periods of the one before it', () => {
+    expect(places(chart([avg, [null, 30, 100], avg, avg], [0, 1, 2, 3]), order).map((data) => data[1])).toEqual([0, 3, 1, 2]);
+  });
+
+  it('keeps the place of a zero, not of a hidden series (ApexCharts sets its values to 0)', () => {
+    expect(places(chart([avg, [null, 0, 100], avg, avg], [0, 1, 2, 3]), order)[1][1]).toBe(3);
+    const hidden = places(chart([avg, [0, 0, 0], avg, avg], [0, 1, 2, 3], [1]), order);
+    expect(hidden.map((data) => data[1])).toEqual([0.5, -1, 1.5, 2.5]);
+  });
+
+  it('gives one place to the columns stacked in a group', () => {
+    expect(places(chart([[1], [2], [3]], [0, 0, 1]), [0, 1, 2])).toEqual([[0], [0], [1]]);
+  });
+
+  it('leaves the lines out', () => {
+    expect(places(chart([[1, null], [5, 5], [null, 2]], [0, 1, 2], [], [1]), [0, 1, 2])).toEqual([
+      [0.5, -1],
+      [-1, -1],
+      [-1, 0.5],
+    ]);
   });
 });
 

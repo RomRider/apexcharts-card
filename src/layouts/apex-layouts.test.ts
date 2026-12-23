@@ -1017,6 +1017,29 @@ describe('bar charts', () => {
     ]);
   });
 
+  it('closes up the columns of each slot, the previous periods beside their series', () => {
+    const external = {
+      type: 'custom:apexcharts-card',
+      chart_type: 'bar',
+      series: [
+        { ...rooms, compare: ['-1d'] },
+        { entity: 'sensor.s0', name: 'Random' },
+      ],
+    } as ChartCardExternalConfig;
+    const config = bar({}, entrySeries({ ...external, series: compareSeries(external) }) as Record<string, unknown>[]);
+    const lane = (getLayoutConfig(config, () => hass, undefined).plotOptions?.bar as { slotLane: (...args: unknown[]) => number }).slotLane;
+    // Temperature in Kitchen and Bedroom, Random in its slot, then the previous day of Temperature
+    const w = {
+      seriesData: { series: [[21, 19, null], [null, null, 5], [20, 18, null]] },
+      labelData: { seriesGroupIndex: [0, 1, 2] },
+      globals: { barGroups: [0, 1, 2], collapsedSeriesIndices: [] },
+    };
+    expect([0, 2, 1].map((r) => lane(w, r, 0, -1))).toEqual([0.5, 1.5, -1]);
+    expect(lane(w, 1, 2, -1)).toBe(1);
+    expect((layout({ layout: 'classic' }, [rooms]).plotOptions?.bar as { slotLane?: unknown })?.slotLane).toBeInstanceOf(Function);
+    expect((getLayoutConfig(makeConfig(), () => hass, undefined).plotOptions?.bar as { slotLane?: unknown })?.slotLane).toBeUndefined();
+  });
+
   it('draws the points of a scatter series, and no other markers', () => {
     expect(layout({}, [rooms, { entity: 'sensor.s0', type: 'scatter' }]).markers?.size).toEqual([0, 6]);
     expect(layout({}, [rooms]).markers?.size).toBeUndefined();
