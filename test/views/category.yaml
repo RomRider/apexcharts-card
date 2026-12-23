@@ -719,3 +719,55 @@ cards:
                 tap_action:
                   action: fire-dom-event
                   apexcharts_card: { action: toggle-series, series: { entity: sensor.carbon_monoxide } }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        horizontal: true
+        header: { show: true, title: 'bar horizontal: values along the bottom with 2 decimals, the profile number format' }
+        yaxis: [{ decimals: 2, min: 0 }]
+        series:
+          - name: Battery
+            transform: return x / 1000;
+            entities:
+              - { entity: sensor.outside_temperature_battery, name: Thermometer }
+              - { entity: sensor.carbon_dioxide_battery, name: CO2 sensor }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        header: { show: true, title: 'bar: on/off entries, the y axis shows Off and On, also when all are off' }
+        series:
+          - name: Openings
+            entities:
+              - { entity: binary_sensor.movement_backyard, name: Backyard }
+              - { entity: binary_sensor.living_room_window, name: Window }
+              - { entity: binary_sensor.front_door, name: Front door }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        header: { show: true, title: 'bar yaxis: tap a series in the legend, the axis keeps every column in sight' }
+        layout: classic
+        yaxis: [{ min: 0 }]
+        series:
+          - name: Gas
+            entities:
+              - entity: sensor.carbon_monoxide
+              - entity: sensor.carbon_dioxide
+          - entity: sensor.random0_100
+
+      - type: custom:apexcharts-card
+        chart_type: radar
+        header: { show: true, title: 'radar yaxis: a fixed scale, its numbers hidden in the modern layout' }
+        yaxis: [{ min: 0, max: 150 }]
+        series:
+          - name: Now
+            entities: *three
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        header: { show: true, title: 'bar with a line: no drag zoom (drag across it)' }
+        series:
+          - name: Now
+            entities: *three
+          - name: Line
+            type: line
+            entities: *three

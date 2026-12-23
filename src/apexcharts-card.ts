@@ -1410,6 +1410,8 @@ class ChartsCard extends LitElement {
     this._seriesTimeDelta = [];
     this._headerColors = [];
     this._headerState = [];
+    // A time chart has none: its tooltip and data labels would take the series of the slots for theirs
+    this._slotSources = undefined;
     this._toDateValues = [];
     this._toDateAsked = [];
     this._legendNow = [];
@@ -2529,8 +2531,9 @@ class ChartsCard extends LitElement {
       this._config.series_in_graph.some((serie) => serie.show.chart_stats?.length) &&
       hidden.join() !== this._statLinesHidden.join();
     if (!rangeChanged && !linesChanged) return;
-    // Bands at the top or the bottom of a y-axis follow its new range: the chart is drawn again from its data
-    if (rangeChanged && this._config.series.some(hasSideEdge)) {
+    // Bands at the top or the bottom of a y-axis follow its new range, a category chart's from its slots: the chart
+    // is drawn again from its data
+    if (rangeChanged && (this._config.series.some(hasSideEdge) || hasSlotAxis(this._config.chart_type))) {
       setTimeout(() => {
         if (chart !== this._apexChart || this._updating) return;
         this._updating = true;
@@ -2671,6 +2674,10 @@ class ChartsCard extends LitElement {
         );
         graphData.xaxis = { categories: slots.labels };
         if (this._yAxisConfig) graphData.yaxis = this._categoryYAxis(series, rows, names);
+        else {
+          const stateYAxis = this._stateYAxis && this._defaultStateYAxis(this._stateYAxis);
+          if (stateYAxis) graphData.yaxis = stateYAxis;
+        }
       } else if (this._config.chart_type === 'treemap') {
         const { groups = [] } = this._categoryData();
         // A series of its own has its colour, an entry its series', which ApexCharts shades
@@ -2902,7 +2909,7 @@ class ChartsCard extends LitElement {
   private _defaultStateYAxis(state: { axis: ApexCharts.ApexYAxis; withRange?: ApexCharts.ApexYAxis }): ApexCharts.ApexYAxis | undefined {
     if (state.withRange) return state.withRange;
     const series = (this._config?.series_in_graph ?? []).filter((_, position) => this._yAxisIndex(position) === 0);
-    const range = axisStateRange(series, this._drawnOf);
+    const range = axisStateRange(this._valueSeries(series), this._drawnOf);
     if (!range) return undefined;
     const { axis } = state;
     state.withRange = {
@@ -2920,7 +2927,15 @@ class ChartsCard extends LitElement {
   // The label of `value` on the y-axis at `axis` when its series have one there (#1386), see axisStateLabel
   private _axisStateLabel(axis: number, value: number): string | undefined {
     const series = (this._config?.series_in_graph ?? []).filter((_, position) => this._yAxisIndex(position) === axis);
-    return axisStateLabel(series, value, this._drawnOf, this._hass);
+    return axisStateLabel(this._valueSeries(series), value, this._drawnOf, this._hass);
+  }
+
+  // The series whose values these series of the chart draw: a series with entities draws those of its entries
+  private _valueSeries(series: ChartCardSeriesConfig[]): ChartCardSeriesConfig[] {
+    const all = this._config?.series ?? [];
+    return series.flatMap((serie) =>
+      serie.entities ? all.filter((entry) => entry.entry_of === serie.index && entry.compare_of === undefined) : [serie],
+    );
   }
 
   // The y axis of the series at `index` in the chart
@@ -3050,14 +3065,20 @@ class ChartsCard extends LitElement {
     const axes = this._yAxisConfig || [];
     const rowOf = (index: number) => rows[drawn.findIndex((serie) => serie.index === index)];
     const points = (index: number): EntityCachePoints => rowOf(index)?.values.map((value, slot): HistoryPoint => [slot, value]) ?? [];
-    updateYAxisRanges(config, apexYAxes, axes, this._chartHiddenSeries(names), {
+    // What _onChartUpdated compares with, to draw it again once a series is hidden or shown
+    this._rangeHiddenSeries = this._chartHiddenSeries(names);
+    updateYAxisRanges(config, apexYAxes, axes, this._rangeHiddenSeries, {
       minMax: (index) => {
         const serie = config.series[index];
-        return categoryRange(rowOf(index)?.values ?? [], serie.invert, serie.type === 'column');
+        const range = categoryRange(rowOf(index)?.values ?? [], serie.invert, serie.type === 'column');
+        // Each state has its label on the axis, also those the chart doesn't show (#1386)
+        return this._valueSeries([serie]).reduce((all, value) => withStateRange(all, value.state_map, this._drawnOf(value)), range);
       },
       stacked: (serie) => ({ group: barGroup(config, serie), data: points(serie.index) }),
     });
-    return withSeriesNames(apexYAxes, axes, names);
+    return withSeriesNames(apexYAxes, axes, names).map((apexYAxis, index) =>
+      axisStateRange(this._valueSeries(axisSeries(config, axes[index])), this._drawnOf) ? withRepeatedLabels(apexYAxis) : apexYAxis,
+    );
   }
 
   private _computeYAxisAutoMinMax(start: Date, end: Date, names: string[], hidden = this._chartHiddenSeries(names)) {

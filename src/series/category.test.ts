@@ -120,6 +120,7 @@ describe('categoryConfigError', () => {
     const cases: [Record<string, unknown>, Record<string, unknown>, string][] = [
       [{ now: { show: true } }, {}, 'now'],
       [{ downsample: true }, {}, 'downsample'],
+      [{ zoom: true }, {}, 'zoom'],
       [{}, { show: { in_brush: true } }, 'brush'],
       [{}, { show: { extremas: true } }, 'series[0].show.extremas'],
       [{}, { show: { chart_stats: ['min'] } }, 'series[0].show.chart_stats'],
@@ -151,6 +152,10 @@ describe('categoryConfigError', () => {
       'series[0].type: line is not supported with horizontal: true',
     );
     expect(categoryConfigError(config({ horizontal: true }, [{ entity: 'sensor.a', type: 'column' }]))).toBeUndefined();
+    // ApexCharts draws one value axis on horizontal bars, and sizes every bar with it
+    const twoAxes = { horizontal: true, yaxis: [{ id: 'a' }, { id: 'b' }] };
+    expect(categoryConfigError(config(twoAxes, [{ entity: 'sensor.a', yaxis_id: 'a' }]))).toBe('a second yaxis is not supported with horizontal: true');
+    expect(categoryConfigError(config({ horizontal: true, yaxis: [{ min: 0 }] }))).toBeUndefined();
   });
 
   it('stacks columns of bar charts only', () => {

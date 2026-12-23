@@ -115,10 +115,12 @@ export function axisStateLabel(
   drawnOf: DrawnOf,
   hass: unknown,
 ): string | undefined {
+  // ApexCharts stacks positive columns a millionth higher (Range.js), which its top tick takes
+  const tick = Number(value.toPrecision(6));
   const labels = series.map((serie) => {
     const drawn = drawnOf(serie);
     // An inverted series is drawn upside down
-    return drawn && valueLabel(serie.invert ? -value : value, serie, drawn.hasStates, hass);
+    return drawn && valueLabel(serie.invert ? -tick : tick, serie, drawn.hasStates, hass);
   });
   const texts = labels.filter((label) => label !== undefined);
   if (!series.length || (texts.length < labels.length && !series.every((serie) => drawsStates(drawnOf(serie))))) return undefined;

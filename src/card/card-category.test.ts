@@ -28,6 +28,9 @@ const hass = {
     'sensor.kitchen': state('sensor.kitchen', '21', 'Kitchen'),
     'sensor.bedroom': state('sensor.bedroom', '19', 'Bedroom'),
     'sensor.panel': state('sensor.panel', '7', 'Panel'),
+    'binary_sensor.front': state('binary_sensor.front', 'on', 'Front'),
+    'binary_sensor.back': state('binary_sensor.back', 'off', 'Back'),
+    'sensor.mode': state('sensor.mode', 'eco', 'Mode'),
   },
   language: 'en',
   locale: {},
@@ -408,5 +411,62 @@ describe('the header of a polar area', () => {
     card._apexChart = { w: { globals: { collapsedSeriesIndices: [1], ancillaryCollapsedSeriesIndices: [] } } };
     card._onChartUpdated(card._apexChart);
     expect(card._hiddenInChart).toEqual([1]);
+  });
+});
+
+describe('a new config on the same card', () => {
+  it("leaves no slots of a category chart to a time chart's tooltip and data labels", async () => {
+    const { card } = await drawn({ series: [{ name: 'T', entities: [{ entity: 'sensor.kitchen' }, { entity: 'sensor.bedroom' }] }] });
+    expect(card._slotSerie(0, 0)).toBeDefined();
+    card.setConfig({ type: 'custom:apexcharts-card', series: [{ entity: 'sensor.kitchen' }, { entity: 'sensor.bedroom' }] });
+    expect(card._slotSerie(0, 0)).toBeUndefined();
+  });
+});
+
+describe('the y axis of a bar chart with yaxis', () => {
+  it('is drawn again from the slots when a series is hidden or shown, not from the time charts\' history', async () => {
+    vi.useFakeTimers();
+    try {
+      const { card, series, rows } = await drawn({
+        yaxis: [{ min: 0 }],
+        series: [{ name: 'T', entities: [{ entity: 'sensor.kitchen' }, { entity: 'sensor.bedroom' }] }, { entity: 'sensor.panel' }],
+      });
+      const collapsed: number[] = [];
+      card._apexChart = { w: { globals: { collapsedSeriesIndices: collapsed, ancillaryCollapsedSeriesIndices: [] } } };
+      card._categoryYAxis(series, rows, card._seriesNames());
+      // Drawn: nothing changed since
+      expect(card._rangeHiddenSeries).toEqual([]);
+      card._updateData = vi.fn();
+      collapsed.push(1);
+      card._onChartUpdated(card._apexChart);
+      vi.runAllTimers();
+      expect(card._updateData).toHaveBeenCalledWith('loaded');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('the y axis of the states of entries', () => {
+  const doors = { name: 'Doors', entities: [{ entity: 'binary_sensor.front' }, { entity: 'binary_sensor.back' }] };
+
+  it('shows the states of the entries, as for series of their own', async () => {
+    const { card } = await drawn({ series: [doors] });
+    expect([card._axisStateLabel(0, 1), card._axisStateLabel(0, 0), card._axisStateLabel(0, 0.5)]).toEqual(['on', 'off', '']);
+  });
+
+  it('goes from the lowest to the highest state, also those the chart shows none of', async () => {
+    const mode = { entity: 'sensor.mode', state_map: { away: { value: 0 }, eco: { value: 1 }, comfort: { value: 2 } } };
+    // Without yaxis: the card's own axis
+    const { card } = await drawn({ series: [doors] });
+    const axis = card._defaultStateYAxis({ axis: {} });
+    expect([axis.min(0.5), axis.max(0.5)]).toEqual([0, 1]);
+    // With yaxis: each series' range
+    const own = await drawn({ yaxis: [{}], series: [mode] });
+    const [yaxis] = own.card._categoryYAxis(own.series, own.rows, own.card._seriesNames());
+    expect([yaxis.min, yaxis.max]).toEqual([0, 2]);
+    const entries = await drawn({ yaxis: [{}], series: [{ name: 'Modes', entities: [mode] }] });
+    const [entriesAxis] = entries.card._categoryYAxis(entries.series, entries.rows, entries.card._seriesNames());
+    expect([entriesAxis.min, entriesAxis.max]).toEqual([0, 2]);
   });
 });

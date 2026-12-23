@@ -57,6 +57,9 @@ export function categoryConfigError(config: ChartCardExternalConfig): string | u
   if (config.horizontal !== undefined && type !== 'bar') return 'horizontal is only supported with chart_type: bar';
   if (config.now?.show) return notSupported('now');
   if (config.downsample) return notSupported('downsample');
+  if (config.zoom === true) return notSupported('zoom');
+  // ApexCharts draws one value axis on horizontal bars, and sizes every bar with it
+  if (config.horizontal && (config.yaxis?.length ?? 0) > 1) return 'a second yaxis is not supported with horizontal: true';
   if (config.stacked && !STACKED_TYPES.includes(chart)) return notSupported('stacked');
   if (series.some((serie) => serie.show?.in_brush)) return notSupported('brush');
   if (config.range_selector?.compare && !COMPARE_TYPES.includes(chart)) return notSupported('range_selector.compare');

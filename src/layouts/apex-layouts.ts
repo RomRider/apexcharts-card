@@ -428,8 +428,16 @@ function getLabels(config: ChartCardConfig, hass: HomeAssistant | undefined) {
 }
 
 function getXAxis(config: ChartCardConfig, hass: HomeAssistant | undefined) {
-  // The slots, set on each update of the data
-  if (hasSlotAxis(config.chart_type)) return { type: 'category', categories: [] };
+  // The slots, set on each update of the data. Horizontal bars have their values along the bottom, which ApexCharts
+  // formats with the x axis' formatter: the y axis' one there, the card's numbers and states
+  if (hasSlotAxis(config.chart_type)) {
+    if (!config.horizontal) return { type: 'category', categories: [] };
+    const formatter = (value: number, index: number, w?: { config?: { yaxis?: ApexCharts.ApexYAxis[] } }) => {
+      const own = w?.config?.yaxis?.[0]?.labels?.formatter as ((...args: unknown[]) => string) | undefined;
+      return own ? own(value, index, w) : value;
+    };
+    return { type: 'category', categories: [], labels: { formatter } };
+  }
   // Its crosshair stays at the edge of the plot, it marks no stage
   if (config.chart_type === 'funnel') return { type: 'category', categories: [], crosshairs: { show: false } };
   if (!TIMESERIES_TYPES.includes(config.chart_type)) return {};

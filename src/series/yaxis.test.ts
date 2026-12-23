@@ -61,6 +61,17 @@ describe('generateYAxes', () => {
     expect(axes?.[1].opposite).toBe(true);
   });
 
+  it("hides the scale of a modern radar or polar area, written over its points, unless the axis shows it", () => {
+    for (const chart_type of ['radar', 'polarArea']) {
+      const shown = (yaxis: Record<string, unknown>, layout = 'modern') =>
+        generateYAxes(makeConfig([{}], { chart_type, layout, yaxis: [yaxis] } as Partial<ChartCardConfig>))?.apexYAxes[0].show;
+      expect(shown({ min: 0 })).toBe(false);
+      expect(shown({ show: true })).toBe(true);
+      expect(shown({ min: 0 }, 'classic')).toBe(true);
+    }
+    expect(generateYAxes(makeConfig([{}], { chart_type: 'bar', layout: 'modern', yaxis: [{}] } as Partial<ChartCardConfig>))?.apexYAxes[0].show).toBe(true);
+  });
+
   it("doesn't style the axes with the other layouts", () => {
     const axes = generateYAxes(makeConfig([{}], { yaxis: [{}] }))?.apexYAxes;
     expect(axes?.[0].labels?.style).toBeUndefined();

@@ -1005,6 +1005,19 @@ describe('bar charts', () => {
     expect(layout({}, [rooms]).plotOptions?.bar?.horizontal).toBeUndefined();
   });
 
+  it("writes the values along the bottom of horizontal bars as the y axis does: the card's number format and states", () => {
+    const formatter = layout({ horizontal: true }, [rooms]).xaxis?.labels?.formatter as unknown as (...args: unknown[]) => unknown;
+    // ApexCharts gives the y axis' formatter the names of the slots there
+    const w = { config: { yaxis: [{ labels: { formatter: (value: number) => `${value} °C` } }] } };
+    expect(formatter(0.5, 0, w)).toBe('0.5 °C');
+    expect(formatter(0.5, 0, { config: { yaxis: [{}] } })).toBe(0.5);
+    expect(layout({}, [rooms]).xaxis?.labels?.formatter).toBeUndefined();
+  });
+
+  it('has no zoom, its slots are no window of time', () => {
+    expect(layout({ layout: 'modern' }, [rooms, { entity: 'sensor.s0', type: 'line' }]).chart?.zoom?.enabled).toBe(false);
+  });
+
   it('stacks the columns by group, never the lines', () => {
     const options = layout({}, [rooms, { entity: 'sensor.s0', type: 'line' }, { entity: 'sensor.s0' }, { entity: 'sensor.s0' }]);
     expect(options.chart?.stacked).toBe(true);
