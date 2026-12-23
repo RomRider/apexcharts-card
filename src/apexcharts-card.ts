@@ -135,6 +135,7 @@ import {
   categoryRows,
   categorySlots,
   entrySeries,
+  hasSlotAxis,
   headerName,
   headerOrder,
 } from './series/category';
@@ -2636,7 +2637,7 @@ class ChartsCard extends LitElement {
         if (!this._apexBrush) {
           graphData.xaxis = this._chartAxis(start, end, false);
         }
-      } else if (this._config.chart_type === 'bar') {
+      } else if (hasSlotAxis(this._config.chart_type)) {
         const { series, rows, slots } = this._categoryData();
         graphData.series = seriesUpdates(
           slots.data.map((data) => ({ data: data as unknown as ChartPoints })),

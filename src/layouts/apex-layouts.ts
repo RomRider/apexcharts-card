@@ -28,7 +28,8 @@ import {
 import { layoutMinimal } from './minimal';
 import { categoryTooltip, ComparedSeries, pointerTime, spansDays, timeTooltip, TooltipContext } from '../interaction/time-tooltip';
 import { defaultLineWidth, headerShowsDots, layoutModern, MODERN_AREA_OPACITY, modernBar } from './modern';
-import { barGroup, isCategoryChart, slotLane } from '../series/category';
+import { barGroup, hasSlotAxis, isCategoryChart, slotLane } from '../series/category';
+import { RADAR_MARKER_SIZE, RADAR_OPACITY, RADAR_STROKE_WIDTH, radarFitOf } from '../series/radar';
 import { ownPositions } from '../data/compare-apex';
 import { getLocales, getDefaultLocale, resolveLocaleName } from '../i18n/locales';
 import GraphEntry from '../data/graphEntry';
@@ -110,7 +111,8 @@ export function getLayoutConfig(
       },
       custom: getTimeTooltip(config, getPointerX, getHass, card) ?? getCategoryTooltip(config, getHass, card, slotSerie),
       // Category charts: the series of the slot under the pointer, anywhere in it
-      ...(categoryTooltipOn(config) ? { shared: true, intersect: false } : {}),
+      // A radar's: on hovering a point
+      ...(categoryTooltipOn(config) && config.chart_type === 'bar' ? { shared: true, intersect: false } : {}),
       enabledOnSeries: getTooltipEnabledOnSeries(config),
       // Next to the nearest point, as ApexCharts places it, it can cover the points its highlight shows
       ...(getPointerX && timeTooltipOn(config) ? { followCursor: true } : {}),
@@ -122,6 +124,7 @@ export function getLayoutConfig(
     },
     plotOptions: {
       radialBar: getPlotOptions_radialBar(config, getHass),
+      ...(config.chart_type === 'radar' ? { radar: getPlotOptions_radar(config) } : {}),
       ...(config.layout === 'modern' || config.chart_type === 'bar'
         ? {
             bar: {
@@ -158,6 +161,10 @@ export function getLayoutConfig(
       // A scatter series of a bar chart is only its points
       ...(config.chart_type === 'bar' && config.series_in_graph.some((serie) => serie.type === 'scatter')
         ? { size: config.series_in_graph.map((serie) => (serie.type === 'scatter' ? 6 : 0)) }
+        : {}),
+      // A radar's previous periods without points, over the series' own
+      ...(config.chart_type === 'radar' && config.series_in_graph.some((serie) => serie.compare_of !== undefined)
+        ? { size: config.series_in_graph.map((serie) => (serie.compare_of === undefined ? RADAR_MARKER_SIZE : 0)) }
         : {}),
     },
     noData: {
@@ -343,7 +350,7 @@ export function getBrushLayoutConfig(
 function getFillOpacity(config: ChartCardConfig, brush: boolean): number[] {
   const series = brush ? config.series_in_brush : config.series_in_graph;
   return series.map((serie) =>
-    serie.opacity !== undefined ? serie.opacity : defaultOpacity(serie.type),
+    serie.opacity !== undefined ? serie.opacity : config.chart_type === 'radar' ? RADAR_OPACITY : defaultOpacity(serie.type),
   );
 }
 
@@ -355,11 +362,11 @@ function chartType(config: ChartCardConfig): string {
 
 function getSeries(config: ChartCardConfig, hass: HomeAssistant | undefined, brush: boolean) {
   const series = brush ? config.series_in_brush : config.series_in_graph;
-  if (config.chart_type === 'bar') {
+  if (hasSlotAxis(config.chart_type)) {
     const names = seriesNames(series, hass);
     return series.map((serie, index) => ({
       name: names[index],
-      group: barGroup(config, serie),
+      group: config.chart_type === 'bar' ? barGroup(config, serie) : undefined,
       type: serie.type,
       hidden: !brush && !!serie.show.hidden_by_default,
       data: [],
@@ -383,7 +390,7 @@ function getSeries(config: ChartCardConfig, hass: HomeAssistant | undefined, bru
 }
 
 function getLabels(config: ChartCardConfig, hass: HomeAssistant | undefined) {
-  if (TIMESERIES_TYPES.includes(config.chart_type) || config.chart_type === 'bar') return [];
+  if (TIMESERIES_TYPES.includes(config.chart_type) || hasSlotAxis(config.chart_type)) return [];
   return config.series_in_graph.map((serie, index) =>
     computeName(index, config.series_in_graph, hass, hass?.states[serie.entity]),
   );
@@ -391,7 +398,7 @@ function getLabels(config: ChartCardConfig, hass: HomeAssistant | undefined) {
 
 function getXAxis(config: ChartCardConfig, hass: HomeAssistant | undefined) {
   // The slots, set on each update of the data
-  if (config.chart_type === 'bar') return { type: 'category', categories: [] };
+  if (hasSlotAxis(config.chart_type)) return { type: 'category', categories: [] };
   if (!TIMESERIES_TYPES.includes(config.chart_type)) return {};
   return {
     type: 'datetime',
@@ -404,8 +411,11 @@ function getXAxis(config: ChartCardConfig, hass: HomeAssistant | undefined) {
 
 function getYAxis(config: ChartCardConfig, getHass: () => HomeAssistant | undefined) {
   if (Array.isArray(config.apex_config?.yaxis) || config.yaxis) return undefined;
-  if (config.apex_config?.yaxis?.decimalsInFloat !== undefined) return { decimalsInFloat: DEFAULT_FLOAT_PRECISION };
+  // A radar's scale writes its numbers over its top point, in the modern layout's small labels
+  const show = config.chart_type === 'radar' && config.layout === 'modern' ? { show: false } : {};
+  if (config.apex_config?.yaxis?.decimalsInFloat !== undefined) return { ...show, decimalsInFloat: DEFAULT_FLOAT_PRECISION };
   return {
+    ...show,
     decimalsInFloat: DEFAULT_FLOAT_PRECISION,
     labels: { formatter: autoDecimalsFormatter(0, () => getHass()?.locale) },
   };
@@ -456,7 +466,7 @@ export function timeTooltipOn(config: ChartCardConfig): boolean {
 // Bar charts: the modern tooltip lists the series of the hovered slot, the way the time tooltip does (see
 // categoryTooltip). Not when apex_config sets its own tooltip
 export function categoryTooltipOn(config: ChartCardConfig): boolean {
-  return config.chart_type === 'bar' && !config.apex_config?.tooltip?.custom && (config.modern_tooltip?.enabled ?? true);
+  return hasSlotAxis(config.chart_type) && !config.apex_config?.tooltip?.custom && (config.modern_tooltip?.enabled ?? true);
 }
 
 // The card's own tooltip, of time or of category charts: the card styles it (see `time-tooltip` in styles.ts)
@@ -467,7 +477,7 @@ export function modernTooltipOn(config: ChartCardConfig): boolean {
 // `show.in_tooltip: false` leaves a series out of the tooltip, ApexCharts' and the time tooltip. Time and bar charts
 // only: the other charts' tooltips list their series differently. undefined when every series is shown
 function getTooltipEnabledOnSeries(config: ChartCardConfig): number[] | undefined {
-  if (!TIMESERIES_TYPES.includes(config.chart_type) && config.chart_type !== 'bar') return undefined;
+  if (!TIMESERIES_TYPES.includes(config.chart_type) && !hasSlotAxis(config.chart_type)) return undefined;
   const shown = config.series_in_graph.flatMap((serie, index) => (serie.show.in_tooltip === false ? [] : [index]));
   return shown.length === config.series_in_graph.length ? undefined : shown;
 }
@@ -703,7 +713,7 @@ function candleTooltip(
 }
 
 function getDataLabelsEnabled(config: ChartCardConfig): boolean {
-  const ownLabels = TIMESERIES_TYPES.includes(config.chart_type) || config.chart_type === 'bar';
+  const ownLabels = TIMESERIES_TYPES.includes(config.chart_type) || hasSlotAxis(config.chart_type);
   return !ownLabels || config.series_in_graph.some((serie) => serie.show.datalabels);
 }
 
@@ -766,6 +776,17 @@ function getPlotOptions_radialBar(config: ChartCardConfig, getHass: () => HomeAs
   }
 }
 
+// A radar filling its plot (see radarFitOf), unless apex_config sets its size or place. Its rings and spokes in the
+// modern layout's grid colour
+function getPlotOptions_radar(config: ChartCardConfig) {
+  const own = config.apex_config?.plotOptions?.radar;
+  const lines = 'var(--divider-color)';
+  return {
+    ...(own?.size !== undefined || own?.offsetY !== undefined ? {} : { fit: radarFitOf }),
+    ...(config.layout === 'modern' ? { polygons: { strokeColors: lines, connectorColors: lines } } : {}),
+  };
+}
+
 function getLegendFormatter(
   config: ChartCardConfig,
   getHass: () => HomeAssistant | undefined,
@@ -816,6 +837,7 @@ function getDataLabels_enabledOnSeries(config: ChartCardConfig) {
 }
 
 function getStrokeWidth(config: ChartCardConfig, brush: boolean) {
+  if (config.chart_type === 'radar') return config.series_in_graph.map((serie) => serie.stroke_width ?? RADAR_STROKE_WIDTH);
   if (config.chart_type !== undefined && config.chart_type !== 'line' && config.chart_type !== 'bar')
     return config.apex_config?.stroke?.width === undefined ? 3 : config.apex_config?.stroke?.width;
   const series = brush ? config.series_in_brush : config.series_in_graph;

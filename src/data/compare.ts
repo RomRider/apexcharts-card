@@ -4,6 +4,7 @@ import { ChartCardExternalConfig, ChartCardSeriesExternalConfig } from '../types
 import { validateInterval } from '../utils/utils';
 import { parseOffset } from './duration';
 import { COMPARE_TYPES } from '../series/category';
+import { RADAR_OPACITY, RADAR_STROKE_WIDTH } from '../series/radar';
 
 // The opacity of a compared copy: its series', this much for the previous period, fading for each period further back
 const COMPARE_OPACITY = 0.5;
@@ -151,11 +152,13 @@ export function compareSeries(
         // Each period back fainter, thinner, and dashed, then dotted
         copy.stroke_dash = LINE_DASHES[period % LINE_DASHES.length];
         // The card's config, before its defaults: the modern layout without one
-        const width = serie.stroke_width ?? defaultLineWidth(config.layout ?? 'modern');
+        const width = serie.stroke_width ?? (config.chart_type === 'radar' ? RADAR_STROKE_WIDTH : defaultLineWidth(config.layout ?? 'modern'));
         copy.stroke_width = Math.max(1, width * (0.75 - 0.25 * period));
       }
       const fade = (type === 'line' ? LINE_OPACITY : COMPARE_OPACITY) * COMPARE_FADE ** period;
-      if (type !== 'area' || serie.opacity !== undefined) copy.opacity = (serie.opacity ?? 1) * fade;
+      // A radar's opacity is its fill's
+      const opacity = serie.opacity ?? (config.chart_type === 'radar' ? RADAR_OPACITY : 1);
+      if (type !== 'area' || serie.opacity !== undefined) copy.opacity = opacity * fade;
       copies.push(copy);
     });
     const original = { ...serie };

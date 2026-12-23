@@ -400,3 +400,79 @@ cards:
             entities:
               - { entity: sensor.total_energy_kwh, name: kWh }
               - { entity: sensor.total_energy_mwh, name: MWh }
+
+      - type: custom:apexcharts-card
+        chart_type: radar
+        graph_span: 1h
+        header: { show: true, title: 'radar: 3 axes, fitted; now and max over the hour' }
+        series:
+          - name: Now
+            entities: &three
+              - { entity: sensor.outside_humidity, name: Humidity }
+              - { entity: sensor.random0_100, name: Random }
+              - { entity: sensor.carbon_dioxide_battery, name: Battery }
+          - name: Max
+            group_by: { func: max }
+            entities: *three
+
+      - type: custom:apexcharts-card
+        chart_type: radar
+        categories: [Garage]
+        header: { show: true, title: 'radar: 5 axes, Garage empty from categories, CO a series of its own' }
+        series:
+          - name: Rooms
+            entities:
+              - { entity: sensor.outside_humidity, name: Humidity }
+              - { entity: sensor.random0_100, name: Random }
+              - { entity: sensor.outside_temperature_battery, name: Battery }
+          - entity: sensor.carbon_monoxide
+            name: CO
+
+      - type: custom:apexcharts-card
+        chart_type: radar
+        layout: classic
+        header: { show: true, title: 'radar: classic layout, its scale, 4 axes, own opacity and outline' }
+        series:
+          - name: Now
+            opacity: 0.5
+            stroke_width: 4
+            entities: &four
+              - { entity: sensor.outside_humidity, name: Humidity }
+              - { entity: sensor.random0_100, name: Random }
+              - { entity: sensor.outside_temperature_battery, name: Thermometer }
+              - { entity: sensor.carbon_dioxide_battery, name: CO2 sensor }
+          - name: Avg
+            group_by: { func: avg }
+            entities: *four
+
+      - type: custom:apexcharts-card
+        chart_type: radar
+        header: { show: true, title: 'radar: apex_config sets its size, not fitted' }
+        apex_config:
+          plotOptions: { radar: { size: 60 } }
+        series:
+          - name: Now
+            entities: *three
+
+      - type: custom:apexcharts-card
+        chart_type: radar
+        graph_span: 1h
+        header: { show: true, title: 'radar compare: the two hours before, faded and dashed' }
+        series:
+          - name: Avg
+            group_by: { func: avg }
+            compare: 2
+            show: { in_header: true, header_compare: diff, tooltip_compare: diff }
+            entities: *four
+
+      - type: custom:apexcharts-card
+        chart_type: radar
+        header: { show: true, title: 'radar: data labels, modern_tooltip.custom' }
+        modern_tooltip:
+          custom: |
+            [[[ return `<div class="apexcharts-tooltip-title">${category}</div>` +
+              rows.map((row) => `<div style="padding: 4px 12px">${row.name}: ${row.text}</div>`).join('') ]]]
+        series:
+          - name: Now
+            show: { datalabels: true }
+            entities: *three

@@ -14,6 +14,11 @@ export function isCategoryChart(chartType: ChartCardChartType | undefined): bool
   return chartType !== undefined && CATEGORY_TYPES.includes(chartType);
 }
 
+// The charts of series over the slots: a bar's axis, a radar's axes. Each series is a row of values, one per slot
+export function hasSlotAxis(chartType: ChartCardChartType | undefined): boolean {
+  return chartType === 'bar' || chartType === 'radar';
+}
+
 // Series options of time charts only
 const TIME_SERIES_OPTIONS = ['extend_to', 'time_delta', 'min', 'max', 'range'] as const;
 const TIME_SHOW_OPTIONS = ['extremas', 'chart_stats'] as const;

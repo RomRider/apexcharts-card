@@ -9,6 +9,7 @@ import {
   categorySlots,
   entrySeries,
   headerName,
+  hasSlotAxis,
   headerOrder,
   isCategoryChart,
   slotLane,
@@ -432,6 +433,13 @@ describe('barGroup', () => {
 
   it('gives no group to lines, areas and points', () => {
     for (const type of ['line', 'area', 'scatter']) expect(barGroup(card(), { index: 0, type } as never)).toBeUndefined();
+  });
+});
+
+describe('hasSlotAxis', () => {
+  it('is true for the charts of series over slots: their axis, or a radar’s axes', () => {
+    expect(['bar', 'radar'].every((type) => hasSlotAxis(type as never))).toBe(true);
+    expect(['polarArea', 'treemap', 'funnel', 'pie', 'line', undefined].some((type) => hasSlotAxis(type as never))).toBe(false);
   });
 });
 

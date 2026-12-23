@@ -1167,3 +1167,73 @@ describe('bar charts', () => {
     expect(layout({}, [{ ...rooms, show: { datalabels: true } }]).dataLabels?.enabled).toBe(true);
   });
 });
+
+describe('radar charts', () => {
+  const radar = (card: Record<string, unknown>, series: Record<string, unknown>[]): ChartCardConfig => {
+    const external = { type: 'custom:apexcharts-card', chart_type: 'radar', series, ...card } as ChartCardExternalConfig;
+    const config = withCardDefaults({ ...external, series: entrySeries({ ...external, series: compareSeries(external) }) });
+    config.series.forEach((serie, index) => fillSeries(serie, index, config.chart_type, config.graph_span));
+    config.series_in_graph = config.series.filter((serie) => serie.show.in_chart);
+    config.series_in_brush = [];
+    return config;
+  };
+  const rooms = { name: 'Temperature', entities: [{ entity: 'sensor.a', name: 'Kitchen' }, { entity: 'sensor.b', name: 'Bedroom' }] };
+  const layout = (card: Record<string, unknown>, series: Record<string, unknown>[]) =>
+    getLayoutConfig(radar(card, series), () => hass, undefined);
+
+  it('has the slots on its axes, a polygon per series', () => {
+    const options = layout({}, [rooms, { ...rooms, name: 'Humidity' }]);
+    expect(options.chart?.type).toBe('radar');
+    expect(options.chart?.stacked).toBeFalsy();
+    expect(options.xaxis?.categories).toEqual([]);
+    expect(options.labels).toEqual([]);
+    expect((options.series as { name: string; data: unknown[] }[]).map(({ name, data }) => [name, data])).toEqual([
+      ['Temperature', []],
+      ['Humidity', []],
+    ]);
+  });
+
+  it('fits the radar in its plot, unless apex_config sets its size or offset', () => {
+    const fit = (card: Record<string, unknown>) => (layout(card, [rooms]).plotOptions?.radar as { fit?: unknown })?.fit;
+    expect(fit({})).toBeInstanceOf(Function);
+    expect(fit({ apex_config: { plotOptions: { radar: { size: 80 } } } })).toBeUndefined();
+    expect(fit({ apex_config: { plotOptions: { radar: { offsetY: 10 } } } })).toBeUndefined();
+  });
+
+  it('draws thin outlines and a light fill, its opacity', () => {
+    const options = layout({ layout: 'classic' }, [rooms, { ...rooms, opacity: 0.5, stroke_width: 4 }]);
+    expect(options.stroke?.width).toEqual([2, 4]);
+    expect(options.fill?.opacity).toEqual([0.2, 0.5]);
+  });
+
+  it('draws the previous period of a series faded and dashed', () => {
+    const options = layout({}, [{ ...rooms, compare: true }]);
+    expect((options.fill?.opacity as number[])[1]).toBeLessThan(0.2);
+    expect((options.stroke?.dashArray as (number | undefined)[])[1]).toBeTruthy();
+    // Without points: the series' own show them, and their previous values in the tooltip
+    expect(options.markers?.size).toEqual([5, 0]);
+    expect(layout({}, [rooms]).markers?.size).toBeUndefined();
+  });
+
+  it('hides the numbers of its scale in the modern layout, over its top point', () => {
+    expect((layout({}, [rooms]).yaxis as { show?: boolean }).show).toBe(false);
+    expect((layout({ layout: 'classic' }, [rooms]).yaxis as { show?: boolean }).show).toBeUndefined();
+  });
+
+  it("draws its rings and spokes in the modern layout's grid colour", () => {
+    expect(layout({}, [rooms]).plotOptions?.radar?.polygons?.strokeColors).toBe('var(--divider-color)');
+    expect(layout({ layout: 'classic' }, [rooms]).plotOptions?.radar?.polygons).toBeUndefined();
+  });
+
+  it('lists the series of the hovered axis in the modern tooltip, on its points', () => {
+    const tooltip = layout({}, [rooms]).tooltip;
+    expect(tooltip?.custom).toBeInstanceOf(Function);
+    expect(tooltip?.shared).toBeUndefined();
+    expect(tooltip?.x?.formatter).toBeUndefined();
+  });
+
+  it('writes the values with show.datalabels', () => {
+    expect(layout({}, [rooms]).dataLabels?.enabled).toBe(false);
+    expect(layout({}, [{ ...rooms, show: { datalabels: true } }]).dataLabels?.enabled).toBe(true);
+  });
+});

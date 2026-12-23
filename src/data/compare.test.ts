@@ -223,6 +223,14 @@ describe('compareSeries, series drawn again over their previous periods', () => 
       expect(compareSeries({ ...card, chart_type: 'radar', series: [{ entity: 'sensor.a', compare: true }] })).toHaveLength(2);
       expect(compareSeries({ ...card, chart_type: 'pie', series: [{ entity: 'sensor.a', compare: true }] })).toHaveLength(1);
     });
+
+    it("fades a radar's fill from its own, 0.2 without an opacity, and dashes its outline", () => {
+      const [, copy] = compareSeries({ ...card, chart_type: 'radar', series: [{ entity: 'sensor.a', compare: true }] });
+      expect(copy.opacity).toBeCloseTo(0.2 * 0.8);
+      expect(copy.stroke_dash).toEqual([6, 4]);
+      const [, own] = compareSeries({ ...card, chart_type: 'radar', series: [{ entity: 'sensor.a', compare: true, opacity: 0.5 }] });
+      expect(own.opacity).toBeCloseTo(0.5 * 0.8);
+    });
   });
 
   describe('in a stacked chart', () => {
