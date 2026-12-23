@@ -4,6 +4,7 @@ import { CalendarPeriod } from '../interaction/range-calendar';
 import { followedPreset, presetConfig, SAMPLINGS } from '../interaction/range-selector';
 import { ChartCardExternalConfig, StatisticsPeriod } from '../types/types-config';
 import { validateInterval } from '../utils/utils';
+import { isCategoryChart } from '../series/category';
 
 type EnergyOption = ChartCardExternalConfig['energy_date_selection'];
 
@@ -100,7 +101,8 @@ export function energyConfig(
     : energySampling(start, end, timezone);
   config.series.forEach((serie) => {
     if (serie.statistics && !serie.statistics.period) serie.statistics.period = sampling;
-    else if (serie.group_by?.func && serie.group_by.func !== 'raw' && !serie.group_by.duration) {
+    // A category chart's group_by without a bucket covers the whole period
+    else if (!isCategoryChart(config.chart_type) && serie.group_by?.func && serie.group_by.func !== 'raw' && !serie.group_by.duration) {
       serie.group_by.duration = SAMPLINGS[sampling];
     }
   });

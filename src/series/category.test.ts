@@ -300,6 +300,42 @@ describe('entrySeries', () => {
   });
 });
 
+describe('entrySeries of the compared copies', () => {
+  // As compareSeries gives them: the series, then its copy over the previous period
+  const compared = (entities: object[]) =>
+    entrySeries({
+      type: 'custom:apexcharts-card',
+      chart_type: 'bar',
+      series: [
+        { name: 'T', show: { in_header: true }, entities },
+        { name: 'T', offset: '-1d', compare_of: 0, show: { in_header: false, offset_in_name: true }, entities },
+      ] as ChartCardExternalConfig['series'],
+    }) as (ChartCardSeriesConfig & { compare_of?: number })[];
+
+  it('makes the entries of a copy copies of the entries of its series, out of the header', () => {
+    const series = compared([{ entity: 'sensor.a' }, { entity: 'sensor.b', show: { in_header: true } }]);
+    expect(series.map((serie) => [serie.entity, serie.entry_of, serie.compare_of, serie.offset, serie.show?.in_header])).toEqual([
+      [undefined, undefined, undefined, undefined, false],
+      [undefined, undefined, 0, '-1d', false],
+      ['sensor.a', 0, undefined, undefined, true],
+      ['sensor.b', 0, undefined, undefined, true],
+      ['sensor.a', 1, 2, '-1d', false],
+      ['sensor.b', 1, 3, '-1d', false],
+    ]);
+  });
+
+  it("leaves out of a copy the entries with an offset of their own, which isn't compared", () => {
+    const series = compared([{ entity: 'sensor.a', offset: '-1w' }, { entity: 'sensor.b' }]);
+    expect(series.map((serie) => [serie.entity, serie.entry_of, serie.slot, serie.compare_of])).toEqual([
+      [undefined, undefined, undefined, undefined],
+      [undefined, undefined, undefined, 0],
+      ['sensor.a', 0, 0, undefined],
+      ['sensor.b', 0, 1, undefined],
+      ['sensor.b', 1, 1, 3],
+    ]);
+  });
+});
+
 describe('headerName', () => {
   const names = ['Temperature', 'Panel', 'Kitchen'];
   const name = (index: number) => names[index];
@@ -386,6 +422,11 @@ describe('barGroup', () => {
     expect(barGroup(card(), { index: 0, type: 'column', stack_group: 'g', entities: [] } as never)).toBe('series 0');
     expect(barGroup(card({ stacked: true }), { index: 0, type: 'column', entities: [] } as never)).toBe('stacked');
     expect(barGroup(card({ stacked: true }), { index: 0, type: 'column', stack_group: 'g' } as never)).toBe('g');
+  });
+
+  it('sets the columns of a previous period beside those of the series, in their slot', () => {
+    expect(barGroup(card(), { index: 4, type: 'column', compare_of: 1, offset: '-1d' } as never)).toBe('slots -1d');
+    expect(barGroup(card(), { index: 4, type: 'column', compare_of: 1, offset: '-1d', entities: [] } as never)).toBe('series 4');
   });
 
   it('gives no group to lines, areas and points', () => {

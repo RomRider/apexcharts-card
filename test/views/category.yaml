@@ -277,3 +277,83 @@ cards:
             entities:
               - { entity: sensor.carbon_monoxide, name: CO }
               - { entity: sensor.carbon_dioxide, name: CO2 }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        graph_span: 1h
+        header: { show: true, title: 'bar compare: entries and a series, the hour before; CO2 has its own offset' }
+        series:
+          - name: Avg
+            group_by: { func: avg }
+            compare: true
+            show: { in_header: true, header_compare: diff, tooltip_compare: diff }
+            entities:
+              - { entity: sensor.outside_temperature, name: Temperature }
+              - { entity: sensor.outside_humidity, name: Humidity, show: { in_header: false } }
+              - { entity: sensor.carbon_dioxide, name: CO2, offset: -1d }
+          - entity: sensor.random0_100
+            name: Random
+            group_by: { func: avg }
+            compare: true
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        graph_span: 1h
+        stacked: true
+        header: { show: true, title: 'bar compare: stacked, two hours back' }
+        series:
+          - name: Last
+            group_by: { func: last }
+            compare: 2
+            entities: &pair
+              - { entity: sensor.outside_temperature, name: Temperature }
+              - { entity: sensor.outside_humidity, name: Humidity }
+          - name: Avg
+            group_by: { func: avg }
+            compare: 2
+            entities: *pair
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        graph_span: 1h
+        header: { show: true, title: 'bar compare: offsets -1h and -1d, a line compared too' }
+        series:
+          - name: Avg
+            group_by: { func: avg }
+            compare: [-1h, -1d]
+            entities: *pair
+          - name: Max
+            type: line
+            group_by: { func: max }
+            compare: [-1h]
+            entities: *pair
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        header: { show: true, title: 'bar range_selector: presets, arrows, compare menu; Random never compared' }
+        range_selector:
+          navigation: true
+          compare: 2
+          presets: [today, this_week, last_24h]
+        series:
+          - name: Avg
+            group_by: { func: avg }
+            entities: *pair
+          - entity: sensor.random0_100
+            name: Random
+            group_by: { func: max }
+            compare: false
+
+      - type: energy-date-selection
+      - type: custom:apexcharts-card
+        chart_type: bar
+        energy_date_selection: true
+        header: { show: true, title: 'bar energy_date_selection: the picked period, compared when the picker compares' }
+        series:
+          - name: Energy
+            statistics: { type: change }
+            group_by: { func: sum }
+            show: { in_header: true }
+            entities:
+              - { entity: sensor.total_energy_kwh, name: kWh }
+              - { entity: sensor.total_energy_mwh, name: MWh }

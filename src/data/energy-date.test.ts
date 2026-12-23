@@ -131,6 +131,12 @@ describe('energyConfig, the config that shows the picked period', () => {
     expect(config.series[3].group_by?.duration).toBe('10min');
   });
 
+  it('leaves group_by without a bucket on a category chart: one over the whole period', () => {
+    const config = energyConfig({ ...card, chart_type: 'bar' }, { period }, TZ);
+    expect(config.series[0].statistics?.period).toBe('day');
+    expect(config.series[2].group_by?.duration).toBeUndefined();
+  });
+
   it('compares the series with the previous period when the picker does, unless they compare more', () => {
     const series = [{ entity: 'sensor.a' }, { entity: 'sensor.b', compare: 3 }];
     const compare = { period, compare: at('2026-11-01') };

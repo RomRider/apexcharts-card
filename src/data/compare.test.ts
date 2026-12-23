@@ -190,6 +190,41 @@ describe('compareSeries, series drawn again over their previous periods', () => 
     expect(compareSeries({ ...card, chart_type: 'donut', series })).toHaveLength(3);
   });
 
+  describe('in a bar chart', () => {
+    const bar = (series: object[], options: object = {}) =>
+      compareSeries({ ...card, chart_type: 'bar', ...options, series: series as ChartCardExternalConfig['series'] });
+
+    it('draws the columns again, faded, without dashes: the default of a bar chart', () => {
+      const [, copy] = bar([{ entity: 'sensor.a', compare: true }]);
+      expect(copy).toMatchObject({ entity: 'sensor.a', offset: '-1w', compare_of: 0, opacity: 0.5 });
+      expect(copy.stroke_dash).toBeUndefined();
+      const [, line] = bar([{ entity: 'sensor.a', type: 'line', compare: true }]);
+      expect(line.stroke_dash).toEqual([6, 4]);
+    });
+
+    it('stacks the columns of each period, the default type of a bar chart', () => {
+      expect(bar([{ entity: 'sensor.a', compare: true }], { stacked: true })[1].stack_group).toBe('axis  -1w');
+    });
+
+    it('copies the entries of a series, out of the header: their own show is only in_header', () => {
+      const [, copy] = bar([
+        { name: 'T', show: { in_header: true }, compare: true, entities: [{ entity: 'sensor.a', show: { in_header: true } }, { entity: 'sensor.b' }] },
+      ]);
+      expect(copy).toMatchObject({ name: 'T', offset: '-1w', compare_of: 0, show: { in_header: false } });
+      expect(copy.entities).toEqual([{ entity: 'sensor.a' }, { entity: 'sensor.b' }]);
+    });
+
+    it('draws no copy of a series whose entries all have an offset of their own', () => {
+      expect(bar([{ name: 'T', compare: true, entities: [{ entity: 'sensor.a', offset: '-1d' }] }])).toHaveLength(1);
+      expect(bar([{ name: 'T', compare: true, entities: [{ entity: 'sensor.a', offset: '-1d' }, { entity: 'sensor.b' }] }])).toHaveLength(2);
+    });
+
+    it('compares on a radar too, not on the other charts without a time axis', () => {
+      expect(compareSeries({ ...card, chart_type: 'radar', series: [{ entity: 'sensor.a', compare: true }] })).toHaveLength(2);
+      expect(compareSeries({ ...card, chart_type: 'pie', series: [{ entity: 'sensor.a', compare: true }] })).toHaveLength(1);
+    });
+  });
+
   describe('in a stacked chart', () => {
     const groups = (series: object[]) =>
       compareSeries({ ...card, stacked: true, series: series as ChartCardExternalConfig['series'] }).map((s) => s.stack_group);

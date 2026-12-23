@@ -3,6 +3,7 @@ import { defaultLineWidth } from '../layouts/modern';
 import { ChartCardExternalConfig, ChartCardSeriesExternalConfig } from '../types/types-config';
 import { validateInterval } from '../utils/utils';
 import { parseOffset } from './duration';
+import { COMPARE_TYPES } from '../series/category';
 
 // The opacity of a compared copy: its series', this much for the previous period, fading for each period further back
 const COMPARE_OPACITY = 0.5;
@@ -105,8 +106,9 @@ export function compareConfigError(config: ChartCardExternalConfig): string | un
  * A copy has its series' colour, faded (a lighter fill, or a dashed
  * line) more for each period back, and stays out of the header; `compare_of` is its series' index. The series given back have no `compare` any
  * more: a second pass adds nothing. Not for series with an `offset` of their own,
- * those out of the chart, or charts without a time axis. In a stacked chart, the columns of each period have their own
- * stack; not the lines and areas, which ApexCharts always stacks together.
+ * those out of the chart, or charts without a time axis but bar and radar. In a stacked chart, the columns of each period have their own
+ * stack; not the lines and areas, which ApexCharts always stacks together. A series with entities is copied with them
+ * (entrySeries makes their copies), out of the header; those with an offset of their own aren't compared.
  */
 export function compareSeries(
   config: ChartCardExternalConfig,
@@ -116,11 +118,16 @@ export function compareSeries(
   const offsets = (serie: ChartCardSeriesExternalConfig): string[] => {
     const compare = serie.compare;
     if (serie.offset || serie.show?.in_chart === false || !compare) return [];
-    if (config.stacked && serie.type !== 'column') return [];
+    if (config.stacked && typeOf(serie) !== 'column') return [];
+    if (serie.entities && serie.entities.every((entry) => entry.offset)) return [];
     if (typeof compare === 'number' || compare === true) return compareOffsets(span, compare === true ? 1 : compare);
     return (Array.isArray(compare) ? compare : [compare]).map((offset) => resolveSpanOffset(offset, span));
   };
-  if (config.chart_type || !config.series.some((serie) => offsets(serie).length)) return config.series;
+  // A bar's columns by default
+  const typeOf = (serie: ChartCardSeriesExternalConfig) =>
+    serie.type || (config.chart_type === 'bar' ? 'column' : DEFAULT_SERIE_TYPE);
+  const compared = !config.chart_type || COMPARE_TYPES.includes(config.chart_type);
+  if (!compared || !config.series.some((serie) => offsets(serie).length)) return config.series;
   const colors = config.color_list || DEFAULT_COLORS;
   const copies: ChartCardSeriesExternalConfig[] = [];
   const series = config.series.map((serie, index) => {
@@ -134,9 +141,12 @@ export function compareSeries(
         show: { ...serie.show, in_header: false, offset_in_name: true },
       };
       delete copy.compare;
+      // `in_header` is an entry's only show option
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      if (copy.entities) copy.entities = copy.entities.map(({ show, ...entry }) => entry);
       // The series without a group stack by y-axis
       if (config.stacked) copy.stack_group = `${serie.stack_group ?? `axis ${serie.yaxis_id ?? ''}`} ${offset}`;
-      const type = serie.type || DEFAULT_SERIE_TYPE;
+      const type = typeOf(serie);
       if (type === 'line' || type === 'area') {
         // Each period back fainter, thinner, and dashed, then dotted
         copy.stroke_dash = LINE_DASHES[period % LINE_DASHES.length];

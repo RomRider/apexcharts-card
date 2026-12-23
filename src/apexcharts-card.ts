@@ -2962,17 +2962,23 @@ class ChartsCard extends LitElement {
   }
 
   // `hidden`: the positions of the series hidden in the chart, left out of the automatic range
-  // Category charts: the values of their series slot by slot, and the header's states of their series and entries
+  // Category charts: the values of their series slot by slot, and the header's states of their series and entries,
+  // with the value of their first compared period (`compare`)
   private _categoryData() {
     const config = this._config as ChartCardConfig;
+    const compared: (number | null)[] = [];
     this._graphs?.forEach((graph, index) => {
-      if (graph && config.series[index].show.in_header !== 'raw') this._headerState[index] = graph.lastState;
+      const serie = config.series[index];
+      if (graph && serie.show.in_header !== 'raw') this._headerState[index] = graph.lastState;
+      if (graph && serie.compare_of !== undefined && !(serie.compare_of in compared)) compared[serie.compare_of] = graph.lastState;
     });
-    const rows = categoryRows(
-      config.series,
-      (index) => this._graphs?.[index]?.lastState ?? null,
-      (serie) => computeName(serie.index, config.series, this._hass, this._hass?.states[serie.entity]),
-    );
+    this._comparedValues = compared;
+    // A previous period's value goes to the slot of its series or entry
+    const label = (serie: ChartCardSeriesConfig) => {
+      const index = serie.compare_of ?? serie.index;
+      return computeName(index, config.series, this._hass, this._hass?.states[config.series[index].entity]);
+    };
+    const rows = categoryRows(config.series, (index) => this._graphs?.[index]?.lastState ?? null, label);
     const slots = categorySlots(config.categories, rows);
     this._slotSources = slots.sources;
     return { series: config.series_in_graph, rows, slots };

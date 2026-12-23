@@ -21,7 +21,7 @@ const BAR_TYPES = ['column', 'line', 'area', 'scatter'];
 // Charts of one row of values, like a pie
 const ONE_ROW_TYPES: ChartCardChartType[] = ['polarArea', 'funnel'];
 const STACKED_TYPES: ChartCardChartType[] = ['bar'];
-const COMPARE_TYPES: ChartCardChartType[] = ['bar', 'radar'];
+export const COMPARE_TYPES: ChartCardChartType[] = ['bar', 'radar'];
 
 /** Why the category options of a config can't be drawn, or undefined when they can */
 export function categoryConfigError(config: ChartCardExternalConfig): string | undefined {
@@ -110,15 +110,21 @@ function entitiesError(
  * The series, then a series for each entry of those with `entities`: the series' options with the entry's over them,
  * out of the chart (its series draws its value), in the header with `show.in_header`, of the entry or its series
  * (default: not). `entry_of` is its series' index, `slot` its index in `entities`. The series with entries have no value
- * of their own: they stay out of the header and the legend's values.
+ * of their own: they stay out of the header and the legend's values. The entries of a compared copy (see compareSeries)
+ * are copies of its series' entries, their `compare_of`, out of the header; those with an offset of their own aren't.
  */
 export function entrySeries(config: ChartCardExternalConfig): ChartCardSeriesExternalConfig[] {
   const entries: ChartCardSeriesExternalConfig[] = [];
+  // The index of each entry, by its series' index and its slot: a copy's entries are copies of its series' (compare_of)
+  const entryIndex = new Map<string, number>();
   const series = config.series.map((serie, index) => {
     if (!serie.entities) return serie;
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { entities, id, compare, name, show, ...options } = serie;
+    const compareOf = (serie as { compare_of?: number }).compare_of;
     entities.forEach((entry, slot) => {
+      // An entry with an offset of its own isn't compared
+      if (compareOf !== undefined && entry.offset) return;
       const merged = mergeDeepConfig(JSON.parse(JSON.stringify(options)), { ...entry, show: undefined });
       const copy = merged as ChartCardSeriesExternalConfig & { entry_of: number; slot: number };
       // An entry's name is its own: an entry without one is named after its entity
@@ -130,10 +136,14 @@ export function entrySeries(config: ChartCardExternalConfig): ChartCardSeriesExt
         in_chart: false,
         in_brush: false,
         in_legend: false,
-        in_header: entry.show?.in_header ?? (show?.in_header as boolean | 'raw' | undefined) ?? false,
+        in_header: compareOf !== undefined ? false : (entry.show?.in_header ?? (show?.in_header as boolean | 'raw' | undefined) ?? false),
       };
       copy.entry_of = index;
       copy.slot = slot;
+      const original = compareOf === undefined ? undefined : entryIndex.get(`${compareOf} ${slot}`);
+      if (original !== undefined) (copy as { compare_of?: number }).compare_of = original;
+      else delete (copy as { compare_of?: number }).compare_of;
+      entryIndex.set(`${index} ${slot}`, config.series.length + entries.length);
       entries.push(copy);
     });
     return { ...serie, show: { ...show, in_header: false, legend_value: false } };
@@ -213,11 +223,13 @@ export function categorySlots(
  */
 export function barGroup(
   config: Pick<ChartCardConfig, 'stacked'>,
-  serie: Pick<ChartCardSeriesConfig, 'index' | 'type' | 'stack_group' | 'entities'>,
+  serie: Pick<ChartCardSeriesConfig, 'index' | 'type' | 'stack_group' | 'entities' | 'compare_of' | 'offset'>,
 ): string | undefined {
   if (serie.type !== 'column') return undefined;
   if (config.stacked) return serie.stack_group ?? 'stacked';
-  return serie.entities ? `series ${serie.index}` : 'slots';
+  if (serie.entities) return `series ${serie.index}`;
+  // A previous period's beside its series', in the same slot
+  return serie.compare_of === undefined ? 'slots' : `slots ${serie.offset}`;
 }
 
 /**

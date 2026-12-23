@@ -118,7 +118,7 @@ export interface TooltipContext {
 
 // A series drawn over a previous period of another (series `compare`): that series' index, the offset, and how it's
 // drawn: a line with its `dash` and `width`, else a column, of that `opacity`. `change`: how the series' value `own`
-// against this period's `compared` shows (show.tooltip_compare), undefined when it shows nothing
+// against this period's `compared` shows at the point `dataPointIndex` (show.tooltip_compare), undefined when it shows nothing
 export interface ComparedSeries {
   of: number;
   label: string;
@@ -126,7 +126,7 @@ export interface ComparedSeries {
   dash?: number | number[];
   width?: number;
   opacity?: number;
-  change?: (own: number, compared: number) => { text: string; color?: string } | undefined;
+  change?: (own: number, compared: number, dataPointIndex?: number) => { text: string; color?: string } | undefined;
 }
 
 // A sample of how a compared period is drawn, 12px like the dots: a bit of its line, or a square of its column
@@ -199,12 +199,12 @@ function tooltipHtml(
     }
   }
   const listed = new Set(rows.map(({ seriesIndex }) => seriesIndex));
-  const html = rows.map(({ seriesIndex, html, text, value }) => {
+  const html = rows.map(({ seriesIndex, dataPointIndex, html, text, value }) => {
     const sub = compared?.[seriesIndex];
     if (!sub || !listed.has(sub.of)) return html;
     // Beside its offset, the change of its series' value against it
     const own = rows.find((row) => row.seriesIndex === sub.of)?.value;
-    const shown = sub.change && typeof own === 'number' && typeof value === 'number' ? sub.change(own, value) : undefined;
+    const shown = sub.change && typeof own === 'number' && typeof value === 'number' ? sub.change(own, value, dataPointIndex) : undefined;
     const change = shown
       ? `<span class="compare-change"${shown.color ? ` style="color: ${escape(shown.color)}"` : ''}>${escape(shown.text)}</span>`
       : '';

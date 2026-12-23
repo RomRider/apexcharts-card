@@ -370,6 +370,14 @@ describe('presetConfig', () => {
     expect(custom.series[1].group_by?.duration).toBe('5min');
   });
 
+  it('leaves the buckets of group_by alone on a category chart, whose group_by covers the whole window', () => {
+    const bar = card({ chart_type: 'bar' });
+    const adapted = presetConfig(bar, builtIn('this_year'), true);
+    expect(adapted.series[0].statistics).toEqual({ type: 'change', period: 'month' });
+    expect(adapted.series[1].group_by).toEqual({ func: 'avg', duration: '1h' });
+    expect(presetConfig(bar, builtIn('this_month'), true, 'week').series[1].group_by).toEqual({ func: 'avg', duration: '1h' });
+  });
+
   it("merges the card's all_series_config into the series, as a default", () => {
     const cfg = presetConfig(
       card({ all_series_config: { type: 'column', statistics: { type: 'max' } } }),

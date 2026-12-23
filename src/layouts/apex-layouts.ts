@@ -107,7 +107,7 @@ export function getLayoutConfig(
       y: {
         formatter: getYTooltipFormatter(config, getHass, graphs, slotSerie),
       },
-      custom: getTimeTooltip(config, getPointerX, getHass, card) ?? getCategoryTooltip(config, getHass, card),
+      custom: getTimeTooltip(config, getPointerX, getHass, card) ?? getCategoryTooltip(config, getHass, card, slotSerie),
       // Category charts: the series of the slot under the pointer, anywhere in it
       ...(categoryTooltipOn(config) ? { shared: true, intersect: false } : {}),
       enabledOnSeries: getTooltipEnabledOnSeries(config),
@@ -521,8 +521,13 @@ function tooltipFormatY(w: any): (value: number, i: number, j: number) => string
   };
 }
 
-// Series `compare`: the copies under their series, by their index in the chart
-function comparedSeries(config: ChartCardConfig, getHass: () => HomeAssistant | undefined): (ComparedSeries | undefined)[] {
+// Series `compare`: the copies under their series, by their index in the chart. `slotSerie`: in a category chart, the
+// series of each slot, whose entity's unit the change is in
+function comparedSeries(
+  config: ChartCardConfig,
+  getHass: () => HomeAssistant | undefined,
+  slotSerie?: SlotSerie,
+): (ComparedSeries | undefined)[] {
   return config.series_in_graph.map((serie) => {
     if (serie.compare_of === undefined) return undefined;
     const of = config.series_in_graph.findIndex((s) => s.index === serie.compare_of);
@@ -539,12 +544,13 @@ function comparedSeries(config: ChartCardConfig, getHass: () => HomeAssistant | 
       width: serie.stroke_width,
       // The line around an area or a band isn't faded: the opacity is their fill's
       opacity: serie.type !== 'line' && serie.stroke_dash !== undefined ? undefined : serie.opacity,
-      change: (own: number, compared: number) => {
+      change: (own: number, compared: number, dataPointIndex?: number) => {
         const hass = getHass();
+        const slot = (dataPointIndex !== undefined && slotSerie?.(of, dataPointIndex)) || base;
         return tooltipChange(func, own, compared, {
-          invert: !!base.invert,
-          format: (value) => String(myFormatNumber(value, hass?.locale, base.float_precision)),
-          unit: computeUom(0, [base], undefined, hass?.states[base.entity]),
+          invert: !!slot.invert,
+          format: (value) => String(myFormatNumber(value, hass?.locale, slot.float_precision)),
+          unit: computeUom(0, [slot], undefined, hass?.states[slot.entity]),
           colored,
         });
       },
@@ -553,10 +559,15 @@ function comparedSeries(config: ChartCardConfig, getHass: () => HomeAssistant | 
 }
 
 // Bar charts: the series of the hovered slot (see categoryTooltip), under its label
-function getCategoryTooltip(config: ChartCardConfig, getHass: () => HomeAssistant | undefined, card: unknown) {
+function getCategoryTooltip(
+  config: ChartCardConfig,
+  getHass: () => HomeAssistant | undefined,
+  card: unknown,
+  slotSerie?: SlotSerie,
+) {
   if (!categoryTooltipOn(config)) return undefined;
   const custom = tooltipCustom(config, getHass, card);
-  const compared = comparedSeries(config, getHass);
+  const compared = comparedSeries(config, getHass, slotSerie);
   // ApexCharts' `w`, not typed by it
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return ({ w, dataPointIndex }: { w: any; dataPointIndex: number }) => {

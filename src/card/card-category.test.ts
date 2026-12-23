@@ -34,13 +34,21 @@ const hass = {
   config: { time_zone: 'UTC' },
 } as unknown as HomeAssistant;
 
-const drawn = async (card: Record<string, unknown>) => {
+// `previous`: the state of each entity in the history Home Assistant gives, which the series with an offset load
+const drawn = async (card: Record<string, unknown>, previous: Record<string, string> = {}) => {
   const c = new Card();
   c._initialLoad = vi.fn();
-  c.setConfig({ type: 'custom:apexcharts-card', chart_type: 'bar', ...card });
-  c.hass = hass;
+  c.setConfig({ type: 'custom:apexcharts-card', chart_type: 'bar', cache: false, ...card });
+  c.hass = {
+    ...hass,
+    callApi: async (_method: string, url: string) => {
+      const [, from, entity] = /history\/period\/([^?]+)\?filter_entity_id=([^&]+)/.exec(url) ?? [];
+      const at = decodeURIComponent(from);
+      return [[{ entity_id: entity, state: previous[entity], attributes: {}, last_changed: at, last_updated: at }]];
+    },
+  };
   const { start, end } = c._getSpanDates();
-  await Promise.all(c._graphs.map((graph: any) => graph?._updateHistory(start, end)));
+  await c._loadSeries(start, end, Date.now());
   return { card: c, ...c._categoryData() };
 };
 
@@ -131,6 +139,55 @@ describe('a bar chart', () => {
     const none = minRows([{ entity: 'sensor.panel', show: { in_header: false } }]);
     expect(minRows([{ name: 'T', entities }])).toBe(none);
     expect(minRows([{ name: 'T', show: { in_header: true }, entities }])).toBeGreaterThan(minRows([{ entity: 'sensor.panel' }]));
+  });
+
+  it('draws the previous period of each slot beside it, and compares the header with it', async () => {
+    const { slots, card } = await drawn(
+      {
+        header: { show: true, show_states: true },
+        series: [
+          {
+            name: 'Temperature',
+            compare: true,
+            show: { in_header: true },
+            entities: [{ entity: 'sensor.kitchen' }, { entity: 'sensor.bedroom', name: 'Room' }],
+          },
+          { entity: 'sensor.panel', compare: true },
+        ],
+      },
+      { 'sensor.kitchen': '20', 'sensor.bedroom': '18', 'sensor.panel': '6' },
+    );
+    // The series, their copies over the 24h before, the entries of the series, then those of its copy
+    expect(card._config.series.map((serie: any) => [serie.entity, serie.compare_of, serie.entry_of])).toEqual([
+      [undefined, undefined, undefined],
+      ['sensor.panel', undefined, undefined],
+      [undefined, 0, undefined],
+      ['sensor.panel', 1, undefined],
+      ['sensor.kitchen', undefined, 0],
+      ['sensor.bedroom', undefined, 0],
+      ['sensor.kitchen', 4, 2],
+      ['sensor.bedroom', 5, 2],
+    ]);
+    expect(slots).toEqual({
+      labels: ['Kitchen', 'Room', 'Panel'],
+      data: [
+        [21, 19, null],
+        [null, null, 7],
+        [20, 18, null],
+        [null, null, 6],
+      ],
+      sources: [
+        [4, 5, undefined],
+        [undefined, undefined, 1],
+        [6, 7, undefined],
+        [undefined, undefined, 3],
+      ],
+    });
+    // The header compares each state with its previous period's
+    expect(card._comparedValues[4]).toBe(20);
+    expect(card._comparedValues[5]).toBe(18);
+    expect(card._comparedValues[1]).toBe(6);
+    expect(card._renderCompared(card._config.series[4])?.offset).toBe('-24h');
   });
 
   it('starts with the categories', async () => {

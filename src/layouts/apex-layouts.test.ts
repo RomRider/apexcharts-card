@@ -15,6 +15,7 @@ import { DEFAULT_AREA_OPACITY } from '../card/const';
 import { ChartCardConfig, ChartCardSeriesConfig } from '../types/types';
 import { ChartCardExternalConfig } from '../types/types-config';
 import { entrySeries } from '../series/category';
+import { compareSeries } from '../data/compare';
 import { fillSeries, withCardDefaults } from '../card/card-defaults';
 type ApexYAxis = ApexCharts.ApexYAxis;
 
@@ -1086,6 +1087,27 @@ describe('bar charts', () => {
       };
       const html = (tooltip?.custom as (o: unknown) => string)({ w: combo, seriesIndex: 0, dataPointIndex: 1 });
       expect(html).toContain('<div class="apexcharts-tooltip-title">Bedroom</div>');
+    });
+
+    it("compares a slot with its previous period in its entry's unit", () => {
+      const external = {
+        type: 'custom:apexcharts-card',
+        chart_type: 'bar',
+        series: [{ ...two, compare: true, show: { tooltip_compare: 'diff' } }],
+      } as ChartCardExternalConfig;
+      const config = bar({}, entrySeries({ ...external, series: compareSeries(external) }) as Record<string, unknown>[]);
+      // The series, its copy, the entries of each
+      const slotSerie = (i: number, j: number) => config.series[(i === 0 ? 2 : 4) + j];
+      const tooltip = getLayoutConfig(config, () => unitHass, undefined, undefined, undefined, undefined, undefined, slotSerie).tooltip;
+      const compared = {
+        ...w,
+        globals: { ...w.globals, seriesNames: ['T', 'T (-24h)'], colors: ['orange', 'orange'] },
+        seriesData: { seriesX: [], series: [[21, 50], [20, 45]] },
+        config: { ...w.config, series: [{}, {}], tooltip: { y: tooltip?.y } },
+      };
+      const html = (tooltip?.custom as (o: unknown) => string)({ w: compared, seriesIndex: 0, dataPointIndex: 1 });
+      expect(html).toContain('compare-row');
+      expect(html).toContain('+5 %');
     });
 
     it('leaves the x of the tooltip to ApexCharts: a slot is no time', () => {
