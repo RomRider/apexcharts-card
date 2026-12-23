@@ -114,6 +114,12 @@ describe('configFromForm', () => {
     expect(config.series[0].group_by).toBe('');
   });
 
+  it("drops an empty category, which the list's Add leaves, and the list once empty", () => {
+    const config = { type: 'custom:apexcharts-card', chart_type: 'bar', categories: ['Kitchen', ''] };
+    expect(configFromForm(config).categories).toEqual(['Kitchen']);
+    expect(configFromForm({ ...config, categories: [''] })).not.toHaveProperty('categories');
+  });
+
   it('keeps the config as it is when there is nothing to change', () => {
     const config = { type: 'custom:apexcharts-card', series: 'not a list', header: { title: '' } };
     expect(configFromForm(config)).toEqual(config);

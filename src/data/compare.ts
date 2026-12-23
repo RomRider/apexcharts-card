@@ -67,12 +67,15 @@ export function resolveSpanOffset(offset: string, graphSpan: string): string {
 
 /** The series, their `offset` in graph_spans (`-1span`) turned into a duration: the same list when none has one */
 export function spanOffsets(config: ChartCardExternalConfig): ChartCardSeriesExternalConfig[] {
-  if (!config.series.some((serie) => spanTimes(serie.offset))) return config.series;
-  return config.series.map((serie) =>
-    spanTimes(serie.offset)
-      ? { ...serie, offset: resolveSpanOffset(serie.offset as string, config.graph_span || DEFAULT_GRAPH_SPAN) }
-      : serie,
-  );
+  // A category chart's entries too
+  const spans = (serie: { offset?: string }) => spanTimes(serie.offset);
+  if (!config.series.some((serie) => spans(serie) || serie.entities?.some(spans))) return config.series;
+  const resolved = <T extends { offset?: string }>(serie: T): T =>
+    spans(serie) ? { ...serie, offset: resolveSpanOffset(serie.offset as string, config.graph_span || DEFAULT_GRAPH_SPAN) } : serie;
+  return config.series.map((serie) => {
+    const own = resolved(serie);
+    return serie.entities ? { ...own, entities: serie.entities.map(resolved) } : own;
+  });
 }
 
 /**

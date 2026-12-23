@@ -217,7 +217,16 @@ export const configForm = {
       selector: select('line', 'scatter', 'pie', 'donut', 'radialBar', 'timeline', 'bar', 'radar', 'polarArea', 'treemap', 'funnel'),
     },
     { name: 'horizontal', selector: boolean },
-    { name: 'categories', selector: { text: { multiple: true } } },
+    {
+      name: 'categories',
+      selector: { text: { multiple: true } },
+      // The list's Add leaves an empty one, which would be an empty slot
+      fromForm: (value) => {
+        if (!Array.isArray(value)) return value;
+        const kept = value.filter((category) => category !== '');
+        return kept.length ? kept : undefined;
+      },
+    },
     { name: 'graph_span', selector: text, default: '24h' },
     section('span', [
       { name: 'start', selector: startEnd },

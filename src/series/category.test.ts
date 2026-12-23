@@ -114,6 +114,8 @@ describe('categoryConfigError', () => {
     expect(categoryConfigError(config({ chart_type: 'radar', horizontal: true }))).toBe(
       'horizontal is only supported with chart_type: bar',
     );
+    // The default, which the editor writes when its switch is turned off
+    for (const chart_type of [undefined, 'line', 'radar']) expect(categoryConfigError(config({ chart_type, horizontal: false }))).toBeUndefined();
   });
 
   it('refuses what needs a time axis', () => {
@@ -192,6 +194,13 @@ describe('categoryConfigError', () => {
       expect(categoryConfigError(config({ chart_type }, [{ ...rooms, color_threshold }]))).toBe(
         `series[0].color_threshold is not supported with chart_type: ${chart_type}`,
       );
+  });
+
+  it("names an entry in its errors of offset and group_by.duration, not the series it becomes", () => {
+    const entry = (options: Record<string, unknown>) => config({}, [{ name: 'T', entities: [{ entity: 'sensor.a' }, { entity: 'sensor.b', ...options }] }]);
+    expect(categoryConfigError(entry({ offset: '1d' }))).toBe("'series[0].entities[1].offset: 1d' should start with a '+' or a '-'");
+    expect(categoryConfigError(entry({ group_by: { duration: '1x' } }))).toBe("'series[0].entities[1].group_by.duration: 1x' is not a valid range of time");
+    expect(categoryConfigError(entry({ offset: '-1d', group_by: { duration: '1h' } }))).toBeUndefined();
   });
 
   it('needs a name, entries and an entity for each entry', () => {

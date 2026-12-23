@@ -809,3 +809,16 @@ cards:
         series:
           - { entity: sensor.outside_humidity, name: Humidity }
           - { entity: sensor.random0_100, name: Random, unit: pts }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        graph_span: 1h
+        range_selector: { presets: [last_1h, last_24h] }
+        header: { show: true, title: 'bar: an entry at -1span, the span before, follows the presets' }
+        series:
+          - name: Average
+            entity: sensor.random0_100
+            group_by: { func: avg }
+            entities:
+              - name: This span
+              - { name: The span before, offset: -1span }

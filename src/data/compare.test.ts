@@ -54,6 +54,12 @@ describe('spanOffsets, series offsets in graph_spans', () => {
     expect(offsets(undefined, '-1span')).toEqual(['-24h']);
   });
 
+  it("is the same in an entry of a category chart's series", () => {
+    const series = [{ name: 'Energy', entity: 'sensor.e', entities: [{ name: 'This week' }, { name: 'Last week', offset: '-1span' }] }];
+    const [serie] = spanOffsets({ graph_span: '1w', series } as unknown as ChartCardExternalConfig);
+    expect(serie.entities?.map((entry) => entry.offset)).toEqual([undefined, '-1w']);
+  });
+
   it('leaves other offsets and the series without one as they are', () => {
     const series = [{ entity: 'sensor.a', offset: '-1d' }, { entity: 'sensor.b' }];
     expect(spanOffsets({ graph_span: '1w', series } as ChartCardExternalConfig)).toBe(series);

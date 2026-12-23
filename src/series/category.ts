@@ -5,7 +5,8 @@ import {
   ChartCardSeriesExternalConfig,
 } from '../types/types-config';
 import { ChartCardConfig, ChartCardSeriesConfig, HistoryPoint } from '../types/types';
-import { mergeDeepConfig } from '../utils/utils';
+import { mergeDeepConfig, validateInterval } from '../utils/utils';
+import { parseOffset } from '../data/duration';
 
 // Charts whose x axis has slots (categories) instead of time
 export const CATEGORY_TYPES: ChartCardChartType[] = ['bar', 'radar', 'polarArea', 'treemap', 'funnel'];
@@ -47,14 +48,14 @@ export function categoryConfigError(config: ChartCardExternalConfig): string | u
     const withEntities = series.findIndex((serie) => serie.entities !== undefined);
     if (withEntities >= 0) return `series[${withEntities}].entities ${only}`;
     if (config.categories !== undefined) return `categories ${only}`;
-    if (config.horizontal !== undefined) return 'horizontal is only supported with chart_type: bar';
+    if (config.horizontal) return 'horizontal is only supported with chart_type: bar';
     const scatter = series.findIndex((serie) => serie.type === 'scatter');
     if (scatter >= 0) return `series[${scatter}].type: scatter is only supported with chart_type: bar`;
     return undefined;
   }
   const chart = type as ChartCardChartType;
   const notSupported = (name: string) => `${name} is not supported with chart_type: ${chart}`;
-  if (config.horizontal !== undefined && type !== 'bar') return 'horizontal is only supported with chart_type: bar';
+  if (config.horizontal && type !== 'bar') return 'horizontal is only supported with chart_type: bar';
   if (config.now?.show) return notSupported('now');
   if (config.downsample) return notSupported('downsample');
   if (config.zoom === true) return notSupported('zoom');
@@ -121,6 +122,13 @@ function entitiesError(
     if (!entry.entity && !serie.entity) return `${own}.entity: needed, unless the series has one`;
     if (entry.data_action && !entry.data_generator) {
       return `${own}: data_action needs a data_generator, which makes the points from its answer`;
+    }
+    // Checked here, under the entry's name: once a series of its own, its errors would name that one
+    try {
+      if (entry.offset) parseOffset(entry.offset, `${own}.offset`);
+      if (entry.group_by?.duration) validateInterval(entry.group_by.duration, `${own}.group_by.duration`);
+    } catch (e) {
+      return (e as Error).message;
     }
     // Name parts give their label once the entity is known
     const label = entry.name === undefined ? (entry.entity ?? serie.entity) : typeof entry.name === 'string' ? entry.name : undefined;
