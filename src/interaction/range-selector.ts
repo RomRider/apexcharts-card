@@ -15,6 +15,7 @@ import {
 } from '../types/types-config';
 import { ChartCardSeriesConfig } from '../types/types';
 import { withSeriesName } from '../series/entity-name';
+import { drawsCompare, isCategoryChart } from '../series/category';
 import { mergeDeep, mergeDeepConfig } from '../utils/utils';
 import { parseRangeLayout, RangeLayout } from './range-layout';
 
@@ -296,13 +297,19 @@ export const SAMPLINGS: Record<StatisticsPeriod, string> = {
 };
 
 // Sets the bucket size of the series that group their data: statistics, or a group_by function other than raw
-function setBucket(series: ChartCardSeriesExternalConfig[], period: StatisticsPeriod) {
-  series.forEach((serie: ChartCardSeriesExternalConfig & Pick<ChartCardSeriesConfig, 'period_picked'>) => {
-    if (serie.statistics) {
-      serie.statistics = { ...serie.statistics, period };
-      if (period === '5minute') serie.period_picked = true;
-      else delete serie.period_picked;
-    } else if (serie.group_by?.func && serie.group_by.func !== 'raw') {
+// Not the group_by of a category chart, which covers the whole window
+function setBucket(config: ChartCardExternalConfig, period: StatisticsPeriod) {
+  const groups = !isCategoryChart(config.chart_type);
+  const setPeriod = (serie: { statistics?: ChartCardSeriesExternalConfig['statistics'] } & Pick<ChartCardSeriesConfig, 'period_picked'>) => {
+    serie.statistics = { ...serie.statistics, period };
+    if (period === '5minute') serie.period_picked = true;
+    else delete serie.period_picked;
+  };
+  config.series.forEach((serie: ChartCardSeriesExternalConfig & Pick<ChartCardSeriesConfig, 'period_picked'>) => {
+    // An entry's own statistics would replace its series' period
+    serie.entities?.forEach((entry) => entry.statistics && setPeriod(entry));
+    if (serie.statistics) setPeriod(serie);
+    else if (groups && serie.group_by?.func && serie.group_by.func !== 'raw') {
       serie.group_by = { ...serie.group_by, duration: SAMPLINGS[period] };
     }
   });
@@ -334,8 +341,8 @@ export function presetConfig(
   compare: string[] = [],
 ): ChartCardExternalConfig {
   const config = presetChanges(card, preset, adaptPeriod);
-  if (sampling) setBucket(config.series, sampling);
-  if (compare.length) config.series.forEach((serie) => (serie.compare ??= [...compare]));
+  if (sampling) setBucket(config, sampling);
+  if (compare.length && drawsCompare(config.chart_type)) config.series.forEach((serie) => (serie.compare ??= [...compare]));
   return config;
 }
 
@@ -352,7 +359,7 @@ function presetChanges(card: ChartCardExternalConfig, preset: RangePreset, adapt
     config.graph_span = preset.builtIn.graph_span;
     if (preset.builtIn.span) config.span = clone(preset.builtIn.span);
     else delete config.span;
-    if (adaptPeriod) setBucket(config.series, bucketSize(parseDuration(preset.builtIn.graph_span, 'graph_span').ms).statistics);
+    if (adaptPeriod) setBucket(config, bucketSize(parseDuration(preset.builtIn.graph_span, 'graph_span').ms).statistics);
   }
   if (!preset.config) return config;
   const { series: changes, all_series_config: presetAllSeries, span, ...options } = clone(preset.config);

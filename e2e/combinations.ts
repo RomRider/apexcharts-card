@@ -41,8 +41,9 @@ export const LAYOUTS = { modern: 'modern', classic: 'classic', minimal: 'minimal
 
 export const SIZES: Record<string, string | undefined> = { 'default size': undefined, small: 'small', large: 'large' };
 
-// Their own layouts: a time axis (line, column), rows of states (timeline), no axis (donut, like pie and radialBar)
-export const CHARTS = ['line', 'column', 'timeline', 'donut'] as const;
+// Their own layouts: a time axis (line, column), rows of states (timeline), no axis (donut, like pie and radialBar),
+// slots (bar, radar, polarArea, funnel, treemap)
+export const CHARTS = ['line', 'column', 'timeline', 'donut', 'bar', 'radar', 'polarArea', 'funnel', 'treemap'] as const;
 export type Chart = (typeof CHARTS)[number];
 
 export interface Case {
@@ -86,11 +87,16 @@ const wave = (base: number, amplitude: number, phase: number) =>
    for (let i = 0; i <= 48; i++) r.push([s + ((e - s) * i) / 48, ${base} + ${amplitude} * Math.sin(i / 4 + ${phase})]);
    return r;`;
 
+// The slots of the category charts: rooms
+const ROOMS = ['Kitchen', 'Living room', 'Bedroom', 'Office'];
+
 const SERIES = [
   { entity: 'sensor.temperature', data_generator: wave(20, 5, 0) },
   { entity: 'sensor.humidity', data_generator: wave(55, 10, 1) },
   { entity: 'sensor.temperature', name: 'A series with a very long name indeed', data_generator: wave(12, 6, 2) },
 ];
+
+const NO_COMPARE: Chart[] = ['polarArea', 'funnel', 'treemap'];
 
 /** The card's configuration for a case */
 export function caseConfig(c: Case): Record<string, unknown> {
@@ -100,8 +106,11 @@ export function caseConfig(c: Case): Record<string, unknown> {
     graph_span: '24h',
     layout: c.layout,
     header,
-    // Every piece: the arrows with their range, the presets and the compare control
-    ...(range ? { range_selector: { navigation: true, compare: true, ...range, presets: ['today', 'last_24h', 'last_7d'] } } : {}),
+    // Every piece: the arrows with their range, the presets and the compare control, which the charts without a previous
+    // period to draw refuse
+    ...(range
+      ? { range_selector: { navigation: true, compare: !NO_COMPARE.includes(c.chart), ...range, presets: ['today', 'last_24h', 'last_7d'] } }
+      : {}),
   };
   const series: Record<string, unknown>[] = SERIES.slice(0, c.series).map((s) => ({ ...s }));
   // Several series: as in real dashboards, with their stats in the header (wider states, a table with more columns)
@@ -118,6 +127,23 @@ export function caseConfig(c: Case): Record<string, unknown> {
     case 'donut':
       config.chart_type = c.chart;
       if (series.length < 2) series.push({ ...SERIES[1] });
+      break;
+    case 'bar':
+    case 'radar':
+    case 'polarArea':
+    case 'funnel':
+    case 'treemap':
+      config.chart_type = c.chart;
+      // A value per room, the first one in the header: one state, as the line chart's
+      series.splice(0, series.length, {
+        name: 'Humidity',
+        entities: ROOMS.map((name, i) => ({
+          entity: 'sensor.humidity',
+          name,
+          transform: `return x * ${1 - i * 0.2};`,
+          ...(i === 0 ? { show: { in_header: true } } : {}),
+        })),
+      });
       break;
   }
   if (c.brush === 'brush') {

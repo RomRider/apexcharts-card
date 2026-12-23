@@ -370,6 +370,35 @@ describe('presetConfig', () => {
     expect(custom.series[1].group_by?.duration).toBe('5min');
   });
 
+  it('leaves the buckets of group_by alone on a category chart, whose group_by covers the whole window', () => {
+    const bar = card({ chart_type: 'bar' });
+    const adapted = presetConfig(bar, builtIn('this_year'), true);
+    expect(adapted.series[0].statistics).toEqual({ type: 'change', period: 'month' });
+    expect(adapted.series[1].group_by).toEqual({ func: 'avg', duration: '1h' });
+    expect(presetConfig(bar, builtIn('this_month'), true, 'week').series[1].group_by).toEqual({ func: 'avg', duration: '1h' });
+  });
+
+  it('gives the statistics of the entries of a category chart the bucket size too', () => {
+    const bar = card({
+      chart_type: 'bar',
+      series: [{ name: 'Energy', entities: [{ entity: 'sensor.a', statistics: { type: 'change', period: 'hour' } }, { entity: 'sensor.b' }] }],
+    });
+    const entries = (config: ChartCardExternalConfig) => config.series[0].entities?.map((entry) => entry.statistics);
+    expect(entries(presetConfig(bar, builtIn('this_year'), true))).toEqual([{ type: 'change', period: 'month' }, undefined]);
+    expect(entries(presetConfig(bar, preset({}), false, 'week'))).toEqual([{ type: 'change', period: 'week' }, undefined]);
+  });
+
+  it('compares the series on the category charts that draw a previous period only', () => {
+    const compares = (chart_type: ChartCardExternalConfig['chart_type']) =>
+      presetConfig(card({ chart_type }), preset({}), false, undefined, ['-1span']).series[0].compare;
+    expect(compares('bar')).toEqual(['-1span']);
+    expect(compares('radar')).toEqual(['-1span']);
+    expect(compares('line')).toEqual(['-1span']);
+    expect(compares('polarArea')).toBeUndefined();
+    expect(compares('funnel')).toBeUndefined();
+    expect(compares('treemap')).toBeUndefined();
+  });
+
   it("merges the card's all_series_config into the series, as a default", () => {
     const cfg = presetConfig(
       card({ all_series_config: { type: 'column', statistics: { type: 'max' } } }),

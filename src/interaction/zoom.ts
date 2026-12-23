@@ -1,10 +1,12 @@
 import { ChartCardConfig } from '../types/types';
+import { isCategoryChart } from '../series/category';
 import { ChartCardExternalConfig } from '../types/types-config';
 
 // Whether a drag on the chart zooms into it (a held touch on phones). On by default with the modern layout, but not
 // with a brush, which already zooms the chart.
 export function zoomOn(config: ChartCardConfig): boolean {
-  return config.zoom ?? (config.layout === 'modern' && !config.series_in_brush?.length);
+  // A category chart's slots are no window of time
+  return config.zoom ?? (config.layout === 'modern' && !config.series_in_brush?.length && !isCategoryChart(config.chart_type));
 }
 
 export function zoomConfigError(config: ChartCardExternalConfig): string | undefined {

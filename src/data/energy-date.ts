@@ -4,6 +4,7 @@ import { CalendarPeriod } from '../interaction/range-calendar';
 import { followedPreset, presetConfig, SAMPLINGS } from '../interaction/range-selector';
 import { ChartCardExternalConfig, StatisticsPeriod } from '../types/types-config';
 import { validateInterval } from '../utils/utils';
+import { drawsCompare, isCategoryChart } from '../series/category';
 
 type EnergyOption = ChartCardExternalConfig['energy_date_selection'];
 
@@ -99,12 +100,16 @@ export function energyConfig(
     ? energySampling(now - validateInterval(graphSpan, 'graph_span'), now, timezone)
     : energySampling(start, end, timezone);
   config.series.forEach((serie) => {
+    serie.entities?.forEach((entry) => {
+      if (entry.statistics && !entry.statistics.period) entry.statistics.period = sampling;
+    });
     if (serie.statistics && !serie.statistics.period) serie.statistics.period = sampling;
-    else if (serie.group_by?.func && serie.group_by.func !== 'raw' && !serie.group_by.duration) {
+    // A category chart's group_by without a bucket covers the whole period
+    else if (!isCategoryChart(config.chart_type) && serie.group_by?.func && serie.group_by.func !== 'raw' && !serie.group_by.duration) {
       serie.group_by.duration = SAMPLINGS[sampling];
     }
   });
-  if (window.compare !== undefined) {
+  if (window.compare !== undefined && drawsCompare(config.chart_type)) {
     // The picker compares the series with the period before, or the same period a year before (yoy): as far back as
     // its compared period starts. A series that compares more periods keeps its number of them
     config.series.forEach((serie) => {

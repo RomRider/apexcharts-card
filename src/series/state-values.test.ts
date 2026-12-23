@@ -184,6 +184,11 @@ describe('the y-axis of series with states', () => {
     expect(axisStateLabel([boiler], 0.5, states(0), undefined)).toBe('');
   });
 
+  it("names the top tick of stacked columns, which ApexCharts sets a millionth higher", () => {
+    expect(axisStateLabel([boiler], 1.000001, states(0), undefined)).toBe('on');
+    expect(axisStateLabel([boiler], 0.1666668, states(0), undefined)).toBe('');
+  });
+
   it('counts an inverted series upside down', () => {
     expect(axisStateLabel([{ ...boiler, invert: true }], -1, states(0), undefined)).toBe('on');
   });

@@ -11,8 +11,12 @@ import {
 } from './apex-layouts';
 import { liveHass } from '../data/eval-hass';
 import { TIMELINE_ROW_HEIGHT } from '../series/timeline';
-import { DEFAULT_AREA_OPACITY } from '../card/const';
+import { DEFAULT_AREA_OPACITY, DEFAULT_LEGEND_MARKER_WIDTH } from '../card/const';
 import { ChartCardConfig, ChartCardSeriesConfig } from '../types/types';
+import { ChartCardExternalConfig } from '../types/types-config';
+import { entrySeries } from '../series/category';
+import { compareSeries } from '../data/compare';
+import { fillSeries, withCardDefaults } from '../card/card-defaults';
 type ApexYAxis = ApexCharts.ApexYAxis;
 
 function makeConfig(show: Partial<ChartCardSeriesConfig['show']> = {}): ChartCardConfig {
@@ -967,5 +971,495 @@ describe('gradients of the compared periods', () => {
     expect(gradient('classic', {}, { compare_of: 0, opacity: 0.8 })).toEqual({ opacityFrom: [1, 0.8], opacityTo: [1, 0.8] });
     expect(gradient('classic', { type: 'area' }, { type: 'area', compare_of: 0 })).toEqual({ opacityFrom: [1, 1], opacityTo: [1, 1] });
     expect(gradient('classic', {}, {})).toBeUndefined();
+  });
+});
+
+describe('bar charts', () => {
+  const bar = (card: Record<string, unknown>, series: Record<string, unknown>[]): ChartCardConfig => {
+    const external = { type: 'custom:apexcharts-card', chart_type: 'bar', series, ...card } as ChartCardExternalConfig;
+    const config = withCardDefaults({ ...external, series: entrySeries(external) });
+    config.series.forEach((serie, index) => fillSeries(serie, index, config.chart_type, config.graph_span));
+    config.series_in_graph = config.series.filter((serie) => serie.show.in_chart);
+    config.series_in_brush = [];
+    return config;
+  };
+  const rooms = { name: 'Temperature', entities: [{ entity: 'sensor.a', name: 'Kitchen' }, { entity: 'sensor.b', name: 'Bedroom' }] };
+  const layout = (card: Record<string, unknown>, series: Record<string, unknown>[]) =>
+    getLayoutConfig(bar(card, series), () => hass, undefined);
+
+  it('has slots on its x axis, not time', () => {
+    const xaxis = layout({}, [rooms]).xaxis;
+    expect(xaxis?.type).toBe('category');
+    expect(xaxis?.labels?.datetimeFormatter).toBeUndefined();
+  });
+
+  it('is a chart of columns, or of several types with lines, areas or points', () => {
+    expect(layout({}, [rooms, { entity: 'sensor.s0' }]).chart?.type).toBe('bar');
+    expect(layout({}, [rooms, { entity: 'sensor.s0', type: 'line' }]).chart?.type).toBe('line');
+  });
+
+  it('lays its bars across with horizontal', () => {
+    const options = layout({ horizontal: true }, [rooms]);
+    expect(options.chart?.type).toBe('bar');
+    expect(options.plotOptions?.bar?.horizontal).toBe(true);
+    expect(layout({}, [rooms]).plotOptions?.bar?.horizontal).toBeUndefined();
+  });
+
+  it("writes the values along the bottom of horizontal bars as the y axis does: the card's number format and states", () => {
+    const formatter = layout({ horizontal: true }, [rooms]).xaxis?.labels?.formatter as unknown as (...args: unknown[]) => unknown;
+    // ApexCharts gives the y axis' formatter the names of the slots there
+    const w = { config: { yaxis: [{ labels: { formatter: (value: number) => `${value} °C` } }] } };
+    expect(formatter(0.5, 0, w)).toBe('0.5 °C');
+    expect(formatter(0.5, 0, { config: { yaxis: [{}] } })).toBe(0.5);
+    expect(layout({}, [rooms]).xaxis?.labels?.formatter).toBeUndefined();
+  });
+
+  it('has no zoom, its slots are no window of time', () => {
+    expect(layout({ layout: 'modern' }, [rooms, { entity: 'sensor.s0', type: 'line' }]).chart?.zoom?.enabled).toBe(false);
+  });
+
+  it('stacks the columns by group, never the lines', () => {
+    const options = layout({}, [rooms, { entity: 'sensor.s0', type: 'line' }, { entity: 'sensor.s0' }, { entity: 'sensor.s0' }]);
+    expect(options.chart?.stacked).toBe(true);
+    expect(options.chart?.stackOnlyBar).toBe(true);
+    expect((options.series as { group?: string; type?: string }[]).map(({ group, type }) => [type, group])).toEqual([
+      ['column', 'series 0'],
+      ['line', undefined],
+      ['column', 'slots'],
+      ['column', 'slots'],
+    ]);
+  });
+
+  it('closes up the columns of each slot, the previous periods beside their series', () => {
+    const external = {
+      type: 'custom:apexcharts-card',
+      chart_type: 'bar',
+      series: [
+        { ...rooms, compare: ['-1d'] },
+        { entity: 'sensor.s0', name: 'Random' },
+      ],
+    } as ChartCardExternalConfig;
+    const config = bar({}, entrySeries({ ...external, series: compareSeries(external) }) as Record<string, unknown>[]);
+    const lane = (getLayoutConfig(config, () => hass, undefined).plotOptions?.bar as { slotLane: (...args: unknown[]) => number }).slotLane;
+    // Temperature in Kitchen and Bedroom, Random in its slot, then the previous day of Temperature
+    const w = {
+      seriesData: { series: [[21, 19, null], [null, null, 5], [20, 18, null]] },
+      labelData: { seriesGroupIndex: [0, 1, 2] },
+      globals: { barGroups: [0, 1, 2], collapsedSeriesIndices: [] },
+    };
+    expect([0, 2, 1].map((r) => lane(w, r, 0, -1))).toEqual([0.5, 1.5, -1]);
+    expect(lane(w, 1, 2, -1)).toBe(1);
+    expect((layout({ layout: 'classic' }, [rooms]).plotOptions?.bar as { slotLane?: unknown })?.slotLane).toBeInstanceOf(Function);
+    expect((getLayoutConfig(makeConfig(), () => hass, undefined).plotOptions?.bar as { slotLane?: unknown })?.slotLane).toBeUndefined();
+  });
+
+  it('draws the points of a scatter series, and no other markers', () => {
+    expect(layout({}, [rooms, { entity: 'sensor.s0', type: 'scatter' }]).markers?.size).toEqual([0, 6]);
+    expect(layout({}, [rooms]).markers?.size).toBeUndefined();
+    expect(layout({}, [{ ...rooms, type: 'line' }]).markers?.size).toBeUndefined();
+  });
+
+  it('draws the point of a line or an area of one value, a series without entities: a line needs two', () => {
+    const series = [{ ...rooms, type: 'line' }, { entity: 'sensor.s0', type: 'line' }, { entity: 'sensor.s1', type: 'area' }, { entity: 'sensor.s2' }];
+    expect(layout({}, series).markers?.size).toEqual([0, 6, 6, 0]);
+  });
+
+  it('draws no point on a series with show.points false', () => {
+    const hidden = { entity: 'sensor.s0', type: 'scatter', show: { points: false } };
+    expect(layout({}, [rooms, hidden, { entity: 'sensor.s1', type: 'scatter' }]).markers?.size).toEqual([0, 0, 6]);
+  });
+
+  it('gives lines their width and columns none', () => {
+    expect(layout({}, [rooms, { entity: 'sensor.s0', type: 'line' }]).stroke?.width).toEqual([0, 2]);
+  });
+
+  it('shows the legend in the modern layout when the header doesn’t name every series', () => {
+    expect(layout({}, [rooms]).legend?.show).toBe(true);
+    expect(layout({}, [{ entity: 'sensor.s0' }, { entity: 'sensor.s0' }]).legend?.show).toBe(false);
+    expect(layout({ layout: 'classic' }, [{ entity: 'sensor.s0' }]).legend?.show).toBe(true);
+  });
+
+  it('joins the points of its lines straight by default: its slots have nothing between them', () => {
+    expect(layout({}, [rooms, { ...rooms, type: 'line' }, { ...rooms, type: 'line', curve: 'smooth' }]).stroke?.curve).toEqual([
+      'straight',
+      'straight',
+      'smooth',
+    ]);
+  });
+
+  it('keeps the legend in the order of the series: the groups of its columns are its own', () => {
+    expect(layout({ yaxis: [{}] }, [rooms, { entity: 'sensor.s0' }]).legend?.clusterGroupedSeries).toBe(false);
+    expect(layout({ stacked: true }, [{ ...rooms, stack_group: 'a' }]).legend?.clusterGroupedSeries).toBe(false);
+  });
+
+  describe('modern tooltip', () => {
+    // The slots' series, as the card knows them once the data is drawn
+    const unitHass = {
+      states: {
+        'sensor.a': { entity_id: 'sensor.a', state: '21', attributes: { unit_of_measurement: '°C' } },
+        'sensor.b': { entity_id: 'sensor.b', state: '50', attributes: { unit_of_measurement: '%' } },
+      },
+    } as unknown as HomeAssistant;
+    const tooltipOf = (card: Record<string, unknown>, series: Record<string, unknown>[]) => {
+      const config = bar(card, series);
+      // series[1] and series[2]: the entries Kitchen and Bedroom of series[0]
+      const slotSerie = (i: number, j: number) => (i === 0 ? config.series[1 + j] : undefined);
+      return getLayoutConfig(config, () => unitHass, undefined, undefined, undefined, undefined, undefined, slotSerie).tooltip;
+    };
+    const two = { name: 'T', entities: [{ entity: 'sensor.a', name: 'Kitchen' }, { entity: 'sensor.b', name: 'Bedroom' }] };
+    const w = {
+      globals: { seriesNames: ['T'], colors: ['orange'], collapsedSeriesIndices: [], labels: ['Kitchen', 'Bedroom'] },
+      seriesData: { seriesX: [], series: [[21, 50]] },
+      config: { series: [{}], tooltip: {}, xaxis: { categories: ['Kitchen', 'Bedroom'] } },
+    };
+
+    it('lists the series of the hovered slot, shared over the whole slot', () => {
+      const tooltip = tooltipOf({}, [two]);
+      expect(tooltip?.shared).toBe(true);
+      expect(tooltip?.intersect).toBe(false);
+      const custom = tooltip?.custom as (o: unknown) => string;
+      w.config.tooltip = { y: tooltip?.y };
+      const html = custom({ w, seriesIndex: 0, dataPointIndex: 1 });
+      expect(html).toContain('<div class="apexcharts-tooltip-title">Bedroom</div>');
+      // The unit of the slot's own entity
+      expect(html).toContain('50 %');
+    });
+
+    it('takes the label of the slot where ApexCharts keeps it on a chart with lines (globals.categoryLabels)', () => {
+      const tooltip = tooltipOf({}, [two, { name: 'L', type: 'line' }]);
+      const combo = {
+        ...w,
+        globals: { ...w.globals, labels: [1, 2], categoryLabels: ['Kitchen', 'Bedroom'] },
+        config: { ...w.config, tooltip: { y: tooltip?.y }, xaxis: { categories: [] } },
+      };
+      const html = (tooltip?.custom as (o: unknown) => string)({ w: combo, seriesIndex: 0, dataPointIndex: 1 });
+      expect(html).toContain('<div class="apexcharts-tooltip-title">Bedroom</div>');
+    });
+
+    it("compares a slot with its previous period in its entry's unit", () => {
+      const external = {
+        type: 'custom:apexcharts-card',
+        chart_type: 'bar',
+        series: [{ ...two, compare: true, show: { tooltip_compare: 'diff' } }],
+      } as ChartCardExternalConfig;
+      const config = bar({}, entrySeries({ ...external, series: compareSeries(external) }) as Record<string, unknown>[]);
+      // The series, its copy, the entries of each
+      const slotSerie = (i: number, j: number) => config.series[(i === 0 ? 2 : 4) + j];
+      const tooltip = getLayoutConfig(config, () => unitHass, undefined, undefined, undefined, undefined, undefined, slotSerie).tooltip;
+      const compared = {
+        ...w,
+        globals: { ...w.globals, seriesNames: ['T', 'T (-24h)'], colors: ['orange', 'orange'] },
+        seriesData: { seriesX: [], series: [[21, 50], [20, 45]] },
+        config: { ...w.config, series: [{}, {}], tooltip: { y: tooltip?.y } },
+      };
+      const html = (tooltip?.custom as (o: unknown) => string)({ w: compared, seriesIndex: 0, dataPointIndex: 1 });
+      expect(html).toContain('compare-row');
+      expect(html).toContain('+5 %');
+    });
+
+    it('leaves the x of the tooltip to ApexCharts: a slot is no time', () => {
+      expect(tooltipOf({}, [two])?.x?.formatter).toBeUndefined();
+    });
+
+    it("formats a value with its slot's entry: its unit, its invert", () => {
+      const formatter = (tooltipOf({}, [{ ...two, entities: [two.entities[0], { ...two.entities[1], invert: true }] }])?.y as unknown as {
+        formatter: (value: number, opts: { seriesIndex: number; dataPointIndex: number }) => string[];
+      }).formatter;
+      expect(formatter(21, { seriesIndex: 0, dataPointIndex: 0 }).join('')).toContain('21 °C');
+      expect(formatter(-50, { seriesIndex: 0, dataPointIndex: 1 })).toEqual(['<strong>50 %</strong>']);
+    });
+
+    it("writes a column's value with its slot's entry: its invert and precision", () => {
+      const config = bar({}, [{ ...two, show: { datalabels: true }, entities: [two.entities[0], { ...two.entities[1], invert: true, float_precision: 1 }] }]);
+      const slotSerie = (i: number, j: number) => (i === 0 ? config.series[1 + j] : undefined);
+      const labels = getLayoutConfig(config, () => unitHass, undefined, undefined, undefined, undefined, undefined, slotSerie).dataLabels;
+      const w = { globals: { series: [[21, -50]], stackedSeriesTotals: [] } };
+      expect((labels?.formatter as unknown as (value: number, opts: object) => string)(-50, { seriesIndex: 0, dataPointIndex: 1, w })).toBe('50.0');
+    });
+
+    it('gives modern_tooltip.custom code the label of the slot', () => {
+      const tooltip = tooltipOf({ modern_tooltip: { custom: '[[[ return `${category}: ${rows.length}`; ]]]' } }, [two]);
+      w.config.tooltip = { y: tooltip?.y };
+      expect((tooltip?.custom as (o: unknown) => string)({ w, seriesIndex: 0, dataPointIndex: 0 })).toBe('Kitchen: 1');
+    });
+
+    it("leaves the tooltip to ApexCharts with apex_config's own, or modern_tooltip.enabled: false", () => {
+      const own = () => 'mine';
+      expect(tooltipOf({ apex_config: { tooltip: { custom: own } } }, [two])?.custom).toBe(own);
+      expect(tooltipOf({ modern_tooltip: { enabled: false } }, [two])?.custom).toBeUndefined();
+    });
+
+    it('leaves out the series with show.in_tooltip: false', () => {
+      expect(tooltipOf({}, [two, { ...two, show: { in_tooltip: false } }])?.enabledOnSeries).toEqual([0]);
+    });
+  });
+
+  it('writes the values on the columns with show.datalabels', () => {
+    expect(layout({}, [rooms]).dataLabels?.enabled).toBe(false);
+    expect(layout({}, [{ ...rooms, show: { datalabels: true } }]).dataLabels?.enabled).toBe(true);
+  });
+
+  it('has no axes nor margins in the minimal layout; the charts without an x axis keep their bottom', () => {
+    const minimal = (chart_type: string) => getLayoutConfig(bar({ chart_type, layout: 'minimal' }, [rooms]), () => hass, undefined);
+    expect(minimal('bar').xaxis?.labels?.show).toBe(false);
+    expect(minimal('bar').grid?.padding).toMatchObject({ left: 0, right: 0, bottom: -15 });
+    expect(minimal('funnel').grid?.padding).toMatchObject({ left: 0, right: 0 });
+    for (const chart_type of ['radar', 'treemap']) expect(minimal(chart_type).grid?.padding?.bottom).toBe(0);
+    // ApexCharts' pies reach under their plot
+    for (const chart_type of ['pie', 'donut', 'polarArea']) expect(minimal(chart_type).grid?.padding?.bottom).toBe(2);
+  });
+});
+
+describe('radar charts', () => {
+  const radar = (card: Record<string, unknown>, series: Record<string, unknown>[]): ChartCardConfig => {
+    const external = { type: 'custom:apexcharts-card', chart_type: 'radar', series, ...card } as ChartCardExternalConfig;
+    const config = withCardDefaults({ ...external, series: entrySeries({ ...external, series: compareSeries(external) }) });
+    config.series.forEach((serie, index) => fillSeries(serie, index, config.chart_type, config.graph_span));
+    config.series_in_graph = config.series.filter((serie) => serie.show.in_chart);
+    config.series_in_brush = [];
+    return config;
+  };
+  const rooms = { name: 'Temperature', entities: [{ entity: 'sensor.a', name: 'Kitchen' }, { entity: 'sensor.b', name: 'Bedroom' }] };
+  const layout = (card: Record<string, unknown>, series: Record<string, unknown>[]) =>
+    getLayoutConfig(radar(card, series), () => hass, undefined);
+
+  it('has the slots on its axes, a polygon per series', () => {
+    const options = layout({}, [rooms, { ...rooms, name: 'Humidity' }]);
+    expect(options.chart?.type).toBe('radar');
+    expect(options.chart?.stacked).toBeFalsy();
+    expect(options.xaxis?.categories).toEqual([]);
+    expect(options.labels).toEqual([]);
+    expect((options.series as { name: string; data: unknown[] }[]).map(({ name, data }) => [name, data])).toEqual([
+      ['Temperature', []],
+      ['Humidity', []],
+    ]);
+  });
+
+  it('fits the radar in its plot, unless apex_config sets its size or offset', () => {
+    const fit = (card: Record<string, unknown>) => (layout(card, [rooms]).plotOptions?.radar as { fit?: unknown })?.fit;
+    expect(fit({})).toBeInstanceOf(Function);
+    expect(fit({ apex_config: { plotOptions: { radar: { size: 80 } } } })).toBeUndefined();
+    // ApexCharts' own size is NaN with several series, one stroke width each: the fit moves it by the offset
+    expect(fit({ apex_config: { plotOptions: { radar: { offsetY: 10 } } } })).toBeInstanceOf(Function);
+  });
+
+  it('draws thin outlines and a light fill, its opacity', () => {
+    const options = layout({ layout: 'classic' }, [rooms, { ...rooms, opacity: 0.5, stroke_width: 4 }]);
+    expect(options.stroke?.width).toEqual([2, 4]);
+    expect(options.fill?.opacity).toEqual([0.2, 0.5]);
+  });
+
+  it('draws the previous period of a series faded and dashed', () => {
+    const options = layout({}, [{ ...rooms, compare: true }]);
+    expect((options.fill?.opacity as number[])[1]).toBeLessThan(0.2);
+    expect((options.stroke?.dashArray as (number | undefined)[])[1]).toBeTruthy();
+    // Without points: the series' own show them, and their previous values in the tooltip
+    expect(options.markers?.size).toEqual([5, 0]);
+    expect(layout({}, [rooms]).markers?.size).toBeUndefined();
+  });
+
+  it('draws no points on a series with show.points false, eg. a reference line', () => {
+    expect(layout({}, [rooms, { ...rooms, show: { points: false } }]).markers?.size).toEqual([5, 0]);
+    expect(layout({}, [{ ...rooms, show: { points: false }, compare: true }]).markers?.size).toEqual([0, 0]);
+  });
+
+  it('hides the numbers of its scale in the modern layout, over its top point', () => {
+    expect((layout({}, [rooms]).yaxis as { show?: boolean }).show).toBe(false);
+    expect((layout({ layout: 'classic' }, [rooms]).yaxis as { show?: boolean }).show).toBeUndefined();
+  });
+
+  it("draws its rings and spokes in the modern layout's grid colour", () => {
+    expect(layout({}, [rooms]).plotOptions?.radar?.polygons?.strokeColors).toBe('var(--divider-color)');
+    expect(layout({ layout: 'classic' }, [rooms]).plotOptions?.radar?.polygons).toBeUndefined();
+  });
+
+  it('lists the series of the hovered axis in the modern tooltip, on its points', () => {
+    const tooltip = layout({}, [rooms]).tooltip;
+    expect(tooltip?.custom).toBeInstanceOf(Function);
+    expect(tooltip?.shared).toBeUndefined();
+    expect(tooltip?.x?.formatter).toBeUndefined();
+  });
+
+  it('writes the values with show.datalabels', () => {
+    expect(layout({}, [rooms]).dataLabels?.enabled).toBe(false);
+    expect(layout({}, [{ ...rooms, show: { datalabels: true } }]).dataLabels?.enabled).toBe(true);
+  });
+});
+
+describe('polarArea, funnel and treemap charts', () => {
+  const unitHass = {
+    states: {
+      'sensor.a': { entity_id: 'sensor.a', state: '21', attributes: { unit_of_measurement: '°C' } },
+      'sensor.b': { entity_id: 'sensor.b', state: '50', attributes: { unit_of_measurement: '%' } },
+    },
+  } as unknown as HomeAssistant;
+  const rooms = {
+    name: 'Rooms',
+    float_precision: 0,
+    entities: [
+      { entity: 'sensor.a', name: 'Kitchen' },
+      { entity: 'sensor.b', name: 'Bedroom' },
+    ],
+  };
+  // The slots' series once drawn: the entries Kitchen and Bedroom
+  const options = (chart_type: string, card: Record<string, unknown> = {}, series: Record<string, unknown>[] = [rooms]) => {
+    const external = { type: 'custom:apexcharts-card', chart_type, series, ...card } as ChartCardExternalConfig;
+    const config = withCardDefaults({ ...external, series: entrySeries(external) });
+    config.series.forEach((serie, index) => fillSeries(serie, index, config.chart_type, config.graph_span));
+    config.series_in_graph = config.series.filter((serie) => serie.show.in_chart);
+    config.series_in_brush = [];
+    const slotSerie = (i: number, j: number) => (i === 0 ? config.series[1 + j] : undefined);
+    return getLayoutConfig(config, () => unitHass, undefined, undefined, undefined, undefined, undefined, slotSerie);
+  };
+  type Fn = (...args: any[]) => any;
+
+  it('draws a polar area of values with their labels, as a pie', () => {
+    const polar = options('polarArea');
+    expect(polar.chart?.type).toBe('polarArea');
+    expect(polar.series).toEqual([]);
+    expect(polar.labels).toEqual([]);
+    expect(polar.stroke?.colors).toEqual(['var(--card-background-color)']);
+  });
+
+  it('draws a funnel of one series, a colour per stage, without rounded ends', () => {
+    const funnel = options('funnel');
+    expect(funnel.chart?.type).toBe('funnel');
+    expect(funnel.series).toEqual([{ name: 'Rooms', data: [] }]);
+    expect(funnel.xaxis?.categories).toEqual([]);
+    expect(funnel.plotOptions?.bar?.distributed).toBe(true);
+    expect(funnel.plotOptions?.bar?.borderRadius).toBeUndefined();
+    expect(funnel.stroke?.width).toBe(0);
+    // The widest stage keeps the header's margins
+    expect(funnel.grid?.padding).toEqual({ left: 16, right: 16 });
+  });
+
+  it('labels the stages of a funnel, each slot saying whether it shows its label', () => {
+    // ApexCharts would only label the series listed, and a funnel's slots are the points of its one series
+    const labels = options('funnel').dataLabels;
+    expect(labels?.enabledOnSeries).toBeUndefined();
+    // In a box of the stage's colour, readable past the end of a narrow stage
+    expect(labels?.background?.enabled).toBe(true);
+    const color = labels?.style?.colors?.[0] as Fn;
+    expect(color({ seriesIndex: 0, dataPointIndex: 1, w: { globals: { colors: ['red', 'blue'] } } })).toBe('blue');
+  });
+
+  it('shows the hovered slice or stage in the modern tooltip, in its colour and its own unit', () => {
+    const polar = options('polarArea').tooltip;
+    const polarW = {
+      globals: { seriesNames: [], colors: ['red', 'blue'], collapsedSeriesIndices: [], labels: ['Kitchen', 'Bedroom'] },
+      seriesData: { seriesX: [], series: [21, 50] },
+      config: { series: [], tooltip: { y: polar?.y } },
+    };
+    // A polar area's slice is ApexCharts' series
+    const slice = (polar?.custom as Fn)({ w: polarW, seriesIndex: 1, dataPointIndex: 0 });
+    expect(slice).toContain('<div class="apexcharts-tooltip-title">Bedroom</div>');
+    expect(slice).toContain('50 %');
+    expect(slice).toContain('blue');
+    const funnel = options('funnel').tooltip;
+    const funnelW = {
+      globals: { seriesNames: ['Rooms'], colors: ['red', 'blue'], collapsedSeriesIndices: [], labels: ['Kitchen', 'Bedroom'] },
+      seriesData: { seriesX: [], series: [[21, 50]] },
+      config: { series: [{}], tooltip: { y: funnel?.y }, xaxis: { categories: ['Kitchen', 'Bedroom'] } },
+    };
+    const stage = (funnel?.custom as Fn)({ w: funnelW, seriesIndex: 0, dataPointIndex: 1 });
+    expect(stage).toContain('<div class="apexcharts-tooltip-title">Bedroom</div>');
+    expect(stage).toContain('50 %');
+    expect(stage).toContain('blue');
+  });
+
+  it("keeps the card's tooltip look and no crosshair on a funnel", () => {
+    // ApexCharts' dark tooltip of a pie: the card styles the light one in the Home Assistant theme
+    expect(options('polarArea').tooltip?.theme).toBe('light');
+    // Left at the edge of the plot, it marks no point of a funnel
+    expect(options('funnel').xaxis?.crosshairs?.show).toBe(false);
+  });
+
+  it("draws a modern polar area's rings in the theme's divider colour, light grey on a dark theme too", () => {
+    const lines = 'var(--divider-color)';
+    expect(options('polarArea').plotOptions?.polarArea).toEqual({ rings: { strokeColor: lines }, spokes: { connectorColors: lines } });
+    expect(options('polarArea', { layout: 'classic' }).plotOptions?.polarArea).toBeUndefined();
+  });
+
+  it('draws a treemap of tiles without a legend, between gaps in the background colour', () => {
+    const treemap = options('treemap');
+    expect(treemap.chart?.type).toBe('treemap');
+    expect(treemap.series).toEqual([]);
+    expect(treemap.legend?.show).toBe(false);
+    expect(treemap.stroke?.colors).toEqual(['var(--card-background-color)']);
+    // A tile's shade is made from it: one for every group
+    expect(treemap.fill?.opacity).toBe(1);
+    expect(treemap.dataLabels?.enabledOnSeries).toBeUndefined();
+    // ApexCharts' treemap fills the card's width
+    expect(treemap.grid?.padding).toEqual({ left: 16, right: 16 });
+  });
+
+  it("writes a tile's name and value, its name only without data labels", () => {
+    const opts = { value: 21.4, seriesIndex: 0, dataPointIndex: 0 };
+    expect((options('treemap').dataLabels?.formatter as Fn)('Kitchen', opts)).toEqual(['Kitchen', '21']);
+    const off = options('treemap', {}, [{ ...rooms, show: { datalabels: false } }]).dataLabels;
+    expect((off?.formatter as Fn)('Kitchen', opts)).toBe('Kitchen');
+  });
+
+  it('shows the hovered tile in the modern tooltip, in its colour and its own unit, named after its group', () => {
+    const tooltip = options('treemap').tooltip;
+    const w = {
+      globals: { seriesNames: ['Rooms'], colors: ['red'], collapsedSeriesIndices: [] },
+      seriesData: { seriesX: [], series: [[21, 50]] },
+      config: {
+        series: [{ name: 'Rooms', data: [{ x: 'Kitchen', y: 21 }, { x: 'Bedroom', y: 50, fillColor: 'teal' }] }],
+        tooltip: { y: tooltip?.y },
+      },
+    };
+    const tile = (tooltip?.custom as Fn)({ w, seriesIndex: 0, dataPointIndex: 1 });
+    expect(tile).toContain('<div class="apexcharts-tooltip-title">Bedroom</div>');
+    expect(tile).toContain('Rooms');
+    expect(tile).toContain('50 %');
+    expect(tile).toContain('teal');
+    // A tile without a colour of its own: its group's
+    expect((tooltip?.custom as Fn)({ w, seriesIndex: 0, dataPointIndex: 0 })).toContain('red');
+  });
+
+  it("writes the whole numbers of a polar area's scale whole: ApexCharts gives its formatter no ticks", () => {
+    const yaxis = options('polarArea', { layout: 'classic' }).yaxis as ApexYAxis;
+    const format = yaxis.labels?.formatter as Fn;
+    expect(format(80, 0)).toBe('80');
+    expect(format(0.5, 2)).toBe('0.5');
+  });
+
+  it("formats a slice in ApexCharts' own tooltip with its entry's unit: ApexCharts gives the slice as both indexes", () => {
+    const y = options('polarArea', { modern_tooltip: { enabled: false } }).tooltip?.y as { formatter: Fn };
+    expect(y.formatter(50, { seriesIndex: 1, dataPointIndex: 1 })).toEqual(['<strong>50 %</strong>']);
+  });
+
+  it("writes the value of each slot, a funnel's with the stage it is: ApexCharts hides its axis", () => {
+    const polar = options('polarArea').dataLabels;
+    expect(polar?.enabled).toBe(true);
+    // ApexCharts gives a slice's share: the card writes its value
+    expect((polar?.formatter as Fn)(30, { seriesIndex: 1, dataPointIndex: 0, w: { globals: { series: [21.4, 50.4] } } })).toBe('50');
+    const percent = options('polarArea', {}, [{ ...rooms, show: { datalabels: 'percent' } }]).dataLabels;
+    expect((percent?.formatter as Fn)(30, { seriesIndex: 1, dataPointIndex: 0, w: { globals: { series: [21.4, 50.4] } } })).toBe('30');
+    const funnel = options('funnel').dataLabels;
+    expect(funnel?.enabled).toBe(true);
+    const w = { globals: { labels: ['Kitchen', 'Bedroom'] } };
+    expect((funnel?.formatter as Fn)(21.4, { seriesIndex: 0, dataPointIndex: 0, w })).toBe('Kitchen: 21');
+    const off = options('funnel', {}, [{ ...rooms, show: { datalabels: false } }]).dataLabels;
+    expect((off?.formatter as Fn)(21.4, { seriesIndex: 0, dataPointIndex: 0, w })).toBe('');
+  });
+
+  it('names each slot in the legend, with its value in its own unit', () => {
+    const legend = options('polarArea').legend?.formatter as Fn;
+    const [name, value] = legend('Bedroom', { seriesIndex: 1, w: { globals: { series: [21, 50] } } });
+    expect(name).toBe('Bedroom:');
+    expect(value).toContain('50');
+    expect(value).toContain('%');
+    const funnel = options('funnel').legend?.formatter as Fn;
+    expect(funnel('Kitchen', { seriesIndex: 0, w: { globals: { series: [[21, 50]] } } })).toEqual(['Kitchen:', '<strong>21 °C</strong>']);
+    // As many markers as slots, whatever their number
+    expect(options('polarArea').legend?.markers?.size).toBe(DEFAULT_LEGEND_MARKER_WIDTH);
+  });
+
+  it('hides the numbers of a polar area’s scale in the modern layout, over its slices', () => {
+    expect((options('polarArea').yaxis as { show?: boolean }).show).toBe(false);
+    expect((options('polarArea', { layout: 'classic' }).yaxis as { show?: boolean }).show).toBeUndefined();
   });
 });

@@ -16,7 +16,7 @@ When a series of the card has a `color_threshold`:
 
 It works with:
 
-* `chart_type`: `radialBar`, `line`, `scatter`, `pie`, `donut`
+* `chart_type`: `radialBar`, `line`, `scatter`, `pie`, `donut`, and `bar` for its columns only: the other [category charts](../charts/category.md) refuse it
 * `series`'s `type`: `column`, `area`, `line`, `rangeArea`
 
 Some notes:
@@ -25,6 +25,7 @@ Some notes:
 * For `series`'s `type: area`:
     * Only the filled area will be displayed with the gradient. It is not possible to do so for the line.
     * It works better with `stroke_width: 1` or `stroke_width: 0`
+* In a `bar` chart, the percentages and `min`/`max` are of the values of the series' [entries](../charts/category.md#series-with-entities), one per slot
 * For `chart_type: radialBar`, the values are compared with the state of the entity, not with the percentage that its `min` and `max` give
 * If using `invert: true`, the values in `color_threshold` should stay the same as with `invert: false`.
 

@@ -7,6 +7,8 @@ import serve from 'rollup-plugin-serve';
 import json from '@rollup/plugin-json';
 import privateApexGlobals from './scripts/private-apex-globals.mjs';
 import monotoneCurve from './scripts/monotone-curve.mjs';
+import slotLanes from './scripts/slot-lanes.mjs';
+import radarFit from './scripts/radar-fit.mjs';
 
 // eslint-disable-next-line no-undef
 const dev = process.env.ROLLUP_WATCH;
@@ -25,6 +27,8 @@ const plugins = [
   nodeResolve({ browser: true }),
   privateApexGlobals(),
   monotoneCurve(),
+  slotLanes(),
+  radarFit(),
   commonjs(),
   typescript(),
   json(),

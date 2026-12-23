@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readCommand, runCommand, SeriesChart } from './series-command';
+import { readCommand, runCommand, SeriesChart, SeriesRef } from './series-command';
 
 const command = (config: Record<string, unknown>) => readCommand({ action: 'fire-dom-event', apexcharts_card: config });
 
@@ -36,7 +36,7 @@ describe('readCommand, what a button asks in its fire-dom-event', () => {
 });
 
 // A chart whose series can be hidden and shown: `hidden` are the positions hidden now
-function fakeChart(entities: (string | Partial<SeriesChart['series'][number]>)[], hidden: number[] = [], chartId?: string) {
+function fakeChart(entities: (string | Partial<SeriesRef>)[], hidden: number[] = [], chartId?: string) {
   const collapsed = [...hidden];
   const member: SeriesChart = {
     chartId,
@@ -103,6 +103,15 @@ describe('runCommand: the charts and series it reaches', () => {
 
   it('leaves alone a chart without any of the series', () => {
     expect(run({ action: 'isolate-series', series: { entity: 'a' } }, fakeChart(['b', 'c']))).toEqual([[]]);
+  });
+
+  it('reaches a place of the chart that draws several series through any of them, none in a place without', () => {
+    // A category chart's: a series and its entries, a treemap's group, an empty slot
+    const chart = fakeChart(['', '', '']);
+    chart.member.series = [[{ id: 'energy', entity: '', index: 0 }, { entity: 'b', index: 3 }], [{ entity: 'c', index: 1 }], []];
+    expect(run({ ...hide, series: { entity: 'b' } }, chart)).toEqual([[0]]);
+    expect(run({ ...hide, series: { id: 'energy' } }, chart)).toEqual([[0]]);
+    expect(run({ action: 'isolate-series', series: { index: 1 } }, chart)).toEqual([[0, 2]]);
   });
 });
 

@@ -12,7 +12,7 @@ describe('chartHeight, the room kept for the chart until it is drawn', () => {
   });
 
   it('is higher for a round chart, without that space', () => {
-    for (const chart_type of ['pie', 'donut', 'radialBar']) expect(chartHeight(config({ chart_type }))).toBe('83.33%');
+    for (const chart_type of ['pie', 'donut', 'radialBar', 'polarArea']) expect(chartHeight(config({ chart_type }))).toBe('83.33%');
   });
 
   it('is the rows and the axis of a timeline', () => {

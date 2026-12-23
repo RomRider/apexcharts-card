@@ -6,6 +6,10 @@ export interface ChartCardOptionsExternalConfig {
   locale?: string;
   hours_12?: boolean;
   chart_type?: ChartCardChartType;
+  // chart_type: bar: horizontal bars
+  horizontal?: boolean;
+  // Category charts: their slots in this order, kept when empty; the other labels follow in order of appearance
+  categories?: string[];
   update_interval?: string;
   // Does nothing any more, accepted for the configs that have it
   update_delay?: string;
@@ -177,7 +181,18 @@ export interface ChartCardRangePresetSeriesConfig extends ChartCardAllSeriesExte
   index?: number;
 }
 
-export type ChartCardChartType = 'line' | 'scatter' | 'pie' | 'donut' | 'radialBar' | 'timeline';
+export type ChartCardChartType =
+  | 'line'
+  | 'scatter'
+  | 'pie'
+  | 'donut'
+  | 'radialBar'
+  | 'timeline'
+  | 'bar'
+  | 'radar'
+  | 'polarArea'
+  | 'treemap'
+  | 'funnel';
 
 export interface ChartCardBrushExtConfig {
   selection_span?: string;
@@ -206,7 +221,8 @@ export interface ChartCardAllSeriesExternalConfig {
   entity?: string;
   attribute?: string;
   name?: EntityName;
-  type?: 'line' | 'column' | 'area' | 'rangeArea' | 'candlestick';
+  // scatter: in a chart_type: bar only
+  type?: 'line' | 'column' | 'area' | 'rangeArea' | 'candlestick' | 'scatter';
   stack_group?: string;
   z_index?: number;
   color?: string;
@@ -315,6 +331,8 @@ export interface ChartCardSeriesShowConfigExt {
   tooltip_compare?: boolean | TooltipCompare;
   in_chart?: boolean;
   datalabels?: boolean | 'total' | 'percent';
+  // false: no points on a radar or a bar chart's scatter
+  points?: boolean;
   hidden_by_default?: boolean;
   extremas?: boolean | 'time' | 'min' | 'max' | 'min+time' | 'max+time';
   in_brush?: boolean;
@@ -326,6 +344,34 @@ export interface ChartCardSeriesExternalConfig extends ChartCardAllSeriesExterna
   entity?: string;
   // Names the series for range_selector presets and buttons, unique in the card
   id?: string;
+  // Category charts: the series' slots, one entry each, with the series' options
+  entities?: ChartCardEntryExternalConfig[];
+}
+
+// A slot of a series in a category chart: its data options override the series'. Drawing options stay on the series
+export interface ChartCardEntryExternalConfig {
+  entity?: string;
+  // The slot's label: the entity's name by default
+  name?: EntityName;
+  attribute?: string;
+  statistics?: ChartCardStatisticsConfig;
+  group_by?: {
+    duration?: string;
+    func?: GroupByFunc;
+    fill?: GroupByFill;
+    start_with_last?: boolean;
+    align?: GroupByAlign;
+  };
+  transform?: string;
+  offset?: string;
+  invert?: boolean;
+  state_map?: ChartCardStateMap;
+  fill_raw?: GroupByFill;
+  data_generator?: string;
+  data_action?: ChartCardDataActionConfig;
+  show?: {
+    in_header?: boolean | 'raw';
+  };
 }
 
 export type ChartCardPrettyTime = 'millisecond' | 'second' | 'minute' | 'hour' | 'day' | 'week' | 'month' | 'year';

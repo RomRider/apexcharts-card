@@ -52,7 +52,9 @@ export function generateYAxes(
     if (typeof yAxisDup.min !== 'number') delete yAxisDup.min;
     if (typeof yAxisDup.max !== 'number') delete yAxisDup.max;
     // An axis no series uses (e.g. all of them have `in_chart: false`) has nothing to show
-    yAxisDup.show = (yaxis.show === undefined ? true : yaxis.show) && !!axes[idx].series_id?.length;
+    // A modern radar's or polar area's scale writes its numbers over its points or slices: hidden, as without `yaxis`
+    const overPlot = config.layout === 'modern' && (config.chart_type === 'radar' || config.chart_type === 'polarArea');
+    yAxisDup.show = (yaxis.show === undefined ? !overPlot : yaxis.show) && !!axes[idx].series_id?.length;
     return yAxisDup as ApexCharts.ApexYAxis;
   });
   return { axes, apexYAxes };

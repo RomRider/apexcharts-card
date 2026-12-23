@@ -12,10 +12,13 @@ import { ChartCardSeriesConfig } from '../types/types';
 // Series hidden or shown from a button of another card: its `fire-dom-event` action makes Home Assistant fire
 // `ll-custom` on it, with the whole action as detail, and `apexcharts_card` in there is for the charts of the page
 
-// One chart of the page. `series`: those in the chart, in its order
+export type SeriesRef = Pick<ChartCardSeriesConfig, 'id' | 'entity' | 'attribute' | 'index' | 'compare_of'>;
+
+// One chart of the page. `series`: those in the chart, in its order. A place of the chart that draws several (a
+// category chart's series and its entries, a treemap's group) lists them, one that draws none is empty
 export interface SeriesChart {
   chartId?: string;
-  series: Pick<ChartCardSeriesConfig, 'id' | 'entity' | 'attribute' | 'index' | 'compare_of'>[];
+  series: (SeriesRef | SeriesRef[])[];
   chart: ApexSeriesInternals;
 }
 
@@ -62,16 +65,15 @@ export function readCommand(detail: unknown): SeriesCommand | undefined {
 
 // The positions in the chart of the series picked, with their compared periods
 function positions(series: SeriesChart['series'], picks: SeriesPick[] | undefined): number[] {
-  const picked = (serie: SeriesChart['series'][number]) =>
-    !picks ||
-    picks.some(({ id, entity, attribute, index }) =>
+  const picked = (serie: SeriesRef) =>
+    picks?.some(({ id, entity, attribute, index }) =>
       id !== undefined
         ? serie.id === id
         : index !== undefined
         ? (serie.compare_of ?? serie.index) === index
         : serie.entity === entity && (attribute === undefined || serie.attribute === attribute),
     );
-  return series.flatMap((serie, i) => (picked(serie) ? [i] : []));
+  return series.flatMap((drawn, i) => (!picks || [drawn].flat().some(picked) ? [i] : []));
 }
 
 // What to do is decided once for all the charts, so that they end up the same whatever each one showed

@@ -1434,3 +1434,93 @@ test.describe('the chart is drawn once, at the height its states leave', () => {
       expect(heights).toEqual([`${room} of ${room}`]);
     });
 });
+
+test.describe('category charts', () => {
+  const ROOMS = [
+    { entity: 'sensor.humidity', name: 'Kitchen' },
+    { entity: 'sensor.temperature', name: 'Bedroom' },
+    { entity: 'sensor.humidity', name: 'Office', transform: 'return x / 2;' },
+  ];
+  const levels = { name: 'Levels', entities: ROOMS };
+  const tooltip = (page: Page) => page.locator('#graph .apexcharts-tooltip');
+  /** The center of a shape on the page */
+  const middle = async (page: Page, selector: string, n: number) => {
+    const box = (await page.locator(`#graph ${selector}`).nth(n).boundingBox())!;
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+  const hover = async (page: Page, selector: string, n: number) => {
+    const { x, y } = await middle(page, selector, n);
+    await page.mouse.move(x, y);
+  };
+
+  // What the mouse can be over: a slot of a bar chart, a point of a radar, a slice, a stage, a tile
+  const SHAPES = {
+    bar: '.apexcharts-bar-area',
+    radar: '.apexcharts-marker',
+    polarArea: '.apexcharts-pie-area',
+    funnel: '.apexcharts-bar-area',
+    treemap: '.apexcharts-treemap-rect',
+  };
+  for (const [chart_type, shape] of Object.entries(SHAPES))
+    test(`a ${chart_type}'s tooltip shows the slot under the mouse, its name and its value`, async ({ page }) => {
+      await open(page, { chart_type, series: [levels] });
+      await hover(page, shape, ROOMS.findIndex((room) => room.name === 'Bedroom'));
+      await expect(tooltip(page)).toHaveText(/^Bedroom\s*Levels\s*21\.4 °C$/);
+    });
+
+  test("a bar chart's tooltip lists the series that have a value in the slot", async ({ page }) => {
+    const target = { name: 'Target', type: 'scatter', entities: [{ entity: 'sensor.temperature', name: 'Bedroom', transform: 'return 20;' }] };
+    await open(page, { chart_type: 'bar', series: [levels, target] });
+    await hover(page, SHAPES.bar, 1);
+    await expect(tooltip(page)).toHaveText(/^Bedroom\s*Levels\s*21\.4 °C\s*Target\s*20 °C$/);
+    await hover(page, SHAPES.bar, 0);
+    await expect(tooltip(page)).toHaveText(/^Kitchen\s*Levels\s*58 %$/);
+  });
+
+  test('a tap on the state of an entry hides its series in a bar chart, its slice in a polar area', async ({ page }) => {
+    const header = { show: true, show_states: true };
+    await open(page, { chart_type: 'bar', header, series: [{ ...levels, show: { in_header: true } }, { entity: 'sensor.humidity', name: 'Panel' }] });
+    const states = page.locator('#states__state');
+    await expect(states).toHaveCount(4);
+    const columns = () => page.locator(`#graph ${SHAPES.bar}`).evaluateAll((all) => all.filter((p) => p.getBoundingClientRect().height > 1).length);
+    await expect.poll(columns).toBe(4);
+    await states.first().click();
+    await expect(states.first()).toHaveClass(/hidden/);
+    // Panel's column only
+    await expect.poll(columns).toBe(1);
+
+    await mountCard(page, { ...FAST, chart_type: 'polarArea', header, series: [{ ...levels, show: { in_header: true } }] }, MASONRY);
+    const slice = page.locator(`#graph ${SHAPES.polarArea}[j="1"]`);
+    await expect(slice).toHaveAttribute('data:value', '21.4');
+    await states.nth(1).click();
+    await expect(slice).toHaveAttribute('data:value', '0');
+  });
+
+  // The build patch scripts/slot-lanes.mjs: ApexCharts keeps a place for every series in every slot
+  test('the columns of a slot close up in its middle', async ({ page }) => {
+    await open(page, { chart_type: 'bar', series: [{ name: 'A', entities: ROOMS.slice(0, 2) }, { name: 'B', entities: [ROOMS[0]] }] });
+    const centers = await page.evaluate(() => {
+      const root = document.querySelector('apexcharts-card')!.shadowRoot!;
+      const center = (e: Element) => {
+        const box = e.getBoundingClientRect();
+        return box.left + box.width / 2;
+      };
+      const column = (i: number, j: number) => center(root.querySelector(`#graph .apexcharts-bar-area[index="${i}"][j="${j}"]`)!);
+      const labels = [...root.querySelectorAll('#graph .apexcharts-xaxis-texts-g text')].map(center);
+      return { kitchen: (column(0, 0) + column(1, 0)) / 2, kitchenLabel: labels[0], bedroom: column(0, 1), bedroomLabel: labels[1] };
+    });
+    expect(Math.abs(centers.kitchen - centers.kitchenLabel), 'both columns of Kitchen around its label').toBeLessThan(2);
+    expect(Math.abs(centers.bedroom - centers.bedroomLabel), "Bedroom's only column on its label").toBeLessThan(2);
+  });
+
+  // The build patch scripts/radar-fit.mjs: ApexCharts draws a circle's room, a triangle used little more than half of it
+  test('a radar fills the height of its chart', async ({ page }) => {
+    await open(page, { chart_type: 'radar', series: [levels] });
+    const { shape, chart } = await page.evaluate(() => {
+      const root = document.querySelector('apexcharts-card')!.shadowRoot!;
+      const height = (selector: string) => root.querySelector(selector)!.getBoundingClientRect().height;
+      return { shape: height('#graph .apexcharts-radar-series'), chart: height('#graph svg.apexcharts-svg') };
+    });
+    expect(shape / chart).toBeGreaterThan(0.8);
+  });
+});

@@ -191,6 +191,12 @@ describe('autoSampling', () => {
     expect(autoSampling(card([{ entity: 'a', group_by: { func: 'avg', duration: '1h' } }]))).toBe('1h');
   });
 
+  it("is the statistics of an entry of a category chart, not its group_by, which covers the whole window", () => {
+    const bar = (series: ChartCardExternalConfig['series']) => ({ ...card(series), chart_type: 'bar' as const });
+    expect(autoSampling(bar([{ name: 'Max', group_by: { func: 'max', duration: '1h' }, entities: [{ entity: 'a' }] }]))).toBeUndefined();
+    expect(autoSampling(bar([{ name: 'Energy', entities: [{ entity: 'a' }, { entity: 'b', statistics: { period: 'day' } }] }]))).toBe('day');
+  });
+
   it('is nothing when no series groups its data', () => {
     expect(autoSampling(card([{ entity: 'a' }, { entity: 'b', group_by: { duration: '1h' } }]))).toBeUndefined();
     expect(autoSampling(card([{ entity: 'a', group_by: { func: 'raw', duration: '1h' } }]))).toBeUndefined();

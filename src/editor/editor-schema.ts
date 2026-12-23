@@ -31,12 +31,13 @@ export interface FormField {
   numeric?: boolean;
   toForm?: (value: unknown) => unknown;
   fromForm?: (value: unknown) => unknown;
-  // A field that only shows something about the object it is in, computed from it
-  display?: (object: Record<string, unknown>) => string;
+  // A field that only shows something about the object it is in, computed from it and the card's config
+  display?: (object: Record<string, unknown>, card: Record<string, unknown>) => string;
 }
 
 import en from '../i18n/translations/editor/en.json';
 import { isCode } from '../data/eval-hass';
+import { isCategoryChart } from '../series/category';
 
 const text = { text: {} };
 const multiline = { text: { multiline: true } };
@@ -68,15 +69,20 @@ const compareList = (single: boolean, options?: string[]): Omit<FormField, 'name
   },
 });
 
-// What draws a series, under its entity in the list of series: `column · avg 1h`, `statistics: max day`
-export function seriesSummary(series: Record<string, unknown>): string {
+// What draws a series, under its entity in the list of series: `column · avg 1h`, `statistics: max day`; the entries
+// of a series with entities (in YAML), by their name or entity
+export function seriesSummary(series: Record<string, unknown>, card: Record<string, unknown> = {}): string {
   const obj = (value: unknown) => (isObject(value) ? value : undefined);
   const groupBy = obj(series.group_by);
   const statistics = obj(series.statistics);
+  const entries = Array.isArray(series.entities) ? series.entities.map(obj) : undefined;
+  // A category chart's group_by without a duration is over the whole period
+  const duration = groupBy?.duration ?? (isCategoryChart(card.chart_type as never) ? undefined : '1h');
   return [
     !series.entity && typeof series.name === 'string' ? series.name : undefined,
+    entries?.map((entry) => (typeof entry?.name === 'string' ? entry.name : entry?.entity ?? series.entity)).join(', '),
     series.type,
-    groupBy?.func && groupBy.func !== 'raw' ? `${groupBy.func} ${groupBy.duration ?? '1h'}` : undefined,
+    groupBy?.func && groupBy.func !== 'raw' ? [groupBy.func, duration].filter(Boolean).join(' ') : undefined,
     statistics ? `statistics: ${statistics.type ?? 'mean'} ${statistics.period ?? 'hour'}` : undefined,
     series.data_generator ? 'data_generator' : undefined,
   ]
@@ -143,6 +149,7 @@ const show = single([
   { name: 'unit', selector: select('true', 'false', 'before_value') },
   { name: 'as_duration', selector: select('millisecond', 'second', 'minute', 'hour', 'day', 'week', 'month', 'year') },
   { name: 'datalabels', selector: select('true', 'false', 'total', 'percent') },
+  { name: 'points', selector: boolean, default: true },
   { name: 'extremas', selector: select('true', 'false', 'time', 'min', 'max', 'min+time', 'max+time') },
   { name: 'hidden_by_default', selector: boolean },
   { name: 'in_brush', selector: boolean },
@@ -154,7 +161,7 @@ const seriesFields: FormField[] = [
   { name: 'entity', selector: { entity: {} } },
   { name: 'attribute', selector: text },
   { name: 'name', selector: { entity_name: {} } },
-  { name: 'type', selector: select('line', 'column', 'area', 'rangeArea', 'candlestick') },
+  { name: 'type', selector: select('line', 'column', 'area', 'rangeArea', 'candlestick', 'scatter') },
   { name: 'color', selector: color },
   { name: 'opacity', selector: { number: { mode: 'box', min: 0, max: 1, step: 0.05 } } },
   { name: 'fade', selector: boolean, default: true },
@@ -205,7 +212,21 @@ const seriesFields: FormField[] = [
 
 export const configForm = {
   schema: [
-    { name: 'chart_type', selector: select('line', 'scatter', 'pie', 'donut', 'radialBar', 'timeline') },
+    {
+      name: 'chart_type',
+      selector: select('line', 'scatter', 'pie', 'donut', 'radialBar', 'timeline', 'bar', 'radar', 'polarArea', 'treemap', 'funnel'),
+    },
+    { name: 'horizontal', selector: boolean },
+    {
+      name: 'categories',
+      selector: { text: { multiple: true } },
+      // The list's Add leaves an empty one, which would be an empty slot
+      fromForm: (value) => {
+        if (!Array.isArray(value)) return value;
+        const kept = value.filter((category) => category !== '');
+        return kept.length ? kept : undefined;
+      },
+    },
     { name: 'graph_span', selector: text, default: '24h' },
     section('span', [
       { name: 'start', selector: startEnd },
@@ -394,7 +415,7 @@ export const configForm = {
 
 // The headings of the editor, and the fields under each, in the order shown
 export const GROUPS: { id: string; fields: string[] }[] = [
-  { id: 'chart', fields: ['chart_type', 'graph_span', 'span', 'downsample'] },
+  { id: 'chart', fields: ['chart_type', 'horizontal', 'categories', 'graph_span', 'span', 'downsample'] },
   { id: 'series', fields: ['stacked', 'series', 'all_series_config', 'yaxis'] },
   { id: 'header', fields: ['header', 'range_selector', 'now', 'brush', 'zoom', 'sync', 'energy_date_selection'] },
   { id: 'appearance', fields: ['layout', 'color_list', 'ha_label_contrast', 'show', 'locale', 'hours_12', 'modern_tooltip', 'section_mode'] },
@@ -424,6 +445,8 @@ export const NOT_IN_FORM = [
   'experimental.brush',
   'experimental.color_threshold',
   'experimental.hidden_by_default',
+  // Lists of entries: in YAML
+  'series.entities',
   // Deprecated: range_selector.layout
   'range_selector.position',
   'range_selector.align',
@@ -524,12 +547,12 @@ export function withCode(fields: FormField[], config: unknown): FormField[] {
   return fields.map((field) => fieldWithCode(field, isObject(config) ? config[field.name] : undefined));
 }
 
-function convert<T>(config: T, fields: FormField[], toForm: boolean): T {
+function convert<T>(config: T, fields: FormField[], toForm: boolean, card: unknown = config): T {
   if (!isObject(config)) return config;
   const result: Record<string, unknown> = { ...config };
   for (const field of fields) {
     if (field.display) {
-      if (toForm) result[field.name] = field.display(config);
+      if (toForm) result[field.name] = field.display(config, isObject(card) ? card : {});
       else delete result[field.name];
       continue;
     }
@@ -537,7 +560,7 @@ function convert<T>(config: T, fields: FormField[], toForm: boolean): T {
     if (value === undefined) continue;
     if (toForm) value = toFormValue(field, value);
     const sub = subFields(field);
-    if (sub) value = Array.isArray(value) ? value.map((item) => convert(item, sub, toForm)) : convert(value, sub, toForm);
+    if (sub) value = Array.isArray(value) ? value.map((item) => convert(item, sub, toForm, card)) : convert(value, sub, toForm, card);
     if (!toForm) value = fromFormValue(field, value);
     if (value === undefined) delete result[field.name];
     else result[field.name] = value;

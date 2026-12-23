@@ -124,6 +124,8 @@ With `adapt_period: true` (the default), the built-in presets also set the bucke
 
 A preset's own `config` can set another bucket size (see below). To keep the series' own bucket sizes on every preset, set `range_selector.adapt_period: false`.
 
+On a [category chart](../charts/category.md#over-a-period), a `group_by` keeps its own `duration`, by default the whole period: only the `statistics` `period` changes.
+
 Going back further than Home Assistant's history, the series show their hourly statistics, also where the table above says `5minute`, see [Older than the history](statistics.md#older-than-the-history).
 
 ## Presets
@@ -148,7 +150,7 @@ A preset is the name of a built-in preset, or an object:
 To change the series:
 
 * `all_series_config` in a preset applies to every series, **over** the series' own options (unlike the card's `all_series_config`, which only gives defaults).
-* `series` changes one series: each item picks a series with its [`id`](series.md), with `entity` (and `attribute` if two series have the same entity) or with `index` (`0` is the first series), and takes the [series options](series.md) to change. Unlike `index`, `id` keeps working when you reorder the series. A preset can't add or remove series: hide one with `show: { in_chart: false }`.
+* `series` changes one series: each item picks a series with its [`id`](series.md), with `entity` (and `attribute` if two series have the same entity) or with `index` (`0` is the first series), and takes the [series options](series.md) to change. Unlike `index`, `id` keeps working when you reorder the series. A series with [`entities`](../charts/category.md#series-with-entities) is picked by its `id` or `index`, and `entities` in a preset replaces its whole list. A preset can't add or remove series: hide one with `show: { in_chart: false }`.
 
 The series' options apply in this order, each over the one before: the series' own options, the card's `all_series_config`, the bucket size of a built-in preset (`adapt_period`), the preset's `all_series_config`, the preset's `series`.
 
@@ -181,7 +183,7 @@ The `calendar` preset is a button (a line _Custom…_ in the dropdown) that open
 ![range_calendar_popup](../images/range_calendar_popup.png)
 
 * **From** and **To** dates, past or future, with optional hours: without hours, the period runs from the start of the first day to the end of the last one. They are shown and typed in the date and time format of your Home Assistant profile; `hours_12` wins over it for the hours.
-* **Sampling**: _Auto_, or a bucket size (_5 min_, _Hour_, _Day_, _Week_, _Month_) for the series that group their data. _Auto_ keeps what the config gives them, or the bucket size [`adapt_period`](#built-in-presets) picks for the length of the period. A bucket size that would draw more than 1,000 buckets can't be picked. The choice only shows when a series groups its data.
+* **Sampling**: _Auto_, or a bucket size (_5 min_, _Hour_, _Day_, _Week_, _Month_) for the series that group their data. _Auto_ keeps what the config gives them, or the bucket size [`adapt_period`](#built-in-presets) picks for the length of the period. A bucket size that would draw more than 1,000 buckets can't be picked. The choice only shows when a series groups its data, and not on a [category chart](../charts/category.md#over-a-period).
 * **Ranges**: a list of presets. Clicking one shows its dates in the fields; **Apply** then shows that preset, which follows now like the presets of the bar. Editing a date afterwards gives those dates instead.
 
 **Apply** shows what the pop-up holds; **Cancel** (or <kbd>Esc</kbd>) changes nothing. Clicking the calendar again opens the pop-up on the period shown, and clicking the text between the arrows goes back to the `default` preset.
@@ -226,7 +228,7 @@ range_selector:
 
 ## Comparing
 
-With `compare`, the range_selector gets a control that draws the series again over other periods, the same way as the series option [`compare`](series.md#comparing-with-previous-periods): the previous ones, or the same period last year. Several can be ticked at once.
+With `compare`, the range_selector gets a control that draws the series again over other periods, the same way as the series option [`compare`](series.md#comparing-with-previous-periods): the previous ones, or the same period last year. Several can be ticked at once. A polar area, a funnel and a treemap [refuse it](../charts/category.md#comparing-with-previous-periods).
 
 ![range_compare](../images/range_compare.png)
 
