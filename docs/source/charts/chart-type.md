@@ -15,3 +15,5 @@
 | `timeline` | Shows the states of each entity over time, one row per entity, like Home Assistant's history graph does for `binary_sensor`s, `light`s, `cover`s, `climate` modes... It works with any entity, even when its states are not numbers. See [timeline](timeline.md) |
 
 ![Charts Type](../images/charts_type.png)
+
+![The category charts: bar, bar with horizontal: true, radar, polarArea, funnel and treemap](../images/charts_type_category.png)
