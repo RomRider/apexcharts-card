@@ -1205,8 +1205,8 @@ describe('bar charts', () => {
     expect(minimal('bar').grid?.padding).toMatchObject({ left: 0, right: 0, bottom: -15 });
     expect(minimal('funnel').grid?.padding).toMatchObject({ left: 0, right: 0 });
     for (const chart_type of ['radar', 'treemap']) expect(minimal(chart_type).grid?.padding?.bottom).toBe(0);
-    // Its outline reaches under its plot
-    expect(minimal('polarArea').grid?.padding?.bottom).toBe(2);
+    // ApexCharts' pies reach under their plot
+    for (const chart_type of ['pie', 'donut', 'polarArea']) expect(minimal(chart_type).grid?.padding?.bottom).toBe(2);
   });
 });
 

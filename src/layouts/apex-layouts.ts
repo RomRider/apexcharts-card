@@ -233,16 +233,17 @@ function baseChart(config: ChartCardConfig, hass: HomeAssistant | undefined) {
 export type SlotSerie = (seriesIndex: number, dataPointIndex: number) => ChartCardSeriesConfig | undefined;
 
 // The card's options, then the `layout`'s, then the user's `apex_config`.
-const NO_X_AXIS = ['radar', 'polarArea', 'treemap'];
+const NO_X_AXIS = ['pie', 'donut', 'radar', 'polarArea', 'treemap'];
 
 function withLayoutAndApexConfig(config: ChartCardConfig, def: ApexOptions): ApexOptions {
   const defaultLocales = def.chart?.locales || [];
   const layout = { minimal: layoutMinimal, modern: layoutModern }[config.layout ?? ''] ?? {};
   let merged = mergeDeep(def, layout) as ApexOptions;
-  // The minimal layout takes back the room of the x-axis labels, which the charts without an x axis don't have. A
-  // polar area's outline reaches 2px under its plot in a section's tightest rows
+  // The minimal layout takes back the room of the x-axis labels, which the charts without an x axis don't have.
+  // ApexCharts' pies (a pie, a donut, a polar area) reach 2px under their plot in a section's tightest rows
   if (config.layout === 'minimal' && NO_X_AXIS.includes(config.chart_type ?? 'line')) {
-    merged = mergeDeep(merged, { grid: { padding: { bottom: config.chart_type === 'polarArea' ? 2 : 0 } } }) as ApexOptions;
+    const pie = ['pie', 'donut', 'polarArea'].includes(config.chart_type ?? 'line');
+    merged = mergeDeep(merged, { grid: { padding: { bottom: pie ? 2 : 0 } } }) as ApexOptions;
   }
   return config.apex_config
     ? keepDefaultLocale(mergeDeep(merged, config.apex_config) as ApexOptions, defaultLocales)
