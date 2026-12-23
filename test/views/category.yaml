@@ -862,3 +862,140 @@ cards:
         series:
           - name: Levels
             entities: *levels
+
+      # A data_generator that returns [name, value] pairs: a slot each
+      - type: custom:apexcharts-card
+        chart_type: bar
+        header: { show: true, title: 'bar: generated slots shared with the entries of the same name, Garage of its own' }
+        series:
+          - name: Battery
+            entities:
+              - entity: sensor.outside_temperature_battery
+                name: Thermometer
+              - entity: sensor.carbon_dioxide_battery
+                name: CO2 sensor
+          - entity: sensor.outside_temperature
+            name: Expected
+            unit: '%'
+            data_generator: "return [['Thermometer', 80], ['CO2 sensor', 55], ['Garage', 40]];"
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        header: { show: true, title: 'bar: daily forecast from data_action, a slot per day, high and low' }
+        all_series_config:
+          entity: weather.demo_weather_south
+          unit: °C
+          data_action:
+            action: weather.get_forecasts
+            data: { type: daily }
+        series:
+          - name: High
+            data_generator: |
+              return response[entity.entity_id].forecast.map((day) => [moment(day.datetime).format('ddd D'), day.temperature]);
+          - name: Low
+            type: line
+            data_generator: |
+              return response[entity.entity_id].forecast.map((day) => [moment(day.datetime).format('ddd D'), day.templow]);
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        header: { show: true, title: 'bar: compare, the generator run over the 24h before, beside each slot' }
+        series:
+          - entity: sensor.outside_temperature
+            name: Energy
+            unit: kWh
+            compare: true
+            data_generator: |
+              const before = start.getTime() < Date.now() - 36 * 3600 * 1000;
+              return [['Oven', before ? 2.1 : 3.4], ['Dryer', before ? 4.2 : 1.8], ['Fridge', 1.2]];
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        header: { show: true, title: 'header: the generated series out of it, the legend names it, no dots; one value stays' }
+        series:
+          - entity: sensor.outside_temperature
+            name: Rooms
+            unit: °C
+            data_generator: "return [['Kitchen', 21.4], ['Office', 19.8]];"
+          - entity: sensor.outside_temperature
+            name: Outside
+            data_generator: 'return [[Date.now(), 4.2]];'
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        horizontal: true
+        header: { show: true, title: 'bar horizontal: color_threshold % over the generated slots (red above 50%)' }
+        series:
+          - entity: sensor.outside_temperature
+            name: Load
+            unit: '%'
+            show: { datalabels: true }
+            color_threshold:
+              - { value: '0%', color: green }
+              - { value: '50%', color: red }
+            data_generator: "return [['CPU', 85], ['Memory', 40], ['Disk', 62], ['Network', 12]];"
+
+      - type: custom:apexcharts-card
+        chart_type: radar
+        header: { show: true, title: 'radar: two generated series, one with on/off states (on = 1)' }
+        series:
+          - entity: sensor.outside_temperature
+            name: Living room
+            data_generator: "return [['CO₂', 0.8], ['PM2.5', 0.4], ['VOC', 0.6], ['Noise', 0.3]];"
+          - entity: sensor.outside_temperature
+            name: Bedroom
+            data_generator: "return [['CO₂', 'on'], ['PM2.5', 0.2], ['VOC', 0.5], ['Noise', 'off']];"
+
+      - type: custom:apexcharts-card
+        chart_type: polarArea
+        header: { show: true, title: 'polarArea: a colour per generated name, like entries; header taps none' }
+        series:
+          - entity: sensor.outside_temperature
+            name: Running time
+            unit: h
+            data_generator: "return [['Heating', 5.2], ['Computer', 3.8], ['TV', 1.9]];"
+
+      - type: custom:apexcharts-card
+        chart_type: funnel
+        categories: [Produced, Sold]
+        header: { show: true, title: 'funnel: generated stages in the order of categories, tooltip names the series' }
+        series:
+          - entity: sensor.outside_temperature
+            name: Solar
+            unit: kWh
+            data_generator: "return [['Used at home', 15.3], ['Sold', 2.6], ['Produced', 24.1]];"
+
+      - type: custom:apexcharts-card
+        chart_type: treemap
+        header: { show: true, title: 'treemap: a generated group, shaded, beside a series of its own' }
+        series:
+          - entity: sensor.outside_temperature
+            name: Kitchen
+            unit: kWh
+            data_generator: "return [['Oven', 8.4], ['Dishwasher', 5.1], ['Fridge', 3.6]];"
+          - entity: sensor.outside_temperature
+            name: Water heater
+            unit: kWh
+            data_generator: 'return [[Date.now(), 12.3]];'
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        header: { show: true, title: 'error: group_by with a func, the warning above the chart' }
+        series:
+          - entity: sensor.outside_temperature
+            group_by: { func: avg }
+            data_generator: "return [['A', 1]];"
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        header: { show: true, title: 'error: names among times, the warning above the chart' }
+        series:
+          - entity: sensor.outside_temperature
+            data_generator: "return [['A', 1], [Date.now(), 2]];"
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        header: { show: true, title: 'same name twice: the last value (5)' }
+        series:
+          - entity: sensor.outside_temperature
+            data_generator: "return [['A', 1], ['B', 2], ['A', 5]];"

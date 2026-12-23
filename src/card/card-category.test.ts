@@ -490,3 +490,105 @@ describe('the y axis range of a bar chart with yaxis', () => {
     expect(await axis({ series: [{ entity: 'sensor.kitchen', invert: true }] })).toEqual([-21, 0]);
   });
 });
+
+// A data_generator that returns [name, value] pairs: a slot each (see GraphEntry.slots)
+describe('a data_generator that names slots', () => {
+  const rooms = "return [['Kitchen', 4], ['Office', 2]];";
+  const energy = { entity: 'sensor.panel', name: 'Energy', data_generator: rooms };
+
+  it('gives its series a slot per name, shared with the series and entries of that name', async () => {
+    const { slots, card } = await drawn({ series: [energy, { name: 'T', entities: [{ entity: 'sensor.kitchen' }] }] });
+    expect(slots).toEqual({
+      labels: ['Kitchen', 'Office'],
+      data: [
+        [4, 2],
+        [21, null],
+      ],
+      sources: [
+        [0, 0],
+        [2, undefined],
+      ],
+    });
+    // Its unit and format
+    expect(card._slotSerie(0, 1)).toBe(card._config.series[0]);
+  });
+
+  it('sets the columns of the series in their own group, apart from the series of one slot', async () => {
+    const { card, series, slots } = await drawn({ series: [energy, { entity: 'sensor.kitchen', name: 'Garage' }] });
+    const updates = card._slotSeries(series, slots, card._seriesNames());
+    expect(updates.map((serie: any) => serie.group)).toEqual(['series 0', 'slots']);
+    expect(updates.map((serie: any) => serie.data)).toEqual([
+      [4, 2, null],
+      [null, null, 21],
+    ]);
+  });
+
+  it('leaves the series out of the header, and lets the legend name it', async () => {
+    const header = { show: true, show_states: true };
+    const { card } = await drawn({ header, series: [energy, { entity: 'sensor.kitchen' }] });
+    expect(card._stateShown(card._config.series[0])).toBe(false);
+    expect(card._stateShown(card._config.series[1])).toBe(true);
+    expect(card._headerDots()).toBe(false);
+    expect(card._legendShown()).toBe(true);
+    // A generator of one value is in the header, which names every series
+    const one = await drawn({ header, series: [{ entity: 'sensor.panel', data_generator: 'return [[Date.now(), 3]];' }] });
+    expect(one.card._stateShown(one.card._config.series[0])).toBe(true);
+    expect(one.card._headerDots()).toBe(true);
+    expect(one.card._legendShown()).toBe(false);
+    // apex_config's legend wins
+    const own = await drawn({ header, apex_config: { legend: { show: false } }, series: [energy] });
+    expect(own.card._legendShown()).toBeUndefined();
+  });
+
+  it('gives each name of a polar area or a funnel its colour, as entries have, and no slice to hide', async () => {
+    const { card, slots } = await drawn({ chart_type: 'polarArea', series: [energy] });
+    expect(slots).toEqual({ labels: ['Kitchen', 'Office'], data: [[4, 2]], sources: [[0, 0]] });
+    const entries = await drawn({ chart_type: 'polarArea', series: [{ name: 'Energy', entities: [{ entity: 'sensor.kitchen' }, { entity: 'sensor.bedroom' }] }] });
+    const colors = card._computeChartColors(false);
+    expect(colors).toEqual(entries.card._computeChartColors(false));
+    expect(colors[0]).not.toEqual(colors[1]);
+    expect(card._inChart(card._config.series[0])).toBe(-1);
+    const funnel = await drawn({ chart_type: 'funnel', categories: ['Garage'], series: [energy] });
+    expect(funnel.card._computeChartColors(false)).toEqual(['var(--divider-color)', ...colors]);
+  });
+
+  it('is a group of tiles in a treemap, which the buttons reach', async () => {
+    const { card, groups } = await drawn({ chart_type: 'treemap', series: [{ entity: 'sensor.kitchen' }, energy] });
+    expect(groups).toEqual([
+      { name: '', labels: ['Kitchen'], values: [21], sources: [0] },
+      { name: 'Energy', labels: ['Kitchen', 'Office'], values: [4, 2], sources: [1, 1] },
+    ]);
+    expect(card._inChart(card._config.series[1])).toBe(1);
+  });
+
+  it('draws the previous period beside its slots, from the generator run over that period', async () => {
+    const before = 'start.getTime() < Date.now() - 36 * 3600 * 1000';
+    const { slots } = await drawn({
+      series: [{ ...energy, compare: true, data_generator: `return [['Kitchen', ${before} ? 1 : 2]];` }],
+    });
+    expect(slots.labels).toEqual(['Kitchen']);
+    expect(slots.data).toEqual([[2], [1]]);
+  });
+
+  it("gives color_threshold's percentages the range of its slots", async () => {
+    const color_threshold = [
+      { value: '0%', color: '#00ff00' },
+      { value: '50%', color: '#ff0000' },
+    ];
+    // 2 to 10: 50% is 6
+    const { card, slots } = await drawn({ series: [{ ...energy, color_threshold, data_generator: "return [['A', 10], ['B', 2], ['C', 7]];" }] });
+    const { start, end } = card._getSpanDates();
+    card._resolveThresholds(start, end);
+    const color = card._computeChartColors(false)[0];
+    expect(slots.data[0].map((value: number, dataPointIndex: number) => color({ value, seriesIndex: 0, dataPointIndex }))).toEqual([
+      '#ff0000',
+      '#00ff00',
+      '#ff0000',
+    ]);
+  });
+
+  it('shows above the chart why it draws nothing', async () => {
+    const { card } = await drawn({ series: [{ ...energy, group_by: { func: 'avg' } }] });
+    expect(card._dataErrors()).toEqual(['series[0].group_by.func: needs times, and the data_generator gives slot names']);
+  });
+});

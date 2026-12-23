@@ -568,6 +568,68 @@ describe('GraphEntry data_action', () => {
   });
 });
 
+// On a category chart (the card sets namesSlots), a data_generator's points named by text are slots
+describe('GraphEntry slots named by a data_generator', () => {
+  const named = async (data_generator: string, func = 'raw', state = '1') => {
+    const entry = makeEntry({ func }, { data_generator });
+    entry.namesSlots = true;
+    entry.hass = { states: { 'sensor.test': { state, attributes: {}, last_updated: '2026' } } };
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    return entry;
+  };
+
+  it('reads them as slots, text values as states, {x, y} too, and no history of its own', async () => {
+    const entry = await named("return [['Kitchen', 4], ['Door', 'on'], { x: 'Office', y: '2.5' }, ['2026-12-23', 1]];");
+    expect(entry.slots).toEqual([
+      ['Kitchen', 4],
+      ['Door', 1],
+      ['Office', 2.5],
+      ['2026-12-23', 1],
+    ]);
+    expect(entry.history).toEqual([]);
+    expect(entry.lastState).toBeNull();
+    expect(entry.slotsError).toBeUndefined();
+  });
+
+  it('keeps times, numbers or Dates, as one value', async () => {
+    const entry = await named(`return [[${T0}, 1], [new Date(${T0 + HOUR}), 2]];`);
+    expect(entry.slots).toBeUndefined();
+    expect(entry.lastState).toBe(2);
+  });
+
+  it('reads text as a time on the other charts', async () => {
+    const entry = makeEntry({ func: 'raw' }, { data_generator: `return [[new Date(${T0}).toISOString(), 3]];` });
+    entry.hass = { states: { 'sensor.test': { state: '1', attributes: {}, last_updated: '2026' } } };
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    expect(entry.slots).toBeUndefined();
+    expect(entry.history).toEqual([[T0, 3]]);
+  });
+
+  it('says why it draws nothing: names among times, or names with a group_by func', async () => {
+    const mixed = await named(`return [['A', 1], [${T0}, 2]];`);
+    expect(mixed.slots).toEqual([]);
+    expect(mixed.slotsError).toBe(
+      'series[0].data_generator: gives both slot names and times. On a category chart, a time is a number or a Date, not text',
+    );
+    const grouped = await named("return [['A', 1]];", 'avg');
+    expect(grouped.slots).toEqual([]);
+    expect(grouped.slotsError).toBe('series[0].group_by.func: needs times, and the data_generator gives slot names');
+  });
+
+  it('follows what the generator gives each time', async () => {
+    const entry = await named("return entity.state === 'names' ? [['A', 1]] : [[start.getTime(), 2], ['B', 3]];", 'raw', 'names');
+    expect(entry.slots).toEqual([['A', 1]]);
+    entry.hass = { states: { 'sensor.test': { state: 'times', attributes: {}, last_updated: '2026' } } };
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    expect(entry.slots).toEqual([]);
+    expect(entry.slotsError).toMatch(/both slot names and times/);
+    entry.hass = { states: { 'sensor.test': { state: 'names', attributes: {}, last_updated: '2026' } } };
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    expect(entry.slots).toEqual([['A', 1]]);
+    expect(entry.slotsError).toBeUndefined();
+  });
+});
+
 describe('GraphEntry data_generator object points', () => {
   // #1241: {x, y, fillColor} is ApexCharts' format for per-point options
   it('turns {x, y, ...} points into [timestamp, value, options]', async () => {

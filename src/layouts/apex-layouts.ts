@@ -119,7 +119,7 @@ export function getLayoutConfig(
       y: {
         formatter: getYTooltipFormatter(config, getHass, graphs, slotSerie),
       },
-      custom: getTimeTooltip(config, getPointerX, getHass, card) ?? getCategoryTooltip(config, getHass, card, slotSerie),
+      custom: getTimeTooltip(config, getPointerX, getHass, card) ?? getCategoryTooltip(config, getHass, card, graphs, slotSerie),
       // Category charts: the series of the slot under the pointer, anywhere in it
       // A radar's: on hovering a point
       ...(categoryTooltipOn(config) && config.chart_type === 'bar' ? { shared: true, intersect: false } : {}),
@@ -410,7 +410,9 @@ function getSeries(config: ChartCardConfig, hass: HomeAssistant | undefined, bru
     }));
   }
   // One series of a value per stage
-  if (config.chart_type === 'funnel') return [{ name: oneRowName(series, seriesNames(series, hass)), data: [] }];
+  if (config.chart_type === 'funnel') {
+    return [{ name: oneRowName(series, seriesNames(series, hass), series.map((serie) => !!serie.entities)), data: [] }];
+  }
   if (TIMESERIES_TYPES.includes(config.chart_type)) {
     const names = seriesNames(series, hass);
     return series.map((serie, index) => {
@@ -633,14 +635,18 @@ function getCategoryTooltip(
   config: ChartCardConfig,
   getHass: () => HomeAssistant | undefined,
   card: unknown,
+  graphs: (GraphEntry | undefined)[] | undefined,
   slotSerie?: SlotSerie,
 ) {
   if (!categoryTooltipOn(config)) return undefined;
   const custom = tooltipCustom(config, getHass, card);
   if (isOneRow(config.chart_type)) {
-    const name = oneRowName(config.series_in_graph, seriesNames(config.series_in_graph, getHass()));
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     return ({ w, seriesIndex, dataPointIndex }: { w: any; seriesIndex: number; dataPointIndex: number }) => {
+      // Once its series loaded: the slots a data_generator names are only known then
+      const drawn = config.series_in_graph;
+      const grouped = drawn.map((serie) => !!serie.entities || !!graphs?.[serie.index]?.slots);
+      const name = oneRowName(drawn, seriesNames(drawn, getHass()), grouped);
       // A polar area's slice is ApexCharts' series, a funnel's stage the point of its one series
       const polar = config.chart_type === 'polarArea';
       const j = polar ? seriesIndex : dataPointIndex;
@@ -927,7 +933,8 @@ function getLegendFormatter(
     const entity = hass?.states[serie.entity];
     const name = computeName(opts.seriesIndex, config.series_in_graph, hass, entity);
     const source = serie.show.legend_value;
-    if (!source) return [name];
+    // A series whose data_generator names slots has no value of its own, as one with entities
+    if (!source || graphs?.[serie.index]?.slots) return [name];
     // `raw`, `before_now` and `after_now` show the series' own value, the way `in_header` does. So does `true`
     // for a rangeArea series, whose chart data is only its band, or a column series (see `legendStates`).
     const state = getLegendState?.(serie.index);

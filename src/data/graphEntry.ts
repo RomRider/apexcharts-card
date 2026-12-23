@@ -32,6 +32,7 @@ import { generatedStates, resumeStateCache, StatePoint, timelineState } from '..
 import { edgeConfig, mergeEdges, rangePoints, splitGeneratedRange } from '../series/range-area';
 import { curveBetween, isChartEdge } from '../series/band-edges';
 import { candlePoints, splitGeneratedCandles } from '../series/candlestick';
+import { GeneratedSlot, generatedSlots } from '../series/category';
 import { windowPoints } from './window-points';
 import { stateTable, stateValue } from '../series/state-values';
 
@@ -209,6 +210,13 @@ export default class GraphEntry {
   private _named?: { history: EntityCachePoints; only: boolean };
   // Why the last `data_action` failed, for the card to show
   public actionError?: string;
+  // On a category chart, set by the card: the points of its data_generator named by text are slots (see `slots`)
+  public namesSlots = false;
+  // Why the slots its data_generator names can't be drawn, for the card to show
+  public slotsError?: string;
+  private _slots?: GeneratedSlot[];
+  // `series[index]`, in its messages
+  private _name: string;
   // The end of the window it came for
   private _loadedTo?: number;
 
@@ -243,6 +251,7 @@ export default class GraphEntry {
       time_avg: timeWeightedAverage,
     };
     this._cache = config.statistics ? false : cache;
+    this._name = `series[${index}]`;
     this._entityID = config.entity;
     this._graphSpan = graphSpan;
     this._config = config;
@@ -373,6 +382,11 @@ export default class GraphEntry {
     const [points = []] = this._points(false);
     const [before, after] = this._computedLow ? [this._bandLeadIn, this._bandLeadOut] : [this._leadIn, this._leadOut];
     return [...points.slice(0, before), ...points.slice(points.length - after)].map(([ts]) => ts);
+  }
+
+  // The slots its data_generator names on a category chart, its values those of no time (see generatedSlots)
+  get slots(): GeneratedSlot[] | undefined {
+    return this._slots;
   }
 
   get lastState(): number | null {
@@ -629,6 +643,8 @@ export default class GraphEntry {
     const candle = this._config.type === 'candlestick';
 
     if (this._config.data_generator) {
+      this._slots = undefined;
+      this.slotsError = undefined;
       history = await this._generateData(start, end);
       if (this._config.type === 'rangeArea') {
         const band = splitGeneratedRange(history.data);
@@ -643,6 +659,13 @@ export default class GraphEntry {
             ? ([point[0], this._value(point[1]), ...point.slice(2)] as unknown as HistoryPoint)
             : point,
         );
+      }
+      const named = this.namesSlots ? generatedSlots(history.data, this._name, this._config.group_by.func !== 'raw') : undefined;
+      if (named) {
+        this._slots = named.slots;
+        this.slotsError = named.error;
+        this._computedHistory = undefined;
+        return named.slots.length > 0;
       }
     } else {
       let skipInitialState = false;
@@ -1026,7 +1049,10 @@ export default class GraphEntry {
       const objects = this._config.type !== 'rangeArea' && this._config.type !== 'candlestick';
       data = data
         .map((point) => (objects ? pointFromObject(point) : point))
-        .map((point) => (Array.isArray(point) ? [new Date(point[0]).getTime(), ...point.slice(1)] : point));
+        // A name of a slot stays text (see namesSlots)
+        .map((point) =>
+          Array.isArray(point) && !(this.namesSlots && typeof point[0] === 'string') ? [new Date(point[0]).getTime(), ...point.slice(1)] : point,
+        );
     }
     return {
       span: 0,

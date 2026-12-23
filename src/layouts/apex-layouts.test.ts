@@ -1367,6 +1367,31 @@ describe('polarArea, funnel and treemap charts', () => {
     expect(stage).toContain('blue');
   });
 
+  it("names a stage after the series whose data_generator names the slots, once it has loaded", () => {
+    const external = {
+      type: 'custom:apexcharts-card',
+      chart_type: 'funnel',
+      series: [{ entity: 'sensor.a', name: 'Energy', data_generator: "return [['Kitchen', 21]];" }],
+    } as ChartCardExternalConfig;
+    const config = withCardDefaults(external);
+    config.series.forEach((serie, index) => fillSeries(serie, index, config.chart_type, config.graph_span));
+    config.series_in_graph = config.series;
+    config.series_in_brush = [];
+    const graphs: any[] = [{}];
+    const slotSerie = () => config.series[0];
+    const tooltip = getLayoutConfig(config, () => unitHass, graphs, undefined, undefined, undefined, undefined, slotSerie).tooltip;
+    const w = {
+      globals: { seriesNames: [''], colors: ['red'], collapsedSeriesIndices: [], labels: ['Kitchen'] },
+      seriesData: { seriesX: [], series: [[21]] },
+      config: { series: [{}], tooltip: { y: tooltip?.y }, xaxis: { categories: ['Kitchen'] } },
+    };
+    const stage = () => (tooltip?.custom as Fn)({ w, seriesIndex: 0, dataPointIndex: 0 });
+    // A series of one slot, named after it: the row has no name of its own
+    expect(stage()).not.toContain('Energy');
+    graphs[0].slots = [['Kitchen', 21]];
+    expect(stage()).toContain('Energy');
+  });
+
   it("keeps the card's tooltip look and no crosshair on a funnel", () => {
     // ApexCharts' dark tooltip of a pie: the card styles the light one in the Home Assistant theme
     expect(options('polarArea').tooltip?.theme).toBe('light');

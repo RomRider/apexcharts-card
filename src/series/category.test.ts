@@ -8,12 +8,14 @@ import {
   categoryRows,
   categorySlots,
   entrySeries,
+  generatedSlots,
   headerName,
   hasSlotAxis,
   headerOrder,
   isCategoryChart,
   isOneRow,
   oneRow,
+  oneRowName,
   slotLane,
   treemapGroups,
   treemapSeries,
@@ -475,6 +477,61 @@ describe('categoryRows', () => {
     ]);
     expect(categoryRows(series, () => 5, (serie) => String(serie.name))).toEqual([{ labels: ['A', 'B'], values: [-5, 5], indexes: [1, 2] }]);
   });
+
+  it('gives a series whose data_generator names slots a slot per name, shared with the others of that name', () => {
+    const series = filled([
+      { entity: 'sensor.a', name: 'Energy', invert: true },
+      { entity: 'sensor.b', name: 'Kitchen' },
+    ]);
+    const named = (index: number) => (index === 0 ? ([['Kitchen', 4], ['Office', null]] as [string, number | null][]) : undefined);
+    expect(categoryRows(series, () => 7, (serie) => String(serie.name), named)).toEqual([
+      { labels: ['Kitchen', 'Office'], values: [-4, null], indexes: [0, 0] },
+      { labels: ['Kitchen'], values: [7], indexes: [1] },
+    ]);
+  });
+});
+
+describe('generatedSlots', () => {
+  it('reads the points named by text as slots, in the order of their names, the last value of a name', () => {
+    const points = [
+      ['Kitchen', 4],
+      ['2026-12-23', 2],
+      ['Kitchen', 5],
+      ['Office', null],
+    ];
+    expect(generatedSlots(points, 'series[0]', false)).toEqual({
+      slots: [
+        ['Kitchen', 5],
+        ['2026-12-23', 2],
+        ['Office', null],
+      ],
+    });
+  });
+
+  it('gives nothing for times, numbers or Dates read as numbers, nor for no points', () => {
+    expect(generatedSlots([[1, 2], null, [3, 4]], 'series[0]', true)).toBeUndefined();
+    expect(generatedSlots([], 'series[0]', true)).toBeUndefined();
+  });
+
+  it('refuses names among times, and names with a group_by func, which needs times', () => {
+    expect(generatedSlots([['A', 1], [2, 3]], 'series[1]', false)).toEqual({
+      slots: [],
+      error: 'series[1].data_generator: gives both slot names and times. On a category chart, a time is a number or a Date, not text',
+    });
+    expect(generatedSlots([['A', 1]], 'series[1]', true)).toEqual({
+      slots: [],
+      error: 'series[1].group_by.func: needs times, and the data_generator gives slot names',
+    });
+  });
+});
+
+describe('oneRowName', () => {
+  it('names the row after its only series with entities or names, not after series of their own', () => {
+    expect(oneRowName([{ entities: [] }] as never, ['T'], [true])).toBe('T');
+    expect(oneRowName([{}] as never, ['T'], [true])).toBe('T');
+    expect(oneRowName([{}] as never, ['T'], [false])).toBe('');
+    expect(oneRowName([{}, {}] as never, ['A', 'B'], [false, false])).toBe('');
+  });
 });
 
 describe('barGroup', () => {
@@ -489,6 +546,12 @@ describe('barGroup', () => {
     expect(barGroup(card(), { index: 0, type: 'column', stack_group: 'g', entities: [] } as never)).toBe('series 0');
     expect(barGroup(card({ stacked: true }), { index: 0, type: 'column', entities: [] } as never)).toBe('stacked');
     expect(barGroup(card({ stacked: true }), { index: 0, type: 'column', stack_group: 'g' } as never)).toBe('g');
+  });
+
+  it('gives a series of several slots its group: with entities, or a data_generator that names them', () => {
+    expect(barGroup(card(), { index: 2, type: 'column' } as never, true)).toBe('series 2');
+    expect(barGroup(card(), { index: 2, type: 'column', entities: [] } as never, false)).toBe('slots');
+    expect(barGroup(card({ stacked: true }), { index: 2, type: 'column' } as never, true)).toBe('stacked');
   });
 
   it('sets the columns of a previous period beside those of the series, in their slot', () => {
