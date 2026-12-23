@@ -33,6 +33,11 @@ const ONE_ROW_TYPES: ChartCardChartType[] = ['polarArea', 'funnel'];
 const STACKED_TYPES: ChartCardChartType[] = ['bar'];
 export const COMPARE_TYPES: ChartCardChartType[] = ['bar', 'radar'];
 
+// Whether a chart draws the previous periods of `compare`: not a polar area, a funnel or a treemap
+export function drawsCompare(chartType: ChartCardChartType | undefined): boolean {
+  return !isCategoryChart(chartType) || COMPARE_TYPES.includes(chartType as ChartCardChartType);
+}
+
 /** Why the category options of a config can't be drawn, or undefined when they can */
 export function categoryConfigError(config: ChartCardExternalConfig): string | undefined {
   const series = config.series || [];
@@ -54,6 +59,7 @@ export function categoryConfigError(config: ChartCardExternalConfig): string | u
   if (config.downsample) return notSupported('downsample');
   if (config.stacked && !STACKED_TYPES.includes(chart)) return notSupported('stacked');
   if (series.some((serie) => serie.show?.in_brush)) return notSupported('brush');
+  if (config.range_selector?.compare && !COMPARE_TYPES.includes(chart)) return notSupported('range_selector.compare');
   for (const [index, serie] of series.entries()) {
     const name = `series[${index}]`;
     const option = TIME_SERIES_OPTIONS.find((key) => serie[key] !== undefined);

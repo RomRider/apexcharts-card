@@ -169,6 +169,11 @@ describe('categoryConfigError', () => {
     expect(categoryConfigError(config({ chart_type: 'funnel' }, [{ entity: 'sensor.a', compare: true }]))).toBe(
       'series[0].compare is not supported with chart_type: funnel',
     );
+    // The range selector's compare control too: it would show, and do nothing
+    const control = { range_selector: { presets: ['today'], compare: true } };
+    expect(categoryConfigError(config({ chart_type: 'treemap', ...control }))).toBe('range_selector.compare is not supported with chart_type: treemap');
+    expect(categoryConfigError(config({ chart_type: 'treemap', range_selector: { presets: ['today'], compare: false } }))).toBeUndefined();
+    expect(categoryConfigError(config({ chart_type: 'radar', ...control }))).toBeUndefined();
   });
 
   it('needs a name, entries and an entity for each entry', () => {
