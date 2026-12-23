@@ -300,7 +300,7 @@ cards:
         chart_type: bar
         graph_span: 1h
         header: { show: true, title: 'bar slots: columns closed up in the middle; Random after the hour before of Avg in Humidity' }
-        series:
+        series: &slots
           - name: Avg
             group_by: { func: avg }
             compare: true
@@ -315,6 +315,29 @@ cards:
           - entity: sensor.random_0_1000
             name: Alone
             transform: return x / 10;
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        graph_span: 1h
+        all_series_config:
+          show: { datalabels: true }
+        header: { show: true, title: 'bar slots: data labels on the closed-up columns, the hour before too' }
+        # Room for the labels on thin columns
+        apex_config:
+          plotOptions: { bar: { dataLabels: { orientation: vertical, hideOverflowingLabels: false } } }
+        series: *slots
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        graph_span: 1h
+        horizontal: true
+        all_series_config:
+          show: { datalabels: true }
+        header: { show: true, title: 'bar slots: horizontal, closed up the same way, with data labels' }
+        apex_config:
+          chart: { height: 340 }
+          plotOptions: { bar: { dataLabels: { hideOverflowingLabels: false } } }
+        series: *slots
 
       - type: custom:apexcharts-card
         chart_type: bar
