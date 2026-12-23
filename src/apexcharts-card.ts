@@ -128,7 +128,16 @@ import {
   sideYAxes,
 } from './series/band-edges';
 import { compareConfigError, compareSeries, spanOffsets } from './data/compare';
-import { barGroup, categoryRange, CategoryRow, categoryRows, categorySlots, entrySeries } from './series/category';
+import {
+  barGroup,
+  categoryRange,
+  CategoryRow,
+  categoryRows,
+  categorySlots,
+  entrySeries,
+  headerName,
+  headerOrder,
+} from './series/category';
 import { apexForCompared, comparedYAxes, drawColumnsInOrder, ownPositions } from './data/compare-apex';
 import {
   checkEnergyDate,
@@ -1415,7 +1424,8 @@ class ChartsCard extends LitElement {
     const caching = getLovelace()?.editMode === true ? false : config.cache;
     this._graphs = config.series.map((serie, index) => {
       fillSeries(serie, index, config.chart_type, config.graph_span);
-      this._headerColors[index] = haColor(serie.color || defColors[index % defColors.length]);
+      // An entry is drawn in its series' colour
+      this._headerColors[index] = haColor(serie.color || defColors[(serie.entry_of ?? index) % defColors.length]);
       // A series with entities draws their values: it loads none of its own
       if (!serie.entity || serie.entities) return undefined;
       const graphEntry = new GraphEntry(index, this._graphSpan, caching, serie, config.span, this._codeScope(config));
@@ -2169,7 +2179,7 @@ class ChartsCard extends LitElement {
 
   private _renderStates(): TemplateResult {
     const header = headerForStates(this._config?.header, this._statesOnTop);
-    const series = (this._config?.series || []).filter((serie) => this._stateShown(serie));
+    const series = headerOrder(this._config?.series || []).filter((serie) => this._stateShown(serie));
     if (header?.mode === 'table') return this._renderStatesTable(series);
     return html`
       <div id="header__states" class="${statesAlignClass(header)} mode-${header?.mode || 'stacked'}">
@@ -2264,7 +2274,9 @@ class ChartsCard extends LitElement {
       !!this._statisticEntities[serie.entity],
       this._config?.layout === 'modern',
     );
-    const inChart = this._config?.series_in_graph.findIndex((graphSerie) => graphSerie.index === serie.index) ?? -1;
+    // An entry's value is drawn by its series
+    const drawn = serie.entry_of ?? serie.index;
+    const inChart = this._config?.series_in_graph.findIndex((graphSerie) => graphSerie.index === drawn) ?? -1;
     const hidden = inChart >= 0 && this._hiddenInChart.includes(inChart);
     const disabled = !!this._config?.header?.disable_actions || noActions(actions);
     const right = stateOnRight(headerForStates(this._config?.header, this._statesOnTop), this._config?.yaxis, serie);
@@ -2272,8 +2284,8 @@ class ChartsCard extends LitElement {
       disabled,
       classes: `${disabled ? 'disabled' : 'actions'}${hidden ? ' hidden' : ''}${right ? ' right' : ''}`,
       onAction: (ev: CustomEvent<ActionHandlerDetail | undefined>) =>
-        this._handleAction(ev, actions, serie.entity, inChart, serie.index),
-      onMove: () => inChart >= 0 && !hidden && serie.show.highlight_on_hover && this._highlightSeries(inChart, serie.index),
+        this._handleAction(ev, actions, serie.entity, inChart, drawn),
+      onMove: () => inChart >= 0 && !hidden && serie.show.highlight_on_hover && this._highlightSeries(inChart, drawn),
       handler: actionHandler(actionHandlerOptions(actions)),
     };
   }
@@ -2319,8 +2331,12 @@ class ChartsCard extends LitElement {
     return html`<div id="state__name">
       ${this._config && headerShowsDots(this._config)
         ? html`<span class="legend-dot" style="background: ${this._headerColors[serie.index]}"></span>`
-        : ''}${computeName(serie.index, this._config?.series, this._hass, this._entities[serie.index])}
+        : ''}${this._headerName(serie)}
     </div>`;
+  }
+
+  private _headerName(serie: ChartCardSeriesConfig): string {
+    return headerName(serie, (index) => computeName(index, this._config?.series, this._hass, this._entities[index]));
   }
 
   private _renderLastUpdated(): TemplateResult {
@@ -3437,6 +3453,8 @@ class ChartsCard extends LitElement {
   }
 
   public getGridOptions() {
+    // The entries of a series, in the header in its place
+    const series = this._rawConfig?.series ? entrySeries(this._rawConfig) : [];
     return sectionGridOptions(
       this._rawConfig?.section_mode,
       !!this._rawConfig && isRangeBar(this._rawConfig),
@@ -3445,10 +3463,10 @@ class ChartsCard extends LitElement {
       this._rawConfig &&
         contentMinRows(
           withCardDefaults(this._rawConfig).header,
-          this._rawConfig.series?.filter((serie) => serie.show?.in_header !== false).length ?? 0,
+          series.filter((serie) => serie.show?.in_header !== false).length,
           this._placedRange(withCardDefaults(this._rawConfig).header, isRangeBar(this._rawConfig), !!this._rawConfig.sync?.follow),
           {
-            stats: !!this._rawConfig.series?.some((serie) => serie.show?.in_header !== false && serie.show?.header_stats?.length),
+            stats: series.some((serie) => serie.show?.in_header !== false && serie.show?.header_stats?.length),
             narrow: ((this._rawConfig.grid_options as { columns?: unknown } | undefined)?.columns as number) <= 6,
             brush: this._rawConfig.series?.some((serie) => serie.show?.in_brush) ? brushChartPixels(this._rawConfig.brush) : 0,
           },

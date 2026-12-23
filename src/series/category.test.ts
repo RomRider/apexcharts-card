@@ -1,8 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { createCheckers } from 'ts-interface-checker';
 import exportedTypeSuite from '../types/types-config-ti';
-import { barGroup, categoryConfigError, categoryRange, categoryRows, categorySlots, entrySeries, isCategoryChart } from './category';
+import {
+  barGroup,
+  categoryConfigError,
+  categoryRange,
+  categoryRows,
+  categorySlots,
+  entrySeries,
+  headerName,
+  headerOrder,
+  isCategoryChart,
+} from './category';
 import { ChartCardExternalConfig } from '../types/types-config';
+import { ChartCardSeriesConfig } from '../types/types';
 
 const config = (extra: Record<string, unknown> = {}, series: Record<string, unknown>[] = [{ entity: 'sensor.a' }]) =>
   ({ type: 'custom:apexcharts-card', chart_type: 'bar', series, ...extra }) as ChartCardExternalConfig;
@@ -286,6 +297,24 @@ describe('entrySeries', () => {
     expect(entry).not.toHaveProperty('id');
     expect(entry).not.toHaveProperty('compare');
     expect(entry).not.toHaveProperty('entities');
+  });
+});
+
+describe('headerName', () => {
+  const names = ['Temperature', 'Panel', 'Kitchen'];
+  const name = (index: number) => names[index];
+
+  it("names an entry after its series and its slot, a series after itself", () => {
+    expect(headerName({ index: 2, entry_of: 0 } as ChartCardSeriesConfig, name)).toBe('Temperature · Kitchen');
+    expect(headerName({ index: 1 } as ChartCardSeriesConfig, name)).toBe('Panel');
+  });
+});
+
+describe('headerOrder', () => {
+  it("puts the entries of a series in its place, in the config's order", () => {
+    const series = [{ index: 0 }, { index: 1 }, { index: 2 }, { index: 3, entry_of: 0 }, { index: 4, entry_of: 0 }, { index: 5, entry_of: 2 }];
+    const order = headerOrder(series as ChartCardSeriesConfig[]).map((serie) => serie.index);
+    expect(order).toEqual([0, 3, 4, 1, 2, 5]);
   });
 });
 

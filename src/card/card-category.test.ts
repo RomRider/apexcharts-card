@@ -79,6 +79,60 @@ describe('a bar chart', () => {
     expect(missing.card._warning).toBe(true);
   });
 
+  it("shows the states of the entries in the header with show.in_header, in their series' colour", async () => {
+    const { card } = await drawn({
+      header: { show: true, show_states: true },
+      series: [
+        {
+          name: 'Temperature',
+          show: { in_header: true },
+          entities: [{ entity: 'sensor.kitchen' }, { entity: 'sensor.bedroom', show: { in_header: false } }],
+        },
+        { entity: 'sensor.panel', color: 'red' },
+        { name: 'Raw', entities: [{ entity: 'sensor.panel', show: { in_header: 'raw' } }] },
+      ],
+    });
+    const shown = card._config.series.filter((serie: any) => card._stateShown(serie)).map((serie: any) => serie.index);
+    // Kitchen and the panel's entry: not the series with entities, not Bedroom
+    expect(shown).toEqual([1, 3, 5]);
+    expect(card._headerState[3]).toBe(21);
+    expect(card._headerState[5]).toBe(7);
+    expect(card._headerName(card._config.series[3])).toBe('Temperature · Kitchen');
+    expect(card._headerName(card._config.series[5])).toBe('Raw · Panel');
+    expect(card._headerName(card._config.series[1])).toBe('Panel');
+    // An entry has the colour its series draws it with
+    expect(card._headerColors[3]).toBe(card._headerColors[0]);
+    expect(card._headerColors[4]).toBe(card._headerColors[0]);
+    expect(card._headerColors[5]).toBe(card._headerColors[2]);
+    expect(card._headerColors[1]).not.toBe(card._headerColors[0]);
+  });
+
+  it('hides, shows and highlights the series of an entry from its state in the header', async () => {
+    const { card } = await drawn({
+      series: [{ name: 'T', show: { in_header: true }, entities: [{ entity: 'sensor.kitchen' }] }, { entity: 'sensor.panel' }],
+    });
+    const kitchen = card._config.series[2];
+    expect(card._stateEntry(kitchen).classes).not.toContain('hidden');
+    card._hiddenInChart = [0];
+    expect(card._stateEntry(kitchen).classes).toContain('hidden');
+    const handle = vi.spyOn(card, '_handleAction').mockImplementation(() => undefined);
+    card._stateEntry(kitchen).onAction({ detail: { action: 'tap' } });
+    // Its own entity for the other actions, its series in the chart, the series' compared periods
+    expect(handle).toHaveBeenCalledWith(expect.anything(), expect.anything(), 'sensor.kitchen', 0, 0);
+  });
+
+  it('counts the entries in the header in the minimum rows of the card, not their series', () => {
+    const minRows = (series: unknown[]) => {
+      const c = new Card();
+      c.setConfig({ type: 'custom:apexcharts-card', chart_type: 'bar', grid_options: { columns: 6 }, header: { show: true, show_states: true }, series });
+      return c.getGridOptions().min_rows;
+    };
+    const entities = ['sensor.kitchen', 'sensor.bedroom', 'sensor.panel', 'sensor.none'].map((entity, index) => ({ entity, name: `E${index}` }));
+    const none = minRows([{ entity: 'sensor.panel', show: { in_header: false } }]);
+    expect(minRows([{ name: 'T', entities }])).toBe(none);
+    expect(minRows([{ name: 'T', show: { in_header: true }, entities }])).toBeGreaterThan(minRows([{ entity: 'sensor.panel' }]));
+  });
+
   it('starts with the categories', async () => {
     const { slots } = await drawn({ categories: ['Garage', 'Room'], series: [{ name: 'T', entities: [{ entity: 'sensor.kitchen' }, { entity: 'sensor.bedroom', name: 'Room' }] }] });
     expect(slots).toEqual({ labels: ['Garage', 'Room', 'Kitchen'], data: [[null, 19, 21]], sources: [[undefined, 2, 1]] });

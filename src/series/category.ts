@@ -141,6 +141,16 @@ export function entrySeries(config: ChartCardExternalConfig): ChartCardSeriesExt
   return entries.length ? [...series, ...entries] : config.series;
 }
 
+// The name of a series' state in the header: an entry's names its series too, its own name being only its slot's
+export function headerName(serie: ChartCardSeriesConfig, name: (index: number) => string): string {
+  return serie.entry_of === undefined ? name(serie.index) : `${name(serie.entry_of)} · ${name(serie.index)}`;
+}
+
+// The series in the header's order, the config's: the entries of a series where it is
+export function headerOrder(series: ChartCardSeriesConfig[]): ChartCardSeriesConfig[] {
+  return [...series].sort((a, b) => (a.entry_of ?? a.index) - (b.entry_of ?? b.index));
+}
+
 // The labels and values of a series drawn in a category chart, slot by slot, and the index of the series (an entry,
 // or itself) of each
 export interface CategoryRow {

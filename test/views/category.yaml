@@ -241,3 +241,39 @@ cards:
         series:
           - name: Now
             entities: *mixed
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        graph_span: 1h
+        header: { show: true, title: 'bar header: entries per series and per entry, max and raw' }
+        series:
+          - name: Max
+            group_by: { func: max }
+            show: { in_header: true }
+            entities:
+              - { entity: sensor.outside_temperature, name: Temperature }
+              - { entity: sensor.outside_humidity, name: Humidity, show: { in_header: false } }
+              - { entity: sensor.carbon_dioxide, name: CO2, show: { in_header: raw } }
+          - name: Batteries
+            entities:
+              - { entity: sensor.outside_temperature_battery, name: Thermometer, show: { in_header: true } }
+              - { entity: sensor.carbon_dioxide_battery, name: CO2 sensor }
+          - entity: sensor.random0_100
+            name: Random
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        layout: classic
+        header: { show: true, title: 'bar header: classic, no names, own colours' }
+        series:
+          - name: Battery
+            color: teal
+            show: { in_header: true, name_in_header: false }
+            entities:
+              - { entity: sensor.outside_temperature_battery, name: Thermometer }
+              - { entity: sensor.carbon_dioxide_battery, name: CO2 sensor }
+          - name: Air
+            show: { in_header: true }
+            entities:
+              - { entity: sensor.carbon_monoxide, name: CO }
+              - { entity: sensor.carbon_dioxide, name: CO2 }
