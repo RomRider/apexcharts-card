@@ -12,6 +12,8 @@ import {
   hasSlotAxis,
   headerOrder,
   isCategoryChart,
+  isOneRow,
+  oneRow,
   slotLane,
 } from './category';
 import { ChartCardExternalConfig } from '../types/types-config';
@@ -433,6 +435,25 @@ describe('barGroup', () => {
 
   it('gives no group to lines, areas and points', () => {
     for (const type of ['line', 'area', 'scatter']) expect(barGroup(card(), { index: 0, type } as never)).toBeUndefined();
+  });
+});
+
+describe('oneRow', () => {
+  it('puts the values of all the rows in one, with the series of each: the slices of a polar area, the stages of a funnel', () => {
+    const slots = {
+      labels: ['Garage', 'Kitchen', 'Panel'],
+      data: [
+        [null, 21, null],
+        [null, null, 7],
+      ],
+      sources: [
+        [undefined, 0, undefined],
+        [undefined, undefined, 1],
+      ],
+    };
+    expect(oneRow(slots)).toEqual({ labels: ['Garage', 'Kitchen', 'Panel'], data: [[null, 21, 7]], sources: [[undefined, 0, 1]] });
+    expect(['polarArea', 'funnel'].every((type) => isOneRow(type as never))).toBe(true);
+    expect(['bar', 'radar', 'pie', undefined].some((type) => isOneRow(type as never))).toBe(false);
   });
 });
 

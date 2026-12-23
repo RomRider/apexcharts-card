@@ -14,6 +14,11 @@ export function isCategoryChart(chartType: ChartCardChartType | undefined): bool
   return chartType !== undefined && CATEGORY_TYPES.includes(chartType);
 }
 
+// The charts of one row of values, like a pie: a polar area's slices, a funnel's stages
+export function isOneRow(chartType: ChartCardChartType | undefined): boolean {
+  return chartType !== undefined && ONE_ROW_TYPES.includes(chartType);
+}
+
 // The charts of series over the slots: a bar's axis, a radar's axes. Each series is a row of values, one per slot
 export function hasSlotAxis(chartType: ChartCardChartType | undefined): boolean {
   return chartType === 'bar' || chartType === 'radar';
@@ -216,6 +221,24 @@ export function categorySlots(
     labels,
     data: rows.map((row, r) => labels.map((label) => cell(r, row.values, label) ?? null)),
     sources: rows.map((row, r) => labels.map((label) => cell(r, row.indexes, label))),
+  };
+}
+
+// The fill of a polar area's slices without an `opacity`: ApexCharts' own
+export const POLAR_OPACITY = 0.7;
+
+// The name of a chart of one row of values: its series with entities', none for series of their own, each a slot
+export function oneRowName(series: ChartCardSeriesConfig[], names: string[]): string {
+  return series.length === 1 && series[0].entities ? names[0] : '';
+}
+
+/** The slots of a chart of one row of values: the value of each slot, from whichever row has one, and its series */
+export function oneRow(slots: ReturnType<typeof categorySlots>): ReturnType<typeof categorySlots> {
+  const first = <T>(rows: (T | null | undefined)[][], slot: number) => rows.map((row) => row[slot]).find((value) => value != null);
+  return {
+    labels: slots.labels,
+    data: [slots.labels.map((_, slot) => first(slots.data, slot) ?? null)],
+    sources: [slots.labels.map((_, slot) => first(slots.sources, slot) ?? undefined)],
   };
 }
 

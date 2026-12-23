@@ -262,6 +262,24 @@ export function categoryTooltip(
   return tooltipHtml(w, points, escape(label), { category: label }, custom, compared);
 }
 
+// A chart of one row of values: the hovered slot, a polar area's slice or a funnel's stage, its `value` in its own
+// `color`, under its label
+export function slotTooltip(
+  slot: { value: number | null | undefined; color: string; name: string },
+  j: number,
+  label: string,
+  formatY: (value: number) => string[],
+  custom?: (context: TooltipContext) => unknown,
+): string {
+  const data: (number | null)[] = [];
+  data[j] = slot.value ?? null;
+  const w: TimeTooltipW = {
+    globals: { seriesNames: [slot.name], colors: [slot.color], collapsedSeriesIndices: [] },
+    seriesData: { seriesX: [], series: [data] },
+  };
+  return categoryTooltip(w, j, label, (value) => formatY(value), custom);
+}
+
 // Of `points`, the one nearest `time`: the first of them on a tie
 export function nearestPoint(
   w: TimeTooltipW,

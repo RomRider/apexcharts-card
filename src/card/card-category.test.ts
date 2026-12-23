@@ -195,3 +195,29 @@ describe('a bar chart', () => {
     expect(slots).toEqual({ labels: ['Garage', 'Room', 'Kitchen'], data: [[null, 19, 21]], sources: [[undefined, 2, 1]] });
   });
 });
+
+describe('a polar area or a funnel', () => {
+  it('draws one row of values: the entries of its series, or a slot per series', async () => {
+    const entries = await drawn({
+      chart_type: 'polarArea',
+      series: [{ name: 'T', entities: [{ entity: 'sensor.kitchen' }, { entity: 'sensor.bedroom', name: 'Room' }] }],
+    });
+    expect(entries.slots).toEqual({ labels: ['Kitchen', 'Room'], data: [[21, 19]], sources: [[1, 2]] });
+    const plain = await drawn({ chart_type: 'funnel', categories: ['Garage'], series: [{ entity: 'sensor.kitchen' }, { entity: 'sensor.panel' }] });
+    expect(plain.slots).toEqual({ labels: ['Garage', 'Kitchen', 'Panel'], data: [[null, 21, 7]], sources: [[undefined, 0, 1]] });
+    expect(plain.card._slotSerie(0, 2)).toBe(plain.card._config.series[1]);
+  });
+
+  it('gives each slot its colour, an entry its own as a series has, in the header too', async () => {
+    const { card } = await drawn({
+      chart_type: 'funnel',
+      series: [{ name: 'T', entities: [{ entity: 'sensor.kitchen' }, { entity: 'sensor.bedroom' }] }],
+    });
+    const colors = card._computeChartColors(false);
+    expect(colors).toEqual([card._headerColors[1], card._headerColors[2]]);
+    expect(colors[0]).not.toEqual(colors[1]);
+    // In a bar chart, an entry has its series' colour
+    const bar = await drawn({ series: [{ name: 'T', entities: [{ entity: 'sensor.kitchen' }, { entity: 'sensor.bedroom' }] }] });
+    expect(bar.card._headerColors[1]).toEqual(bar.card._headerColors[2]);
+  });
+});

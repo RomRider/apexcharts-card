@@ -476,3 +476,66 @@ cards:
           - name: Now
             show: { datalabels: true }
             entities: *three
+
+      - type: custom:apexcharts-card
+        chart_type: polarArea
+        header: { show: true, title: 'polarArea: the entries of a series, each its colour, in the header too' }
+        series:
+          - name: Levels
+            show: { in_header: true }
+            entities: &levels
+              - { entity: sensor.outside_humidity, name: Humidity }
+              - { entity: sensor.random0_100, name: Random }
+              - { entity: sensor.outside_temperature_battery, name: Thermometer }
+              - { entity: sensor.carbon_dioxide_battery, name: CO2 sensor }
+
+      - type: custom:apexcharts-card
+        chart_type: polarArea
+        categories: [Garage]
+        header: { show: true, title: 'polarArea: series of their own, Garage empty from categories, own colours and opacity' }
+        series:
+          - entity: sensor.outside_humidity
+            color: teal
+          - entity: sensor.random0_100
+            opacity: 1
+          - entity: sensor.carbon_monoxide
+
+      - type: custom:apexcharts-card
+        chart_type: polarArea
+        layout: classic
+        header: { show: true, title: 'polarArea: classic layout, data labels in percent' }
+        series:
+          - name: Levels
+            show: { datalabels: percent }
+            entities: *levels
+
+      - type: custom:apexcharts-card
+        chart_type: funnel
+        header: { show: true, title: 'funnel: the entries of a series, stage and value on each' }
+        series:
+          - name: Levels
+            entities: *levels
+
+      - type: custom:apexcharts-card
+        chart_type: funnel
+        layout: classic
+        categories: [Garage]
+        header: { show: true, title: 'funnel: classic, series of their own, Garage empty, no data labels' }
+        series:
+          - entity: sensor.outside_humidity
+            show: { datalabels: false }
+          - entity: sensor.random0_100
+            show: { datalabels: false }
+          - entity: sensor.carbon_monoxide
+            show: { datalabels: false }
+
+      - type: custom:apexcharts-card
+        chart_type: polarArea
+        header: { show: true, title: 'polarArea: modern_tooltip.custom' }
+        modern_tooltip:
+          custom: |
+            [[[ return `<div class="apexcharts-tooltip-title">${category}</div>` +
+              rows.map((row) => `<div style="padding: 4px 12px">${row.name || 'value'}: ${row.text}</div>`).join('') ]]]
+        series:
+          - name: Levels
+            entities: *levels

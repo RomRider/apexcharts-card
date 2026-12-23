@@ -11,7 +11,7 @@ import {
 } from './apex-layouts';
 import { liveHass } from '../data/eval-hass';
 import { TIMELINE_ROW_HEIGHT } from '../series/timeline';
-import { DEFAULT_AREA_OPACITY } from '../card/const';
+import { DEFAULT_AREA_OPACITY, DEFAULT_LEGEND_MARKER_WIDTH } from '../card/const';
 import { ChartCardConfig, ChartCardSeriesConfig } from '../types/types';
 import { ChartCardExternalConfig } from '../types/types-config';
 import { entrySeries } from '../series/category';
@@ -1235,5 +1235,139 @@ describe('radar charts', () => {
   it('writes the values with show.datalabels', () => {
     expect(layout({}, [rooms]).dataLabels?.enabled).toBe(false);
     expect(layout({}, [{ ...rooms, show: { datalabels: true } }]).dataLabels?.enabled).toBe(true);
+  });
+});
+
+describe('polarArea and funnel charts', () => {
+  const unitHass = {
+    states: {
+      'sensor.a': { entity_id: 'sensor.a', state: '21', attributes: { unit_of_measurement: '°C' } },
+      'sensor.b': { entity_id: 'sensor.b', state: '50', attributes: { unit_of_measurement: '%' } },
+    },
+  } as unknown as HomeAssistant;
+  const rooms = {
+    name: 'Rooms',
+    float_precision: 0,
+    entities: [
+      { entity: 'sensor.a', name: 'Kitchen' },
+      { entity: 'sensor.b', name: 'Bedroom' },
+    ],
+  };
+  // The slots' series once drawn: the entries Kitchen and Bedroom
+  const options = (chart_type: string, card: Record<string, unknown> = {}, series: Record<string, unknown>[] = [rooms]) => {
+    const external = { type: 'custom:apexcharts-card', chart_type, series, ...card } as ChartCardExternalConfig;
+    const config = withCardDefaults({ ...external, series: entrySeries(external) });
+    config.series.forEach((serie, index) => fillSeries(serie, index, config.chart_type, config.graph_span));
+    config.series_in_graph = config.series.filter((serie) => serie.show.in_chart);
+    config.series_in_brush = [];
+    const slotSerie = (i: number, j: number) => (i === 0 ? config.series[1 + j] : undefined);
+    return getLayoutConfig(config, () => unitHass, undefined, undefined, undefined, undefined, undefined, slotSerie);
+  };
+  type Fn = (...args: any[]) => any;
+
+  it('draws a polar area of values with their labels, as a pie', () => {
+    const polar = options('polarArea');
+    expect(polar.chart?.type).toBe('polarArea');
+    expect(polar.series).toEqual([]);
+    expect(polar.labels).toEqual([]);
+    expect(polar.stroke?.colors).toEqual(['var(--card-background-color)']);
+  });
+
+  it('draws a funnel of one series, a colour per stage, without rounded ends', () => {
+    const funnel = options('funnel');
+    expect(funnel.chart?.type).toBe('funnel');
+    expect(funnel.series).toEqual([{ name: 'Rooms', data: [] }]);
+    expect(funnel.xaxis?.categories).toEqual([]);
+    expect(funnel.plotOptions?.bar?.distributed).toBe(true);
+    expect(funnel.plotOptions?.bar?.borderRadius).toBeUndefined();
+    expect(funnel.stroke?.width).toBe(0);
+    // The widest stage keeps the header's margins
+    expect(funnel.grid?.padding).toEqual({ left: 16, right: 16 });
+  });
+
+  it('labels the stages of a funnel, each slot saying whether it shows its label', () => {
+    // ApexCharts would only label the series listed, and a funnel's slots are the points of its one series
+    const labels = options('funnel').dataLabels;
+    expect(labels?.enabledOnSeries).toBeUndefined();
+    // In a box of the stage's colour, readable past the end of a narrow stage
+    expect(labels?.background?.enabled).toBe(true);
+    const color = labels?.style?.colors?.[0] as Fn;
+    expect(color({ seriesIndex: 0, dataPointIndex: 1, w: { globals: { colors: ['red', 'blue'] } } })).toBe('blue');
+  });
+
+  it('shows the hovered slice or stage in the modern tooltip, in its colour and its own unit', () => {
+    const polar = options('polarArea').tooltip;
+    const polarW = {
+      globals: { seriesNames: [], colors: ['red', 'blue'], collapsedSeriesIndices: [], labels: ['Kitchen', 'Bedroom'] },
+      seriesData: { seriesX: [], series: [21, 50] },
+      config: { series: [], tooltip: { y: polar?.y } },
+    };
+    // A polar area's slice is ApexCharts' series
+    const slice = (polar?.custom as Fn)({ w: polarW, seriesIndex: 1, dataPointIndex: 0 });
+    expect(slice).toContain('<div class="apexcharts-tooltip-title">Bedroom</div>');
+    expect(slice).toContain('50 %');
+    expect(slice).toContain('blue');
+    const funnel = options('funnel').tooltip;
+    const funnelW = {
+      globals: { seriesNames: ['Rooms'], colors: ['red', 'blue'], collapsedSeriesIndices: [], labels: ['Kitchen', 'Bedroom'] },
+      seriesData: { seriesX: [], series: [[21, 50]] },
+      config: { series: [{}], tooltip: { y: funnel?.y }, xaxis: { categories: ['Kitchen', 'Bedroom'] } },
+    };
+    const stage = (funnel?.custom as Fn)({ w: funnelW, seriesIndex: 0, dataPointIndex: 1 });
+    expect(stage).toContain('<div class="apexcharts-tooltip-title">Bedroom</div>');
+    expect(stage).toContain('50 %');
+    expect(stage).toContain('blue');
+  });
+
+  it("keeps the card's tooltip look and no crosshair on a funnel", () => {
+    // ApexCharts' dark tooltip of a pie: the card styles the light one in the Home Assistant theme
+    expect(options('polarArea').tooltip?.theme).toBe('light');
+    // Left at the edge of the plot, it marks no point of a funnel
+    expect(options('funnel').xaxis?.crosshairs?.show).toBe(false);
+  });
+
+  it("draws a modern polar area's rings in the theme's divider colour, light grey on a dark theme too", () => {
+    const lines = 'var(--divider-color)';
+    expect(options('polarArea').plotOptions?.polarArea).toEqual({ rings: { strokeColor: lines }, spokes: { connectorColors: lines } });
+    expect(options('polarArea', { layout: 'classic' }).plotOptions?.polarArea).toBeUndefined();
+  });
+
+  it("writes the whole numbers of a polar area's scale whole: ApexCharts gives its formatter no ticks", () => {
+    const yaxis = options('polarArea', { layout: 'classic' }).yaxis as ApexYAxis;
+    const format = yaxis.labels?.formatter as Fn;
+    expect(format(80, 0)).toBe('80');
+    expect(format(0.5, 2)).toBe('0.5');
+  });
+
+  it("writes the value of each slot, a funnel's with the stage it is: ApexCharts hides its axis", () => {
+    const polar = options('polarArea').dataLabels;
+    expect(polar?.enabled).toBe(true);
+    // ApexCharts gives a slice's share: the card writes its value
+    expect((polar?.formatter as Fn)(30, { seriesIndex: 1, dataPointIndex: 0, w: { globals: { series: [21.4, 50.4] } } })).toBe('50');
+    const percent = options('polarArea', {}, [{ ...rooms, show: { datalabels: 'percent' } }]).dataLabels;
+    expect((percent?.formatter as Fn)(30, { seriesIndex: 1, dataPointIndex: 0, w: { globals: { series: [21.4, 50.4] } } })).toBe('30');
+    const funnel = options('funnel').dataLabels;
+    expect(funnel?.enabled).toBe(true);
+    const w = { globals: { labels: ['Kitchen', 'Bedroom'] } };
+    expect((funnel?.formatter as Fn)(21.4, { seriesIndex: 0, dataPointIndex: 0, w })).toBe('Kitchen: 21');
+    const off = options('funnel', {}, [{ ...rooms, show: { datalabels: false } }]).dataLabels;
+    expect((off?.formatter as Fn)(21.4, { seriesIndex: 0, dataPointIndex: 0, w })).toBe('');
+  });
+
+  it('names each slot in the legend, with its value in its own unit', () => {
+    const legend = options('polarArea').legend?.formatter as Fn;
+    const [name, value] = legend('Bedroom', { seriesIndex: 1, w: { globals: { series: [21, 50] } } });
+    expect(name).toBe('Bedroom:');
+    expect(value).toContain('50');
+    expect(value).toContain('%');
+    const funnel = options('funnel').legend?.formatter as Fn;
+    expect(funnel('Kitchen', { seriesIndex: 0, w: { globals: { series: [[21, 50]] } } })[1]).toContain('°C');
+    // As many markers as slots, whatever their number
+    expect(options('polarArea').legend?.markers?.size).toBe(DEFAULT_LEGEND_MARKER_WIDTH);
+  });
+
+  it('hides the numbers of a polar area’s scale in the modern layout, over its slices', () => {
+    expect((options('polarArea').yaxis as { show?: boolean }).show).toBe(false);
+    expect((options('polarArea', { layout: 'classic' }).yaxis as { show?: boolean }).show).toBeUndefined();
   });
 });

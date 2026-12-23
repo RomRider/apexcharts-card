@@ -136,6 +136,10 @@ import {
   categorySlots,
   entrySeries,
   hasSlotAxis,
+  isOneRow,
+  oneRow,
+  oneRowName,
+  POLAR_OPACITY,
   headerName,
   headerOrder,
 } from './series/category';
@@ -1425,8 +1429,9 @@ class ChartsCard extends LitElement {
     const caching = getLovelace()?.editMode === true ? false : config.cache;
     this._graphs = config.series.map((serie, index) => {
       fillSeries(serie, index, config.chart_type, config.graph_span);
-      // An entry is drawn in its series' colour
-      this._headerColors[index] = haColor(serie.color || defColors[(serie.entry_of ?? index) % defColors.length]);
+      // An entry is drawn in its series' colour, but in a chart of one row of values, where it is a slice or a stage
+      const own = serie.entry_of === undefined ? index : isOneRow(config.chart_type) ? (serie.slot as number) : serie.entry_of;
+      this._headerColors[index] = haColor(serie.color || defColors[own % defColors.length]);
       // A series with entities draws their values: it loads none of its own
       if (!serie.entity || serie.entities) return undefined;
       const graphEntry = new GraphEntry(index, this._graphSpan, caching, serie, config.span, this._codeScope(config));
@@ -2646,6 +2651,18 @@ class ChartsCard extends LitElement {
         );
         graphData.xaxis = { categories: slots.labels };
         if (this._yAxisConfig) graphData.yaxis = this._categoryYAxis(series, rows, names);
+      } else if (isOneRow(this._config.chart_type)) {
+        const { slots } = this._categoryData();
+        const [values] = slots.data;
+        if (this._config.chart_type === 'polarArea') {
+          graphData.series = values.map((value) => value ?? 0);
+          graphData.labels = slots.labels;
+          // A slice's fill is its series' opacity
+          graphData.fill = { opacity: slots.sources[0].map((source) => (source === undefined ? undefined : this._config?.series[source].opacity) ?? POLAR_OPACITY) };
+        } else {
+          graphData.series = [{ name: oneRowName(this._config.series_in_graph, names), data: values as unknown as ChartPoints }];
+          graphData.xaxis = { categories: slots.labels };
+        }
       } else {
         // No timeline charts
         graphData.series = this._graphs.flatMap((graph, index) => {
@@ -2980,7 +2997,8 @@ class ChartsCard extends LitElement {
       return computeName(index, config.series, this._hass, this._hass?.states[config.series[index].entity]);
     };
     const rows = categoryRows(config.series, (index) => this._graphs?.[index]?.lastState ?? null, label);
-    const slots = categorySlots(config.categories, rows);
+    const all = categorySlots(config.categories, rows);
+    const slots = isOneRow(config.chart_type) ? oneRow(all) : all;
     this._slotSources = slots.sources;
     return { series: config.series_in_graph, rows, slots };
   }
@@ -3036,6 +3054,11 @@ class ChartsCard extends LitElement {
   }
 
   private _computeChartColors(brush: boolean): (string | (({ value }) => string))[] {
+    // A chart of one row of values: a colour per slot, its series' or entry's
+    if (!brush && isOneRow(this._config?.chart_type) && this._slotSources) {
+      const defColors = this._config?.color_list || DEFAULT_COLORS;
+      return this._slotSources[0].map((source, slot) => (source === undefined ? haColor(defColors[slot % defColors.length]) : this._headerColors[source]));
+    }
     const colors = brush ? this._brushColors : this._colors;
     const chartColors: (string | (({ value }) => string))[] = computeColors(colors, this);
     const series = (brush ? this._config?.series_in_brush : this._config?.series_in_graph) || [];

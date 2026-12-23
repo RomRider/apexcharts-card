@@ -26,9 +26,17 @@ import {
   validateInterval,
 } from '../utils/utils';
 import { layoutMinimal } from './minimal';
-import { categoryTooltip, ComparedSeries, pointerTime, spansDays, timeTooltip, TooltipContext } from '../interaction/time-tooltip';
+import {
+  categoryTooltip,
+  ComparedSeries,
+  pointerTime,
+  slotTooltip,
+  spansDays,
+  timeTooltip,
+  TooltipContext,
+} from '../interaction/time-tooltip';
 import { defaultLineWidth, headerShowsDots, layoutModern, MODERN_AREA_OPACITY, modernBar } from './modern';
-import { barGroup, hasSlotAxis, isCategoryChart, slotLane } from '../series/category';
+import { barGroup, hasSlotAxis, isCategoryChart, isOneRow, oneRowName, POLAR_OPACITY, slotLane } from '../series/category';
 import { RADAR_MARKER_SIZE, RADAR_OPACITY, RADAR_STROKE_WIDTH, radarFitOf } from '../series/radar';
 import { ownPositions } from '../data/compare-apex';
 import { getLocales, getDefaultLocale, resolveLocaleName } from '../i18n/locales';
@@ -92,6 +100,8 @@ export function getLayoutConfig(
     grid: {
       strokeDashArray: 3,
       ...(showsExtremaTime(config) ? { padding: { top: EXTREMA_TIME_PADDING } } : {}),
+      // ApexCharts draws the widest stage of a funnel from edge to edge: keep the header's margins
+      ...(config.chart_type === 'funnel' ? { padding: { left: 16, right: 16 } } : {}),
     },
     fill: {
       opacity: getFillOpacity(config, false),
@@ -113,6 +123,8 @@ export function getLayoutConfig(
       // Category charts: the series of the slot under the pointer, anywhere in it
       // A radar's: on hovering a point
       ...(categoryTooltipOn(config) && config.chart_type === 'bar' ? { shared: true, intersect: false } : {}),
+      // Not in the hovered slice's colour nor dark, a polar area's defaults: the card styles the light one
+      ...(categoryTooltipOn(config) && config.chart_type === 'polarArea' ? { fillSeriesColor: false, theme: 'light' } : {}),
       enabledOnSeries: getTooltipEnabledOnSeries(config),
       // Next to the nearest point, as ApexCharts places it, it can cover the points its highlight shows
       ...(getPointerX && timeTooltipOn(config) ? { followCursor: true } : {}),
@@ -121,14 +133,27 @@ export function getLayoutConfig(
       enabled: getDataLabelsEnabled(config),
       enabledOnSeries: getDataLabels_enabledOnSeries(config),
       formatter: getDataLabelsFormatter(config, graphs, getHass, slotSerie),
+      // White on a funnel's stages, ApexCharts' labels vanish past the end of a narrow one: a box in the stage's colour
+      ...(config.chart_type === 'funnel'
+        ? {
+            background: { enabled: true },
+            style: { colors: [({ dataPointIndex, w }: { dataPointIndex: number; w: { globals: { colors: string[] } } }) => w.globals.colors[dataPointIndex]] },
+          }
+        : {}),
     },
     plotOptions: {
       radialBar: getPlotOptions_radialBar(config, getHass),
       ...(config.chart_type === 'radar' ? { radar: getPlotOptions_radar(config) } : {}),
-      ...(config.layout === 'modern' || config.chart_type === 'bar'
+      ...(config.chart_type === 'polarArea' && config.layout === 'modern'
+        ? { polarArea: { rings: { strokeColor: MODERN_LINES }, spokes: { connectorColors: MODERN_LINES } } }
+        : {}),
+      ...(config.layout === 'modern' || config.chart_type === 'bar' || config.chart_type === 'funnel'
         ? {
             bar: {
-              ...(config.layout === 'modern' ? modernBar : {}),
+              // A funnel's stages are centred: rounded at one end, they would lean
+              ...(config.layout === 'modern' && config.chart_type !== 'funnel' ? modernBar : {}),
+              // A colour per stage
+              ...(config.chart_type === 'funnel' ? { distributed: true } : {}),
               ...(config.horizontal ? { horizontal: true } : {}),
               // Read by the build patch scripts/slot-lanes.mjs
               ...(config.chart_type === 'bar' ? { slotLane: slotLane(ownPositions(config.series_in_graph)) } : {}),
@@ -141,7 +166,7 @@ export function getLayoutConfig(
       // The modern header already names every series with its value: apex_config.legend.show brings the legend back.
       // Not the series of a category chart that has entries, which stay out of the header unless asked
       show: config.layout !== 'modern' || (isCategoryChart(config.chart_type) && !headerShowsDots(config)),
-      formatter: getLegendFormatter(config, getHass, graphs, getLegendState),
+      formatter: getLegendFormatter(config, getHass, graphs, getLegendState, slotSerie),
       markers: getLegendMarkers(config),
       // The groups of a bar chart's columns are the card's own (see barGroup)
       clusterGroupedSeries: config.chart_type !== 'bar' && legendClusterGroupedSeries(config),
@@ -149,8 +174,7 @@ export function getLayoutConfig(
     stroke: {
       curve: getStrokeCurve(config, false),
       lineCap: config.chart_type === 'radialBar' ? 'round' : 'butt',
-      colors:
-        config.chart_type === 'pie' || config.chart_type === 'donut' ? ['var(--card-background-color)'] : undefined,
+      colors: ['pie', 'donut', 'polarArea'].includes(config.chart_type ?? '') ? ['var(--card-background-color)'] : undefined,
       width: getStrokeWidth(config, false),
       dashArray: getStrokeDash(config, false),
     },
@@ -347,7 +371,9 @@ export function getBrushLayoutConfig(
     : (def as ApexOptions);
 }
 
-function getFillOpacity(config: ChartCardConfig, brush: boolean): number[] {
+function getFillOpacity(config: ChartCardConfig, brush: boolean): number[] | number {
+  // Its slices', once they are known
+  if (config.chart_type === 'polarArea') return POLAR_OPACITY;
   const series = brush ? config.series_in_brush : config.series_in_graph;
   return series.map((serie) =>
     serie.opacity !== undefined ? serie.opacity : config.chart_type === 'radar' ? RADAR_OPACITY : defaultOpacity(serie.type),
@@ -372,6 +398,8 @@ function getSeries(config: ChartCardConfig, hass: HomeAssistant | undefined, bru
       data: [],
     }));
   }
+  // One series of a value per stage
+  if (config.chart_type === 'funnel') return [{ name: oneRowName(series, seriesNames(series, hass)), data: [] }];
   if (TIMESERIES_TYPES.includes(config.chart_type)) {
     const names = seriesNames(series, hass);
     return series.map((serie, index) => {
@@ -390,7 +418,7 @@ function getSeries(config: ChartCardConfig, hass: HomeAssistant | undefined, bru
 }
 
 function getLabels(config: ChartCardConfig, hass: HomeAssistant | undefined) {
-  if (TIMESERIES_TYPES.includes(config.chart_type) || hasSlotAxis(config.chart_type)) return [];
+  if (TIMESERIES_TYPES.includes(config.chart_type) || isCategoryChart(config.chart_type)) return [];
   return config.series_in_graph.map((serie, index) =>
     computeName(index, config.series_in_graph, hass, hass?.states[serie.entity]),
   );
@@ -399,6 +427,8 @@ function getLabels(config: ChartCardConfig, hass: HomeAssistant | undefined) {
 function getXAxis(config: ChartCardConfig, hass: HomeAssistant | undefined) {
   // The slots, set on each update of the data
   if (hasSlotAxis(config.chart_type)) return { type: 'category', categories: [] };
+  // Its crosshair stays at the edge of the plot, it marks no stage
+  if (config.chart_type === 'funnel') return { type: 'category', categories: [], crosshairs: { show: false } };
   if (!TIMESERIES_TYPES.includes(config.chart_type)) return {};
   return {
     type: 'datetime',
@@ -411,13 +441,16 @@ function getXAxis(config: ChartCardConfig, hass: HomeAssistant | undefined) {
 
 function getYAxis(config: ChartCardConfig, getHass: () => HomeAssistant | undefined) {
   if (Array.isArray(config.apex_config?.yaxis) || config.yaxis) return undefined;
-  // A radar's scale writes its numbers over its top point, in the modern layout's small labels
-  const show = config.chart_type === 'radar' && config.layout === 'modern' ? { show: false } : {};
+  // A radar's or a polar area's scale writes its numbers over its points or slices, in the modern layout's small labels
+  const overPlot = config.chart_type === 'radar' || config.chart_type === 'polarArea';
+  const show = overPlot && config.layout === 'modern' ? { show: false } : {};
   if (config.apex_config?.yaxis?.decimalsInFloat !== undefined) return { ...show, decimalsInFloat: DEFAULT_FLOAT_PRECISION };
+  // ApexCharts keeps a polar area's ticks, 0 to a whole number, to itself: no step to read the decimals from
+  const polar = (value: number) => myFormatNumber(value, getHass()?.locale, Number.isInteger(value) ? 0 : 1);
   return {
     ...show,
     decimalsInFloat: DEFAULT_FLOAT_PRECISION,
-    labels: { formatter: autoDecimalsFormatter(0, () => getHass()?.locale) },
+    labels: { formatter: config.chart_type === 'polarArea' ? polar : autoDecimalsFormatter(0, () => getHass()?.locale) },
   };
 }
 
@@ -466,7 +499,7 @@ export function timeTooltipOn(config: ChartCardConfig): boolean {
 // Bar charts: the modern tooltip lists the series of the hovered slot, the way the time tooltip does (see
 // categoryTooltip). Not when apex_config sets its own tooltip
 export function categoryTooltipOn(config: ChartCardConfig): boolean {
-  return hasSlotAxis(config.chart_type) && !config.apex_config?.tooltip?.custom && (config.modern_tooltip?.enabled ?? true);
+  return isCategoryChart(config.chart_type) && !config.apex_config?.tooltip?.custom && (config.modern_tooltip?.enabled ?? true);
 }
 
 // The card's own tooltip, of time or of category charts: the card styles it (see `time-tooltip` in styles.ts)
@@ -585,6 +618,19 @@ function getCategoryTooltip(
 ) {
   if (!categoryTooltipOn(config)) return undefined;
   const custom = tooltipCustom(config, getHass, card);
+  if (isOneRow(config.chart_type)) {
+    const name = oneRowName(config.series_in_graph, seriesNames(config.series_in_graph, getHass()));
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return ({ w, seriesIndex, dataPointIndex }: { w: any; seriesIndex: number; dataPointIndex: number }) => {
+      // A polar area's slice is ApexCharts' series, a funnel's stage the point of its one series
+      const polar = config.chart_type === 'polarArea';
+      const j = polar ? seriesIndex : dataPointIndex;
+      const value = polar ? w.seriesData.series[j] : w.seriesData.series[0]?.[j];
+      const label = String(w.globals.labels?.[j] ?? w.config.xaxis?.categories?.[j] ?? '');
+      const formatY = tooltipFormatY(w);
+      return slotTooltip({ value, color: String(w.globals.colors[j]), name }, j, label, (y) => formatY(y, 0, j), custom);
+    };
+  }
   const compared = comparedSeries(config, getHass, slotSerie);
   // ApexCharts' `w`, not typed by it
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -730,6 +776,19 @@ function getDataLabelsFormatter(
   getHass: () => HomeAssistant | undefined,
   slotSerie?: SlotSerie,
 ) {
+  if (isOneRow(config.chart_type)) {
+    return function (value: number, opts: FormatterOptions & { w: { globals: { labels?: string[] } } }) {
+      // A polar area's slice is ApexCharts' series, given its share; a funnel's stage the point of its one series
+      const polar = config.chart_type === 'polarArea';
+      const slot = polar ? opts.seriesIndex : opts.dataPointIndex;
+      const serie = slotSerie?.(0, slot);
+      if (!serie || serie.show.datalabels === false) return '';
+      const drawn = polar && serie.show.datalabels !== 'percent' ? (opts.w.globals.series[slot] as number) : value;
+      const shown = serie.invert && drawn ? -drawn : drawn;
+      const text = myFormatNumber(shown, getHass()?.locale, serie.float_precision);
+      return polar ? text : `${opts.w.globals.labels?.[slot] ?? ''}: ${text}`;
+    };
+  }
   if (config.chart_type === 'pie' || config.chart_type === 'donut') {
     return function (value: number, opts: FormatterOptions) {
       const serie = config.series_in_graph[opts.seriesIndex];
@@ -778,12 +837,14 @@ function getPlotOptions_radialBar(config: ChartCardConfig, getHass: () => HomeAs
 
 // A radar filling its plot (see radarFitOf), unless apex_config sets its size or place. Its rings and spokes in the
 // modern layout's grid colour
+// A radar's or a polar area's lines, as the modern layout's grid
+const MODERN_LINES = 'var(--divider-color)';
+
 function getPlotOptions_radar(config: ChartCardConfig) {
   const own = config.apex_config?.plotOptions?.radar;
-  const lines = 'var(--divider-color)';
   return {
     ...(own?.size !== undefined || own?.offsetY !== undefined ? {} : { fit: radarFitOf }),
-    ...(config.layout === 'modern' ? { polygons: { strokeColors: lines, connectorColors: lines } } : {}),
+    ...(config.layout === 'modern' ? { polygons: { strokeColors: MODERN_LINES, connectorColors: MODERN_LINES } } : {}),
   };
 }
 
@@ -792,7 +853,27 @@ function getLegendFormatter(
   getHass: () => HomeAssistant | undefined,
   graphs: (GraphEntry | undefined)[] | undefined,
   getLegendState?: (index: number) => number | null | undefined,
+  slotSerie?: SlotSerie,
 ) {
+  // A chart of one row of values lists its slots: a polar area's slices (ApexCharts' series), a funnel's stages
+  if (isOneRow(config.chart_type)) {
+    return function (label: string, opts: FormatterOptions) {
+      const slot = opts.seriesIndex;
+      const serie = slotSerie?.(0, slot);
+      if (!serie) return [label];
+      if (!config.series[serie.entry_of ?? serie.index].show.in_legend) return [];
+      if (!serie.show.legend_value) return [label];
+      const series = opts.w.globals.series;
+      const value = config.chart_type === 'polarArea' ? series[slot] : (series[0] as number[] | undefined)?.[slot];
+      const hass = getHass();
+      const entity = hass?.states[serie.entity];
+      const uom = computeUom(0, [serie], undefined, entity);
+      return [
+        label + ':',
+        typeof value === 'number' ? formatValue(value, serie, hass, uom, graphs) : valueHtml(NO_VALUE, uom, serie.show.unit),
+      ];
+    };
+  }
   return function (_: string, opts: FormatterOptions) {
     const hass = getHass();
     const serie = config.series_in_graph[opts.seriesIndex];
@@ -823,6 +904,8 @@ function getLegendFormatter(
 }
 
 function getLegendMarkers(config: ChartCardConfig) {
+  // One per slot
+  if (isOneRow(config.chart_type)) return { size: DEFAULT_LEGEND_MARKER_WIDTH };
   return { size: config.series_in_graph.map((serie) => (serie.show.in_legend ? DEFAULT_LEGEND_MARKER_WIDTH : 0)) };
 }
 
@@ -833,11 +916,15 @@ function getStrokeCurve(config: ChartCardConfig, brush: boolean) {
 }
 
 function getDataLabels_enabledOnSeries(config: ChartCardConfig) {
+  // One row's slots are the points of one series: every one is labelled, the formatter leaves out the slots without
+  if (isOneRow(config.chart_type)) return undefined;
   return config.series_in_graph.flatMap((serie, index) => (serie.show.datalabels ? [index] : []));
 }
 
 function getStrokeWidth(config: ChartCardConfig, brush: boolean) {
   if (config.chart_type === 'radar') return config.series_in_graph.map((serie) => serie.stroke_width ?? RADAR_STROKE_WIDTH);
+  // A funnel's stages, like columns
+  if (config.chart_type === 'funnel') return config.apex_config?.stroke?.width ?? 0;
   if (config.chart_type !== undefined && config.chart_type !== 'line' && config.chart_type !== 'bar')
     return config.apex_config?.stroke?.width === undefined ? 3 : config.apex_config?.stroke?.width;
   const series = brush ? config.series_in_brush : config.series_in_graph;
