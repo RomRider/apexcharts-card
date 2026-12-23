@@ -85,6 +85,7 @@
   "series.show.unit": { "label": "Unit", "helper": "true (the default): after the value; before_value: before it; false: no unit" },
   "series.show.as_duration": { "label": "As a duration", "helper": "The unit of the state, to show it as a duration in the tooltip, the legend and the header" },
   "series.show.datalabels": { "label": "Values on the chart", "helper": "true: the value of each point; total or percent: of stacked columns, of a pie or a polar area. Shown by default on polar areas, funnels and treemaps, false hides them" },
+  "series.show.points": { "label": "Points", "helper": "The points of a radar or of a scatter series in a bar chart. False hides them, eg. for a reference line" },
   "series.show.extremas": { "label": "Min and max on the chart", "helper": "true, min or max; with +time, or time, their time too" },
   "series.show.hidden_by_default": { "label": "Hidden at first" },
   "series.show.in_brush": { "label": "In the brush" },

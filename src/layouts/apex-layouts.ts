@@ -185,11 +185,11 @@ export function getLayoutConfig(
       ...(getPointerX && timeTooltipOn(config) ? { hover: { size: 0 } } : {}),
       // A scatter series of a bar chart is only its points, a line or an area of one value (without entities) its point
       ...(config.chart_type === 'bar' && config.series_in_graph.some(pointed)
-        ? { size: config.series_in_graph.map((serie) => (pointed(serie) ? 6 : 0)) }
+        ? { size: config.series_in_graph.map((serie) => (pointed(serie) && serie.show.points !== false ? 6 : 0)) }
         : {}),
-      // A radar's previous periods without points, over the series' own
-      ...(config.chart_type === 'radar' && config.series_in_graph.some((serie) => serie.compare_of !== undefined)
-        ? { size: config.series_in_graph.map((serie) => (serie.compare_of === undefined ? RADAR_MARKER_SIZE : 0)) }
+      // A radar's previous periods without points, over the series' own, and the series with `show.points: false`
+      ...(config.chart_type === 'radar' && !config.series_in_graph.every(radarPointed)
+        ? { size: config.series_in_graph.map((serie) => (radarPointed(serie) ? RADAR_MARKER_SIZE : 0)) }
         : {}),
     },
     noData: {
@@ -861,6 +861,7 @@ function getPlotOptions_radialBar(config: ChartCardConfig, getHass: () => HomeAs
 // A radar filling its plot (see radarFitOf), unless apex_config sets its size or place. Its rings and spokes in the
 // modern layout's grid colour
 // A series of a bar chart drawn as points: a scatter, a line or an area of a single slot, which has no line to draw
+const radarPointed = (serie: ChartCardSeriesConfig) => serie.compare_of === undefined && serie.show.points !== false;
 const pointed = (serie: ChartCardSeriesConfig) => serie.type === 'scatter' || (serie.type !== 'column' && !serie.entities);
 
 // A radar's or a polar area's lines, as the modern layout's grid

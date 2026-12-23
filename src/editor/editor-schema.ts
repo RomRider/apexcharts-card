@@ -149,6 +149,7 @@ const show = single([
   { name: 'unit', selector: select('true', 'false', 'before_value') },
   { name: 'as_duration', selector: select('millisecond', 'second', 'minute', 'hour', 'day', 'week', 'month', 'year') },
   { name: 'datalabels', selector: select('true', 'false', 'total', 'percent') },
+  { name: 'points', selector: boolean, default: true },
   { name: 'extremas', selector: select('true', 'false', 'time', 'min', 'max', 'min+time', 'max+time') },
   { name: 'hidden_by_default', selector: boolean },
   { name: 'in_brush', selector: boolean },

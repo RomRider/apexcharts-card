@@ -331,6 +331,8 @@ export interface ChartCardSeriesShowConfigExt {
   tooltip_compare?: boolean | TooltipCompare;
   in_chart?: boolean;
   datalabels?: boolean | 'total' | 'percent';
+  // false: no points on a radar or a bar chart's scatter
+  points?: boolean;
   hidden_by_default?: boolean;
   extremas?: boolean | 'time' | 'min' | 'max' | 'min+time' | 'max+time';
   in_brush?: boolean;

@@ -478,6 +478,29 @@ cards:
 
       - type: custom:apexcharts-card
         chart_type: radar
+        graph_span: 1h
+        header: { show: true, title: 'radar: a reference line at 50 without points, at the back; compare keeps its own' }
+        series:
+          - name: Now
+            compare: true
+            entities: *four
+          - name: Reference
+            entity: sensor.outside_humidity
+            transform: return 50;
+            color: red
+            opacity: 0
+            stroke_width: 1
+            stroke_dash: 6
+            z_index: -1
+            show: { points: false }
+            entities:
+              - { name: Humidity }
+              - { name: Random }
+              - { name: Thermometer }
+              - { name: CO2 sensor }
+
+      - type: custom:apexcharts-card
+        chart_type: radar
         header: { show: true, title: 'radar: data labels, modern_tooltip.custom' }
         modern_tooltip:
           custom: |

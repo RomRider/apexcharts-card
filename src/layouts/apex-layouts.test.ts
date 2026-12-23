@@ -1051,6 +1051,11 @@ describe('bar charts', () => {
     expect(layout({}, series).markers?.size).toEqual([0, 6, 6, 0]);
   });
 
+  it('draws no point on a series with show.points false', () => {
+    const hidden = { entity: 'sensor.s0', type: 'scatter', show: { points: false } };
+    expect(layout({}, [rooms, hidden, { entity: 'sensor.s1', type: 'scatter' }]).markers?.size).toEqual([0, 0, 6]);
+  });
+
   it('gives lines their width and columns none', () => {
     expect(layout({}, [rooms, { entity: 'sensor.s0', type: 'line' }]).stroke?.width).toEqual([0, 2]);
   });
@@ -1219,6 +1224,11 @@ describe('radar charts', () => {
     // Without points: the series' own show them, and their previous values in the tooltip
     expect(options.markers?.size).toEqual([5, 0]);
     expect(layout({}, [rooms]).markers?.size).toBeUndefined();
+  });
+
+  it('draws no points on a series with show.points false, eg. a reference line', () => {
+    expect(layout({}, [rooms, { ...rooms, show: { points: false } }]).markers?.size).toEqual([5, 0]);
+    expect(layout({}, [{ ...rooms, show: { points: false }, compare: true }]).markers?.size).toEqual([0, 0]);
   });
 
   it('hides the numbers of its scale in the modern layout, over its top point', () => {
