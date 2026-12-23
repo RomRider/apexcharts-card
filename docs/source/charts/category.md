@@ -11,7 +11,7 @@ The period is the chart's [`graph_span`](../config/main.md), the last 24 hours b
 
 ## Series with entities
 
-A series with `entities` draws one value per entry, each in its slot. An entry is named after its entity unless it has a `name`, and the entries of different series with the same name share a slot. A series without `entities` draws its own value, in a slot named after the series.
+A series with `entities` draws one value per entry, each in its slot. An entry is named after its entity unless it has a `name`, and the entries of different series with the same name share a slot. A series without `entities` draws its own value, in a slot named after the series, unless its `data_generator` [names the slots](#slots-from-a-data_generator).
 
 Here the rooms' temperatures are columns, and their thermostats' targets a second series drawn as points. The kitchen has no thermostat: its slot has no point.
 
@@ -71,11 +71,76 @@ A series with `entities` needs a `name`. Each entry takes the options of its ser
 | `invert` | boolean | the series' | Draws the opposite of the value |
 | `state_map` | object | the series' | The value of a state that isn't a number, see [On, off and other states](../config/series.md#on-off-and-other-states) |
 | `fill_raw` | string | the series' | See [series options](../config/series.md) |
-| `data_generator` | string | | Code that makes the entry's points, see [data_generator](../advanced/data-generator.md). The slot shows the last one. A series with `entities` can't have one: give it to the entries |
+| `data_generator` | string | | Code that makes the entry's points, see [data_generator](../advanced/data-generator.md). The slot shows the last one. A series with `entities` can't have one: give it to the entries, or leave out `entities` to [name the slots in the code](#slots-from-a-data_generator) |
 | `data_action` | object | | A Home Assistant action whose answer the entry's `data_generator` gets, see [data_generator](../advanced/data-generator.md) |
 | `show.in_header` | boolean or string | `false`, or the series' if set | `true` or `raw`: shows the entry's value in the header, see [Header and tooltip](#header-and-tooltip) |
 
 The card option `categories` sets the order of the slots, eg. `categories: [Living room, Kitchen]`. A slot in the list is always shown, even when no series has a value for it (not on a treemap, which has no tile without a value). Slots not in the list follow, in the order they first appear in `series`.
+
+## Slots from a data_generator
+
+When the slots come from data, like the lists of an action's answer or the keys of an attribute, a [`data_generator`](../advanced/data-generator.md) can name them. A series without `entities` whose code returns `[name, value]` pairs gets a slot for each pair. Here the items to do and done on each to-do list, from the answer of `todo.get_items`, which both series share:
+
+![Items to do and done on each to-do list](../images/category-todo.png)
+
+```yaml
+type: custom:apexcharts-card
+chart_type: bar
+header:
+  title: To-do lists
+  icon: mdi:clipboard-list
+# The code reads several lists: it runs every minute, rather than when the entity below changes
+update_interval: 1min
+all_series_config:
+  # A series needs an entity: any of the lists
+  entity: todo.shopping_list
+  data_action:
+    action: todo.get_items
+    target:
+      entity_id: [todo.shopping_list, todo.chores, todo.garden]
+    data:
+      status: [needs_action, completed]
+series:
+  - name: To do
+    data_generator: |
+      return Object.entries(response).map(([id, list]) => [
+        hass.states[id].attributes.friendly_name,
+        list.items.filter((item) => item.status === 'needs_action').length,
+      ]);
+  - name: Done
+    data_generator: |
+      return Object.entries(response).map(([id, list]) => [
+        hass.states[id].attributes.friendly_name,
+        list.items.filter((item) => item.status === 'completed').length,
+      ]);
+```
+
+When an attribute holds a value per name, like an attribute `rooms` with `{Kitchen: 4.2, Office: 2.4}`, the code is one line: `return Object.entries(entity.attributes.rooms);`.
+
+A name can be a date. Here a slot per day of a forecast, from the answer of `weather.get_forecasts`, with the names of the days in the language of Home Assistant:
+
+```yaml
+series:
+  - entity: weather.home
+    name: High
+    data_action:
+      action: weather.get_forecasts
+      data:
+        type: daily
+    data_generator: |
+      return response['weather.home'].forecast.map((day) => [
+        new Date(day.datetime).toLocaleDateString(hass.locale.language, { weekday: 'short', day: 'numeric' }),
+        day.temperature,
+      ]);
+```
+
+* Text in the first place of a point always names a slot, even when it is a date. A number or a `Date` there is a time: `return [[Date.now(), 42]];` draws one slot, named after the series.
+* When a name comes twice, its slot shows the last value.
+* The slots are shared with the series and entries of the same name, and `categories` orders them, as with `entities`.
+* The series isn't in the header: next to other series, [the legend](#header-and-tooltip) names it. The card only knows that the code names slots once it has run: until then, the header shows the series without a value.
+* On a polar area or a funnel, each name gets a color of the palette. Draw the series alone there: next to other series, the card shows a warning above the chart. On a treemap, the series is a group of tiles.
+* `compare` runs the code again over the previous period, with its `start` and `end`, and draws it beside each slot.
+* `invert` applies to each value. A `group_by` `func` needs times: with names, the card shows a warning above the chart, as it does when names come with times.
 
 ## Over a period
 
@@ -124,9 +189,9 @@ range_selector:
 
 The series of a bar chart sit side by side in each slot. Where a series has no value, the other columns of the slot close up, without a gap. `stacked: true` piles the columns of all the series into one stack per slot, and with it [`stack_group`](../config/series.md) splits them into several stacks, side by side. Lines, areas and points aren't stacked.
 
-A series' `type` can be `column` (the default), `line`, `area`, or `scatter` for points only. Lines and areas run across the slots. A `line` or `area` series without `entities` has a single value, so it is drawn as a point.
+A series' `type` can be `column` (the default), `line`, `area`, or `scatter` for points only. Lines and areas run across the slots. A `line` or `area` series of a single value, without `entities`, is drawn as a point.
 
-All the columns of a series have its `color`. For a color per slot, draw each slot as a series without `entities`, with its own `color`, or color each column by its value with [`color_threshold`](../config/color-threshold.md): on columns only, its percentages are of the values of the series' entries.
+All the columns of a series have its `color`. For a color per slot, draw each slot as a series without `entities`, with its own `color`, or color each column by its value with [`color_threshold`](../config/color-threshold.md): on columns only, its percentages are of the values in the series' slots.
 
 `horizontal: true` draws the bars sideways, with columns only and one `yaxis`: its `min`, `max` and `decimals` apply to the values along the bottom.
 
@@ -243,7 +308,7 @@ series:
 
 ## Polar area and funnel
 
-A polar area and a funnel take either one series with `entities`, each entry a slice or a stage, or series without `entities`, each a slice or a stage. Not both, but a series in the header only (`show.in_chart: false`) can be added. Each slice takes the next color of `color_list` (or of the default colors), and a series without `entities` can set its own `color`. Their values are written on them: `show.datalabels: false` hides them.
+A polar area and a funnel take either one series with `entities`, each entry a slice or a stage, or series without `entities`, each a slice or a stage. Not both, but a series in the header only (`show.in_chart: false`) can be added. A series whose `data_generator` [names the slots](#slots-from-a-data_generator) counts as one with `entities`. Each slice takes the next color of `color_list` (or of the default colors), and a series without `entities` can set its own `color`. Their values are written on them: `show.datalabels: false` hides them.
 
 The slices of a polar area are a little transparent: set the series' `opacity` to change it.
 
@@ -306,7 +371,7 @@ series:
 
 ## Treemap
 
-A treemap draws each value as a tile, as large as its value. A series with `entities` is a group of tiles in its color, lighter for the smaller values. The series without `entities` are tiles of their own color, together in one group. The tiles carry their names and values, so there is no legend: `show.datalabels: false` leaves only the names. `categories` sets the order of the tiles.
+A treemap draws each value as a tile, as large as its value. A series with `entities`, or whose `data_generator` names the slots, is a group of tiles in its color, lighter for the smaller values. The other series are tiles of their own color, together in one group. The tiles carry their names and values, so there is no legend: `show.datalabels: false` leaves only the names. `categories` sets the order of the tiles.
 
 ![Energy of the last 7 days, by room and device](../images/examples/category-energy-rooms.png)
 
@@ -355,11 +420,11 @@ A polar area, a funnel and a treemap have no room for a previous period: they re
 
 ## Header and tooltip
 
-The entries of a series aren't in the header by default. `show.in_header: true` (or `raw`) on a series with `entities` shows each of them, named after both, eg. `Energy · Oven`, and on an entry only that one. A series without `entities` is in the header as on any chart. `before_now` and `after_now` don't apply: there is no time axis.
+The entries of a series aren't in the header by default. `show.in_header: true` (or `raw`) on a series with `entities` shows each of them, named after both, eg. `Energy · Oven`, and on an entry only that one. A series without `entities` is in the header as on any chart, unless its `data_generator` [names the slots](#slots-from-a-data_generator). `before_now` and `after_now` don't apply: there is no time axis.
 
-In the `modern` layout, the legend shows when the header doesn't name every series, eg. with `entities`. A treemap has none: its tiles carry their names.
+In the `modern` layout, the legend shows when the header doesn't name every series, eg. with `entities` or the slots of a `data_generator`. A treemap has none: its tiles carry their names. A bar chart or a radar with a single series has none either, in any layout: `legend: { show: true, showForSingleSeries: true }` in [`apex_config`](../advanced/apex-config.md) shows it.
 
-In the `modern` layout, tapping a state in the header hides or shows what it draws: its series on a bar chart or a radar, its slice on a polar area, its group on a treemap. Tapping doesn't hide a funnel's stages, nor the tiles of the series without `entities` on a treemap. The [buttons of other cards](../config/actions.md#hide-or-show-series-from-another-card) reach the same: they pick a series with `entities` by its `id` or `index`, and an entry by its `entity`. `show.hidden_by_default` works on bar charts and radars only.
+In the `modern` layout, tapping a state in the header hides or shows what it draws: its series on a bar chart or a radar, its slice on a polar area, its group on a treemap. Tapping doesn't hide a funnel's stages, nor the tiles of a treemap's series of a single value. The [buttons of other cards](../config/actions.md#hide-or-show-series-from-another-card) reach the same: they pick a series with `entities` by its `id` or `index`, and an entry by its `entity`. They pick a series whose `data_generator` names the slots by its `id` or `index` too, but can't hide its slices on a polar area. `show.hidden_by_default` works on bar charts and radars only.
 
 Hovering a slot shows the value of every series there, under the slot's name. In a [`modern_tooltip.custom`](../config/tooltip.md#custom-tooltip), `category` is the slot's name, and `time` is not set. On a polar area, a funnel and a treemap, `w` only has `globals.seriesNames` and `globals.colors`, and `seriesIndex` is `0`.
 
