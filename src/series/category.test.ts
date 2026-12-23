@@ -246,6 +246,9 @@ describe('categoryConfigError', () => {
       const twoRows = `chart_type: ${chart_type} draws one series with entities, or series without entities`;
       expect(categoryConfigError(config({ chart_type }, [rooms, { entity: 'sensor.a' }]))).toBe(twoRows);
       expect(categoryConfigError(config({ chart_type }, [rooms, rooms]))).toBe(twoRows);
+      // A series out of the chart, in the header only, adds no row
+      const headerOnly = { entity: 'sensor.total', show: { in_chart: false, in_header: true } };
+      expect(categoryConfigError(config({ chart_type }, [rooms, headerOnly]))).toBeUndefined();
     }
     expect(categoryConfigError(config({ chart_type: 'treemap' }, [rooms, rooms, { entity: 'sensor.a' }]))).toBeUndefined();
   });
@@ -270,7 +273,7 @@ describe('entrySeries', () => {
       unit: '°C',
       entry_of: 0,
       slot: 0,
-      show: { in_chart: false, in_brush: false, in_legend: false, in_header: false },
+      show: { in_chart: false, in_brush: false, in_legend: false, offset_in_name: false, in_header: false },
     });
     expect(series[3]).toMatchObject({ entity: 'sensor.bedroom', name: 'Bedroom', entry_of: 0, slot: 1 });
   });
@@ -424,6 +427,32 @@ describe('categoryRows', () => {
       { labels: ['Kitchen', 'Bedroom'], values: [21, null], indexes: [2, 3] },
       { labels: ['Panel'], values: [7], indexes: [1] },
     ]);
+  });
+
+  it("keeps apart the labels that only repeat once named: two entries of a series, or two series of their own", () => {
+    // Entities of the same friendly name, and two series named alike
+    const series = filled([
+      { name: 'T', entities: [{ entity: 'sensor.a' }, { entity: 'sensor.b' }] },
+      { entity: 'sensor.c', name: 'Kitchen' },
+      { entity: 'sensor.d', name: 'Kitchen' },
+    ]);
+    const label = (serie: ChartCardSeriesConfig) => (serie.entry_of === undefined ? String(serie.name) : 'Temperature');
+    const rows = categoryRows(series, () => 1, label);
+    expect(rows.map((row) => row.labels)).toEqual([['Temperature', 'Temperature\u200B'], ['Kitchen'], ['Kitchen\u200B']]);
+    // The slot of a series with entities is shared: an entry and a series of their own may have the same label
+    const shared = categoryRows(filled([rooms, { entity: 'sensor.c', name: 'Kitchen' }]), () => 1, (serie) => String(serie.name));
+    expect(shared.map((row) => row.labels)).toEqual([['Kitchen', 'Bedroom'], ['Kitchen']]);
+  });
+
+  it("puts a previous period in the slot of its series or entry, its label made unique too", () => {
+    const series = filled([
+      { entity: 'sensor.c', name: 'Kitchen' },
+      { entity: 'sensor.d', name: 'Kitchen' },
+    ]);
+    // compareSeries' copy of the second series, after the series
+    const copy = { ...series[1], index: 2, compare_of: 1, offset: '-1d' } as ChartCardSeriesConfig;
+    const rows = categoryRows([...series, copy], () => 1, (serie) => String(series[serie.compare_of ?? serie.index].name));
+    expect(rows.map((row) => row.labels)).toEqual([['Kitchen'], ['Kitchen\u200B'], ['Kitchen\u200B']]);
   });
 
   it('draws the opposite of an inverted value, of the series or of an entry', () => {

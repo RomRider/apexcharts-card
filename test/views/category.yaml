@@ -647,3 +647,75 @@ cards:
                 entities:
                   - { entity: sensor.outside_humidity, name: Humidity }
                   - { entity: sensor.random0_100, name: Random }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        graph_span: 1h
+        header: { show: true, show_states: true, title: 'bar: entries with an offset in the slots of their names; the series offset once in the header' }
+        series:
+          - name: Now
+            entities: &rooms_now
+              - { entity: sensor.outside_humidity, name: Humidity }
+              - { entity: sensor.random0_100, name: Random }
+          - name: Hour before
+            offset: -1h
+            group_by: { func: avg }
+            show: { in_header: true }
+            entities: *rooms_now
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        header: { show: true, title: 'bar: two series of their own named alike, each its slot; the legend shows both' }
+        layout: classic
+        series:
+          - { entity: sensor.outside_humidity, name: Kitchen }
+          - { entity: sensor.random0_100, name: Kitchen }
+
+      - type: vertical-stack
+        cards:
+          - type: custom:apexcharts-card
+            chart_type: polarArea
+            chart_id: category-buttons-polar
+            categories: [Garage]
+            header: { show: true, show_states: true, title: 'polarArea buttons: Random and the Levels series; a header-only total; a hidden slice dims' }
+            series:
+              - name: Levels
+                id: levels
+                show: { in_header: true }
+                entities: *levels
+              - { entity: sensor.carbon_monoxide, name: Header only, show: { in_chart: false, in_header: true } }
+          - type: custom:apexcharts-card
+            chart_type: treemap
+            chart_id: category-buttons-treemap
+            header: { show: true, show_states: true, title: 'treemap buttons: Random hides its group, CO (own group) is out of reach' }
+            series:
+              - name: Levels
+                id: levels
+                show: { in_header: true }
+                entities: *levels
+              - entity: sensor.carbon_monoxide
+              - { entity: sensor.carbon_dioxide, show: { in_header: true } }
+          - type: grid
+            columns: 4
+            square: false
+            cards:
+              - type: button
+                name: Toggle Random
+                tap_action:
+                  action: fire-dom-event
+                  apexcharts_card: { action: toggle-series, series: { entity: sensor.random0_100 } }
+              - type: button
+                name: Isolate Random
+                tap_action:
+                  action: fire-dom-event
+                  apexcharts_card: { action: isolate-series, series: { entity: sensor.random0_100 } }
+              - type: button
+                name: Toggle Levels
+                tap_action:
+                  action: fire-dom-event
+                  apexcharts_card: { action: toggle-series, series: { id: levels } }
+              - type: button
+                name: Toggle CO
+                tap_action:
+                  action: fire-dom-event
+                  apexcharts_card: { action: toggle-series, series: { entity: sensor.carbon_monoxide } }

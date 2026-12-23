@@ -196,6 +196,38 @@ describe('a bar chart', () => {
   });
 });
 
+describe('the slots of entries with an offset', () => {
+  it("are those of their names, without the offset, which the series' name in the header shows once", async () => {
+    const rooms = [
+      { entity: 'sensor.kitchen', name: 'Kitchen' },
+      { entity: 'sensor.bedroom', name: 'Bedroom' },
+    ];
+    const { slots, card } = await drawn(
+      {
+        categories: ['Kitchen', 'Bedroom'],
+        series: [
+          { name: 'Today', entities: rooms },
+          { name: 'Yesterday', offset: '-1d', show: { in_header: true }, entities: rooms },
+        ],
+      },
+      { 'sensor.kitchen': '18', 'sensor.bedroom': '17' },
+    );
+    expect(slots.labels).toEqual(['Kitchen', 'Bedroom']);
+    expect(slots.data).toEqual([
+      [21, 19],
+      [18, 17],
+    ]);
+    expect(card._headerName(card._config.series[4])).toBe('Yesterday (-1d) · Kitchen');
+  });
+});
+
+describe('the legend of a bar chart', () => {
+  it('shows the value of a series of its own, whatever its slot', async () => {
+    const { card } = await drawn({ series: [{ entity: 'sensor.panel' }, { name: 'T', entities: [{ entity: 'sensor.kitchen' }] }] });
+    expect(card._legendNow[0]).toBe(7);
+  });
+});
+
 describe('color_threshold in a bar chart', () => {
   const steps = [
     { value: 0, color: '#00ff00' },
@@ -315,5 +347,66 @@ describe('in a sync group', () => {
     card._apexChart = { zoomX: vi.fn() };
     card._syncMember.zoom({ min: 1, max: 2 });
     expect(card._apexChart.zoomX).not.toHaveBeenCalled();
+  });
+});
+
+describe('the buttons of other cards', () => {
+  // ApexCharts' internals that hide and show its series, with the positions hidden
+  const fakeApex = () => {
+    const collapsed: number[] = [];
+    return {
+      collapsed,
+      w: { globals: { axisCharts: false, collapsedSeriesIndices: collapsed, ancillaryCollapsedSeriesIndices: [], seriesYAxisReverseMap: {} }, dom: {} },
+      legend: {
+        legendHelpers: {
+          toggleDataSeries: (index: number, isHidden: boolean) => {
+            if (isHidden) collapsed.splice(collapsed.indexOf(index), 1);
+            else collapsed.push(index);
+          },
+        },
+      },
+    };
+  };
+  // The positions each command hides, one after the other from all shown
+  const hiddenBy = async (card: Record<string, unknown>, ...commands: Record<string, unknown>[]) => {
+    const { runCommand, readCommand } = await import('../interaction/series-command');
+    const { card: c } = await drawn(card);
+    return commands.map((command) => {
+      c._apexChart = fakeApex();
+      const read = readCommand({ apexcharts_card: command });
+      if (read) runCommand(read, [c._seriesChart()]);
+      return [...c._apexChart.collapsed].sort();
+    });
+  };
+  const hide = (series: Record<string, unknown>) => ({ action: 'hide-series', series });
+  const entries = { name: 'T', id: 't', entities: [{ entity: 'sensor.kitchen' }, { entity: 'sensor.bedroom', name: 'Room' }] };
+
+  it("reach a polar area's slices, an entry's and those of a series with entities by its id or index", async () => {
+    const own = { chart_type: 'polarArea', categories: ['Garage'], series: [{ entity: 'sensor.kitchen' }, { entity: 'sensor.panel' }] };
+    expect(await hiddenBy(own, hide({ entity: 'sensor.panel' }), { action: 'isolate-series', series: { entity: 'sensor.kitchen' } })).toEqual([[2], [0, 2]]);
+    const one = { chart_type: 'polarArea', series: [entries] };
+    expect(await hiddenBy(one, hide({ entity: 'sensor.bedroom' }), hide({ id: 't' }), hide({ index: 0 }))).toEqual([[1], [0, 1], [0, 1]]);
+  });
+
+  it("reach a treemap's group of entries, not the group the series of their own share, nor a funnel's stages", async () => {
+    const treemap = { chart_type: 'treemap', series: [{ entity: 'sensor.panel' }, entries] };
+    expect(await hiddenBy(treemap, hide({ entity: 'sensor.panel' }), hide({ entity: 'sensor.bedroom' }), hide({ index: 1 }))).toEqual([[], [1], [1]]);
+    expect(await hiddenBy({ chart_type: 'funnel', series: [{ entity: 'sensor.kitchen' }, { entity: 'sensor.panel' }] }, hide({ entity: 'sensor.kitchen' }))).toEqual([[]]);
+  });
+
+  it("reach an entry's series in a bar chart, as a tap on its state does", async () => {
+    expect(await hiddenBy({ series: [{ entity: 'sensor.panel' }, entries] }, hide({ entity: 'sensor.bedroom' }))).toEqual([[1]]);
+  });
+});
+
+describe('the header of a polar area', () => {
+  it('dims a hidden slice, past the number of series too', async () => {
+    const { card } = await drawn({
+      chart_type: 'polarArea',
+      series: [{ name: 'T', show: { in_header: true }, entities: [{ entity: 'sensor.kitchen' }, { entity: 'sensor.bedroom' }] }],
+    });
+    card._apexChart = { w: { globals: { collapsedSeriesIndices: [1], ancillaryCollapsedSeriesIndices: [] } } };
+    card._onChartUpdated(card._apexChart);
+    expect(card._hiddenInChart).toEqual([1]);
   });
 });

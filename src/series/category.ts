@@ -87,8 +87,10 @@ export function categoryConfigError(config: ChartCardExternalConfig): string | u
     }
   }
   if (ONE_ROW_TYPES.includes(chart)) {
-    const withEntities = series.filter((serie) => serie.entities).length;
-    if (withEntities > 1 || (withEntities === 1 && series.length > 1)) {
+    // A series in the header only adds no row
+    const drawn = series.filter((serie) => serie.show?.in_chart !== false);
+    const withEntities = drawn.filter((serie) => serie.entities).length;
+    if (withEntities > 1 || (withEntities === 1 && drawn.length > 1)) {
       return `chart_type: ${type} draws one series with entities, or series without entities`;
     }
   }
@@ -157,6 +159,8 @@ export function entrySeries(config: ChartCardExternalConfig): ChartCardSeriesExt
         in_chart: false,
         in_brush: false,
         in_legend: false,
+        // A slot's label is the entry's name: the header shows the series' offset in its name
+        offset_in_name: false,
         in_header: compareOf !== undefined ? false : (entry.show?.in_header ?? (show?.in_header as boolean | 'raw' | undefined) ?? false),
       };
       copy.entry_of = index;
@@ -204,12 +208,30 @@ export function categoryRows(
     const own = value(serie.index);
     return serie.invert && own !== null ? -own : own;
   };
+  // Two entries of a series, or two series of their own (one group of columns), never share a slot: a label that
+  // only repeats once named, as two friendly names, is made unique. A previous period keeps its series' slot
+  const own = new Set<string>();
+  const unique = new Map<number, string>();
+  const slotLabel = (serie: ChartCardSeriesConfig, taken: Set<string>) => {
+    const original = serie.compare_of === undefined ? undefined : unique.get(serie.compare_of);
+    if (original !== undefined) return original;
+    let name = label(serie);
+    while (taken.has(name)) name += '\u200B';
+    taken.add(name);
+    unique.set(serie.index, name);
+    return name;
+  };
   return series
     .filter((serie) => serie.show.in_chart && serie.entry_of === undefined)
     .map((serie) => {
-      if (!serie.entities) return { labels: [label(serie)], values: [drawn(serie)], indexes: [serie.index] };
+      if (!serie.entities) return { labels: [slotLabel(serie, own)], values: [drawn(serie)], indexes: [serie.index] };
       const entries = series.filter((entry) => entry.entry_of === serie.index);
-      return { labels: entries.map(label), values: entries.map(drawn), indexes: entries.map((entry) => entry.index) };
+      const taken = new Set<string>();
+      return {
+        labels: entries.map((entry) => slotLabel(entry, taken)),
+        values: entries.map(drawn),
+        indexes: entries.map((entry) => entry.index),
+      };
     });
 }
 

@@ -2521,8 +2521,9 @@ class ChartsCard extends LitElement {
     if (chart !== this._apexChart || !this._config || this._swap) return;
     const names = this._seriesNames();
     const hidden = this._chartHiddenSeries(names);
-    // The header dims the hidden series
-    if (hidden.join() !== this._hiddenInChart.join()) this._hiddenInChart = hidden;
+    // The header dims the hidden series, a polar area's slices and a treemap's groups
+    const inChart = this._chartHiddenSeries(names, this._chartSeriesCount());
+    if (inChart.join() !== this._hiddenInChart.join()) this._hiddenInChart = inChart;
     const rangeChanged = !!this._yAxisConfig && hidden.join() !== this._rangeHiddenSeries.join();
     const linesChanged =
       this._config.series_in_graph.some((serie) => serie.show.chart_stats?.length) &&
@@ -3012,6 +3013,7 @@ class ChartsCard extends LitElement {
     this._graphs?.forEach((graph, index) => {
       const serie = config.series[index];
       if (graph && serie.show.in_header !== 'raw') this._headerState[index] = graph.lastState;
+      if (graph) this._legendNow[index] = graph.lastState;
       if (graph && serie.compare_of !== undefined && !(serie.compare_of in compared)) compared[serie.compare_of] = graph.lastState;
     });
     this._comparedValues = compared;
@@ -3439,9 +3441,16 @@ class ChartsCard extends LitElement {
     return groupedAxis(min, max, chartBuckets(series, aligned, loaded, ends));
   }
 
-  private _chartHiddenSeries(names: string[]): number[] {
+  private _chartHiddenSeries(names: string[], count = names.length): number[] {
     const chart = this._apexInternals();
-    return chart ? hiddenSeries(names.length, (index) => seriesHiddenAt(chart, index)) : [];
+    return chart ? hiddenSeries(count, (index) => seriesHiddenAt(chart, index)) : [];
+  }
+
+  // The number of the chart's series: a polar area's slices, a treemap's groups (see _inChart)
+  private _chartSeriesCount(): number {
+    const type = this._config?.chart_type;
+    const slots = this._slotSources ?? [];
+    return type === 'polarArea' ? (slots[0]?.length ?? 0) : type === 'treemap' ? slots.length : (this._config?.series_in_graph.length ?? 0);
   }
 
   /**
@@ -3486,13 +3495,7 @@ class ChartsCard extends LitElement {
         // The series' compared periods go with it
         const compared = this._comparedInChart(index);
         if (own === TOGGLE_SERIES) toggleSeriesAt(chart, inChart, compared);
-        else if (own === ISOLATE_SERIES) {
-          // The chart's series: a polar area's slices, a treemap's groups (see _inChart)
-          const type = this._config?.chart_type;
-          const slots = this._slotSources ?? [];
-          const count = type === 'polarArea' ? (slots[0]?.length ?? 0) : type === 'treemap' ? slots.length : (this._config?.series_in_graph.length ?? 0);
-          isolateSeriesAt(chart, inChart, count, compared);
-        }
+        else if (own === ISOLATE_SERIES) isolateSeriesAt(chart, inChart, this._chartSeriesCount(), compared);
         else setSeriesHiddenAt(chart, [inChart, ...compared], own === HIDE_SERIES);
       }
       return;
@@ -3524,7 +3527,15 @@ class ChartsCard extends LitElement {
   private _seriesChart(): SeriesChart | undefined {
     const chart = this._apexInternals();
     const config = this._swap?.config ?? this._config;
-    return chart && config && { chartId: config.chart_id, series: config.series_in_graph, chart };
+    if (!chart || !config) return undefined;
+    if (this._swap || !isCategoryChart(config.chart_type)) return { chartId: config.chart_id, series: config.series_in_graph, chart };
+    // A category chart's series reached as the header reaches them (see _inChart), an entry with its series, whose
+    // `id` and `index` reach its slices
+    const places = Array.from({ length: this._chartSeriesCount() }, (): ChartCardSeriesConfig[] => []);
+    config.series.forEach((serie) =>
+      places[this._inChart(serie)]?.push(serie, ...(serie.entry_of === undefined ? [] : [config.series[serie.entry_of]])),
+    );
+    return { chartId: config.chart_id, series: places, chart };
   }
 
   public getCardSize(): number {
