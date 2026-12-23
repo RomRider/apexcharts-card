@@ -41,8 +41,9 @@ export const LAYOUTS = { modern: 'modern', classic: 'classic', minimal: 'minimal
 
 export const SIZES: Record<string, string | undefined> = { 'default size': undefined, small: 'small', large: 'large' };
 
-// Their own layouts: a time axis (line, column), rows of states (timeline), no axis (donut, like pie and radialBar)
-export const CHARTS = ['line', 'column', 'timeline', 'donut'] as const;
+// Their own layouts: a time axis (line, column), rows of states (timeline), no axis (donut, like pie and radialBar),
+// slots (bar, radar, polarArea, funnel, treemap)
+export const CHARTS = ['line', 'column', 'timeline', 'donut', 'bar', 'radar', 'polarArea', 'funnel', 'treemap'] as const;
 export type Chart = (typeof CHARTS)[number];
 
 export interface Case {
@@ -86,6 +87,9 @@ const wave = (base: number, amplitude: number, phase: number) =>
    for (let i = 0; i <= 48; i++) r.push([s + ((e - s) * i) / 48, ${base} + ${amplitude} * Math.sin(i / 4 + ${phase})]);
    return r;`;
 
+// The slots of the category charts: rooms
+const ROOMS = ['Kitchen', 'Living room', 'Bedroom', 'Office'];
+
 const SERIES = [
   { entity: 'sensor.temperature', data_generator: wave(20, 5, 0) },
   { entity: 'sensor.humidity', data_generator: wave(55, 10, 1) },
@@ -118,6 +122,23 @@ export function caseConfig(c: Case): Record<string, unknown> {
     case 'donut':
       config.chart_type = c.chart;
       if (series.length < 2) series.push({ ...SERIES[1] });
+      break;
+    case 'bar':
+    case 'radar':
+    case 'polarArea':
+    case 'funnel':
+    case 'treemap':
+      config.chart_type = c.chart;
+      // A value per room, the first one in the header: one state, as the line chart's
+      series.splice(0, series.length, {
+        name: 'Humidity',
+        entities: ROOMS.map((name, i) => ({
+          entity: 'sensor.humidity',
+          name,
+          transform: `return x * ${1 - i * 0.2};`,
+          ...(i === 0 ? { show: { in_header: true } } : {}),
+        })),
+      });
       break;
   }
   if (c.brush === 'brush') {
