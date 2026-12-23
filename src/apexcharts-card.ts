@@ -3083,11 +3083,11 @@ class ChartsCard extends LitElement {
     );
   }
 
-  private _computeChartColors(brush: boolean): (string | (({ value }) => string))[] {
-    // A chart of one row of values: a colour per slot, its series' or entry's
+  private _computeChartColors(brush: boolean): (string | (({ value, seriesIndex, dataPointIndex }) => string))[] {
+    // A chart of one row of values: a colour per slot, its series' or entry's. An empty slot of the categories: no
+    // colour of the palette, which a slice has
     if (!brush && isOneRow(this._config?.chart_type) && this._slotSources) {
-      const defColors = this._config?.color_list || DEFAULT_COLORS;
-      return this._slotSources[0].map((source, slot) => (source === undefined ? haColor(defColors[slot % defColors.length]) : this._headerColors[source]));
+      return this._slotSources[0].map((source) => (source === undefined ? 'var(--divider-color)' : this._headerColors[source]));
     }
     // A treemap's groups: their series' colour
     if (!brush && this._config?.chart_type === 'treemap' && this._slotSources) {
@@ -3095,22 +3095,26 @@ class ChartsCard extends LitElement {
       return this._slotSources.map(([first]) => (first === undefined ? 'transparent' : this._headerColors[first]));
     }
     const colors = brush ? this._brushColors : this._colors;
-    const chartColors: (string | (({ value }) => string))[] = computeColors(colors, this);
+    const chartColors: (string | (({ value, seriesIndex, dataPointIndex }) => string))[] = computeColors(colors, this);
     const series = (brush ? this._config?.series_in_brush : this._config?.series_in_graph) || [];
     series.forEach((serie, index) => {
       const thresholds = serie.thresholds;
       if (usesStepColors(this._config?.chart_type, serie.type) && thresholds && thresholds.length > 0) {
-        // `invert` draws the opposite of the value, in charts with a time axis only
-        const sign = serie.invert && TIMESERIES_TYPES.includes(this._config?.chart_type) ? -1 : 1;
         const radialBar = this._config?.chart_type === 'radialBar';
-        chartColors[index] = ({ value }) =>
-          thresholdStepColor(
+        const slots = hasSlotAxis(this._config?.chart_type);
+        chartColors[index] = ({ value, seriesIndex, dataPointIndex }) => {
+          // `invert` draws the opposite of the value, in charts with a time axis, and in a slot that of its entry
+          const inverted = slots
+            ? (this._slotSerie(seriesIndex, dataPointIndex) ?? serie).invert
+            : serie.invert && TIMESERIES_TYPES.includes(this._config?.chart_type);
+          return thresholdStepColor(
             thresholds,
             // A radialBar is given the percentage of min..max
-            radialBar ? getValueFromPercent(value, serie.min, serie.max) : sign * value,
+            radialBar ? getValueFromPercent(value, serie.min, serie.max) : inverted ? -value : value,
             colors[index],
             this,
           );
+        };
       } else if (serie.compare_of !== undefined && (serie.type === 'line' || serie.type === 'column')) {
         chartColors[index] = fadeTransparent(chartColors[index] as string, serie.opacity ?? 1);
       }
@@ -3124,9 +3128,14 @@ class ChartsCard extends LitElement {
     this._config?.series.forEach((serie, index) => {
       const parsed = this._thresholds[index];
       if (!parsed) return;
-      // Over the points in the chart only, not those outside it the y axis fits too
+      // Over the points in the chart only, not those outside it the y axis fits too. A series with entities: over
+      // the values of its entries
       const range = this._graphs?.[index]?.minMaxWithTimestamp(...this._seriesWindow(index, start, end), 0);
-      const [min, max] = [range?.min[1], range?.max[1]];
+      const entries = serie.entities
+        ? this._config?.series.flatMap((entry) => (entry.entry_of === index ? [this._graphs?.[entry.index]?.lastState] : []))
+        : undefined;
+      const values = entries?.filter((value): value is number => typeof value === 'number');
+      const [min, max] = values?.length ? [Math.min(...values), Math.max(...values)] : [range?.min[1], range?.max[1]];
       serie.thresholds = resolveThresholds(parsed, typeof min === 'number' && typeof max === 'number' ? { min, max } : undefined);
     });
   }

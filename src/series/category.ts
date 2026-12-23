@@ -75,6 +75,11 @@ export function categoryConfigError(config: ChartCardExternalConfig): string | u
       }
     }
     if (serie.stack_group !== undefined && !STACKED_TYPES.includes(chart)) return notSupported(`${name}.stack_group`);
+    // A color per value: a column's. A line, an area or a radar's shape would get an empty gradient, and vanish
+    if (serie.color_threshold !== undefined) {
+      if (type !== 'bar') return notSupported(`${name}.color_threshold`);
+      if ((serie.type ?? 'column') !== 'column') return `${name}.color_threshold is only supported on the columns of chart_type: bar`;
+    }
     if (serie.compare !== undefined && !COMPARE_TYPES.includes(chart)) return notSupported(`${name}.compare`);
     if (serie.entities) {
       const error = entitiesError(serie, serie.entities, name, chart);

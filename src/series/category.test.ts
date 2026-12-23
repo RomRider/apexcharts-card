@@ -176,6 +176,19 @@ describe('categoryConfigError', () => {
     expect(categoryConfigError(config({ chart_type: 'radar', ...control }))).toBeUndefined();
   });
 
+  it('colors by color_threshold the columns of a bar chart only, the shapes without a value of their own would vanish', () => {
+    const color_threshold = [{ value: 0, color: 'red' }];
+    expect(categoryConfigError(config({}, [{ ...rooms, color_threshold }]))).toBeUndefined();
+    expect(categoryConfigError(config({}, [{ ...rooms, type: 'column', color_threshold }]))).toBeUndefined();
+    expect(categoryConfigError(config({}, [{ ...rooms, type: 'line', color_threshold }]))).toBe(
+      'series[0].color_threshold is only supported on the columns of chart_type: bar',
+    );
+    for (const chart_type of ['radar', 'polarArea', 'funnel', 'treemap'])
+      expect(categoryConfigError(config({ chart_type }, [{ ...rooms, color_threshold }]))).toBe(
+        `series[0].color_threshold is not supported with chart_type: ${chart_type}`,
+      );
+  });
+
   it('needs a name, entries and an entity for each entry', () => {
     expect(categoryConfigError(config({}, [{ entities: rooms.entities }]))).toBe(
       'series[0].name: a series with entities needs a name',

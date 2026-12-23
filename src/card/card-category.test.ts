@@ -196,6 +196,42 @@ describe('a bar chart', () => {
   });
 });
 
+describe('color_threshold in a bar chart', () => {
+  const steps = [
+    { value: 0, color: '#00ff00' },
+    { value: 20, color: '#ff0000' },
+  ];
+  // The color of each slot of the chart's first series, as ApexCharts asks for it: with the value drawn
+  const colors = (card: any, slots: (number | null)[][]) => {
+    const { start, end } = card._getSpanDates();
+    card._resolveThresholds(start, end);
+    const color = card._computeChartColors(false)[0];
+    return slots[0].map((value, dataPointIndex) => color({ value, seriesIndex: 0, dataPointIndex }));
+  };
+
+  it("compares the value, not the opposite that invert draws, of the series or of the entry", async () => {
+    const kitchen = { entity: 'sensor.kitchen' };
+    const bedroom = { entity: 'sensor.bedroom' };
+    const inverted = await drawn({ series: [{ name: 'T', invert: true, color_threshold: steps, entities: [kitchen, bedroom] }] });
+    expect(inverted.slots.data[0]).toEqual([-21, -19]);
+    expect(colors(inverted.card, inverted.slots.data)).toEqual(['#ff0000', '#00ff00']);
+    const entry = await drawn({ series: [{ name: 'T', color_threshold: steps, entities: [{ ...kitchen, invert: true }, bedroom] }] });
+    expect(colors(entry.card, entry.slots.data)).toEqual(['#ff0000', '#00ff00']);
+  });
+
+  it('gives percentages the range of the values of the entries', async () => {
+    const color_threshold = [
+      { value: '0%', color: '#00ff00' },
+      { value: '50%', color: '#ff0000' },
+    ];
+    // 7 to 21: 50% is 14
+    const { card, slots } = await drawn({
+      series: [{ name: 'T', color_threshold, entities: [{ entity: 'sensor.kitchen' }, { entity: 'sensor.bedroom' }, { entity: 'sensor.panel' }] }],
+    });
+    expect(colors(card, slots.data)).toEqual(['#ff0000', '#ff0000', '#00ff00']);
+  });
+});
+
 describe('a polar area or a funnel', () => {
   it('draws one row of values: the entries of its series, or a slot per series', async () => {
     const entries = await drawn({
@@ -206,6 +242,13 @@ describe('a polar area or a funnel', () => {
     const plain = await drawn({ chart_type: 'funnel', categories: ['Garage'], series: [{ entity: 'sensor.kitchen' }, { entity: 'sensor.panel' }] });
     expect(plain.slots).toEqual({ labels: ['Garage', 'Kitchen', 'Panel'], data: [[null, 21, 7]], sources: [[undefined, 0, 1]] });
     expect(plain.card._slotSerie(0, 2)).toBe(plain.card._config.series[1]);
+  });
+
+  it('gives an empty slot of the categories no colour of the palette, which the next slot has', async () => {
+    for (const chart_type of ['polarArea', 'funnel']) {
+      const { card } = await drawn({ chart_type, categories: ['Garage'], series: [{ name: 'T', entities: [{ entity: 'sensor.kitchen' }] }] });
+      expect(card._computeChartColors(false)).toEqual(['var(--divider-color)', 'var(--accent-color)']);
+    }
   });
 
   it('gives each slot its colour, an entry its own as a series has, in the header too', async () => {

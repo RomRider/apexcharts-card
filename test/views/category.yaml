@@ -179,6 +179,20 @@ cards:
 
       - type: custom:apexcharts-card
         chart_type: bar
+        header: { show: true, title: 'bar: color_threshold in %, Random inverted' }
+        series:
+          - name: Gas
+            color_threshold:
+              - { value: 0%, color: '#2ecc71' }
+              - { value: 50%, color: '#f39c12' }
+              - { value: 80%, color: '#e74c3c' }
+            entities:
+              - entity: sensor.carbon_monoxide
+              - entity: sensor.carbon_dioxide
+              - { entity: sensor.random0_100, name: Random inverted, invert: true }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
         header: { show: true, title: 'bar: data labels, names from the entities' }
         series:
           - name: Gas
