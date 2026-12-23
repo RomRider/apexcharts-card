@@ -8,6 +8,7 @@ import {
   ChartCardSeriesConfig,
   ChartCardYAxis,
   EntityCachePoints,
+  HistoryPoint,
   minmax_type,
   YAxisBound,
   ActionHandlerDetail,
@@ -127,7 +128,7 @@ import {
   sideYAxes,
 } from './series/band-edges';
 import { compareConfigError, compareSeries, spanOffsets } from './data/compare';
-import { entrySeries } from './series/category';
+import { barGroup, categoryRange, CategoryRow, categoryRows, categorySlots, entrySeries } from './series/category';
 import { apexForCompared, comparedYAxes, drawColumnsInOrder, ownPositions } from './data/compare-apex';
 import {
   checkEnergyDate,
@@ -822,8 +823,11 @@ class ChartsCard extends LitElement {
     let updated = namesChanged;
     let newStates = namesChanged;
     let rawHeaderStatesUpdated = false;
-    this._config.series.forEach((serie, index) => {
-      const entityState = hass.states[serie.entity];
+    const series = this._config.series;
+    series.forEach((serie, index) => {
+      // A series with entities has no entity of its own: its first entry's gives its unit
+      const entityId = serie.entity ?? (serie.entities && series.find((entry) => entry.entry_of === index)?.entity);
+      const entityState = hass.states[entityId as string];
       if (!entityState) {
         this._entities[index] = entityState;
       } else if (
@@ -1408,7 +1412,7 @@ class ChartsCard extends LitElement {
     // disable caching for editor
     const caching = getLovelace()?.editMode === true ? false : config.cache;
     this._graphs = config.series.map((serie, index) => {
-      fillSeries(serie, index, config.chart_type);
+      fillSeries(serie, index, config.chart_type, config.graph_span);
       this._headerColors[index] = haColor(serie.color || defColors[index % defColors.length]);
       // A series with entities draws their values: it loads none of its own
       if (!serie.entity || serie.entities) return undefined;
@@ -2613,6 +2617,15 @@ class ChartsCard extends LitElement {
         if (!this._apexBrush) {
           graphData.xaxis = this._chartAxis(start, end, false);
         }
+      } else if (this._config.chart_type === 'bar') {
+        const { series, rows, slots } = this._categoryData();
+        graphData.series = seriesUpdates(
+          slots.data.map((data) => ({ data: data as unknown as ChartPoints })),
+          names,
+          this._chartHiddenSeries(names),
+        );
+        graphData.xaxis = { categories: slots.labels };
+        if (this._yAxisConfig) graphData.yaxis = this._categoryYAxis(series, rows, names);
       } else {
         // No timeline charts
         graphData.series = this._graphs.flatMap((graph, index) => {
@@ -2930,6 +2943,38 @@ class ChartsCard extends LitElement {
   }
 
   // `hidden`: the positions of the series hidden in the chart, left out of the automatic range
+  // Category charts: the values of their series slot by slot, and the header's states of their series and entries
+  private _categoryData() {
+    const config = this._config as ChartCardConfig;
+    this._graphs?.forEach((graph, index) => {
+      if (graph && config.series[index].show.in_header !== 'raw') this._headerState[index] = graph.lastState;
+    });
+    const rows = categoryRows(
+      config.series,
+      (index) => this._graphs?.[index]?.lastState ?? null,
+      (serie) => computeName(serie.index, config.series, this._hass, this._hass?.states[serie.entity]),
+    );
+    return { series: config.series_in_graph, rows, slots: categorySlots(config.categories, rows) };
+  }
+
+  // The card's `yaxis` of a category chart, its range from the values in its slots
+  private _categoryYAxis(drawn: ChartCardSeriesConfig[], rows: CategoryRow[], names: string[]) {
+    const config = this._config;
+    const apexYAxes = config?.apex_config?.yaxis;
+    if (!config || !Array.isArray(apexYAxes)) return apexYAxes;
+    const axes = this._yAxisConfig || [];
+    const rowOf = (index: number) => rows[drawn.findIndex((serie) => serie.index === index)];
+    const points = (index: number): EntityCachePoints => rowOf(index)?.values.map((value, slot): HistoryPoint => [slot, value]) ?? [];
+    updateYAxisRanges(config, apexYAxes, axes, this._chartHiddenSeries(names), {
+      minMax: (index) => {
+        const serie = config.series[index];
+        return categoryRange(rowOf(index)?.values ?? [], serie.invert, serie.type === 'column');
+      },
+      stacked: (serie) => ({ group: barGroup(config, serie), data: points(serie.index) }),
+    });
+    return withSeriesNames(apexYAxes, axes, names);
+  }
+
   private _computeYAxisAutoMinMax(start: Date, end: Date, names: string[], hidden = this._chartHiddenSeries(names)) {
     if (!this._config) return;
     this._rangeHiddenSeries = hidden;

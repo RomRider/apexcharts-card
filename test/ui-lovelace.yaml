@@ -99,3 +99,4 @@ views:
   - !include views/state-values.yaml
   - !include views/band-edges.yaml
   - !include views/data-action.yaml
+  - !include views/category.yaml

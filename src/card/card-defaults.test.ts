@@ -56,6 +56,11 @@ describe('configError', () => {
     );
   });
 
+  it('needs no entity on a series with entities: its entries have theirs', () => {
+    const series = [{ name: 'T', entities: [{ entity: 'sensor.a' }] }];
+    expect(configError(card({ chart_type: 'bar', series }))).toBeUndefined();
+  });
+
   it('refuses two series with the same id, not the compared periods that copy it', () => {
     const series = [{ entity: 'sensor.a', id: 'a' }, { entity: 'sensor.b', id: 'b' }, { entity: 'sensor.c', id: 'a' }];
     expect(configError(card({ series }))).toMatch(/series\[2\].id: 'a' is already the id of series\[0\]/);
@@ -65,9 +70,9 @@ describe('configError', () => {
 });
 
 describe('fillSeries', () => {
-  const filled = (serie: Record<string, unknown>, chartType?: string) => {
+  const filled = (serie: Record<string, unknown>, chartType?: string, graphSpan = '24h') => {
     const copy = { entity: 'sensor.a', ...serie } as unknown as ChartCardSeriesConfig;
-    fillSeries(copy, 2, chartType as Parameters<typeof fillSeries>[2]);
+    fillSeries(copy, 2, chartType as Parameters<typeof fillSeries>[2], graphSpan);
     return copy;
   };
 
@@ -114,6 +119,12 @@ describe('fillSeries', () => {
     expect(filled({}, 'bar').type).toBe('column');
     expect(filled({ type: 'line' }, 'bar').type).toBe('line');
     for (const chartType of ['radar', 'polarArea', 'treemap', 'funnel']) expect(filled({}, chartType).type).toBeUndefined();
+  });
+
+  it('groups the whole span in one bucket by default in a category chart: buckets count back from its end', () => {
+    expect(filled({ group_by: { func: 'max' } }, 'bar', '7d').group_by.duration).toBe('7d');
+    expect(filled({ group_by: { func: 'max', duration: '1d' } }, 'radar', '7d').group_by.duration).toBe('1d');
+    expect(filled({ group_by: { func: 'max' } }, undefined, '7d').group_by.duration).toBe('1h');
   });
 
   it('needs no history for the current state in a category chart', () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createCheckers } from 'ts-interface-checker';
 import exportedTypeSuite from '../types/types-config-ti';
-import { categoryConfigError, entrySeries, isCategoryChart } from './category';
+import { barGroup, categoryConfigError, categoryRange, categoryRows, categorySlots, entrySeries, isCategoryChart } from './category';
 import { ChartCardExternalConfig } from '../types/types-config';
 
 const config = (extra: Record<string, unknown> = {}, series: Record<string, unknown>[] = [{ entity: 'sensor.a' }]) =>
@@ -162,7 +162,7 @@ describe('categoryConfigError', () => {
       'series[0].entities: needs at least one entry',
     );
     expect(categoryConfigError(config({}, [{ name: 'T', entities: [{ name: 'Kitchen' }] }]))).toBe(
-      'series[0].entities[0].entity: needed, unless the series has one or the entry has a data_generator or data_action',
+      'series[0].entities[0].entity: needed, unless the series has one',
     );
     // The series' entity for every entry, at another offset each
     expect(
@@ -170,8 +170,10 @@ describe('categoryConfigError', () => {
         config({}, [{ name: 'Energy', entity: 'sensor.energy', entities: [{ name: 'This year' }, { name: 'Last year', offset: '-1y' }] }]),
       ),
     ).toBeUndefined();
-    expect(categoryConfigError(config({}, [{ name: 'T', entities: [{ name: 'Kitchen', data_generator: 'return [];' }] }]))).toBeUndefined();
-    expect(categoryConfigError(config({}, [{ name: 'T', entities: [{ name: 'Kitchen', data_action: { action: 'x.y' } }] }]))).toBe(
+    expect(categoryConfigError(config({}, [{ name: 'T', entities: [{ name: 'Kitchen', data_generator: 'return [];' }] }]))).toBe(
+      'series[0].entities[0].entity: needed, unless the series has one',
+    );
+    expect(categoryConfigError(config({}, [{ name: 'T', entities: [{ entity: 'sensor.a', data_action: { action: 'x.y' } }] }]))).toBe(
       'series[0].entities[0]: data_action needs a data_generator, which makes the points from its answer',
     );
   });
@@ -284,5 +286,91 @@ describe('entrySeries', () => {
     expect(entry).not.toHaveProperty('id');
     expect(entry).not.toHaveProperty('compare');
     expect(entry).not.toHaveProperty('entities');
+  });
+});
+
+describe('categorySlots', () => {
+  it('puts the labels in order of appearance, a row of values each series', () => {
+    expect(
+      categorySlots(undefined, [
+        { labels: ['Kitchen', 'Bedroom'], values: [21, 19] },
+        { labels: ['Bedroom', 'Office'], values: [50, 45] },
+      ]),
+    ).toEqual({
+      labels: ['Kitchen', 'Bedroom', 'Office'],
+      data: [
+        [21, 19, null],
+        [null, 50, 45],
+      ],
+    });
+  });
+
+  it('starts with `categories`, in their order, kept when empty', () => {
+    expect(categorySlots(['Office', 'Garage', 'Kitchen'], [{ labels: ['Kitchen', 'Bedroom'], values: [21, 19] }])).toEqual({
+      labels: ['Office', 'Garage', 'Kitchen', 'Bedroom'],
+      data: [[null, null, 21, 19]],
+    });
+  });
+});
+
+describe('categoryRows', () => {
+  const filled = (series: Record<string, unknown>[]) => {
+    const all = entrySeries(config({}, series));
+    return all.map((serie, index) => ({ ...serie, index, show: { in_chart: true, ...serie.show } })) as unknown as Parameters<
+      typeof categoryRows
+    >[0];
+  };
+
+  it('gives a series its entries, in order, and a series without entities its own value', () => {
+    const series = filled([rooms, { entity: 'sensor.a', name: 'Panel' }]);
+    const values: Record<number, number | null> = { 1: 7, 2: 21, 3: null };
+    const rows = categoryRows(series, (index) => values[index] ?? null, (serie) => String(serie.name));
+    expect(rows).toEqual([
+      { labels: ['Kitchen', 'Bedroom'], values: [21, null] },
+      { labels: ['Panel'], values: [7] },
+    ]);
+  });
+
+  it('draws the opposite of an inverted value, of the series or of an entry', () => {
+    const series = filled([
+      { name: 'T', invert: true, entities: [{ entity: 'sensor.a', name: 'A' }, { entity: 'sensor.b', name: 'B', invert: false }] },
+    ]);
+    expect(categoryRows(series, () => 5, (serie) => String(serie.name))).toEqual([{ labels: ['A', 'B'], values: [-5, 5] }]);
+  });
+});
+
+describe('barGroup', () => {
+  const card = (extra: Record<string, unknown> = {}) => ({ stacked: false, ...extra }) as Parameters<typeof barGroup>[0];
+
+  it('sets the columns of each series side by side, those of single slots in one group', () => {
+    expect(barGroup(card(), { index: 0, type: 'column', entities: [] } as never)).toBe('series 0');
+    expect(barGroup(card(), { index: 3, type: 'column' } as never)).toBe('slots');
+  });
+
+  it('stacks all the columns with stacked, or by stack_group as in time charts', () => {
+    expect(barGroup(card(), { index: 0, type: 'column', stack_group: 'g', entities: [] } as never)).toBe('series 0');
+    expect(barGroup(card({ stacked: true }), { index: 0, type: 'column', entities: [] } as never)).toBe('stacked');
+    expect(barGroup(card({ stacked: true }), { index: 0, type: 'column', stack_group: 'g' } as never)).toBe('g');
+  });
+
+  it('gives no group to lines, areas and points', () => {
+    for (const type of ['line', 'area', 'scatter']) expect(barGroup(card(), { index: 0, type } as never)).toBeUndefined();
+  });
+});
+
+describe('categoryRange', () => {
+  it('gives the lowest and the highest value, with their slots', () => {
+    expect(categoryRange([12, null, 7, 15], false, false)).toEqual({ min: [2, 7], max: [3, 15] });
+    expect(categoryRange([null, null], false, false)).toBeUndefined();
+  });
+
+  it('starts the columns at zero, as ApexCharts does', () => {
+    expect(categoryRange([12, 7], false, true)).toEqual({ min: [0, 0], max: [0, 12] });
+    expect(categoryRange([-3, -7], false, true)).toEqual({ min: [1, -7], max: [0, 0] });
+  });
+
+  it('gives the range of the values before invert, which the y-axis turns over', () => {
+    // Drawn at -12 and -7
+    expect(categoryRange([-12, -7], true, false)).toEqual({ min: [1, 7], max: [0, 12] });
   });
 });

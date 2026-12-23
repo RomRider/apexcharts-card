@@ -4,6 +4,7 @@ import {
   ChartCardExternalConfig,
   ChartCardSeriesExternalConfig,
 } from '../types/types-config';
+import { ChartCardConfig, ChartCardSeriesConfig, HistoryPoint } from '../types/types';
 import { mergeDeepConfig } from '../utils/utils';
 
 // Charts whose x axis has slots (categories) instead of time
@@ -91,9 +92,7 @@ function entitiesError(
   const labels = new Map<string, number>();
   for (const [index, entry] of entities.entries()) {
     const own = `${name}.entities[${index}]`;
-    if (!entry.entity && !serie.entity && !entry.data_generator && !entry.data_action) {
-      return `${own}.entity: needed, unless the series has one or the entry has a data_generator or data_action`;
-    }
+    if (!entry.entity && !serie.entity) return `${own}.entity: needed, unless the series has one`;
     if (entry.data_action && !entry.data_generator) {
       return `${own}: data_action needs a data_generator, which makes the points from its answer`;
     }
@@ -140,4 +139,78 @@ export function entrySeries(config: ChartCardExternalConfig): ChartCardSeriesExt
     return { ...serie, show: { ...show, in_header: false, legend_value: false } };
   });
   return entries.length ? [...series, ...entries] : config.series;
+}
+
+// The labels and values of a series drawn in a category chart, slot by slot
+export interface CategoryRow {
+  labels: string[];
+  values: (number | null)[];
+}
+
+/**
+ * The rows of the series drawn in a category chart, in order: the values of a series' entries, in their order, or
+ * its own value in a slot named after it. `value` gives the value of a series by its index, `label` the label of a
+ * slot from its series. An inverted value is drawn as its opposite.
+ */
+export function categoryRows(
+  series: ChartCardSeriesConfig[],
+  value: (index: number) => number | null,
+  label: (serie: ChartCardSeriesConfig) => string,
+): CategoryRow[] {
+  const drawn = (serie: ChartCardSeriesConfig) => {
+    const own = value(serie.index);
+    return serie.invert && own !== null ? -own : own;
+  };
+  return series
+    .filter((serie) => serie.show.in_chart && serie.entry_of === undefined)
+    .map((serie) => {
+      if (!serie.entities) return { labels: [label(serie)], values: [drawn(serie)] };
+      const entries = series.filter((entry) => entry.entry_of === serie.index);
+      return { labels: entries.map(label), values: entries.map(drawn) };
+    });
+}
+
+/**
+ * The slots of a category chart: `categories` in their order, then the other labels of the rows in order of
+ * appearance; and the values of each row in these slots, null where a row has none.
+ */
+export function categorySlots(categories: string[] | undefined, rows: CategoryRow[]): { labels: string[]; data: (number | null)[][] } {
+  const labels = [...new Set([...(categories ?? []), ...rows.flatMap((row) => row.labels)])];
+  const data = rows.map((row) => {
+    const values = new Map(row.labels.map((label, index) => [label, row.values[index]]));
+    return labels.map((label) => values.get(label) ?? null);
+  });
+  return { labels, data };
+}
+
+/**
+ * The stack of a column series in a bar chart. ApexCharts stacks the columns of a group and sets the groups side by
+ * side in each slot, where a group without a value leaves its place empty: each series has its own, those of one slot
+ * share one (each fills its slot alone, as wide as it). With `stacked`, as in time charts: all in one, or by
+ * `stack_group`.
+ * Lines, areas and points have none: they aren't stacked.
+ */
+export function barGroup(
+  config: Pick<ChartCardConfig, 'stacked'>,
+  serie: Pick<ChartCardSeriesConfig, 'index' | 'type' | 'stack_group' | 'entities'>,
+): string | undefined {
+  if (serie.type !== 'column') return undefined;
+  if (config.stacked) return serie.stack_group ?? 'stacked';
+  return serie.entities ? `series ${serie.index}` : 'slots';
+}
+
+/**
+ * The range of the values drawn in the slots of a series, for its y-axis: with their slots, from 0 with columns (as
+ * ApexCharts starts them), and of the values before `invert`, which the y-axis turns over again (see updateYAxisRanges)
+ */
+export function categoryRange(
+  drawn: (number | null)[],
+  invert: boolean | undefined,
+  column: boolean,
+): { min: HistoryPoint; max: HistoryPoint } | undefined {
+  const points = drawn.flatMap((value, slot): [number, number][] => (value === null ? [] : [[slot, invert ? -value : value]]));
+  if (!points.length) return undefined;
+  if (column) points.push([0, 0]);
+  const sorted = points.sort((a, b) => a[1] - b[1]);
+  return { min: sorted[0], max: sorted[sorted.length - 1] };
 }

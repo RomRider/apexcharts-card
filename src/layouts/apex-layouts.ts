@@ -27,7 +27,8 @@ import {
 } from '../utils/utils';
 import { layoutMinimal } from './minimal';
 import { pointerTime, spansDays, timeTooltip, TooltipContext } from '../interaction/time-tooltip';
-import { defaultLineWidth, layoutModern, MODERN_AREA_OPACITY, modernBar } from './modern';
+import { defaultLineWidth, headerShowsDots, layoutModern, MODERN_AREA_OPACITY, modernBar } from './modern';
+import { barGroup, isCategoryChart } from '../series/category';
 import { getLocales, getDefaultLocale, resolveLocaleName } from '../i18n/locales';
 import GraphEntry from '../data/graphEntry';
 import { legendClusterGroupedSeries } from '../series/yaxis';
@@ -78,10 +79,11 @@ export function getLayoutConfig(
       zoom: { enabled: zoomOn(config) },
       ...(config.downsample ? { dataReducer: dataReducer(config) } : {}),
       height: config.section_mode ? '100%' : undefined,
-      type: config.chart_type || DEFAULT_SERIE_TYPE,
-      stacked: config?.stacked,
+      type: chartType(config),
+      // A bar chart stacks its columns by group (see barGroup), never its lines
+      stacked: config.chart_type === 'bar' ? true : config?.stacked,
       // Stack line and area series too, not only columns (the ApexCharts default)
-      stackOnlyBar: false,
+      stackOnlyBar: config.chart_type === 'bar',
     },
     grid: {
       strokeDashArray: 3,
@@ -115,15 +117,19 @@ export function getLayoutConfig(
     },
     plotOptions: {
       radialBar: getPlotOptions_radialBar(config, getHass),
-      ...(config.layout === 'modern' ? { bar: modernBar } : {}),
+      ...(config.layout === 'modern' || config.horizontal
+        ? { bar: { ...(config.layout === 'modern' ? modernBar : {}), ...(config.horizontal ? { horizontal: true } : {}) } }
+        : {}),
     },
     legend: {
       position: 'bottom',
-      // The modern header already names every series with its value: apex_config.legend.show brings the legend back
-      show: config.layout !== 'modern',
+      // The modern header already names every series with its value: apex_config.legend.show brings the legend back.
+      // Not the series of a category chart that has entries, which stay out of the header unless asked
+      show: config.layout !== 'modern' || (isCategoryChart(config.chart_type) && !headerShowsDots(config)),
       formatter: getLegendFormatter(config, getHass, graphs, getLegendState),
       markers: getLegendMarkers(config),
-      clusterGroupedSeries: legendClusterGroupedSeries(config),
+      // The groups of a bar chart's columns are the card's own (see barGroup)
+      clusterGroupedSeries: config.chart_type !== 'bar' && legendClusterGroupedSeries(config),
     },
     stroke: {
       curve: getStrokeCurve(config, false),
@@ -137,6 +143,10 @@ export function getLayoutConfig(
       showNullDataPoints: false,
       // ApexCharts' hover marker sits on the point nearest the mouse, which the time tooltip's highlight replaces
       ...(getPointerX && timeTooltipOn(config) ? { hover: { size: 0 } } : {}),
+      // A scatter series of a bar chart is only its points
+      ...(config.chart_type === 'bar' && config.series_in_graph.some((serie) => serie.type === 'scatter')
+        ? { size: config.series_in_graph.map((serie) => (serie.type === 'scatter' ? 6 : 0)) }
+        : {}),
     },
     noData: {
       text: localize(getLang(config, hass), 'loading'),
@@ -322,8 +332,24 @@ function getFillOpacity(config: ChartCardConfig, brush: boolean): number[] {
   );
 }
 
+// The type of the chart: a bar chart with lines, areas or points mixes types in a line chart, as time charts do
+function chartType(config: ChartCardConfig): string {
+  if (config.chart_type !== 'bar') return config.chart_type || DEFAULT_SERIE_TYPE;
+  return config.horizontal || config.series_in_graph.every((serie) => serie.type === 'column') ? 'bar' : 'line';
+}
+
 function getSeries(config: ChartCardConfig, hass: HomeAssistant | undefined, brush: boolean) {
   const series = brush ? config.series_in_brush : config.series_in_graph;
+  if (config.chart_type === 'bar') {
+    const names = seriesNames(series, hass);
+    return series.map((serie, index) => ({
+      name: names[index],
+      group: barGroup(config, serie),
+      type: serie.type,
+      hidden: !brush && !!serie.show.hidden_by_default,
+      data: [],
+    }));
+  }
   if (TIMESERIES_TYPES.includes(config.chart_type)) {
     const names = seriesNames(series, hass);
     return series.map((serie, index) => {
@@ -342,13 +368,15 @@ function getSeries(config: ChartCardConfig, hass: HomeAssistant | undefined, bru
 }
 
 function getLabels(config: ChartCardConfig, hass: HomeAssistant | undefined) {
-  if (TIMESERIES_TYPES.includes(config.chart_type)) return [];
+  if (TIMESERIES_TYPES.includes(config.chart_type) || config.chart_type === 'bar') return [];
   return config.series_in_graph.map((serie, index) =>
     computeName(index, config.series_in_graph, hass, hass?.states[serie.entity]),
   );
 }
 
 function getXAxis(config: ChartCardConfig, hass: HomeAssistant | undefined) {
+  // The slots, set on each update of the data
+  if (config.chart_type === 'bar') return { type: 'category', categories: [] };
   if (!TIMESERIES_TYPES.includes(config.chart_type)) return {};
   return {
     type: 'datetime',
@@ -606,7 +634,8 @@ function candleTooltip(
 }
 
 function getDataLabelsEnabled(config: ChartCardConfig): boolean {
-  return !TIMESERIES_TYPES.includes(config.chart_type) || config.series_in_graph.some((serie) => serie.show.datalabels);
+  const ownLabels = TIMESERIES_TYPES.includes(config.chart_type) || config.chart_type === 'bar';
+  return !ownLabels || config.series_in_graph.some((serie) => serie.show.datalabels);
 }
 
 // The options ApexCharts gives the formatters, the parts the card reads
@@ -706,7 +735,8 @@ function getLegendMarkers(config: ChartCardConfig) {
 
 function getStrokeCurve(config: ChartCardConfig, brush: boolean) {
   const series = brush ? config.series_in_brush : config.series_in_graph;
-  return series.map((serie) => serie.curve || 'monotoneCubic');
+  // The slots of a bar chart have nothing between them to curve through
+  return series.map((serie) => serie.curve || (config.chart_type === 'bar' ? 'straight' : 'monotoneCubic'));
 }
 
 function getDataLabels_enabledOnSeries(config: ChartCardConfig) {
@@ -714,7 +744,7 @@ function getDataLabels_enabledOnSeries(config: ChartCardConfig) {
 }
 
 function getStrokeWidth(config: ChartCardConfig, brush: boolean) {
-  if (config.chart_type !== undefined && config.chart_type !== 'line')
+  if (config.chart_type !== undefined && config.chart_type !== 'line' && config.chart_type !== 'bar')
     return config.apex_config?.stroke?.width === undefined ? 3 : config.apex_config?.stroke?.width;
   const series = brush ? config.series_in_brush : config.series_in_graph;
   return series.map((serie) =>

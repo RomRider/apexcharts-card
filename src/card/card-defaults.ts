@@ -69,7 +69,12 @@ function seriesIdError(config: ChartCardExternalConfig): string | undefined {
 }
 
 /** Fills in what a series of the card's config leaves out, in the series itself */
-export function fillSeries(serie: ChartCardSeriesConfig, index: number, chartType: ChartCardConfig['chart_type']): void {
+export function fillSeries(
+  serie: ChartCardSeriesConfig,
+  index: number,
+  chartType: ChartCardConfig['chart_type'],
+  graphSpan: string,
+): void {
   serie.index = index;
   serie.ignore_history =
     (['donut', 'pie', 'radialBar'].includes(chartType ?? '') || isCategoryChart(chartType)) &&
@@ -85,7 +90,8 @@ export function fillSeries(serie: ChartCardSeriesConfig, index: number, chartTyp
   serie.type = chartType === 'bar' ? serie.type || 'column' : chartType ? undefined : serie.type || DEFAULT_SERIE_TYPE;
   serie.group_by = {
     ...serie.group_by,
-    duration: serie.group_by?.duration || DEFAULT_DURATION,
+    // Category charts: one bucket over the span, the buckets counting back from its end
+    duration: serie.group_by?.duration || (isCategoryChart(chartType) ? graphSpan : DEFAULT_DURATION),
     // The close of a candle is the last value of its bucket
     func: serie.group_by?.func || (serie.type === 'candlestick' && serie.group_by?.duration ? 'last' : DEFAULT_FUNC),
     fill: serie.group_by?.fill || DEFAULT_GROUP_BY_FILL,

@@ -1,0 +1,203 @@
+# Category charts: bar, radar, polarArea, treemap, funnel, series `entities`, `categories`, `horizontal`.
+# Every step of the feature adds its cards here. The config errors are in src/series/category.test.ts: Home Assistant's
+# error card doesn't show their message.
+title: Category charts
+path: category
+panel: true
+cards:
+  - type: grid
+    columns: 3
+    square: false
+    cards:
+      - type: custom:apexcharts-card
+        chart_type: bar
+        header: { show: true, title: 'bar: one series, a slot per entry' }
+        series:
+          - name: Battery
+            entities:
+              - entity: sensor.outside_temperature_battery
+                name: Thermometer
+              - entity: sensor.carbon_dioxide_battery
+                name: CO2 sensor
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        header: { show: true, title: 'bar: a series per slot, full-width columns' }
+        series:
+          - entity: sensor.outside_temperature
+          - entity: sensor.outside_humidity
+          - entity: sensor.carbon_monoxide
+          - entity: sensor.carbon_dioxide
+          - entity: sensor.random0_100
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        graph_span: 1h
+        header: { show: true, title: 'bar: side by side, now / min / max over the hour' }
+        series:
+          - name: Now
+            entities: &random
+              - { entity: sensor.random0_100, name: Random 0-100 }
+              - { entity: sensor.random_0_1000, name: Random 0-1000, transform: 'return x / 10;' }
+          - name: Min
+            group_by: { func: min }
+            entities: *random
+          - name: Max
+            group_by: { func: max }
+            entities: *random
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        graph_span: 1h
+        header: { show: true, title: 'bar: columns and a target line' }
+        series:
+          - name: Average
+            group_by: { func: avg }
+            entities: &weather
+              - { entity: sensor.outside_humidity, name: Humidity }
+              - { entity: sensor.carbon_monoxide, name: CO }
+              - { entity: sensor.carbon_dioxide, name: CO2 }
+          - name: Target
+            type: line
+            entities:
+              - { entity: sensor.outside_humidity, name: Humidity, transform: 'return 50;' }
+              - { entity: sensor.carbon_monoxide, name: CO, transform: 'return 60;' }
+              - { entity: sensor.carbon_dioxide, name: CO2, transform: 'return 40;' }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        graph_span: 1h
+        header: { show: true, title: 'bar: column, area and scatter' }
+        series:
+          - name: Now
+            entities: *weather
+          - name: Min
+            type: area
+            group_by: { func: min }
+            entities: *weather
+          - name: Max
+            type: scatter
+            group_by: { func: max }
+            entities: *weather
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        horizontal: true
+        graph_span: 1h
+        header: { show: true, title: 'bar: horizontal' }
+        series:
+          - name: Now
+            entities: *random
+          - name: Max
+            group_by: { func: max }
+            entities: *random
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        stacked: true
+        header: { show: true, title: 'bar: stacked, two stack groups' }
+        series:
+          - name: CO
+            stack_group: gas
+            entities: &two
+              - { entity: sensor.carbon_monoxide, name: Living room }
+              - { entity: sensor.carbon_dioxide, name: Kitchen }
+          - name: CO2
+            stack_group: gas
+            entities:
+              - { entity: sensor.carbon_dioxide, name: Living room }
+              - { entity: sensor.carbon_monoxide, name: Kitchen }
+          - name: Humidity
+            entities:
+              - { entity: sensor.outside_humidity, name: Living room }
+              - { entity: sensor.outside_humidity, name: Kitchen }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        categories: [Garage, Kitchen, Office]
+        header: { show: true, title: 'bar: categories first, Garage empty, Bedroom after' }
+        series:
+          - name: Battery
+            entities:
+              - { entity: sensor.outside_temperature_battery, name: Bedroom }
+              - { entity: sensor.carbon_dioxide_battery, name: Kitchen }
+              - { entity: sensor.outside_humidity, name: Office }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        header: { show: true, title: 'bar: invert, of the series and of an entry' }
+        series:
+          - name: Inverted
+            invert: true
+            entities:
+              - { entity: sensor.outside_temperature, name: Temperature }
+              - { entity: sensor.outside_humidity, name: Humidity, invert: false }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        header: { show: true, title: 'bar: two y-axes' }
+        yaxis:
+          - { id: temp, decimals: 0 }
+          - { id: pct, opposite: true, min: 0, max: 100, decimals: 0 }
+        series:
+          - name: Temperature
+            yaxis_id: temp
+            entities:
+              - { entity: sensor.outside_temperature, name: Outside }
+              - { entity: sensor.random0_100, name: Random, transform: 'return x / 4;' }
+          - name: Battery
+            yaxis_id: pct
+            type: line
+            entities:
+              - { entity: sensor.outside_temperature_battery, name: Outside }
+              - { entity: sensor.carbon_dioxide_battery, name: Random }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        header: { show: true, title: 'bar: color_threshold on the columns' }
+        series:
+          - name: Gas
+            color_threshold:
+              - { value: 0, color: '#2ecc71' }
+              - { value: 50, color: '#f39c12' }
+              - { value: 80, color: '#e74c3c' }
+            entities:
+              - entity: sensor.carbon_monoxide
+              - entity: sensor.carbon_dioxide
+              - entity: sensor.random0_100
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        header: { show: true, title: 'bar: data labels, names from the entities' }
+        series:
+          - name: Gas
+            show: { datalabels: true }
+            entities:
+              - entity: sensor.carbon_monoxide
+              - entity: sensor.carbon_dioxide
+              - entity: sensor.outside_humidity
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        graph_span: 1h
+        header: { show: true, title: "bar: the series' entity at two offsets" }
+        series:
+          - name: Average
+            entity: sensor.random0_100
+            group_by: { func: avg }
+            entities:
+              - name: This hour
+              - name: Last hour
+                offset: -1h
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        layout: classic
+        header: { show: true, title: 'bar: classic layout' }
+        series:
+          - name: Now
+            entities: *two
+          - name: Humidity
+            entities:
+              - { entity: sensor.outside_humidity, name: Living room }
+              - { entity: sensor.outside_humidity, name: Kitchen }

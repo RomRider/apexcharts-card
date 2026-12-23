@@ -13,6 +13,9 @@ import { liveHass } from '../data/eval-hass';
 import { TIMELINE_ROW_HEIGHT } from '../series/timeline';
 import { DEFAULT_AREA_OPACITY } from '../card/const';
 import { ChartCardConfig, ChartCardSeriesConfig } from '../types/types';
+import { ChartCardExternalConfig } from '../types/types-config';
+import { entrySeries } from '../series/category';
+import { fillSeries, withCardDefaults } from '../card/card-defaults';
 type ApexYAxis = ApexCharts.ApexYAxis;
 
 function makeConfig(show: Partial<ChartCardSeriesConfig['show']> = {}): ChartCardConfig {
@@ -967,5 +970,82 @@ describe('gradients of the compared periods', () => {
     expect(gradient('classic', {}, { compare_of: 0, opacity: 0.8 })).toEqual({ opacityFrom: [1, 0.8], opacityTo: [1, 0.8] });
     expect(gradient('classic', { type: 'area' }, { type: 'area', compare_of: 0 })).toEqual({ opacityFrom: [1, 1], opacityTo: [1, 1] });
     expect(gradient('classic', {}, {})).toBeUndefined();
+  });
+});
+
+describe('bar charts', () => {
+  const bar = (card: Record<string, unknown>, series: Record<string, unknown>[]): ChartCardConfig => {
+    const external = { type: 'custom:apexcharts-card', chart_type: 'bar', series, ...card } as ChartCardExternalConfig;
+    const config = withCardDefaults({ ...external, series: entrySeries(external) });
+    config.series.forEach((serie, index) => fillSeries(serie, index, config.chart_type, config.graph_span));
+    config.series_in_graph = config.series.filter((serie) => serie.show.in_chart);
+    config.series_in_brush = [];
+    return config;
+  };
+  const rooms = { name: 'Temperature', entities: [{ entity: 'sensor.a', name: 'Kitchen' }, { entity: 'sensor.b', name: 'Bedroom' }] };
+  const layout = (card: Record<string, unknown>, series: Record<string, unknown>[]) =>
+    getLayoutConfig(bar(card, series), () => hass, undefined);
+
+  it('has slots on its x axis, not time', () => {
+    const xaxis = layout({}, [rooms]).xaxis;
+    expect(xaxis?.type).toBe('category');
+    expect(xaxis?.labels?.datetimeFormatter).toBeUndefined();
+  });
+
+  it('is a chart of columns, or of several types with lines, areas or points', () => {
+    expect(layout({}, [rooms, { entity: 'sensor.s0' }]).chart?.type).toBe('bar');
+    expect(layout({}, [rooms, { entity: 'sensor.s0', type: 'line' }]).chart?.type).toBe('line');
+  });
+
+  it('lays its bars across with horizontal', () => {
+    const options = layout({ horizontal: true }, [rooms]);
+    expect(options.chart?.type).toBe('bar');
+    expect(options.plotOptions?.bar?.horizontal).toBe(true);
+    expect(layout({}, [rooms]).plotOptions?.bar?.horizontal).toBeUndefined();
+  });
+
+  it('stacks the columns by group, never the lines', () => {
+    const options = layout({}, [rooms, { entity: 'sensor.s0', type: 'line' }, { entity: 'sensor.s0' }, { entity: 'sensor.s0' }]);
+    expect(options.chart?.stacked).toBe(true);
+    expect(options.chart?.stackOnlyBar).toBe(true);
+    expect((options.series as { group?: string; type?: string }[]).map(({ group, type }) => [type, group])).toEqual([
+      ['column', 'series 0'],
+      ['line', undefined],
+      ['column', 'slots'],
+      ['column', 'slots'],
+    ]);
+  });
+
+  it('draws the points of a scatter series, and no other markers', () => {
+    expect(layout({}, [rooms, { entity: 'sensor.s0', type: 'scatter' }]).markers?.size).toEqual([0, 6]);
+    expect(layout({}, [rooms]).markers?.size).toBeUndefined();
+  });
+
+  it('gives lines their width and columns none', () => {
+    expect(layout({}, [rooms, { entity: 'sensor.s0', type: 'line' }]).stroke?.width).toEqual([0, 2]);
+  });
+
+  it('shows the legend in the modern layout when the header doesn’t name every series', () => {
+    expect(layout({}, [rooms]).legend?.show).toBe(true);
+    expect(layout({}, [{ entity: 'sensor.s0' }, { entity: 'sensor.s0' }]).legend?.show).toBe(false);
+    expect(layout({ layout: 'classic' }, [{ entity: 'sensor.s0' }]).legend?.show).toBe(true);
+  });
+
+  it('joins the points of its lines straight by default: its slots have nothing between them', () => {
+    expect(layout({}, [rooms, { ...rooms, type: 'line' }, { ...rooms, type: 'line', curve: 'smooth' }]).stroke?.curve).toEqual([
+      'straight',
+      'straight',
+      'smooth',
+    ]);
+  });
+
+  it('keeps the legend in the order of the series: the groups of its columns are its own', () => {
+    expect(layout({ yaxis: [{}] }, [rooms, { entity: 'sensor.s0' }]).legend?.clusterGroupedSeries).toBe(false);
+    expect(layout({ stacked: true }, [{ ...rooms, stack_group: 'a' }]).legend?.clusterGroupedSeries).toBe(false);
+  });
+
+  it('writes the values on the columns with show.datalabels', () => {
+    expect(layout({}, [rooms]).dataLabels?.enabled).toBe(false);
+    expect(layout({}, [{ ...rooms, show: { datalabels: true } }]).dataLabels?.enabled).toBe(true);
   });
 });
