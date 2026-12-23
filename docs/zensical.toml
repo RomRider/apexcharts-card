@@ -38,6 +38,7 @@ nav = [
   { "Chart types" = [
     { "Chart types" = "charts/chart-type.md" },
     { "Timeline" = "charts/timeline.md" },
+    { "Bar, radar and more" = "charts/category.md" },
     { "Candlestick" = "charts/candlestick.md" },
     { "Range area" = "charts/range-area.md" },
   ] },

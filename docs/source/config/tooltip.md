@@ -4,7 +4,7 @@ The tooltip of a chart over time shows every series at the time under the mouse 
 
 | Name | Type | Default | Description |
 | ---- | :--: | :-----: | ----------- |
-| `enabled` | boolean | | If undefined, charts over time show it unless `apex_config` sets `tooltip.custom` or `tooltip.x.format`. `false` keeps ApexCharts' own tooltip. `true` shows it even with `tooltip.x.format` in `apex_config`, which it then doesn't follow: use `time_format` instead. `tooltip.custom` in `apex_config` always wins, even with `true` |
+| `enabled` | boolean | | If undefined, charts over time and [category charts](../charts/category.md) show it unless `apex_config` sets `tooltip.custom` or `tooltip.x.format`. `false` keeps ApexCharts' own tooltip. `true` shows it even with `tooltip.x.format` in `apex_config`, which it then doesn't follow: use `time_format` instead. `tooltip.custom` in `apex_config` always wins, even with `true` |
 | `time_format` | string | | The time at the top of the tooltip. Either a [moment.js format](https://momentjs.com/docs/#/displaying/format/), eg. `ddd D MMM, HH:mm`, or [`[[[ ]]]` code](../advanced/javascript.md) that returns the text, with `time` (a `Date`) and `hass`, eg. `[[[ return time.toLocaleTimeString(); ]]]`. Without it, the time is shown like on the rest of the card, following `locale` and `hours_12` |
 | `custom` | string | | [`[[[ ]]]` code](../advanced/javascript.md) that returns the tooltip's HTML, see [below](#custom-tooltip). If it returns nothing, or fails, the tooltip is the usual one |
 
@@ -28,8 +28,9 @@ The function gets one object with:
 
 | Name | Description |
 | ---- | ----------- |
-| `title` | The time at the top of the tooltip, formatted (see `time_format`) |
-| `time` | That time, a `Date`: the time of the point nearest the mouse |
+| `title` | The time at the top of the tooltip, formatted (see `time_format`). On a [category chart](../charts/category.md), the slot's name |
+| `time` | That time, a `Date`: the time of the point nearest the mouse. Not set on a category chart |
+| `category` | On a category chart, the name of the slot under the mouse |
 | `rows` | The series the tooltip lists, in their order |
 | `points` | Every visible series at that time, those with `show.in_tooltip: false` too: use it to show a series inside another one's row, or to compute something from several series |
 | `hass` | Home Assistant's `hass`, eg. `hass.states['sensor.voltage'].state` (its state now, not at that time) |
