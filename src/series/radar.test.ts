@@ -26,6 +26,18 @@ describe('radarFit', () => {
   it('never gives a negative size', () => {
     expect(radarFit(4, 50, 30, label).size).toBe(0);
   });
+
+  it('keeps a third of what the plot leaves it with names too long to fit beside it, which then run over the sides', () => {
+    // (160 - 2 × 21) / 2 / 3
+    expect(radarFit(4, 160, 160, { height: 11, width: 75 }).size).toBeCloseTo(118 / 2 / 3);
+    expect(radarFit(4, 160, 160, { height: 11, width: 300 }).size).toBeCloseTo(118 / 2 / 3);
+  });
+
+  it('centres a radar of one point, an axis from its centre straight up, its label over it', () => {
+    const { size, offsetY } = radarFit(1, 300, 250, { height: 11, width: 140 });
+    expect(offsetY).toBe(0);
+    expect(size).toBe((250 - 2 * 21) / 2);
+  });
 });
 
 describe('radarFitOf', () => {
@@ -35,6 +47,16 @@ describe('radarFitOf', () => {
       config: { xaxis: { labels: { show: true, style: { fontSize: '11px' } } } },
     };
     expect(radarFitOf(w, 4)).toEqual(radarFit(4, 400, 200, { height: 11, width: 50 }));
+  });
+
+  it("leaves apex_config's offsetY of room above it, under it when negative", () => {
+    const w = (offsetY: number) => ({
+      layout: { gridWidth: 400, gridHeight: 200, xAxisLabelsWidth: 50 },
+      config: { xaxis: { labels: { show: true, style: { fontSize: '11px' } } }, plotOptions: { radar: { offsetY } } },
+    });
+    const fit = radarFit(3, 400, 170, { height: 11, width: 50 });
+    expect(radarFitOf(w(30), 3)).toEqual({ size: fit.size, offsetY: fit.offsetY + 15 });
+    expect(radarFitOf(w(-30), 3)).toEqual({ size: fit.size, offsetY: fit.offsetY - 15 });
   });
 
   it('leaves no room for hidden labels', () => {

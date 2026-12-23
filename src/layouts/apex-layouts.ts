@@ -734,8 +734,10 @@ function getYTooltipFormatter(
   return function (value: number | null | undefined, opts: CandleTooltipOptions) {
     // An empty bucket, such as the ones that fill the rest of a column chart (#1130): no value to show
     if (value === null || value === undefined) return [''];
-    // An entry has its own unit, invert and states
-    const serie = slotSerie?.(opts.seriesIndex, opts.dataPointIndex) ?? drawnSerie(config, opts.seriesIndex, graphs);
+    // An entry has its own unit, invert and states. A chart of one row has one row of slots: ApexCharts' own tooltip
+    // gives a polar area's slice as its series too
+    const row = isOneRow(config.chart_type) ? 0 : opts.seriesIndex;
+    const serie = slotSerie?.(row, opts.dataPointIndex) ?? drawnSerie(config, opts.seriesIndex, graphs);
     if (serie.type === 'candlestick') return [candleTooltip(serie, getHass(), getLang(config, getHass()), opts)];
     return [formatValue(value, serie, getHass(), undefined, graphs)];
   };
@@ -866,19 +868,20 @@ function getPlotOptions_radialBar(config: ChartCardConfig, getHass: () => HomeAs
   }
 }
 
-// A radar filling its plot (see radarFitOf), unless apex_config sets its size or place. Its rings and spokes in the
-// modern layout's grid colour
-// A series of a bar chart drawn as points: a scatter, a line or an area of a single slot, which has no line to draw
+// A radar's series drawn with points: not its previous periods, nor one with `show.points: false`
 const radarPointed = (serie: ChartCardSeriesConfig) => serie.compare_of === undefined && serie.show.points !== false;
+// A series of a bar chart drawn as points: a scatter, a line or an area of a single slot, which has no line to draw
 const pointed = (serie: ChartCardSeriesConfig) => serie.type === 'scatter' || (serie.type !== 'column' && !serie.entities);
 
 // A radar's or a polar area's lines, as the modern layout's grid
 const MODERN_LINES = 'var(--divider-color)';
 
+// A radar filling its plot (see radarFitOf), unless apex_config sets its size: ApexCharts' own is NaN with several
+// series, one stroke width each. Its rings and spokes in the modern layout's grid colour
 function getPlotOptions_radar(config: ChartCardConfig) {
   const own = config.apex_config?.plotOptions?.radar;
   return {
-    ...(own?.size !== undefined || own?.offsetY !== undefined ? {} : { fit: radarFitOf }),
+    ...(own?.size !== undefined ? {} : { fit: radarFitOf }),
     ...(config.layout === 'modern' ? { polygons: { strokeColors: MODERN_LINES, connectorColors: MODERN_LINES } } : {}),
   };
 }

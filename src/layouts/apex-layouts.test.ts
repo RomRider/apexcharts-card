@@ -1221,7 +1221,8 @@ describe('radar charts', () => {
     const fit = (card: Record<string, unknown>) => (layout(card, [rooms]).plotOptions?.radar as { fit?: unknown })?.fit;
     expect(fit({})).toBeInstanceOf(Function);
     expect(fit({ apex_config: { plotOptions: { radar: { size: 80 } } } })).toBeUndefined();
-    expect(fit({ apex_config: { plotOptions: { radar: { offsetY: 10 } } } })).toBeUndefined();
+    // ApexCharts' own size is NaN with several series, one stroke width each: the fit moves it by the offset
+    expect(fit({ apex_config: { plotOptions: { radar: { offsetY: 10 } } } })).toBeInstanceOf(Function);
   });
 
   it('draws thin outlines and a light fill, its opacity', () => {
@@ -1405,6 +1406,11 @@ describe('polarArea, funnel and treemap charts', () => {
     const format = yaxis.labels?.formatter as Fn;
     expect(format(80, 0)).toBe('80');
     expect(format(0.5, 2)).toBe('0.5');
+  });
+
+  it("formats a slice in ApexCharts' own tooltip with its entry's unit: ApexCharts gives the slice as both indexes", () => {
+    const y = options('polarArea', { modern_tooltip: { enabled: false } }).tooltip?.y as { formatter: Fn };
+    expect(y.formatter(50, { seriesIndex: 1, dataPointIndex: 1 })).toEqual(['<strong>50 %</strong>']);
   });
 
   it("writes the value of each slot, a funnel's with the stage it is: ApexCharts hides its axis", () => {

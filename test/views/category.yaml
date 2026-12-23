@@ -771,3 +771,41 @@ cards:
           - name: Line
             type: line
             entities: *three
+
+      - type: custom:apexcharts-card
+        chart_type: radar
+        header: { show: true, title: 'radar: apex_config offsetY 30 with two series, fitted then moved down' }
+        apex_config:
+          plotOptions: { radar: { offsetY: 30 } }
+        series:
+          - name: Now
+            entities: *three
+          - name: Max
+            group_by: { func: max }
+            entities: *three
+
+      - type: custom:apexcharts-card
+        chart_type: radar
+        header: { show: true, title: 'radar: names too long to fit beside it, the shape still drawn' }
+        series:
+          - name: Now
+            entities:
+              - { entity: sensor.outside_humidity, name: 'Humidity outside of the house, north side' }
+              - { entity: sensor.random0_100, name: A random number between zero and one hundred }
+              - { entity: sensor.outside_temperature_battery, name: Battery of the outside thermometer }
+              - { entity: sensor.carbon_dioxide_battery, name: Battery of the carbon dioxide sensor }
+
+      - type: custom:apexcharts-card
+        chart_type: radar
+        header: { show: true, title: 'radar: one point, centred' }
+        series:
+          - entity: sensor.outside_humidity
+
+      - type: custom:apexcharts-card
+        chart_type: polarArea
+        categories: [Random, Humidity]
+        modern_tooltip: { enabled: false }
+        header: { show: true, title: "polarArea: ApexCharts' own tooltip, each slice its unit (categories reorder them)" }
+        series:
+          - { entity: sensor.outside_humidity, name: Humidity }
+          - { entity: sensor.random0_100, name: Random, unit: pts }
