@@ -82,6 +82,17 @@ cards:
 
       - type: custom:apexcharts-card
         chart_type: bar
+        header: { show: true, title: 'bar: a line and an area of one value each, drawn as their point' }
+        series:
+          - entity: sensor.outside_humidity
+          - entity: sensor.carbon_monoxide
+            type: line
+            show: { datalabels: true }
+          - entity: sensor.random0_100
+            type: area
+
+      - type: custom:apexcharts-card
+        chart_type: bar
         horizontal: true
         graph_span: 1h
         header: { show: true, title: 'bar: horizontal' }

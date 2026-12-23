@@ -1043,6 +1043,12 @@ describe('bar charts', () => {
   it('draws the points of a scatter series, and no other markers', () => {
     expect(layout({}, [rooms, { entity: 'sensor.s0', type: 'scatter' }]).markers?.size).toEqual([0, 6]);
     expect(layout({}, [rooms]).markers?.size).toBeUndefined();
+    expect(layout({}, [{ ...rooms, type: 'line' }]).markers?.size).toBeUndefined();
+  });
+
+  it('draws the point of a line or an area of one value, a series without entities: a line needs two', () => {
+    const series = [{ ...rooms, type: 'line' }, { entity: 'sensor.s0', type: 'line' }, { entity: 'sensor.s1', type: 'area' }, { entity: 'sensor.s2' }];
+    expect(layout({}, series).markers?.size).toEqual([0, 6, 6, 0]);
   });
 
   it('gives lines their width and columns none', () => {

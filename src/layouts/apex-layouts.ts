@@ -183,9 +183,9 @@ export function getLayoutConfig(
       showNullDataPoints: false,
       // ApexCharts' hover marker sits on the point nearest the mouse, which the time tooltip's highlight replaces
       ...(getPointerX && timeTooltipOn(config) ? { hover: { size: 0 } } : {}),
-      // A scatter series of a bar chart is only its points
-      ...(config.chart_type === 'bar' && config.series_in_graph.some((serie) => serie.type === 'scatter')
-        ? { size: config.series_in_graph.map((serie) => (serie.type === 'scatter' ? 6 : 0)) }
+      // A scatter series of a bar chart is only its points, a line or an area of one value (without entities) its point
+      ...(config.chart_type === 'bar' && config.series_in_graph.some(pointed)
+        ? { size: config.series_in_graph.map((serie) => (pointed(serie) ? 6 : 0)) }
         : {}),
       // A radar's previous periods without points, over the series' own
       ...(config.chart_type === 'radar' && config.series_in_graph.some((serie) => serie.compare_of !== undefined)
@@ -860,6 +860,9 @@ function getPlotOptions_radialBar(config: ChartCardConfig, getHass: () => HomeAs
 
 // A radar filling its plot (see radarFitOf), unless apex_config sets its size or place. Its rings and spokes in the
 // modern layout's grid colour
+// A series of a bar chart drawn as points: a scatter, a line or an area of a single slot, which has no line to draw
+const pointed = (serie: ChartCardSeriesConfig) => serie.type === 'scatter' || (serie.type !== 'column' && !serie.entities);
+
 // A radar's or a polar area's lines, as the modern layout's grid
 const MODERN_LINES = 'var(--divider-color)';
 
