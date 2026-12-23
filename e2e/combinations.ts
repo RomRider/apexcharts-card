@@ -96,6 +96,8 @@ const SERIES = [
   { entity: 'sensor.temperature', name: 'A series with a very long name indeed', data_generator: wave(12, 6, 2) },
 ];
 
+const NO_COMPARE: Chart[] = ['polarArea', 'funnel', 'treemap'];
+
 /** The card's configuration for a case */
 export function caseConfig(c: Case): Record<string, unknown> {
   const header = { ...TITLES[c.title], ...HEADERS[c.header], ...(SIZES[c.size] ? { size: SIZES[c.size] } : {}) };
@@ -104,8 +106,11 @@ export function caseConfig(c: Case): Record<string, unknown> {
     graph_span: '24h',
     layout: c.layout,
     header,
-    // Every piece: the arrows with their range, the presets and the compare control
-    ...(range ? { range_selector: { navigation: true, compare: true, ...range, presets: ['today', 'last_24h', 'last_7d'] } } : {}),
+    // Every piece: the arrows with their range, the presets and the compare control, which the charts without a previous
+    // period to draw refuse
+    ...(range
+      ? { range_selector: { navigation: true, compare: !NO_COMPARE.includes(c.chart), ...range, presets: ['today', 'last_24h', 'last_7d'] } }
+      : {}),
   };
   const series: Record<string, unknown>[] = SERIES.slice(0, c.series).map((s) => ({ ...s }));
   // Several series: as in real dashboards, with their stats in the header (wider states, a table with more columns)

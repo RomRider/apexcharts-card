@@ -822,3 +822,43 @@ cards:
             entities:
               - name: This span
               - { name: The span before, offset: -1span }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        layout: minimal
+        header: { show: true, title: 'minimal: bar' }
+        series:
+          - name: Now
+            entities: *three
+
+      - type: custom:apexcharts-card
+        chart_type: radar
+        layout: minimal
+        header: { show: true, title: 'minimal: radar' }
+        series:
+          - name: Now
+            entities: *three
+
+      - type: custom:apexcharts-card
+        chart_type: polarArea
+        layout: minimal
+        header: { show: true, title: 'minimal: polarArea' }
+        series:
+          - name: Levels
+            entities: *levels
+
+      - type: custom:apexcharts-card
+        chart_type: funnel
+        layout: minimal
+        header: { show: true, title: 'minimal: funnel' }
+        series:
+          - name: Levels
+            entities: *levels
+
+      - type: custom:apexcharts-card
+        chart_type: treemap
+        layout: minimal
+        header: { show: true, title: 'minimal: treemap' }
+        series:
+          - name: Levels
+            entities: *levels

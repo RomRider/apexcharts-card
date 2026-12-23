@@ -470,3 +470,23 @@ describe('the y axis of the states of entries', () => {
     expect([entriesAxis.min, entriesAxis.max]).toEqual([0, 2]);
   });
 });
+
+describe('the y axis range of a bar chart with yaxis', () => {
+  const axis = async (card: Record<string, unknown>) => {
+    const { card: c, series, rows } = await drawn({ yaxis: [{}], ...card });
+    const [yaxis] = c._categoryYAxis(series, rows, c._seriesNames());
+    // An inverted 0 is -0, the same to ApexCharts
+    return [yaxis.min + 0, yaxis.max + 0];
+  };
+
+  it('reaches the top of the stacked columns of a slot', async () => {
+    const rooms = { name: 'T', entities: [{ entity: 'sensor.kitchen', name: 'Kitchen' }, { entity: 'sensor.bedroom', name: 'Bedroom' }] };
+    expect(await axis({ stacked: true, series: [rooms, { entity: 'sensor.panel', name: 'Kitchen' }] })).toEqual([0, 28]);
+  });
+
+  it('counts a line beside the columns, and an inverted series below zero', async () => {
+    const line = { entity: 'sensor.kitchen', name: 'Kitchen', type: 'line' };
+    expect(await axis({ series: [{ entity: 'sensor.panel', name: 'Kitchen' }, line] })).toEqual([0, 21]);
+    expect(await axis({ series: [{ entity: 'sensor.kitchen', invert: true }] })).toEqual([-21, 0]);
+  });
+});

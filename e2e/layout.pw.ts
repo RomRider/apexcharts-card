@@ -43,6 +43,9 @@ else {
 // Charts with a layout of their own: not with everything, the header and range positions that differ most
 add(combine({ chart: chart.filter((c) => c !== 'line'), container, title, header: ['states top stacked', 'states bottom compact', 'states right table'], range: ['no range', 'range bottom'] }));
 add(combine({ series: series.filter((s) => s !== 1), layout: ['modern', 'minimal'], container, title, header, range: ['no range', 'range bottom'] }));
+// The category charts without axes nor margins
+const CATEGORY = ['bar', 'radar', 'polarArea', 'funnel', 'treemap'];
+add(combine({ chart: chart.filter((c) => CATEGORY.includes(c)), layout: ['minimal'], container, title, header: ['states top stacked'], range: ['no range', 'range bottom'] }));
 // Several states between range_selector pieces
 add(combine({ series: series.filter((s) => s !== 1), container, title, header, range: ['range split', 'range header sides', 'range three zones'] }));
 

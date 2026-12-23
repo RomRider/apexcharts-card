@@ -1166,7 +1166,15 @@ describe('bar charts', () => {
         formatter: (value: number, opts: { seriesIndex: number; dataPointIndex: number }) => string[];
       }).formatter;
       expect(formatter(21, { seriesIndex: 0, dataPointIndex: 0 }).join('')).toContain('21 °C');
-      expect(formatter(-50, { seriesIndex: 0, dataPointIndex: 1 }).join('')).toContain('50 %');
+      expect(formatter(-50, { seriesIndex: 0, dataPointIndex: 1 })).toEqual(['<strong>50 %</strong>']);
+    });
+
+    it("writes a column's value with its slot's entry: its invert and precision", () => {
+      const config = bar({}, [{ ...two, show: { datalabels: true }, entities: [two.entities[0], { ...two.entities[1], invert: true, float_precision: 1 }] }]);
+      const slotSerie = (i: number, j: number) => (i === 0 ? config.series[1 + j] : undefined);
+      const labels = getLayoutConfig(config, () => unitHass, undefined, undefined, undefined, undefined, undefined, slotSerie).dataLabels;
+      const w = { globals: { series: [[21, -50]], stackedSeriesTotals: [] } };
+      expect((labels?.formatter as unknown as (value: number, opts: object) => string)(-50, { seriesIndex: 0, dataPointIndex: 1, w })).toBe('50.0');
     });
 
     it('gives modern_tooltip.custom code the label of the slot', () => {
@@ -1189,6 +1197,16 @@ describe('bar charts', () => {
   it('writes the values on the columns with show.datalabels', () => {
     expect(layout({}, [rooms]).dataLabels?.enabled).toBe(false);
     expect(layout({}, [{ ...rooms, show: { datalabels: true } }]).dataLabels?.enabled).toBe(true);
+  });
+
+  it('has no axes nor margins in the minimal layout; the charts without an x axis keep their bottom', () => {
+    const minimal = (chart_type: string) => getLayoutConfig(bar({ chart_type, layout: 'minimal' }, [rooms]), () => hass, undefined);
+    expect(minimal('bar').xaxis?.labels?.show).toBe(false);
+    expect(minimal('bar').grid?.padding).toMatchObject({ left: 0, right: 0, bottom: -15 });
+    expect(minimal('funnel').grid?.padding).toMatchObject({ left: 0, right: 0 });
+    for (const chart_type of ['radar', 'treemap']) expect(minimal(chart_type).grid?.padding?.bottom).toBe(0);
+    // Its outline reaches under its plot
+    expect(minimal('polarArea').grid?.padding?.bottom).toBe(2);
   });
 });
 
@@ -1435,7 +1453,7 @@ describe('polarArea, funnel and treemap charts', () => {
     expect(value).toContain('50');
     expect(value).toContain('%');
     const funnel = options('funnel').legend?.formatter as Fn;
-    expect(funnel('Kitchen', { seriesIndex: 0, w: { globals: { series: [[21, 50]] } } })[1]).toContain('°C');
+    expect(funnel('Kitchen', { seriesIndex: 0, w: { globals: { series: [[21, 50]] } } })).toEqual(['Kitchen:', '<strong>21 °C</strong>']);
     // As many markers as slots, whatever their number
     expect(options('polarArea').legend?.markers?.size).toBe(DEFAULT_LEGEND_MARKER_WIDTH);
   });
