@@ -51,6 +51,9 @@ describe('configError', () => {
     expect(configError(card({ series: [{ entity: 'sensor.a' }] }))).toBeUndefined();
     expect(configError(card({ zoom: true, series: [{ entity: 'sensor.a', show: { in_brush: true } }] }))).toMatch(/^zoom:/);
     expect(configError(card({ chart_type: 'timeline', series: [{ entity: 'sensor.a', show: { in_brush: true } }] }))).toMatch(/timeline/);
+    expect(configError(card({ chart_type: 'bar', now: { show: true }, series: [{ entity: 'sensor.a' }] }))).toBe(
+      'now is not supported with chart_type: bar',
+    );
   });
 
   it('refuses two series with the same id, not the compared periods that copy it', () => {
@@ -104,6 +107,19 @@ describe('fillSeries', () => {
     expect(filled({ group_by: { func: 'raw' } }, 'pie').ignore_history).toBe(true);
     for (const own of [{ group_by: { func: 'avg' } }, { offset: '-1d' }, { statistics: { type: 'mean' } }, { data_generator: 'return [];' }]) {
       expect(filled(own, 'pie').ignore_history).toBe(false);
+    }
+  });
+
+  it('draws columns by default in a bar chart, and only its own shapes in the other category charts', () => {
+    expect(filled({}, 'bar').type).toBe('column');
+    expect(filled({ type: 'line' }, 'bar').type).toBe('line');
+    for (const chartType of ['radar', 'polarArea', 'treemap', 'funnel']) expect(filled({}, chartType).type).toBeUndefined();
+  });
+
+  it('needs no history for the current state in a category chart', () => {
+    for (const chartType of ['bar', 'radar', 'polarArea', 'treemap', 'funnel']) {
+      expect(filled({}, chartType).ignore_history).toBe(true);
+      expect(filled({ group_by: { func: 'max' } }, chartType).ignore_history).toBe(false);
     }
   });
 

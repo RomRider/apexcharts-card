@@ -1,5 +1,7 @@
 {
-  "chart_type": { "label": "Chart type", "helper": "line (the default), scatter, pie, donut, radialBar or timeline" },
+  "chart_type": { "label": "Chart type", "helper": "line (the default), scatter, pie, donut, radialBar or timeline over time; bar, radar, polarArea, treemap or funnel with a slot per series or per entry of its entities (in YAML)" },
+  "horizontal": { "label": "Horizontal bars", "helper": "bar charts: the bars go across, with columns only" },
+  "categories": { "label": "Categories", "helper": "Bar, radar, polarArea, treemap and funnel charts: the slots in this order, kept when empty. The other labels come after them" },
   "graph_span": { "label": "Time span", "helper": "How much time the chart shows, eg. 24h, 7d, 1month" },
   "span": { "label": "Start and end of the period" },
   "span.start": { "label": "Start at the beginning of the", "helper": "The chart starts at the beginning of the current minute, hour, day, week, month or year" },
@@ -26,7 +28,7 @@
   "series.entity": { "label": "Entity", "helper": "With statistics, also a statistic id that has no entity" },
   "series.attribute": { "label": "Attribute", "helper": "Charts this attribute of the entity instead of its state" },
   "series.name": { "label": "Name" },
-  "series.type": { "label": "Series type", "helper": "line (the default), column, area, rangeArea (a band) or candlestick" },
+  "series.type": { "label": "Series type", "helper": "line (the default), column, area, rangeArea (a band) or candlestick; in a bar chart: column (its default), line, area or scatter" },
   "series.color": { "label": "Colour", "helper": "A colour name, #aabbcc, rgb(…) or var(--a-css-variable)" },
   "series.opacity": { "label": "Opacity", "helper": "From 0 to 1. Default: 0.5 for a fading area (modern layout), 0.7 for other areas and rangeArea, else 1" },
   "series.fade": { "label": "Fade out", "helper": "Modern layout: the area fades out towards the bottom. Off: drawn flat at its opacity" },

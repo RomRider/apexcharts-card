@@ -154,7 +154,7 @@ const seriesFields: FormField[] = [
   { name: 'entity', selector: { entity: {} } },
   { name: 'attribute', selector: text },
   { name: 'name', selector: { entity_name: {} } },
-  { name: 'type', selector: select('line', 'column', 'area', 'rangeArea', 'candlestick') },
+  { name: 'type', selector: select('line', 'column', 'area', 'rangeArea', 'candlestick', 'scatter') },
   { name: 'color', selector: color },
   { name: 'opacity', selector: { number: { mode: 'box', min: 0, max: 1, step: 0.05 } } },
   { name: 'fade', selector: boolean, default: true },
@@ -205,7 +205,12 @@ const seriesFields: FormField[] = [
 
 export const configForm = {
   schema: [
-    { name: 'chart_type', selector: select('line', 'scatter', 'pie', 'donut', 'radialBar', 'timeline') },
+    {
+      name: 'chart_type',
+      selector: select('line', 'scatter', 'pie', 'donut', 'radialBar', 'timeline', 'bar', 'radar', 'polarArea', 'treemap', 'funnel'),
+    },
+    { name: 'horizontal', selector: boolean },
+    { name: 'categories', selector: { text: { multiple: true } } },
     { name: 'graph_span', selector: text, default: '24h' },
     section('span', [
       { name: 'start', selector: startEnd },
@@ -394,7 +399,7 @@ export const configForm = {
 
 // The headings of the editor, and the fields under each, in the order shown
 export const GROUPS: { id: string; fields: string[] }[] = [
-  { id: 'chart', fields: ['chart_type', 'graph_span', 'span', 'downsample'] },
+  { id: 'chart', fields: ['chart_type', 'horizontal', 'categories', 'graph_span', 'span', 'downsample'] },
   { id: 'series', fields: ['stacked', 'series', 'all_series_config', 'yaxis'] },
   { id: 'header', fields: ['header', 'range_selector', 'now', 'brush', 'zoom', 'sync', 'energy_date_selection'] },
   { id: 'appearance', fields: ['layout', 'color_list', 'ha_label_contrast', 'show', 'locale', 'hours_12', 'modern_tooltip', 'section_mode'] },
@@ -424,6 +429,8 @@ export const NOT_IN_FORM = [
   'experimental.brush',
   'experimental.color_threshold',
   'experimental.hidden_by_default',
+  // Lists of entries: in YAML
+  'series.entities',
   // Deprecated: range_selector.layout
   'range_selector.position',
   'range_selector.align',

@@ -127,6 +127,7 @@ import {
   sideYAxes,
 } from './series/band-edges';
 import { compareConfigError, compareSeries, spanOffsets } from './data/compare';
+import { entrySeries } from './series/category';
 import { apexForCompared, comparedYAxes, drawColumnsInOrder, ownPositions } from './data/compare-apex';
 import {
   checkEnergyDate,
@@ -1361,6 +1362,8 @@ class ChartsCard extends LitElement {
     configDup = { ...configDup, series: compareSeries(configDup) };
     const error = configError(configDup);
     if (error) throw new Error(error);
+    // After the checks, which name the entries by their series
+    configDup = { ...configDup, series: entrySeries(configDup) };
     // setConfig can be called again on a card that is already displayed (dashboard editor,
     // card wrappers updating a template): start from the defaults so that nothing set by the
     // previous config survives in the new one.
@@ -1407,7 +1410,8 @@ class ChartsCard extends LitElement {
     this._graphs = config.series.map((serie, index) => {
       fillSeries(serie, index, config.chart_type);
       this._headerColors[index] = haColor(serie.color || defColors[index % defColors.length]);
-      if (!serie.entity) return undefined;
+      // A series with entities draws their values: it loads none of its own
+      if (!serie.entity || serie.entities) return undefined;
       const graphEntry = new GraphEntry(index, this._graphSpan, caching, serie, config.span, this._codeScope(config));
       graphEntry.onNewStates = () => this._dataChanged();
       if (this._hass) graphEntry.hass = this._hass;
