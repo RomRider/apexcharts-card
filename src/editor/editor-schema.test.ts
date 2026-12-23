@@ -286,6 +286,19 @@ describe('the summary of each series in the list of series', () => {
     );
   });
 
+  it("names the entries of a series with entities, and a category chart's group_by over the whole period", () => {
+    const levels = {
+      name: 'Levels',
+      group_by: { func: 'avg' },
+      entities: [{ entity: 'sensor.a', name: 'Kitchen' }, { entity: 'sensor.b' }, { entity: 'sensor.c', name: { entity: true } }],
+    };
+    expect(seriesSummary(levels, { chart_type: 'bar' })).toBe('Levels · Kitchen, sensor.b, sensor.c · avg');
+    expect(seriesSummary({ entity: 'sensor.a', group_by: { func: 'max', duration: '1d' } }, { chart_type: 'radar' })).toBe('max 1d');
+    // The summary of the form: with the card's chart type
+    const form = configToForm({ type: 'custom:apexcharts-card', chart_type: 'treemap', series: [levels] });
+    expect(form.series.map((s) => (s as { summary?: string }).summary)).toEqual(['Levels · Kitchen, sensor.b, sensor.c · avg']);
+  });
+
   it('is in the form only: shown under each series, and never given back to the card', () => {
     const config = {
       type: 'custom:apexcharts-card',
