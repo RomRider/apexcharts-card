@@ -3759,6 +3759,7 @@ class ChartsCard extends LitElement {
             stats: series.some((serie) => !hasSlots(serie) && serie.show?.header_stats?.length),
             narrow: ((this._rawConfig.grid_options as { columns?: unknown } | undefined)?.columns as number) <= 6,
             brush: this._rawConfig.series?.some((serie) => serie.show?.in_brush) ? brushChartPixels(this._rawConfig.brush) : 0,
+            colors: config.chart_type === 'heatmap' && config.layout !== 'minimal' && config.apex_config?.legend?.show !== false,
           },
         ),
       this._rawConfig && cardRows(this._rawConfig, isRangeBar(this._rawConfig)),

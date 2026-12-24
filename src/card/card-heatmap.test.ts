@@ -150,6 +150,17 @@ describe('a heatmap', () => {
     expect(await refreshed({ graph_span: '1w', series: [energy] })).toEqual([['update'], ['update']]);
   });
 
+  it('asks for room for its scale in a section', () => {
+    const rows = (config: Record<string, unknown>) => {
+      const card = new Card();
+      card.setConfig({ type: 'custom:apexcharts-card', chart_type: 'heatmap', header: { show: true, title: 'Energy', standard_format: true, show_states: true }, series: [energy], ...config });
+      return card.getGridOptions().min_rows;
+    };
+    const without = rows({ layout: 'minimal' });
+    expect(rows({})).toBe(without + 1);
+    expect(rows({ apex_config: { legend: { show: false } } })).toBe(without);
+  });
+
   it('draws nothing before its data, nor a value of its series in the header', async () => {
     const { card } = await drawn({ graph_span: '1w', series: [energy, { entity: 'sensor.energy', name: 'Meter', show: { in_chart: false, in_header: 'raw' } }] });
     card._graphs[0].slots = undefined;

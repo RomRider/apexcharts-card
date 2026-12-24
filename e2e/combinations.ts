@@ -42,8 +42,8 @@ export const LAYOUTS = { modern: 'modern', classic: 'classic', minimal: 'minimal
 export const SIZES: Record<string, string | undefined> = { 'default size': undefined, small: 'small', large: 'large' };
 
 // Their own layouts: a time axis (line, column), rows of states (timeline), no axis (donut, like pie and radialBar),
-// slots (bar, radar, polarArea, funnel, treemap)
-export const CHARTS = ['line', 'column', 'timeline', 'donut', 'bar', 'radar', 'polarArea', 'funnel', 'treemap'] as const;
+// slots (bar, radar, polarArea, funnel, treemap), rows of slots and a scale of colours (heatmap)
+export const CHARTS = ['line', 'column', 'timeline', 'donut', 'bar', 'radar', 'polarArea', 'funnel', 'treemap', 'heatmap'] as const;
 export type Chart = (typeof CHARTS)[number];
 
 export interface Case {
@@ -96,7 +96,7 @@ const SERIES = [
   { entity: 'sensor.temperature', name: 'A series with a very long name indeed', data_generator: wave(12, 6, 2) },
 ];
 
-const NO_COMPARE: Chart[] = ['polarArea', 'funnel', 'treemap'];
+const NO_COMPARE: Chart[] = ['polarArea', 'funnel', 'treemap', 'heatmap'];
 
 /** The card's configuration for a case */
 export function caseConfig(c: Case): Record<string, unknown> {
@@ -144,6 +144,12 @@ export function caseConfig(c: Case): Record<string, unknown> {
           ...(i === 0 ? { show: { in_header: true } } : {}),
         })),
       });
+      break;
+    case 'heatmap':
+      config.chart_type = c.chart;
+      config.graph_span = '7d';
+      // Its cells are out of the header: one state beside them, as the line chart's
+      series.splice(0, series.length, { ...SERIES[0], cycle: 'day', rows: 'weekday' }, { entity: 'sensor.humidity', show: { in_chart: false } });
       break;
   }
   if (c.brush === 'brush') {

@@ -66,14 +66,15 @@ const AROUND_PLOT = 17 + 61; // the card's borders and padding; the axis labels 
 const HA_TITLE = 73;
 const TITLE_LINE = 39;
 const RANGE_LINE = 41;
+const COLOR_SCALE = 32;
 export function contentMinRows(
   header: ChartCardHeaderExternalConfig = {},
   statesCount: number,
   // The range_selector's places shown (placedLayout): title shares the title's line, header the states'
   range: RangeLayout = {},
   // stats: a series shows header_stats; narrow: 6 columns or less, where states on a side go on top;
-  // brush: the brush chart's height under the chart (brushChartPixels), 0 without
-  { stats = false, narrow = false, brush = 0 } = {},
+  // brush: the brush chart's height under the chart (brushChartPixels), 0 without; colors: with a heatmap's scale there
+  { stats = false, narrow = false, brush = 0, colors = false } = {},
 ): number {
   const scale = header.size === 'small' ? 0.8 : header.size === 'large' ? 1.25 : 1;
   const haTitle = !!header.standard_format && !!header.title;
@@ -114,7 +115,7 @@ export function contentMinRows(
   if (range.bottom) height += RANGE_LINE * lines(range.bottom);
   if (range.title && !rangeInHeader) height += RANGE_LINE * lines(range.title);
   if (narrow && pieces(range.header).includes('navigation')) height += RANGE_LINE;
-  height += brush;
+  height += brush + (colors ? COLOR_SCALE : 0);
   return Math.max(2, Math.ceil((height + AROUND_PLOT + PLOT_MIN + 8) / 64));
 }
 
