@@ -7,7 +7,7 @@
 | `pie` | This will display a pie chart with the last value computed for each sensor |
 | `donut` | This will display a donut chart with the last value computed of each sensor, the same as pie but with a hole in the center |
 | `radialBar` | This will display a radial bar chart with the last value computed for each sensor. Each value is shown as a percentage of its series' `min` (default `0`) to `max` (default `100`): set them for sensors that aren't already in percent |
-| `bar` | Values side by side in named slots (rooms, devices...) instead of over time, one value each, as columns, lines, areas or points. See [category charts](category.md). For columns over time, like the energy of each day, keep the default `line` chart with `type: column` on the series |
+| `bar` | Values side by side in named slots (rooms, devices...) instead of over time, one value each, as columns, lines, areas or points. See [category charts](category.md), and [A usual day, week or year](cycle.md) for the average of each hour of the day or day of the week. For columns over time, like the energy of each day, keep the default `line` chart with `type: column` on the series |
 | `radar` | Each slot is an axis and each series a shape. See [radar](category.md#radar) |
 | `polarArea` | One value per slice, each slice as long as its value. See [polar area](category.md#polar-area-and-funnel) |
 | `funnel` | One value per stage, each stage as wide as its value. See [funnel](category.md#polar-area-and-funnel) |

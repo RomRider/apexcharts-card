@@ -204,7 +204,7 @@ cards:
 
 ## Energy consumption
 
-The energy used per hour, day or month, from Home Assistant's long-term statistics: any energy sensor of the Energy dashboard has them. The buttons switch between today, this week, this month and this year, and the bars follow: hourly for a day, daily for a week or a month, monthly for a year. The arrows go back in time, and `header_stats: [sum]` shows the total of the period shown.
+The energy used per hour, day or month, from Home Assistant's long-term statistics: any energy sensor of the Energy dashboard has them. The buttons switch between today, this week, this month and this year, and the bars follow: hourly for a day, daily for a week or a month, monthly for a year. The arrows go back in time, and `header_stats: [sum]` shows the total of the period shown. For the average of each hour of the day or of each weekday, see [A usual day, week or year](../charts/cycle.md).
 
 ![Energy](../images/examples/energy.png)
 

@@ -3,7 +3,7 @@
 | Name | Type | Default | Description |
 | ---- | :--: | :-----: | ----------- |
 | `type` | string | `mean` | Type of long term statistic to pull. Can be one of `min`, `max`, `mean`, `sum`, `state` or `change`, see [Which `type`](#which-type). With `type: rangeArea`, the value shown in the header and the legend, see [Range area](../charts/range-area.md) |
-| `period` | string | `hour` | Period of statistics to pull. Can be one of `5minute`, `hour`, `day`, `week` or `month` |
+| `period` | string | `hour`, that of the slots with a [`cycle`](../charts/cycle.md) | Period of statistics to pull. Can be one of `5minute`, `hour`, `day`, `week` or `month` |
 | `align` | string | `middle` | Align the data points to the `start`, `end` or `middle` of the period of the statistics |
 
 ## Which `type`
