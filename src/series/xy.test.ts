@@ -28,6 +28,8 @@ describe('an xy chart in the config', () => {
     expect(error([energy, { entity: 'sensor.a', show: { in_chart: false } }])).toBeUndefined();
     // x is another entity, or another attribute
     expect(error([{ ...energy, x: { func: 'max' } }])).toBe('series[0].x: needs an entity or an attribute');
+    // But for the name and the unit of the pairs of a data_generator
+    expect(error([{ entity: 'sensor.a', data_generator: 'return [];', x: { name: 'Charge', unit: '%' } }])).toBeUndefined();
   });
 
   it('refuses what needs a time axis, stacks and other types', () => {
@@ -67,6 +69,15 @@ describe('xySeries, the series a chart draws from', () => {
     expect([all[2].x, all[3].x, all[3].statistics, all[3].data_generator]).toEqual([undefined, undefined, undefined, undefined]);
   });
 
+  it('names what the pairs of a data_generator are drawn against, without loading anything', () => {
+    const pairs = { entity: 'sensor.curve', data_generator: 'return [];' };
+    const [serie, x] = xySeries(config([{ ...pairs, x: { name: 'Charge', unit: '%' } }])) as any[];
+    expect(serie.show).toMatchObject({ in_header: false, legend_value: false });
+    expect(x).toMatchObject({ entity: 'sensor.curve', x_of: 0, name: 'Charge', unit: '%', pairs: true, show: { unit: true } });
+    // Not the unit of its entity, which is that of y
+    expect((xySeries(config([{ ...pairs, x: { name: 'Charge' } }])) as any[])[1].show.unit).toBe(false);
+  });
+
   it('takes an attribute of its own entity, its own options and the offset of its series', () => {
     const [, x] = xySeries(config([{ entity: 'sun.sun', attribute: 'elevation', offset: '-1d', x: { attribute: 'azimuth', func: 'max', transform: 'return x;', unit: '°' } }])) as any[];
     expect(x).toMatchObject({ entity: 'sun.sun', attribute: 'azimuth', offset: '-1d', transform: 'return x;', unit: '°', group_by: { func: 'max' } });
@@ -86,6 +97,9 @@ describe('xySeries, the series a chart draws from', () => {
     expect([all[3].stroke_dash, all[5].stroke_dash > 0, all[5].opacity < 1]).toEqual([undefined, true, true]);
     // Its points fainter
     expect(all[1].opacity).toBeLessThan(1);
+    // The tooltip says once which period it is, and trend lines are thin in every layout
+    expect(all[4].show.offset_in_name).toBe(false);
+    expect([all[3].stroke_width, all[5].stroke_width]).toEqual([2, 2]);
   });
 
   it('leaves other charts alone', () => {
@@ -110,6 +124,7 @@ describe('fillXY, the buckets of its points', () => {
   it('leaves the pairs of a data_generator alone, not the times of one with an x', () => {
     expect(filled({ data_generator: 'return [];' }).point_slot).toBeUndefined();
     expect(filled({ data_generator: 'return [];', x: 'sensor.b' }).point_slot).toBe(60);
+    expect(filled({ data_generator: 'return [];', x: { name: 'Charge' } }).point_slot).toBeUndefined();
   });
 });
 

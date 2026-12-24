@@ -34,6 +34,8 @@ export interface ChartCardSeriesConfig extends ChartCardSeriesExternalConfig {
   // xy charts: the series whose x this one is, or whose trend line (see xySeries), and how long a point is (see Cycle.slot)
   x_of?: number;
   trend_of?: number;
+  // The x of the pairs of a data_generator: only their name and unit
+  pairs?: true;
   point_slot?: Cycle['slot'];
   entry_of?: number;
   slot?: number;

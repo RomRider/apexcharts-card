@@ -275,7 +275,7 @@ function withLayoutAndApexConfig(config: ChartCardConfig, def: ApexOptions): Ape
     merged = mergeDeep(merged, { grid: { padding: { bottom: pie ? 2 : 0 } } }) as ApexOptions;
   }
   // The points of an xy chart read along both axes
-  if (config.chart_type === 'xy') merged = mergeDeep(merged, { grid: { xaxis: { lines: { show: true } } } }) as ApexOptions;
+  if (config.chart_type === 'xy') merged = mergeDeep(merged, { grid: { xaxis: { lines: { show: true } }, padding: { right: 20 } } }) as ApexOptions;
   if (config.chart_type === 'heatmap') {
     // Without its strip, only the ranges of apex_config make a legend: the card has too many
     const own = config.apex_config?.plotOptions?.heatmap?.colorScale as { ranges?: unknown; gradientLegend?: { enabled?: boolean } } | undefined;
@@ -826,7 +826,7 @@ function xyTitles(config: ChartCardConfig, hass: HomeAssistant | undefined): (st
   return [xs, own].map((series) => {
     const texts = series.map((serie) => {
       const entity = hass?.states[serie.entity];
-      return { name: computeName(0, [serie], hass, entity), unit: computeUom(0, [serie], undefined, entity).trim() };
+      return { name: computeName(0, [serie], hass, entity), unit: serie.show.unit === false ? '' : computeUom(0, [serie], undefined, entity).trim() };
     });
     const [units, names] = [new Set(texts.map(({ unit }) => unit)), new Set(texts.map(({ name }) => name))];
     if (!texts.length || units.size > 1) return undefined;

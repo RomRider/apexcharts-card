@@ -102,6 +102,12 @@ describe('an xy chart', () => {
     expect(card._stateShown(card._config.series[1])).toBe(false);
   });
 
+  it('draws the pairs of a data_generator with a name for their x', async () => {
+    const { card, options } = await drawn({ series: [{ entity: 'sensor.energy', data_generator: 'return [[1, 2], [3, 5]];', x: { name: 'Charge', unit: '%' }, trend: true }] });
+    expect(options.series.map(({ data }: { data: number[][] }) => data)).toEqual([[[1, 2], [3, 5]], [[1, 2], [3, 5]]]);
+    expect(card._graphs.map((graph: unknown) => !!graph)).toEqual([true, false, false]);
+  });
+
   it('keeps the bounds of apex_config, and is the same without new data', async () => {
     const { options, update } = await drawn({ series: [energy], apex_config: { xaxis: { min: 0, tickAmount: 4 } } });
     expect([options.xaxis.min, options.xaxis.tickAmount, options.xaxis.max >= 9]).toEqual([undefined, undefined, true]);

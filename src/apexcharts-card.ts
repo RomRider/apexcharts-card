@@ -150,7 +150,7 @@ import {
   treemapSeries,
 } from './series/category';
 import { cellGap, colorRanges, heatmapRows, scaleColors, solidBackground } from './series/heatmap';
-import { niceAxis, trendLine, XYPoint, xyPoints, xySeries } from './series/xy';
+import { givesPairs, niceAxis, trendLine, XYPoint, xyPoints, xySeries } from './series/xy';
 import { apexForCompared, comparedYAxes, drawColumnsInOrder, ownPositions } from './data/compare-apex';
 import {
   checkEnergyDate,
@@ -1461,11 +1461,11 @@ class ChartsCard extends LitElement {
       const own = serie.entry_of === undefined ? index : isOneRow(config.chart_type) ? (serie.slot as number) : serie.entry_of;
       this._headerColors[index] = haColor(serie.color || defColors[own % defColors.length]);
       // A series with entities draws their values: it loads none of its own
-      if (!serie.entity || serie.entities || serie.trend_of !== undefined) return undefined;
+      if (!serie.entity || serie.entities || serie.trend_of !== undefined || serie.pairs) return undefined;
       const graphEntry = new GraphEntry(index, this._graphSpan, caching, serie, config.span, this._codeScope(config));
       // Not an entry, which is one slot
       graphEntry.namesSlots = isCategoryChart(config.chart_type) && serie.entry_of === undefined;
-      graphEntry.givesPairs = config.chart_type === 'xy' && !!serie.data_generator && !serie.x && serie.show.in_chart;
+      graphEntry.givesPairs = config.chart_type === 'xy' && givesPairs(serie) && serie.show.in_chart;
       graphEntry.givesRows = config.chart_type === 'heatmap' && serie.entry_of === undefined && serie.show.in_chart;
       graphEntry.cycleFormat = () => ({ lang: getLang(config, this._hass), hour12: is12Hour(config, this._hass) });
       graphEntry.onNewStates = () => this._dataChanged();
@@ -3218,7 +3218,7 @@ class ChartsCard extends LitElement {
     this._comparedValues = compared;
     const pointsOf = (serie: ChartCardSeriesConfig): XYPoint[] => {
       const history = this._graphs?.[serie.index]?.history ?? [];
-      const x = config.series.findIndex((other) => other.x_of === serie.index);
+      const x = config.series.findIndex((other) => other.x_of === serie.index && !other.pairs);
       const points = x < 0 ? (history as XYPoint[]) : xyPoints(history, this._graphs?.[x]?.history);
       return serie.invert ? points.map(([own, y, ts]) => [own, -y, ts]) : points;
     };

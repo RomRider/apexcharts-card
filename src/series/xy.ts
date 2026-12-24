@@ -11,9 +11,15 @@ const TYPES = ['scatter', 'line', 'area'];
 const TIME_OPTIONS = ['extend_to', 'time_delta', 'min', 'max', 'range', 'color_threshold', 'stack_group'] as const;
 const TIME_SHOW_OPTIONS = ['extremas', 'chart_stats'] as const;
 
-type Drawn = ChartCardSeriesExternalConfig & { compare_of?: number; x_of?: number; trend_of?: number; point_slot?: Cycle['slot'] };
+type Drawn = ChartCardSeriesExternalConfig & { compare_of?: number; x_of?: number; trend_of?: number; pairs?: true; point_slot?: Cycle['slot'] };
 
 const xOf = ({ x }: ChartCardSeriesExternalConfig): ChartCardXConfig | undefined => (typeof x === 'string' ? { entity: x } : x);
+
+/** Whether the data_generator of a series returns `[x, y]`: without `x`, or with one that only names them */
+export function givesPairs(serie: ChartCardSeriesExternalConfig): boolean {
+  const x = xOf(serie);
+  return !!serie.data_generator && !x?.entity && !x?.attribute;
+}
 
 /** Why the options of an xy chart, or its options on another chart, can't be drawn. undefined when they can */
 export function xyConfigError(config: ChartCardExternalConfig): string | undefined {
@@ -40,9 +46,9 @@ export function xyConfigError(config: ChartCardExternalConfig): string | undefin
     if (show) return notSupported(`${name}.show.${show}`);
     if (serie.type !== undefined && !TYPES.includes(serie.type)) return notSupported(`${name}.type: ${serie.type}`);
     const x = xOf(serie);
-    if (!x) {
-      if (serie.show?.header_stats?.length) return `${name}.show.header_stats needs times: without x, its data_generator returns [x, y]`;
+    if (!x || givesPairs(serie)) {
       if (!serie.data_generator) return `${name}: an xy chart needs its x, or a data_generator that returns [x, y]`;
+      if (serie.show?.header_stats?.length) return `${name}.show.header_stats needs times: without x, its data_generator returns [x, y]`;
       if (serie.group_by?.func && serie.group_by.func !== 'raw') return `${name}.group_by needs times: without x, its data_generator returns [x, y]`;
       continue;
     }
@@ -83,8 +89,10 @@ export function xySeries(config: ChartCardExternalConfig): ChartCardSeriesExtern
         entity,
         ...(offset === undefined ? {} : { offset }),
         group_by: { ...(groupBy?.duration ? { duration: groupBy.duration } : {}), ...(func ? { func } : {}) },
-        show: { ...hidden, in_chart: false },
+        // Its offset is that of the series, whose name has it. Without a unit, not that of the entity, which is y's
+        show: { ...hidden, in_chart: false, offset_in_name: false, ...(givesPairs(serie) ? { unit: !!x.unit } : {}) },
         x_of: index,
+        ...(givesPairs(serie) ? { pairs: true as const } : {}),
       });
     }
     if (serie.trend) {
@@ -92,6 +100,7 @@ export function xySeries(config: ChartCardExternalConfig): ChartCardSeriesExtern
         entity: serie.entity,
         ...(offset === undefined ? {} : { offset }),
         type: 'line',
+        stroke_width: 2,
         color: serie.color || colors[index % colors.length],
         ...(serie.yaxis_id === undefined ? {} : { yaxis_id: serie.yaxis_id }),
         ...(serie.compare_of === undefined ? {} : { stroke_dash: 5, opacity: serie.opacity }),
@@ -102,7 +111,7 @@ export function xySeries(config: ChartCardExternalConfig): ChartCardSeriesExtern
     return added;
   });
   const series = config.series.map((serie) =>
-    serie.data_generator && !serie.x && serie.show?.in_chart !== false ? { ...serie, show: { in_header: false, legend_value: false, ...serie.show } } : serie,
+    givesPairs(serie) && serie.show?.in_chart !== false ? { ...serie, show: { in_header: false, legend_value: false, ...serie.show } } : serie,
   );
   return [...series, ...more];
 }
@@ -110,8 +119,8 @@ export function xySeries(config: ChartCardExternalConfig): ChartCardSeriesExtern
 /** Fills in the buckets of a series against an `x`, or of that x, in the series itself: a point for each */
 export function fillXY(serie: Drawn): void {
   if (serie.trend_of !== undefined || (serie.show?.in_chart === false && serie.x_of === undefined)) return;
-  // The pairs of a data_generator have no time
-  if (serie.data_generator && !serie.x) return;
+  // Pairs have no time
+  if (serie.pairs || givesPairs(serie)) return;
   const slot = calendarSlot(serie.group_by?.duration ?? DEFAULT_DURATION, 'series');
   if (!slot) return;
   fillSlots(serie, slot, DEFAULT_DURATION, 'time_avg');

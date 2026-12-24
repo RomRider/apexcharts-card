@@ -1695,6 +1695,8 @@ describe('an xy chart', () => {
     // Several entities: their unit, when it is the same
     expect(titles([energy, { entity: 'sensor.bedroom', x: 'sensor.bedroom' }])).toEqual(['°C', undefined]);
     expect(titles([{ entity: 'sensor.energy', data_generator: 'return [];' }])).toEqual([undefined, 'Heat pump (kWh)']);
+    expect(titles([{ entity: 'sensor.energy', data_generator: 'return [];', x: { name: 'Charge', unit: '%' } }])[0]).toBe('Charge (%)');
+    expect(titles([{ entity: 'sensor.energy', data_generator: 'return [];', x: { name: 'Charge' } }])[0]).toBe('Charge');
     expect(titles([energy], { layout: 'minimal' })).toEqual([undefined, undefined]);
     expect(titles([energy], { apex_config: { xaxis: { title: { text: 'Mine' } } } })[0]).toBe('Mine');
   });
