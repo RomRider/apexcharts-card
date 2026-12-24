@@ -673,7 +673,8 @@ describe('a data_generator that names slots', () => {
   });
 
   it('shows above the chart why it draws nothing', async () => {
-    const { card } = await drawn({ series: [{ ...energy, group_by: { func: 'avg' } }] });
+    // Once with its compared period, a series of the card's own
+    const { card } = await drawn({ series: [{ ...energy, compare: true, group_by: { func: 'avg' } }] });
     expect(card._dataErrors()).toEqual(['series[0].group_by.func: needs times, and the data_generator gives slot names']);
   });
 

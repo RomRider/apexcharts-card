@@ -252,7 +252,8 @@ export default class GraphEntry {
       time_avg: timeWeightedAverage,
     };
     this._cache = config.statistics ? false : cache;
-    this._name = `series[${index}]`;
+    // A compared period is its series', the one of the config
+    this._name = `series[${config.compare_of ?? index}]`;
     this._entityID = config.entity;
     this._graphSpan = graphSpan;
     this._config = config;
