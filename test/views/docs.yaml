@@ -649,3 +649,90 @@ cards:
             Sport: { Wed: 3 },
           };
           return Object.entries(lessons).flatMap(([lesson, days]) => Object.entries(days).map(([day, hours]) => [lesson, day, hours]));
+  # xy-heating.png: the first example of docs/source/charts/xy.md, made up
+  - type: custom:apexcharts-card
+    chart_type: xy
+    header:
+      title: Heating by outdoor temperature
+      icon: mdi:heat-pump
+    series:
+      - entity: sensor.heat_pump_energy
+        name: Heat pump
+        trend: true
+        show: { in_header: true }
+        x: { name: Outdoor temperature, unit: °C }
+        data_generator: |
+          const seed = (n) => { const x = Math.sin(n * 12.9898) * 43758.5453; return x - Math.floor(x); };
+          return Array.from({ length: 90 }, (_, i) => {
+            const t = 9 - i / 9 + 3.5 * Math.sin(i / 4.3) + 4 * (seed(i) - 0.5);
+            return [t, Math.max(2, 25 - 1.25 * t + 5 * (seed(i + 200) - 0.5))];
+          });
+  # xy-compare.png: this winter against the last one of docs/source/charts/xy.md, made up
+  - type: custom:apexcharts-card
+    chart_type: xy
+    header:
+      title: Since the new insulation
+      icon: mdi:home-thermometer
+    graph_span: 90d
+    series:
+      - entity: sensor.heat_pump_energy
+        name: Heat pump
+        trend: true
+        compare: -1y
+        show: { in_header: true, header_compare: false }
+        x: { name: Outdoor temperature, unit: °C }
+        data_generator: |
+          const seed = (n) => { const x = Math.sin(n * 12.9898) * 43758.5453; return x - Math.floor(x); };
+          const before = end.getTime() < Date.now() - 86400000;
+          const from = before ? 400 : 0;
+          return Array.from({ length: 90 }, (_, i) => {
+            const t = 8 - i / 11 + 3.5 * Math.sin(i / (before ? 5.1 : 4.3)) + 4 * (seed(i + from) - 0.5);
+            return [t, Math.max(2, (before ? 31 - 1.5 * t : 23 - 1.1 * t) + 4 * (seed(i + from + 200) - 0.5))];
+          });
+  # xy-sun.png: the sun of docs/source/charts/xy.md, made up: at 45° north on December 21st, until 14:00
+  - type: custom:apexcharts-card
+    chart_type: xy
+    header:
+      title: The sun today
+      icon: mdi:weather-sunny
+    series:
+      - entity: sensor.outside_temperature
+        name: Elevation
+        unit: °
+        type: area
+        color: orange
+        show: { in_header: true }
+        x: { name: Azimuth, unit: ° }
+        data_generator: |
+          const rad = Math.PI / 180, lat = 45 * rad, dec = -23.4 * rad, points = [];
+          for (let minutes = 0; minutes <= 14 * 60; minutes += 10) {
+            const hour = (minutes / 4 - 180) * rad;
+            const height = Math.asin(Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * Math.cos(hour));
+            const side = Math.atan2(Math.sin(hour), Math.cos(hour) * Math.sin(lat) - Math.tan(dec) * Math.cos(lat));
+            if (height > 0) points.push([180 + side / rad, height / rad]);
+          }
+          return points;
+  # xy-curve.png: the heating curve of docs/source/charts/xy.md, its points made up
+  - type: custom:apexcharts-card
+    chart_type: xy
+    header:
+      title: Heating curve
+      icon: mdi:radiator
+    series:
+      - entity: sensor.outside_temperature
+        name: Flow temperature
+        opacity: 0.5
+        show: { in_header: true }
+        x: { name: Outdoor temperature, unit: °C }
+        data_generator: |
+          const seed = (n) => { const x = Math.sin(n * 12.9898) * 43758.5453; return x - Math.floor(x); };
+          return Array.from({ length: 168 }, (_, i) => {
+            const t = 4 + 4 * Math.sin(i / 24 * 2 * Math.PI - 2) + 5 * Math.sin(i / 60) + seed(i) - 0.5;
+            return [t, 37.5 - 0.62 * t + (t < 0 ? 0.35 * t : 0) + 2.4 * (seed(i + 300) - 0.5)];
+          });
+      - entity: sensor.outside_temperature
+        name: Curve
+        type: line
+        z_index: 1
+        data_generator: |
+          return [[-15, 48], [0, 38], [20, 25]];
