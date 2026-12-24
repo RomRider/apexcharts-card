@@ -96,6 +96,8 @@ cards:
             chart_type: bar
             horizontal: true
             header: { show: true, title: 'bar, horizontal' }
+            # As tall as the others of its row, which have the names of their series in the header
+            apex_config: { chart: { height: 225 } }
             yaxis: [{ min: 0, max: 100 }]
             series:
               - name: Battery
@@ -158,7 +160,7 @@ cards:
             chart_type: treemap
             # Like the other charts of the grid: no states, its tiles carry the values
             header: { show: true, title: treemap, show_states: false }
-            apex_config: { chart: { height: 240 } }
+            apex_config: { chart: { height: 250 } }
             all_series_config: { unit: kWh }
             series:
               - name: Kitchen

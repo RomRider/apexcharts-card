@@ -85,7 +85,7 @@ A chart acts on the series it has and leaves out the others, so one button can d
 * `isolate-series` shows only the series picked in every chart. When every chart already does, it shows every series again.
 * `show-series` and `hide-series` always show or always hide them.
 
-On a [category chart](../charts/category.md#header-and-tooltip), a button reaches what a tap on the header reaches: a series with `entities` is picked by its `id` or `index`, an entry by its `entity`. On a bar chart or a radar, picking an entry hides or shows its whole series. A funnel's stages and the tiles of a treemap's series without `entities` can't be hidden.
+On a [category chart](../charts/category.md#header-and-tooltip), a button reaches what a tap on the header reaches: a series with `entities` is picked by its `id` or `index`, an entry by its `entity`. On a bar chart or a radar, picking an entry hides or shows its whole series. A series whose `data_generator` [names the slots](../charts/category.md#slots-from-a-data_generator) is picked by its `id` or `index` too. These can't be hidden: a funnel's stages, the tiles of a treemap's series of a single value, and the slices of a polar area when a `data_generator` names them.
 
 A mistake in the `apexcharts_card` part (an unknown action, a series picked with both `id` and `entity`, ...) is logged in the browser console, and the button does nothing.
 

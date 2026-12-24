@@ -575,6 +575,17 @@ describe('legend value', () => {
     );
   });
 
+  it('has no value for a series whose data_generator names slots, as one with entities', () => {
+    const config = makeConfig({ in_legend: true, unit: true, legend_value: true });
+    const label = (graph: object) =>
+      (getLayoutConfig(config, () => legendHass, [graph] as any).legend?.formatter as any)('', {
+        seriesIndex: 0,
+        w: { globals: { series: [[4, 2]] } },
+      });
+    expect(label({})).toHaveLength(2);
+    expect(label({ slots: [['Kitchen', 4]] })).toEqual(['Energy']);
+  });
+
   it('has nothing for a series left out of the legend, not even a marker', () => {
     expect(legend({ in_legend: false, legend_value: true })).toBe('');
     const markers = (in_legend: boolean) =>
@@ -1073,8 +1084,10 @@ describe('bar charts', () => {
     expect(layout({}, [rooms, { entity: 'sensor.s0', type: 'line' }]).stroke?.width).toEqual([0, 2]);
   });
 
-  it('shows the legend in the modern layout when the header doesn’t name every series', () => {
-    expect(layout({}, [rooms]).legend?.show).toBe(true);
+  it('shows the legend in the modern layout when the header doesn’t name every series: a polar area’s slices, a funnel’s stages', () => {
+    expect(layout({}, [rooms, rooms]).legend?.show).toBe(false);
+    expect(layout({ header: { show: true, show_states: true, show_dots: false } }, [rooms, rooms]).legend?.show).toBe(true);
+    expect(layout({ chart_type: 'polarArea' }, [rooms]).legend?.show).toBe(true);
     expect(layout({}, [{ entity: 'sensor.s0' }, { entity: 'sensor.s0' }]).legend?.show).toBe(false);
     expect(layout({ layout: 'classic' }, [{ entity: 'sensor.s0' }]).legend?.show).toBe(true);
   });
@@ -1365,6 +1378,31 @@ describe('polarArea, funnel and treemap charts', () => {
     expect(stage).toContain('<div class="apexcharts-tooltip-title">Bedroom</div>');
     expect(stage).toContain('50 %');
     expect(stage).toContain('blue');
+  });
+
+  it("names the row of a funnel's tooltip after the series whose data_generator names the stages, once it has loaded", () => {
+    const external = {
+      type: 'custom:apexcharts-card',
+      chart_type: 'funnel',
+      series: [{ entity: 'sensor.a', name: 'Energy', data_generator: "return [['Kitchen', 21]];" }],
+    } as ChartCardExternalConfig;
+    const config = withCardDefaults(external);
+    config.series.forEach((serie, index) => fillSeries(serie, index, config.chart_type, config.graph_span));
+    config.series_in_graph = config.series;
+    config.series_in_brush = [];
+    const graphs: any[] = [{}];
+    const slotSerie = () => config.series[0];
+    const tooltip = getLayoutConfig(config, () => unitHass, graphs, undefined, undefined, undefined, undefined, slotSerie).tooltip;
+    const w = {
+      globals: { seriesNames: [''], colors: ['red'], collapsedSeriesIndices: [], labels: ['Kitchen'] },
+      seriesData: { seriesX: [], series: [[21]] },
+      config: { series: [{}], tooltip: { y: tooltip?.y }, xaxis: { categories: ['Kitchen'] } },
+    };
+    const stage = () => (tooltip?.custom as Fn)({ w, seriesIndex: 0, dataPointIndex: 0 });
+    // A series of one slot, named after it: the row has no name of its own
+    expect(stage()).not.toContain('Energy');
+    graphs[0].slots = [['Kitchen', 21]];
+    expect(stage()).toContain('Energy');
   });
 
   it("keeps the card's tooltip look and no crosshair on a funnel", () => {

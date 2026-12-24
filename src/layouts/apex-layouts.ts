@@ -36,7 +36,7 @@ import {
   TooltipContext,
 } from '../interaction/time-tooltip';
 import { defaultLineWidth, headerShowsDots, layoutModern, MODERN_AREA_OPACITY, modernBar } from './modern';
-import { barGroup, hasSlotAxis, isCategoryChart, isOneRow, oneRowName, POLAR_OPACITY, slotLane } from '../series/category';
+import { barGroup, hasSlotAxis, hasSlots, isCategoryChart, isOneRow, oneRowName, POLAR_OPACITY, slotLane } from '../series/category';
 import { RADAR_MARKER_SIZE, RADAR_OPACITY, RADAR_STROKE_WIDTH, radarFitOf } from '../series/radar';
 import { ownPositions } from '../data/compare-apex';
 import { getLocales, getDefaultLocale, resolveLocaleName } from '../i18n/locales';
@@ -119,7 +119,7 @@ export function getLayoutConfig(
       y: {
         formatter: getYTooltipFormatter(config, getHass, graphs, slotSerie),
       },
-      custom: getTimeTooltip(config, getPointerX, getHass, card) ?? getCategoryTooltip(config, getHass, card, slotSerie),
+      custom: getTimeTooltip(config, getPointerX, getHass, card) ?? getCategoryTooltip(config, getHass, card, graphs, slotSerie),
       // Category charts: the series of the slot under the pointer, anywhere in it
       // A radar's: on hovering a point
       ...(categoryTooltipOn(config) && config.chart_type === 'bar' ? { shared: true, intersect: false } : {}),
@@ -164,8 +164,7 @@ export function getLayoutConfig(
     legend: {
       position: 'bottom',
       // The modern header already names every series with its value: apex_config.legend.show brings the legend back.
-      // Not the series of a category chart that has entries, which stay out of the header unless asked
-      // Nor a treemap's groups: its tiles have their names
+      // Not the entries of a polar area or a funnel, which stay out of it unless asked. A treemap's tiles have their names
       show: config.chart_type !== 'treemap' && (config.layout !== 'modern' || (isCategoryChart(config.chart_type) && !headerShowsDots(config))),
       formatter: getLegendFormatter(config, getHass, graphs, getLegendState, slotSerie),
       markers: getLegendMarkers(config),
@@ -184,9 +183,7 @@ export function getLayoutConfig(
       // ApexCharts' hover marker sits on the point nearest the mouse, which the time tooltip's highlight replaces
       ...(getPointerX && timeTooltipOn(config) ? { hover: { size: 0 } } : {}),
       // A scatter series of a bar chart is only its points, a line or an area of one value (without entities) its point
-      ...(config.chart_type === 'bar' && config.series_in_graph.some(pointed)
-        ? { size: config.series_in_graph.map((serie) => (pointed(serie) && serie.show.points !== false ? 6 : 0)) }
-        : {}),
+      ...(config.chart_type === 'bar' && config.series_in_graph.some((serie) => pointed(serie)) ? { size: barPoints(config) } : {}),
       // A radar's previous periods without points, over the series' own, and the series with `show.points: false`
       ...(config.chart_type === 'radar' && !config.series_in_graph.every(radarPointed)
         ? { size: config.series_in_graph.map((serie) => (radarPointed(serie) ? RADAR_MARKER_SIZE : 0)) }
@@ -410,7 +407,9 @@ function getSeries(config: ChartCardConfig, hass: HomeAssistant | undefined, bru
     }));
   }
   // One series of a value per stage
-  if (config.chart_type === 'funnel') return [{ name: oneRowName(series, seriesNames(series, hass)), data: [] }];
+  if (config.chart_type === 'funnel') {
+    return [{ name: oneRowName(series, seriesNames(series, hass)), data: [] }];
+  }
   if (TIMESERIES_TYPES.includes(config.chart_type)) {
     const names = seriesNames(series, hass);
     return series.map((serie, index) => {
@@ -633,14 +632,17 @@ function getCategoryTooltip(
   config: ChartCardConfig,
   getHass: () => HomeAssistant | undefined,
   card: unknown,
+  graphs: (GraphEntry | undefined)[] | undefined,
   slotSerie?: SlotSerie,
 ) {
   if (!categoryTooltipOn(config)) return undefined;
   const custom = tooltipCustom(config, getHass, card);
   if (isOneRow(config.chart_type)) {
-    const name = oneRowName(config.series_in_graph, seriesNames(config.series_in_graph, getHass()));
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     return ({ w, seriesIndex, dataPointIndex }: { w: any; seriesIndex: number; dataPointIndex: number }) => {
+      // Once its series loaded: the slots a data_generator names are only known then
+      const drawn = config.series_in_graph;
+      const name = oneRowName(drawn, seriesNames(drawn, getHass()), graphs);
       // A polar area's slice is ApexCharts' series, a funnel's stage the point of its one series
       const polar = config.chart_type === 'polarArea';
       const j = polar ? seriesIndex : dataPointIndex;
@@ -879,7 +881,13 @@ function getPlotOptions_radialBar(config: ChartCardConfig, getHass: () => HomeAs
 // A radar's series drawn with points: not its previous periods, nor one with `show.points: false`
 const radarPointed = (serie: ChartCardSeriesConfig) => serie.compare_of === undefined && serie.show.points !== false;
 // A series of a bar chart drawn as points: a scatter, a line or an area of a single slot, which has no line to draw
-const pointed = (serie: ChartCardSeriesConfig) => serie.type === 'scatter' || (serie.type !== 'column' && !serie.entities);
+const pointed = (serie: ChartCardSeriesConfig, graphs?: (GraphEntry | undefined)[]) =>
+  serie.type === 'scatter' || (serie.type !== 'column' && !serie.entities && (graphs?.[serie.index]?.slots?.length ?? 0) < 2);
+
+// The size of the points of each series of a bar chart, once its generators have run (`graphs`) by the slots they name
+export function barPoints(config: ChartCardConfig, graphs?: (GraphEntry | undefined)[]): number[] {
+  return config.series_in_graph.map((serie) => (pointed(serie, graphs) && serie.show.points !== false ? 6 : 0));
+}
 
 // A radar's or a polar area's lines, as the modern layout's grid
 const MODERN_LINES = 'var(--divider-color)';
@@ -927,7 +935,8 @@ function getLegendFormatter(
     const entity = hass?.states[serie.entity];
     const name = computeName(opts.seriesIndex, config.series_in_graph, hass, entity);
     const source = serie.show.legend_value;
-    if (!source) return [name];
+    // A series of several slots has no value of its own
+    if (!source || hasSlots(serie, graphs)) return [name];
     // `raw`, `before_now` and `after_now` show the series' own value, the way `in_header` does. So does `true`
     // for a rangeArea series, whose chart data is only its band, or a column series (see `legendStates`).
     const state = getLegendState?.(serie.index);

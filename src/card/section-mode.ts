@@ -104,7 +104,7 @@ export function contentMinRows(
       mode === 'table'
         ? (stats ? 39 : 8) + 26 * statesCount
         : mode === 'compact'
-          ? (stats ? 3 + 26 * statesCount : 12 + 13 * statesCount)
+          ? (stats ? 6 + 26 * statesCount : 15 + 13 * statesCount)
           : stacked * lines;
     height += states * scale;
   }

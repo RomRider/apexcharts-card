@@ -57,9 +57,9 @@ describe('a series that fails to load', () => {
 describe('a data_action that fails', () => {
   it('is told once by the card, for all the series that share it', () => {
     const c = cardWith(works, works, works);
-    expect(c._actionErrors()).toEqual([]);
+    expect(c._dataErrors()).toEqual([]);
     c._graphs[0].actionError = c._graphs[2].actionError = 'Not found';
-    expect(c._actionErrors()).toEqual(['Not found']);
+    expect(c._dataErrors()).toEqual(['Not found']);
   });
 
   it('is refused without a data_generator', () => {

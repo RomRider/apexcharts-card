@@ -144,7 +144,7 @@ function entitiesError(
  * The series, then a series for each entry of those with `entities`: the series' options with the entry's over them,
  * out of the chart (its series draws its value), in the header with `show.in_header`, of the entry or its series
  * (default: not). `entry_of` is its series' index, `slot` its index in `entities`. The series with entries have no value
- * of their own: they stay out of the header and the legend's values. The entries of a compared copy (see compareSeries)
+ * of their own: the header shows at most their name (see namedInHeader), the legend no value. The entries of a compared copy (see compareSeries)
  * are copies of its series' entries, their `compare_of`, out of the header; those with an offset of their own aren't.
  */
 export function entrySeries(config: ChartCardExternalConfig): ChartCardSeriesExternalConfig[] {
@@ -182,7 +182,7 @@ export function entrySeries(config: ChartCardExternalConfig): ChartCardSeriesExt
       entryIndex.set(`${index} ${slot}`, config.series.length + entries.length);
       entries.push(copy);
     });
-    return { ...serie, show: { ...show, in_header: false, legend_value: false } };
+    return { ...serie, show: { ...show, in_header: show?.in_header !== false, legend_value: false } };
   });
   return entries.length ? [...series, ...entries] : config.series;
 }
@@ -205,20 +205,38 @@ export interface CategoryRow {
   indexes: number[];
 }
 
+// A slot a data_generator names, and its value
+export type GeneratedSlot = [string, number | null];
+
 /**
- * The rows of the series drawn in a category chart, in order: the values of a series' entries, in their order, or
- * its own value in a slot named after it. `value` gives the value of a series by its index, `label` the label of a
- * slot from its series. An inverted value is drawn as its opposite.
+ * The slots a data_generator names on a category chart: its points whose first item is text, in the order of their
+ * names, the last value of a name. undefined when it gives times (numbers, Dates read as numbers). None and an `error`
+ * when it gives both, or when a `group_by` func (`grouped`) would need times. `name` names the series in it.
+ */
+export function generatedSlots(points: unknown[], name: string, grouped: boolean): { slots: GeneratedSlot[]; error?: string } | undefined {
+  const named = points.filter((point): point is [string, number | null] => Array.isArray(point) && typeof point[0] === 'string');
+  if (!named.length) return undefined;
+  if (named.length < points.filter((point) => point != null).length) {
+    return { slots: [], error: `${name}.data_generator: gives both slot names and times. On a category chart, a time is a number or a Date, not text` };
+  }
+  if (grouped) return { slots: [], error: `${name}.group_by.func: needs times, and the data_generator gives slot names` };
+  return { slots: [...new Map(named.map(([slot, value]) => [slot, value ?? null]))] };
+}
+
+/**
+ * The rows of the series drawn in a category chart, in order: the values of a series' entries, in their order, the
+ * slots its data_generator names (`named`, see generatedSlots), or its own value in a slot named after it. `value`
+ * gives the value of a series by its index, `label` the label of a slot from its series. An inverted value is drawn as
+ * its opposite.
  */
 export function categoryRows(
   series: ChartCardSeriesConfig[],
   value: (index: number) => number | null,
   label: (serie: ChartCardSeriesConfig) => string,
+  named: (index: number) => GeneratedSlot[] | undefined = () => undefined,
 ): CategoryRow[] {
-  const drawn = (serie: ChartCardSeriesConfig) => {
-    const own = value(serie.index);
-    return serie.invert && own !== null ? -own : own;
-  };
+  const inverted = (serie: ChartCardSeriesConfig, own: number | null) => (serie.invert && own !== null ? -own : own);
+  const drawn = (serie: ChartCardSeriesConfig) => inverted(serie, value(serie.index));
   // Two entries of a series, or two series of their own (one group of columns), never share a slot: a label that
   // only repeats once named, as two friendly names, is made unique. A previous period keeps its series' slot
   const own = new Set<string>();
@@ -235,6 +253,10 @@ export function categoryRows(
   return series
     .filter((serie) => serie.show.in_chart && serie.entry_of === undefined)
     .map((serie) => {
+      const slots = named(serie.index);
+      if (slots) {
+        return { labels: slots.map(([name]) => name), values: slots.map(([, slot]) => inverted(serie, slot)), indexes: slots.map(() => serie.index) };
+      }
       if (!serie.entities) return { labels: [slotLabel(serie, own)], values: [drawn(serie)], indexes: [serie.index] };
       const entries = series.filter((entry) => entry.entry_of === serie.index);
       const taken = new Set<string>();
@@ -271,9 +293,17 @@ export function categorySlots(
 // The fill of a polar area's slices without an `opacity`: ApexCharts' own
 export const POLAR_OPACITY = 0.7;
 
-// The name of a chart of one row of values: its series with entities', none for series of their own, each a slot
-export function oneRowName(series: ChartCardSeriesConfig[], names: string[]): string {
-  return series.length === 1 && series[0].entities ? names[0] : '';
+// Whether a series has several slots: with entities, or whose data_generator names them, known once it has run (`graphs`)
+export function hasSlots(
+  serie: Pick<ChartCardSeriesConfig, 'index' | 'entities'>,
+  graphs?: ({ slots?: GeneratedSlot[] } | undefined)[],
+): boolean {
+  return !!serie.entities || !!graphs?.[serie.index]?.slots;
+}
+
+// The name of a chart of one row of values: its series of several slots', none for series of their own, each a slot
+export function oneRowName(series: ChartCardSeriesConfig[], names: string[], graphs?: Parameters<typeof hasSlots>[1]): string {
+  return series.length === 1 && hasSlots(series[0], graphs) ? names[0] : '';
 }
 
 /** The slots of a chart of one row of values: the value of each slot, from whichever row has one, and its series */
@@ -341,10 +371,12 @@ export function treemapSeries(groups: TreemapGroup[], fill: (source: number) => 
 export function barGroup(
   config: Pick<ChartCardConfig, 'stacked'>,
   serie: Pick<ChartCardSeriesConfig, 'index' | 'type' | 'stack_group' | 'entities' | 'compare_of' | 'offset'>,
+  // A series of several slots: with entities, or the names of its data_generator once it runs
+  grouped = !!serie.entities,
 ): string | undefined {
   if (serie.type !== 'column') return undefined;
   if (config.stacked) return serie.stack_group ?? 'stacked';
-  if (serie.entities) return `series ${serie.index}`;
+  if (grouped) return `series ${serie.index}`;
   // A previous period's beside its series', in the same slot
   return serie.compare_of === undefined ? 'slots' : `slots ${serie.offset}`;
 }

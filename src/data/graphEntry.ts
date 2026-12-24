@@ -32,6 +32,7 @@ import { generatedStates, resumeStateCache, StatePoint, timelineState } from '..
 import { edgeConfig, mergeEdges, rangePoints, splitGeneratedRange } from '../series/range-area';
 import { curveBetween, isChartEdge } from '../series/band-edges';
 import { candlePoints, splitGeneratedCandles } from '../series/candlestick';
+import { GeneratedSlot, generatedSlots } from '../series/category';
 import { windowPoints } from './window-points';
 import { stateTable, stateValue } from '../series/state-values';
 
@@ -205,10 +206,18 @@ export default class GraphEntry {
   public loaded = false;
   // Whether the series met states that aren't numbers (on, off, a state_map's), whatever a transform makes of them
   public ofStates = false;
-  // `onlyNamed`, for the history it was read from
-  private _named?: { history: EntityCachePoints; only: boolean };
+  // `onlyNamed`, for the history or the slots it was read from
+  private _named?: { points: [unknown, number | null][]; only: boolean };
   // Why the last `data_action` failed, for the card to show
   public actionError?: string;
+  // On a category chart, set by the card: the points of its data_generator named by text are slots (see `slots`)
+  public namesSlots = false;
+  // Why the slots its data_generator names can't be drawn, for the card to show
+  public slotsError?: string;
+  // The slots its data_generator names on a category chart, its values those of no time (see generatedSlots)
+  public slots?: GeneratedSlot[];
+  // `series[index]`, in its messages
+  private _name: string;
   // The end of the window it came for
   private _loadedTo?: number;
 
@@ -243,6 +252,8 @@ export default class GraphEntry {
       time_avg: timeWeightedAverage,
     };
     this._cache = config.statistics ? false : cache;
+    // A compared period is its series', the one of the config
+    this._name = `series[${config.compare_of ?? index}]`;
     this._entityID = config.entity;
     this._graphSpan = graphSpan;
     this._config = config;
@@ -284,10 +295,11 @@ export default class GraphEntry {
 
   /** Whether all its values are numbers the state_map names, of two or more: its y-axis shows the names, like states */
   get onlyNamed(): boolean {
-    if (this._named?.history !== this.history) {
+    const points: [unknown, number | null][] = this.slots ?? this.history;
+    if (this._named?.points !== points) {
       const names = stateTable(this._config.state_map, false).map(([, value]) => value);
-      const values = names.length > 1 ? this._filterNulls(this.history) : [];
-      this._named = { history: this.history, only: values.length > 0 && values.every(([, value]) => names.includes(value)) };
+      const values = names.length > 1 ? points.flatMap(([, value]) => (value === null ? [] : [value])) : [];
+      this._named = { points, only: values.length > 0 && values.every((value) => names.includes(value)) };
     }
     return this._named.only;
   }
@@ -643,6 +655,16 @@ export default class GraphEntry {
             ? ([point[0], this._value(point[1]), ...point.slice(2)] as unknown as HistoryPoint)
             : point,
         );
+      }
+      let named = this.namesSlots ? generatedSlots(history.data, this._name, this._config.group_by.func !== 'raw') : undefined;
+      // Nothing after names: no slots, rather than one of its own
+      if (this.slots && !history.data.length) named = { slots: [] };
+      // Only now: a run that failed leaves the slots it had
+      this.slots = named?.slots;
+      this.slotsError = named?.error;
+      if (named) {
+        this._computedHistory = undefined;
+        return named.slots.length > 0;
       }
     } else {
       let skipInitialState = false;
@@ -1026,7 +1048,10 @@ export default class GraphEntry {
       const objects = this._config.type !== 'rangeArea' && this._config.type !== 'candlestick';
       data = data
         .map((point) => (objects ? pointFromObject(point) : point))
-        .map((point) => (Array.isArray(point) ? [new Date(point[0]).getTime(), ...point.slice(1)] : point));
+        // A name of a slot stays text (see namesSlots)
+        .map((point) =>
+          Array.isArray(point) && !(this.namesSlots && typeof point[0] === 'string') ? [new Date(point[0]).getTime(), ...point.slice(1)] : point,
+        );
     }
     return {
       span: 0,
