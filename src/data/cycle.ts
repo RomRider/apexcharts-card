@@ -117,14 +117,15 @@ const inZone = (ts: number, timezone?: string) => (timezone ? moment.tz(ts, time
 export function cycleStarts(from: number, to: number, slot: NonNullable<Cycle['slot']>, timezone?: string): number[] {
   const starts: number[] = [];
   const unit = slot === 'month' ? 'month' : 'day';
-  const day = inZone(from, timezone).startOf(unit).subtract(1, unit);
+  // startOf after each step: where the clock changes at midnight, a day starts at 1:00, and those after it don't
+  const day = inZone(from, timezone).startOf(unit).subtract(1, unit).startOf(unit);
   while (!starts.length || starts[starts.length - 1] < to) {
-    const next = day.clone().add(1, unit);
+    const next = day.clone().add(1, unit).startOf(unit);
     if (typeof slot === 'string') starts.push(day.valueOf());
     // Up to an hour, one after the other: the day the clock goes back has one more. Longer, at the same time every day
     else if (slot <= 60) for (let ts = day.valueOf(); ts < next.valueOf(); ts += slot * MINUTE) starts.push(ts);
     else for (let at = 0; at < DAY_MINUTES; at += slot) starts.push(day.clone().hour(Math.floor(at / 60)).minute(at % 60).valueOf());
-    day.add(1, unit);
+    day.add(1, unit).startOf(unit);
   }
   const first = starts.findIndex((ts) => ts >= from);
   const last = starts.findIndex((ts) => ts >= to);
@@ -135,7 +136,7 @@ export function cycleStarts(from: number, to: number, slot: NonNullable<Cycle['s
 function lengthStart(ts: number, length: CycleLength, timezone: string | undefined, weekStart: number) {
   const time = inZone(ts, timezone);
   if (length !== 'week') return time.startOf(length);
-  return time.startOf('day').subtract((time.day() - weekStart + 7) % 7, 'day');
+  return time.startOf('day').subtract((time.day() - weekStart + 7) % 7, 'day').startOf('day');
 }
 
 const LEAP_YEAR = 366;
@@ -187,7 +188,7 @@ export function foldCycle(
   const slots = Array.from({ length: slotCount(cycle) }, (): { value: number; whole: boolean }[] => []);
   // Right at the end of a cycle, the one that is over
   const last = lengthStart(until - 1, cycle.length, timezone, weekStart);
-  const from = cycle.periods === undefined ? -Infinity : last.subtract(cycle.periods - 1, cycle.length).valueOf();
+  const from = cycle.periods === undefined ? -Infinity : last.subtract(cycle.periods - 1, cycle.length).startOf('day').valueOf();
   buckets.forEach(({ start, end, value }) => {
     if (value === null || start < from) return;
     slots[slotAt(start, cycle, timezone, weekStart)].push({ value, whole: end <= until });

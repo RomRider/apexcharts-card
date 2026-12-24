@@ -21,6 +21,7 @@ describe('the cycle option', () => {
     for (const value of ['hour', {}, { func: 'avg' }, { length: 'day', func: 'diff' }, { length: 'day', period: 1 }]) {
       expect(() => check.strictCheck(card(value))).toThrow();
     }
+    expect(() => check.strictCheck(card('daily'))).toThrow('"day", "week", "month", "year"');
   });
 
   it('has slots of an hour, a day or a month by default, the average of their values', () => {
@@ -134,6 +135,13 @@ describe('cycleStarts, the buckets of a cycle on the calendar', () => {
     expect(dates('2026-03-29', '2026-03-30', 360)).toEqual(['03-28 18:00', '03-29 00:00', '03-29 06:00', '03-29 12:00', '03-29 18:00', '03-30 00:00']);
     expect(dates('2026-10-25', '2026-10-26', 'day')).toEqual(['10-24 00:00', '10-25 00:00', '10-26 00:00']);
   });
+
+  it('starts the days after one without a midnight at midnight again', () => {
+    // In Chile, 6 September 2026 starts at 1:00
+    const days = ['09-04 00:00', '09-05 00:00', '09-06 01:00', '09-07 00:00', '09-08 00:00'];
+    expect(dates('2026-09-05', '2026-09-08', 'day', 'America/Santiago')).toEqual(days);
+    expect(dates('2026-09-06 01:00', '2026-09-08', 'day', 'America/Santiago')).toEqual(days.slice(1));
+  });
 });
 
 describe('foldCycle', () => {
@@ -180,6 +188,19 @@ describe('foldCycle', () => {
     expect(foldCycle(values, week({ length: 'week', periods: 2 }), now, TZ, 1)).toEqual([3, 4, 5, 6, 7, 8, 9]);
     // A window over: its last week, not the one that starts at its end
     expect(foldCycle(two, week({ length: 'week', periods: 1 }), over, TZ, 1)).toEqual([3, 4, 5, 6, 7, 8, 9]);
+  });
+
+  it('counts the last days from their start, also after one without a midnight', () => {
+    const tz = 'America/Santiago';
+    // 6 September 2026 starts at 1:00 there
+    const starts = ['2026-09-04', '2026-09-05', '2026-09-06 01:00', '2026-09-07', '2026-09-08'].map((date) => at(date, tz));
+    const values = starts.slice(0, -1).map((start, i) => ({ start, end: starts[i + 1], value: i + 1 }));
+    const last = (config: object, until: number) => foldCycle(values, cycle(config, '1d'), until, tz, 1);
+    // Friday to Monday; the last week starts on Monday, the one before on 31 August
+    expect(last({ length: 'week', periods: 1 }, starts[4])).toEqual([4, null, null, null, null, null, null]);
+    expect(last({ length: 'week', periods: 2 }, starts[4])).toEqual([4, null, null, null, 1, 2, 3]);
+    const hours = Array.from({ length: 24 }, (_, i) => ({ start: starts[1] + i * HOUR, end: starts[1] + (i + 1) * HOUR, value: i }));
+    expect(foldCycle(hours, cycle({ length: 'day', periods: 2 }), starts[3], tz, 1)[0]).toBe(0);
   });
 
   it('puts the hours in the slots of the clock, twice the same one when it goes back', () => {

@@ -1168,7 +1168,8 @@ export default class GraphEntry {
     const { period, type, align } = this._config.statistics || {};
     const rows = await this._fetchStatistics(from(period), to(period), period);
     const first = rows?.find((row) => row.end > start.getTime())?.start ?? Infinity;
-    const line = ['line', 'area', 'rangeArea'].includes(this._config.type || 'line') && type !== 'change';
+    // Not for a cycle: the hours would only count in the first of their slots
+    const line = !this._cycle && ['line', 'area', 'rangeArea'].includes(this._config.type || 'line') && type !== 'change';
     this._hourlyBefore = -Infinity;
     this._loadedPeriod = period;
     if (period === '5minute' && (line || this._config.period_picked) && first - start.getTime() >= 5 * 60 * 1000) {
@@ -1222,7 +1223,10 @@ export default class GraphEntry {
     // `before[i]`: the state strictly before bucket i starts: the last real one for start_with_last, the last one with
     // time_avg, which leaves the unavailable time out
     const before: (EntityCachePoints[number] | undefined)[] = [];
-    const timeAvg = this._config.group_by.func === 'time_avg';
+    const { func } = this._config.group_by;
+    // The highest and the lowest of a cycle count the state a bucket starts with, as its average does
+    const extreme = !!this._cycle && !this._config.statistics && (func === 'min' || func === 'max');
+    const held = func === 'time_avg' || extreme;
     // The last point before the first bucket: a cached history has it there, where a fresh one has the state in
     // effect at the start of the first bucket. fill: last carries it either way.
     let beforeFirst: EntityCachePoints[number] | undefined;
@@ -1237,7 +1241,7 @@ export default class GraphEntry {
       }
       if (lo > 0 && lo < buckets.length) buckets[lo - 1].data.push(entry);
       if (lo === 0 && (beforeFirst?.[0] ?? -Infinity) <= entry[0]) beforeFirst = entry;
-      if ((entry[1] !== null || timeAvg) && lo < buckets.length && (before[lo]?.[0] ?? -Infinity) <= entry[0]) before[lo] = entry;
+      if ((entry[1] !== null || held) && lo < buckets.length && (before[lo]?.[0] ?? -Infinity) <= entry[0]) before[lo] = entry;
     });
     for (let i = 1; i < buckets.length; i++) before[i] ??= before[i - 1];
     let lastNonNullBucketValue: number | null = beforeFirst?.[1] ?? null;
@@ -1247,9 +1251,11 @@ export default class GraphEntry {
       // `last` and `zero` don't fill the future, unless the data is generated
       const past = bucket.timestamp <= now || !!this._config.data_generator;
       // An empty bucket keeps its fill value: starting it too would turn `fill: zero` into a drop.
-      // With time_avg, a past bucket always starts with the state it holds: its true average when empty
+      // `held`: a past bucket always starts with the state it holds, its true average when empty. Unless it has its own
+      // there, as the hourly statistics before the history do
       const start = before[index];
-      if (start && ((this._config.group_by.start_with_last && bucket.data.length > 0) || (timeAvg && past))) {
+      const holds = held && past && bucket.data[0]?.[0] !== bucket.timestamp;
+      if (start && ((this._config.group_by.start_with_last && bucket.data.length > 0) || holds)) {
         bucket.data.unshift([bucket.timestamp, start[1]]);
       }
       // `zero` fills a bucket without a value, whether it has no data or only unavailable states

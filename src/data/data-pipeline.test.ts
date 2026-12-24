@@ -97,7 +97,7 @@ function fakeHass(rows: Row[], clock: { now: number }) {
   });
   const hass = {
     config: { time_zone: 'UTC' },
-    locale: {},
+    locale: { time_zone: 'server' },
     get states() {
       const current = last(known());
       return current ? { [ENTITY]: entry(current, false) } : {};
@@ -725,19 +725,28 @@ describe('data pipeline: cycle', () => {
     return total ? sum / total : null;
   };
 
-  for (const [minutes, periods] of [[60, undefined], [15, undefined], [60, 1]] as const) {
-    const name = `slots of ${minutes} minutes${periods ? ', the last day' : ''}`;
-    it(`averages the state at each time of the day over the days of the chart, cached or not: ${name}`, async () => {
-      const extra = { cycle: { length: 'day', periods }, group_by: { func: 'time_avg', duration: `${minutes}min`, fill: 'last' } };
+  // The highest state over a bucket, the one it starts with too
+  const highest = (rows: Row[], from: number, to: number): number | null => {
+    const states = [from, ...rows.map((row) => ms(row.updated)).filter((ts) => ts > from && ts < to)].map((ts) => num(rowAt(rows, ts)?.state) ?? null);
+    const known = states.filter((value): value is number => value !== null);
+    return known.length ? Math.max(...known) : null;
+  };
+
+  for (const [minutes, periods, func] of [[60, undefined, 'avg'], [15, undefined, 'avg'], [60, 1, 'avg'], [60, undefined, 'max']] as const) {
+    const name = `${func}, slots of ${minutes} minutes${periods ? ', the last day' : ''}`;
+    it(`folds the state at each time of the day over the days of the chart, cached or not: ${name}`, async () => {
+      const [bucketFunc, valueOf] = func === 'max' ? ['max', highest] : ['time_avg', average];
+      const extra = { cycle: { length: 'day', periods, func }, group_by: { func: bucketFunc, duration: `${minutes}min`, fill: 'last' } };
       await run(3, extra, (cached, fresh, start, end, rows) => {
         const slot = minutes * MIN;
         const midnight = Math.floor((end - 1) / DAY) * DAY;
         const values = Array.from({ length: DAY / slot }, (_, i) => {
           const buckets: { value: number | null; whole: boolean }[] = [];
           for (let from = Math.ceil(start / DAY - 1) * DAY + i * slot; from < end; from += DAY) {
-            if (from >= start && (!periods || from >= midnight)) buckets.push({ value: average(rows, from, Math.min(from + slot, end)), whole: from + slot <= end });
+            if (from >= start && (!periods || from >= midnight)) buckets.push({ value: valueOf(rows, from, Math.min(from + slot, end)), whole: from + slot <= end });
           }
           const known = buckets.filter(({ value }) => value !== null);
+          if (func === 'max') return known.length ? Math.max(...known.map(({ value }) => value as number)) : null;
           const whole = known.filter((bucket) => bucket.whole);
           const counted = whole.length ? whole : known;
           return counted.length ? counted.reduce((sum, { value }) => sum + (value as number), 0) / counted.length : null;
