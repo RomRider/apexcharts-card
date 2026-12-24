@@ -807,6 +807,86 @@ describe('GraphEntry cycle', () => {
   });
 });
 
+describe('GraphEntry rows of a heatmap', () => {
+  const DAY = 24 * HOUR;
+  const heatmap = async (extra: Record<string, unknown>, days: number, hass: Record<string, unknown> = {}) => {
+    const serie = { entity: 'sensor.test', ...extra } as any;
+    fillSeries(serie, 0, 'heatmap', `${days}d`);
+    const entry = new GraphEntry(0, days * DAY, false, serie, undefined);
+    entry.namesSlots = true;
+    entry.givesRows = true;
+    entry.cycleFormat = () => ({ lang: 'en', hour12: false });
+    entry.hass = {
+      states: { 'sensor.test': { entity_id: 'sensor.test', state: '1', attributes: {}, last_updated: '2024', last_changed: '2024' } },
+      config: { time_zone: 'UTC' },
+      locale: { time_zone: 'server', first_weekday: 'monday' },
+      ...hass,
+    } as any;
+    const update = () => entry._updateHistory(new Date(T0), new Date(T0 + days * DAY));
+    return { entry, hasData: await update(), update };
+  };
+  const days = (count: number) => async () => ({
+    'sensor.test': Array.from({ length: count }, (_, i) => ({ start: T0 + i * DAY, end: T0 + (i + 1) * DAY, change: i + 1 })),
+  });
+
+  it('splits its cycle into rows, its slots their cells', async () => {
+    const { entry, hasData } = await heatmap({ cycle: 'week', rows: 'week', statistics: { type: 'change' } }, 14, { callWS: days(9) });
+    expect(hasData).toBe(true);
+    expect(entry.grid?.map(({ name }) => name)).toEqual(['Jan 1', 'Jan 8']);
+    expect(entry.grid?.[1].slots.slice(0, 3)).toEqual([['Mon', 8], ['Tue', 9], ['Wed', null]]);
+    // All its values, for its thresholds, and no value of its own
+    expect(entry.slots).toHaveLength(14);
+    expect(entry.lastState).toBeNull();
+  });
+
+  it('has the days of the window in the statistics of a Home Assistant further east', async () => {
+    // Midnight in the browser (UTC) is 1:00 in Paris, where these days start
+    const callWS = async () => ({
+      'sensor.test': Array.from({ length: 14 }, (_, i) => ({ start: T0 - HOUR + i * DAY, end: T0 - HOUR + (i + 1) * DAY, change: i + 1 })),
+    });
+    const east = { callWS, config: { time_zone: 'Europe/Paris' }, locale: { time_zone: 'local', first_weekday: 'monday' } };
+    const { entry } = await heatmap({ cycle: 'week', rows: 'week', statistics: { type: 'change' } }, 14, east);
+    expect(entry.grid?.map(({ name, slots }) => [name, slots.map(([, value]) => value)])).toEqual([
+      ['Jan 1', [1, 2, 3, 4, 5, 6, 7]],
+      ['Jan 8', [8, 9, 10, 11, 12, 13, 14]],
+    ]);
+  });
+
+  it('has its rows without data too, and none without a cycle', async () => {
+    const { entry, hasData } = await heatmap({ cycle: 'week', rows: 'week', statistics: { type: 'change' } }, 14, { callWS: days(0) });
+    expect(hasData).toBe(false);
+    expect(entry.grid?.map(({ slots }) => slots.length)).toEqual([7, 7]);
+    const { entry: week } = await heatmap({ cycle: 'week', statistics: { type: 'change' } }, 14, { callWS: days(9) });
+    expect(week.grid).toBeUndefined();
+    expect(week.slots).toHaveLength(7);
+  });
+
+  it('takes the rows and columns its data_generator gives, kept when a later run fails', async () => {
+    const code = `if (entity.state === 'fails') throw new Error('down');
+      return entity.state === 'none' ? [] : [['Kitchen', 'Door', '80'], ['Hall', 'Door', 'on']];`;
+    const { entry, hasData, update } = await heatmap({ data_generator: code }, 1);
+    expect(hasData).toBe(true);
+    const rows = [{ name: 'Kitchen', slots: [['Door', 80]] }, { name: 'Hall', slots: [['Door', 1]] }];
+    expect(entry.grid).toEqual(rows);
+    const state = (value: string) => (entry.hass = { states: { 'sensor.test': { state: value, attributes: {}, last_updated: '2025' } } } as any);
+    state('fails');
+    await expect(update()).rejects.toThrow('down');
+    expect(entry.grid).toEqual(rows);
+    state('none');
+    await update();
+    expect([entry.grid, entry.slots]).toEqual([[], []]);
+  });
+
+  it('says when its code gives neither rows, columns nor times of a cycle', async () => {
+    const { entry } = await heatmap({ data_generator: 'return [[start, 5]];' }, 1);
+    expect(entry.slotsError).toBe('series[0].data_generator: on a heatmap, gives [column, value] or [row, column, value] with names as text, or the times of a cycle');
+    const { entry: named } = await heatmap({ data_generator: "return [['Door', 5]];" }, 1);
+    expect([named.slotsError, named.slots, named.grid]).toEqual([undefined, [['Door', 5]], undefined]);
+    const { entry: both } = await heatmap({ data_generator: "return [['Hall', 'Door', 5], ['Door', 5]];" }, 1);
+    expect(both.slotsError).toBe('series[0].data_generator: gives both [row, column, value] and other points');
+  });
+});
+
 describe('GraphEntry data_generator object points', () => {
   // #1241: {x, y, fillColor} is ApexCharts' format for per-point options
   it('turns {x, y, ...} points into [timestamp, value, options]', async () => {

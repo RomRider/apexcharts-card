@@ -8,6 +8,7 @@ import {
   getLayoutConfig,
   timeTooltipOn,
   tooltipTimeFormatter,
+  besidePlot,
 } from './apex-layouts';
 import { liveHass } from '../data/eval-hass';
 import { TIMELINE_ROW_HEIGHT } from '../series/timeline';
@@ -1102,6 +1103,9 @@ describe('bar charts', () => {
     const names = (width: number) => [...slots.map(([name]) => name), 'Garage'].map((name) => (labels(width)?.formatter as any)(name));
     expect(labels(400)).toMatchObject({ rotate: 0, trim: false });
     expect(names(400)).toEqual(['00:00', '01:00', '02:00', '03:00', 'Garage']);
+    // A heatmap's series of several rows: its slots come once in each
+    const rows = getLayoutConfig(bar({ chart_type: 'heatmap' }, [{ entity: 'sensor.s0', cycle: 'day', rows: 'day' }]), () => hass, [{ slots: [...slots, ...slots], ticks }] as any, undefined, undefined, undefined, undefined, undefined, () => 140).xaxis;
+    expect(slots.map(([name]) => (rows?.labels?.formatter as any)(name))).toEqual(['00:00', '', '02:00', '']);
     // Another slot, not of the cycle, keeps its name
     expect(names(140)).toEqual(['00:00', '', '02:00', '', 'Garage']);
     // apex_config's own
@@ -1531,5 +1535,118 @@ describe('polarArea, funnel and treemap charts', () => {
   it('hides the numbers of a polar area’s scale in the modern layout, over its slices', () => {
     expect((options('polarArea').yaxis as { show?: boolean }).show).toBe(false);
     expect((options('polarArea', { layout: 'classic' }).yaxis as { show?: boolean }).show).toBeUndefined();
+  });
+});
+
+describe('a heatmap', () => {
+  const unitHass = {
+    states: { 'sensor.a': { entity_id: 'sensor.a', state: '21', attributes: { unit_of_measurement: 'W', friendly_name: 'Power' } } },
+  } as unknown as HomeAssistant;
+  const ranges = [{ from: 0, to: 5, color: '#ffeeee' }, { from: 5, to: 10, color: '#ff0000' }];
+  // Two rows of the one series, once drawn
+  const heatmap = (card: Record<string, unknown>, all: Record<string, unknown>[]) => {
+    const series = all.map((serie, index) => ({ entity: 'sensor.a', name: 'Power', float_precision: 1, cycle: 'day', index, ...serie, show: { in_chart: true, unit: true, ...(serie.show as object) } }));
+    return { type: 'custom:apexcharts-card', chart_type: 'heatmap', layout: 'modern', graph_span: '1d', series, series_in_graph: series, series_in_brush: [], ...card } as unknown as ChartCardConfig;
+  };
+  const options = (card: Record<string, unknown> = {}, serie: Record<string, unknown> = {}) => {
+    const config = heatmap(card, [serie]);
+    return getLayoutConfig(config, () => unitHass, undefined, undefined, undefined, undefined, undefined, (_row, j) => (j < 2 ? config.series[0] : undefined));
+  };
+  const w = {
+    globals: { seriesNames: ['Mon', 'Tue'], colors: ['transparent', 'transparent'], collapsedSeriesIndices: [] },
+    seriesData: { series: [[1, 9], [4, null]], seriesX: [] },
+    config: { xaxis: { categories: ['00:00', '01:00'] }, plotOptions: { heatmap: { colorScale: { ranges } } }, tooltip: {} as Record<string, unknown> },
+  };
+  type Fn = (...args: unknown[]) => unknown;
+
+  it('draws its rows from the top, their names beside them, without lines between', () => {
+    const { chart, yaxis, grid, stroke, xaxis } = options();
+    expect(chart?.type).toBe('heatmap');
+    expect(yaxis).toMatchObject({ reversed: true });
+    // ApexCharts writes the names of the rows, fewer when they don't fit, unless a formatter does
+    expect((yaxis as { labels?: { formatter?: unknown } }).labels?.formatter).toBeUndefined();
+    expect([grid?.xaxis?.lines?.show, grid?.yaxis?.lines?.show]).toEqual([false, false]);
+    expect(stroke).toMatchObject({ width: 2, colors: ['var(--ha-card-background, var(--card-background-color))'] });
+    // ApexCharts numbers the axis of a chart without data
+    const names = (formatter: unknown, categories: string[]) => (formatter as Fn)('3', undefined, { w: { config: { xaxis: { categories } } } });
+    expect(names(xaxis?.labels?.formatter, [])).toBe('');
+    const other = options({}, { cycle: undefined, entities: [] }).xaxis?.labels?.formatter;
+    expect([names(other, []), names(other, ['3'])]).toEqual(['', '3']);
+  });
+
+  it('shows its scale under the chart, with the unit', () => {
+    for (const layout of ['modern', 'classic']) {
+      const { legend, plotOptions } = options({ layout });
+      expect(legend).toMatchObject({ show: true, position: 'bottom' });
+      const scale = (plotOptions?.heatmap?.colorScale as any).gradientLegend;
+      expect(scale).toMatchObject({ enabled: true, align: 'end', showLabels: true });
+      expect(scale.formatter(1234.56)).toBe('1,234.6 W');
+    }
+    // The unit of a series with entities is that of its first
+    const config = heatmap({}, [{ cycle: undefined, entity: undefined, entities: [{ entity: 'sensor.a' }] }]);
+    config.series.push({ entity: 'sensor.a', index: 1, entry_of: 0, float_precision: 0, show: { unit: true } } as never);
+    expect((getLayoutConfig(config, () => unitHass, undefined).plotOptions?.heatmap?.colorScale as any).gradientLegend.formatter(12.3)).toBe('12 W');
+    expect(options({ apex_config: { legend: { show: false } } }).legend?.show).toBe(false);
+    // Written as in the tooltip
+    const ends = (show: Record<string, unknown>, unit?: string) => (options({}, { show, unit }).plotOptions?.heatmap?.colorScale as any).gradientLegend.formatter(90);
+    expect(ends({ as_duration: 'minute' })).toBe('1h 30m');
+    expect(ends({ unit: 'before_value' }, '$')).toBe('$ 90.0');
+    expect(ends({ unit: false })).toBe('90.0');
+    // The minimal layout has no names around the cells either
+    expect(options({ layout: 'minimal' }).legend?.show).toBe(false);
+  });
+
+  it("lists the ranges of apex_config in ApexCharts' own legend, without its strip, not the card's many", () => {
+    const without = (colorScale: Record<string, unknown>) => options({ apex_config: { plotOptions: { heatmap: { colorScale: { gradientLegend: { enabled: false }, ...colorScale } } } } }).legend;
+    expect(without({})?.show).toBe(false);
+    const own = without({ ranges: [{ from: 0, to: 5, color: 'green', name: 'low' }, { from: 5, to: 10, color: 'red', name: 'high' }] });
+    expect(own?.show).toBe(true);
+    expect((own?.formatter as Fn)('high', { seriesIndex: 1, w })).toBe('high');
+    // One size for all: they are more than the series
+    expect(own?.markers?.size).toBeTypeOf('number');
+  });
+
+  it("names the column in ApexCharts' own tooltip, also one without a name under the axis", () => {
+    const { tooltip } = options({ modern_tooltip: { enabled: false } });
+    expect(tooltip?.x?.show).toBe(true);
+    expect((tooltip?.x?.formatter as Fn)('', { w, dataPointIndex: 1 })).toBe('01:00');
+  });
+
+  it('counts with the room the names of its rows take, cut at 160px by ApexCharts', () => {
+    expect(besidePlot(['Mon', 'Tue'])).toBeLessThan(besidePlot(['Living room']));
+    expect(besidePlot(['x'.repeat(30)])).toBe(besidePlot(['x'.repeat(60)]));
+    expect(besidePlot(undefined)).toBe(besidePlot([]));
+  });
+
+  it('writes the values in its cells with show.datalabels, nothing in an empty one', () => {
+    expect(options().dataLabels?.enabled).toBe(false);
+    const labels = options({}, { show: { datalabels: true } }).dataLabels;
+    expect(labels?.enabled).toBe(true);
+    expect(labels?.enabledOnSeries).toBeUndefined();
+    const text = (value: number | null, seriesIndex: number, dataPointIndex: number) => (labels?.formatter as Fn)(value, { seriesIndex, dataPointIndex, w });
+    expect(text(9.04, 0, 1)).toBe('9.0');
+    // The second row has no series of the card's of its own
+    expect(text(4, 1, 0)).toBe('4.0');
+    expect(text(null, 1, 1) ?? '').toBe('');
+  });
+
+  it('shows the hovered cell in its colour, under the names of its row and its column', () => {
+    const { tooltip } = options({}, { rows: 'weekday' });
+    const text = String((tooltip?.custom as Fn)({ w: { ...w, config: { ...w.config, tooltip } }, seriesIndex: 0, dataPointIndex: 1 }));
+    expect(text).toContain('Mon · 01:00');
+    expect(text).toContain('Power');
+    expect(text).toContain('#ff0000');
+    expect(text).toMatch(/9(\.0)?\s*W/);
+    // An empty cell: no tooltip
+    expect((tooltip?.custom as Fn)({ w: { ...w, config: { ...w.config, tooltip } }, seriesIndex: 1, dataPointIndex: 1 })).toBe('');
+  });
+
+  it('names the row of the hovered cell beside its value when each series is a row', () => {
+    const config = heatmap({}, [{ name: 'Mon' }, { name: 'Tue' }]);
+    const { tooltip } = getLayoutConfig(config, () => unitHass, [{}, {}] as never, undefined, undefined, undefined, undefined, (row) => config.series[row]);
+    const text = String((tooltip?.custom as Fn)({ w: { ...w, config: { ...w.config, tooltip } }, seriesIndex: 1, dataPointIndex: 0 }));
+    expect(text).toContain('00:00');
+    expect(text).not.toContain('·');
+    expect(text).toContain('Tue');
   });
 });

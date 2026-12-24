@@ -43,7 +43,7 @@ import ApexCharts from 'apexcharts';
 import { stylesApex } from './card/styles';
 import { HassEntityState } from 'home-assistant-js-websocket';
 import { brushSelection, Span } from './interaction/brush-selection';
-import { barPoints, cycleAxis, runApexConfig, getBrushLayoutConfig, getLayoutConfig, modernTooltipOn } from './layouts/apex-layouts';
+import { barPoints, besidePlot, CARD_BACKGROUND, cycleAxis, NO_ROW, scaleLabel, runApexConfig, getBrushLayoutConfig, getLayoutConfig, modernTooltipOn } from './layouts/apex-layouts';
 import { historyState, legendStates, rawState, timelineHeaderState } from './series/series-state';
 import { deepEqual } from './utils/deep-equal';
 import { missedUpdates, sameWindow } from './data/kept-data';
@@ -149,6 +149,7 @@ import {
   treemapGroups,
   treemapSeries,
 } from './series/category';
+import { cellGap, colorRanges, heatmapRows, scaleColors, solidBackground } from './series/heatmap';
 import { apexForCompared, comparedYAxes, drawColumnsInOrder, ownPositions } from './data/compare-apex';
 import {
   checkEnergyDate,
@@ -289,7 +290,7 @@ type TimelineSeries = ReturnType<typeof timelineSeries>;
 interface ChartUpdate extends Omit<ApexCharts.ApexOptions, 'series'> {
   // number[]: one value per series, for pie, donut and radialBar charts; rows of bars for a timeline, groups of tiles
   // for a treemap
-  series: SeriesUpdate[] | number[] | TimelineSeries | ReturnType<typeof treemapSeries>;
+  series: SeriesUpdate[] | number[] | TimelineSeries | ReturnType<typeof treemapSeries> | { name: string; data: (number | null)[] }[];
 }
 
 // The points of a series: pie, donut and radialBar series have a single value instead, timeline rows have bars,
@@ -480,6 +481,8 @@ class ChartsCard extends LitElement {
   private _slotSources?: (number | undefined)[][];
   // A chart of one row of values: the colour of each slot (see _categoryData)
   private _slotColors?: string[];
+  // The names of a heatmap's rows
+  private _rowNames?: string[];
 
   // `show.header_stats` of each series, in the order it asks for them, computed at each update
   private _headerStats: (number | null)[][] = [];
@@ -808,6 +811,8 @@ class ChartsCard extends LitElement {
     const previousStates = this._hass?.states;
     // A rename of an entity, device or area changes the names, not the states
     const namesChanged = entityNameFormatterChanged(this._sourceHass, hass);
+    // The tints of a heatmap are of the card's background, light or dark
+    const themeChanged = this._config?.chart_type === 'heatmap' && this._sourceHass?.themes !== hass.themes;
     this._sourceHass = hass;
     this._hass = hass;
     // A config whose `[[[ ]]]` code waited for the states, or read an entity that changed and now gives another
@@ -903,6 +908,8 @@ class ChartsCard extends LitElement {
       // And the now marker, an annotation set by the update
       const now = [this._config.now?.label, this._config.now?.color].some(isCode);
       this._refreshForEval(bounds || thresholds || now || this._evalPending === 'update' ? 'update' : 'redraw');
+    } else if (themeChanged) {
+      this._refreshForEval('update');
     }
   }
 
@@ -1327,7 +1334,7 @@ class ChartsCard extends LitElement {
       const previous = shown.graphs?.[index];
       // The names of the slots of a cycle are made with its data
       const sameNames = !this._config?.series[index].cycle || deepEqual(previous?.cycleFormat(), graph?.cycleFormat());
-      return graph && previous?.dataKey === graph.dataKey && previous.namesSlots === graph.namesSlots && sameNames ? previous : graph;
+      return graph && previous?.dataKey === graph.dataKey && previous.namesSlots === graph.namesSlots && previous.givesRows === graph.givesRows && sameNames ? previous : graph;
     });
     this._linkBands();
     if (!this._allLoaded()) return false;
@@ -1420,9 +1427,6 @@ class ChartsCard extends LitElement {
     this._seriesTimeDelta = [];
     this._headerColors = [];
     this._headerState = [];
-    // A time chart has none: its tooltip and data labels would take the series of the slots for theirs
-    this._slotSources = undefined;
-    this._slotColors = undefined;
     this._toDateValues = [];
     this._toDateAsked = [];
     this._legendNow = [];
@@ -1441,7 +1445,7 @@ class ChartsCard extends LitElement {
     const config = withCardDefaults(configDup);
     config.section_mode = sectionMode(configDup.section_mode, this._layout, { rows: cardRows(configDup, isRangeBar(configDup)) });
     this._config = config;
-    this._cycleAxis = cycleAxis(config, () => this._graphs, this._chartWidth);
+    this._cycleAxis = cycleAxis(config, () => this._graphs, this._chartWidth, this._besidePlot);
 
     const defColors = config.color_list || DEFAULT_COLORS;
     // disable caching for editor
@@ -1456,6 +1460,7 @@ class ChartsCard extends LitElement {
       const graphEntry = new GraphEntry(index, this._graphSpan, caching, serie, config.span, this._codeScope(config));
       // Not an entry, which is one slot
       graphEntry.namesSlots = isCategoryChart(config.chart_type) && serie.entry_of === undefined;
+      graphEntry.givesRows = config.chart_type === 'heatmap' && serie.entry_of === undefined && serie.show.in_chart;
       graphEntry.cycleFormat = () => ({ lang: getLang(config, this._hass), hour12: is12Hour(config, this._hass) });
       graphEntry.onNewStates = () => this._dataChanged();
       if (this._hass) graphEntry.hass = this._hass;
@@ -2319,7 +2324,8 @@ class ChartsCard extends LitElement {
     const type = this._config?.chart_type;
     // Several slices of one series: a tap or a button can't hide them all
     if (type === 'polarArea') return this._namesSlots(serie) ? -1 : (this._slotSources?.[0]?.indexOf(serie.index) ?? -1);
-    if (type === 'funnel') return -1;
+    // Nor hides ApexCharts a row of a heatmap
+    if (type === 'funnel' || type === 'heatmap') return -1;
     if (type === 'treemap') {
       const group = serie.entry_of !== undefined || this._namesSlots(serie);
       return group ? (this._slotSources?.findIndex((sources) => sources.includes(serie.index)) ?? -1) : -1;
@@ -2440,6 +2446,11 @@ class ChartsCard extends LitElement {
     if (!graph) this._nearScreen.done();
     if (!this._apexChart && graph && this._config) {
       this._loaded = true;
+      // Not before: the tooltip of the chart shown until now needs them. A time chart has none: its tooltip and data labels
+      // would take the series of the slots for theirs
+      this._slotSources = undefined;
+      this._slotColors = undefined;
+      this._rowNames = undefined;
       this._runApexConfig(this._config, false);
       const layout = getLayoutConfig(
         this._config,
@@ -2479,7 +2490,7 @@ class ChartsCard extends LitElement {
         layout.yaxis = withSeriesNames(layout.yaxis, this._yAxisConfig, this._seriesNames());
       } else if (Array.isArray(layout.yaxis)) {
         layout.yaxis = comparedYAxes(layout.yaxis, this._config.series_in_graph, this._seriesNames());
-      } else if (layout.yaxis && !ownAxisLabels(this._config.apex_config?.yaxis)) {
+      } else if (layout.yaxis && this._config.chart_type !== 'heatmap' && !ownAxisLabels(this._config.apex_config?.yaxis)) {
         layout.yaxis = withStateLabels(layout.yaxis, (value) => this._axisStateLabel(0, value));
         this._stateYAxis = { axis: layout.yaxis };
       }
@@ -2548,6 +2559,9 @@ class ChartsCard extends LitElement {
 
   // As ApexCharts last measured it, before each draw
   private _chartWidth = () => (this._apexChart as unknown as { w?: { globals: { svgWidth?: number } } } | undefined)?.w?.globals.svgWidth;
+
+  // The width the names beside the plot take: numbers, or a heatmap's rows
+  private _besidePlot = () => besidePlot(this._rowNames);
 
   // `z_index`: after each draw, the series in its order. Only when a series sets one: the chart is left as drawn
   private _applyZIndex(host: Element, series: ChartCardSeriesConfig[] | undefined) {
@@ -2707,13 +2721,26 @@ class ChartsCard extends LitElement {
       } else if (hasSlotAxis(this._config.chart_type)) {
         const { series, rows, slots } = this._categoryData();
         graphData.series = this._slotSeries(series, slots, names);
-        const { tickAmount, labels } = this._cycleAxis ?? {};
-        graphData.xaxis = { categories: slots.labels, ...(labels ? { labels: { formatter: labels.formatter } } : {}), ...(tickAmount ? { tickAmount } : {}) };
+        graphData.xaxis = this._slotXAxis(slots.labels);
         if (this._yAxisConfig) graphData.yaxis = this._categoryYAxis(series, rows, names);
         else {
           const stateYAxis = this._stateYAxis && this._defaultStateYAxis(this._stateYAxis);
           if (stateYAxis) graphData.yaxis = stateYAxis;
         }
+      } else if (this._config.chart_type === 'heatmap') {
+        const { heatmap = [], slots } = this._categoryData();
+        graphData.series = heatmap.length ? heatmap.map(({ name }, row) => ({ name, data: slots.data[row] })) : [NO_ROW];
+        graphData.xaxis = this._slotXAxis(slots.labels);
+        const own = this._config.apex_config;
+        const gap = cellGap(this._apexInternals()?.w.layout, heatmap.length, slots.labels.length);
+        if (own?.stroke?.width === undefined) graphData.stroke = { width: gap };
+        const ranges = this._heatmapRanges(slots.data.flat());
+        // ApexCharts keeps room for a short number at the end of its scale. -20: its own offset of a legend
+        const longest = scaleLabel(ranges?.[ranges.length - 1]?.to ?? 0, this._config, this._hass);
+        if (own?.legend?.offsetX === undefined) graphData.legend = { offsetX: -20 + Math.min(0, 54 - longest.length * 6) };
+        graphData.plotOptions = {
+          heatmap: { ...(ranges ? { colorScale: { ranges } } : {}), ...(own?.plotOptions?.heatmap?.radius === undefined ? { radius: gap } : {}) },
+        };
       } else if (this._config.chart_type === 'treemap') {
         const { groups = [] } = this._categoryData();
         // A series of its own has its colour, the tiles of a series of several slots its group's, which ApexCharts shades
@@ -2755,7 +2782,7 @@ class ChartsCard extends LitElement {
       if (this._apexBrush) {
         brushData.colors = this._computeChartColors(true);
       }
-      if (this._config.series.some((serie) => serie.color_threshold)) {
+      if (this._config.chart_type !== 'heatmap' && this._config.series.some((serie) => serie.color_threshold)) {
         const markerColors = computeColors(this._colors, this);
         graphData.markers = { colors: markerColors };
         graphData.legend = { markers: { fillColors: markerColors } };
@@ -2819,7 +2846,8 @@ class ChartsCard extends LitElement {
       // The states first: in a section, the chart takes the height they leave. False when this moves them to the top
       if (!(await this.updateComplete)) await this.updateComplete;
       if (!current()) return;
-      const animate = data !== 'loaded' && !TIMESERIES_TYPES.includes(this._config.chart_type) && this._config.chart_type !== 'timeline';
+      // Nor a heatmap: ApexCharts moves every cell on its own, and grows them all again when its animations are off
+      const animate = data !== 'loaded' && !TIMESERIES_TYPES.includes(this._config.chart_type) && !['timeline', 'heatmap'].includes(this._config.chart_type ?? '');
       this._redrawn = false;
       await Promise.all([
         chart.updateOptions(graphData, false, animate),
@@ -3089,17 +3117,25 @@ class ChartsCard extends LitElement {
     graphs?.forEach((graph, index) => {
       if (graph && !graph.history.length && naming.includes(original(config.series[index]))) graph.slots ??= [];
     });
-    // Those of a cycle that didn't load yet: none, rather than one of its own
-    const slotsOf = (index: number) => graphs?.[index]?.slots ?? (config.series[index].cycle ? [] : undefined);
+    // Those of a cycle that didn't load yet: none, rather than one of its own. Nor has a heatmap's series one
+    const several = (serie: ChartCardSeriesConfig) => !!serie.cycle || (config.chart_type === 'heatmap' && !serie.entities);
+    const slotsOf = (index: number) => graphs?.[index]?.slots ?? (several(config.series[index]) ? [] : undefined);
     const rows = categoryRows(config.series, (index) => graphs?.[index]?.lastState ?? null, label, slotsOf);
     // 29 February only with a value: a line would stop at it
-    const leap = graphs?.map((graph) => leapDay(graph?.slots)).find((day) => day);
+    const leap = graphs?.map((graph) => leapDay(graph?.grid?.[0]?.slots ?? graph?.slots)).find((day) => day);
     // Those of a cycle in their order, also after a series that names some of them
     const cycled = rows.find((row) => config.series[row.indexes[0]]?.cycle)?.labels ?? [];
-    const all = categorySlots([...(config.categories ?? []), ...cycled], rows, leap);
+    const drawn = config.series_in_graph;
+    // A heatmap's rows: its series', or several for one
+    // Without a column, a series that didn't load has no row
+    const heatmap =
+      config.chart_type === 'heatmap'
+        ? heatmapRows(drawn, rows, drawn.map(label), drawn.map((serie) => graphs?.[serie.index]?.grid)).filter((row) => row.labels.length)
+        : undefined;
+    this._rowNames = heatmap?.map(({ name }) => name);
+    const all = categorySlots([...(config.categories ?? []), ...cycled], heatmap ?? rows, leap);
     const slots = isOneRow(config.chart_type) ? oneRow(all) : all;
     // A treemap's series are groups of tiles, each a slot with a value
-    const drawn = config.series_in_graph;
     const groups =
       config.chart_type === 'treemap'
         ? treemapGroups(config.categories, rows, drawn.map(label), drawn.map((serie) => hasSlots(serie, this._graphs)))
@@ -3118,7 +3154,32 @@ class ChartsCard extends LitElement {
           return haColor(config.series[source].color || palette[own % palette.length]);
         })
       : undefined;
-    return { series: drawn, rows, slots, groups };
+    return { series: drawn, rows, slots, groups, heatmap };
+  }
+
+  // The axis of the slots, with the names of those of a cycle that fit
+  private _slotXAxis(categories: string[]): ApexCharts.ApexXAxis {
+    const { tickAmount, labels } = this._cycleAxis ?? {};
+    return { categories, ...(labels ? { labels: { formatter: labels.formatter } } : {}), ...(tickAmount ? { tickAmount } : {}) } as ApexCharts.ApexXAxis;
+  }
+
+  // The colours of a heatmap's cells, from `values`: undefined when apex_config has its own
+  private _heatmapRanges(values: (number | null)[]) {
+    const config = this._config as ChartCardConfig;
+    if (config.apex_config?.plotOptions?.heatmap?.colorScale?.ranges) return undefined;
+    const range = categoryRange(values, undefined, false);
+    if (!range) return [];
+    const [min, max] = [range.min[1] as number, range.max[1] as number];
+    const [first] = config.series_in_graph;
+    const parsed = this._thresholds[first.index];
+    const color = computeColor(this._headerColors[first.index], this);
+    const background = solidBackground(computeColor(CARD_BACKGROUND, this), computeColor('var(--primary-text-color)', this));
+    // Percentages are of all the values, on the one scale
+    const thresholds = parsed && resolveThresholds(parsed, { min, max });
+    return colorRanges(scaleColors(min, max, color, background, thresholds, this)).map((range) => ({
+      ...range,
+      foreColor: computeTextColor(range.color, config.ha_label_contrast),
+    }));
   }
 
   // A series whose data_generator names slots, on a category chart (see GraphEntry.slots)
@@ -3166,7 +3227,7 @@ class ChartsCard extends LitElement {
   // names those whose data_generator names slots. undefined: as set up, or as apex_config sets it
   private _legendShown(): boolean | undefined {
     const config = this._config;
-    if (!config || !isCategoryChart(config.chart_type) || config.chart_type === 'treemap') return undefined;
+    if (!config || !isCategoryChart(config.chart_type) || config.chart_type === 'treemap' || config.chart_type === 'heatmap') return undefined;
     if (config.apex_config?.legend?.show !== undefined || !headerShowsDots(config)) return undefined;
     return !this._headerDots();
   }
@@ -3230,6 +3291,8 @@ class ChartsCard extends LitElement {
   private _computeChartColors(brush: boolean): (string | (({ value, seriesIndex, dataPointIndex }) => string))[] {
     // A chart of one row of values: a colour per slot (see _categoryData)
     if (!brush && isOneRow(this._config?.chart_type) && this._slotColors) return this._slotColors;
+    // A heatmap's cells have those of its scale, and one it doesn't cover none
+    if (!brush && this._config?.chart_type === 'heatmap') return (this._slotSources ?? [[]]).map(() => 'transparent');
     // A treemap's groups: their series' colour
     if (!brush && this._config?.chart_type === 'treemap' && this._slotSources) {
       // An entry has its series' colour: see setConfig
@@ -3293,7 +3356,8 @@ class ChartsCard extends LitElement {
   // there are none, or when there are only the latter and `apex_config` sets a gradient.
   // `series` is the series data as sent to the chart.
   private _computeGradientFill(brush: boolean, series: ChartUpdate['series']): ApexCharts.ApexFill | undefined {
-    if (!this._config) return undefined;
+    // A heatmap's color_threshold is its scale (see _heatmapRanges)
+    if (!this._config || this._config.chart_type === 'heatmap') return undefined;
     const apexConfig = brush ? this._config.brush?.apex_config : this._config.apex_config;
     const modern = this._config.layout === 'modern';
     const fades = modern && !apexConfig?.fill?.gradient && this._config.series.some(fadesOut);
@@ -3589,7 +3653,7 @@ class ChartsCard extends LitElement {
   private _chartSeriesCount(): number {
     const type = this._config?.chart_type;
     const slots = this._slotSources ?? [];
-    return type === 'polarArea' ? (slots[0]?.length ?? 0) : type === 'treemap' ? slots.length : (this._config?.series_in_graph.length ?? 0);
+    return type === 'polarArea' ? (slots[0]?.length ?? 0) : type === 'treemap' || type === 'heatmap' ? slots.length : (this._config?.series_in_graph.length ?? 0);
   }
 
   /**
@@ -3701,6 +3765,7 @@ class ChartsCard extends LitElement {
             stats: series.some((serie) => !hasSlots(serie) && serie.show?.header_stats?.length),
             narrow: ((this._rawConfig.grid_options as { columns?: unknown } | undefined)?.columns as number) <= 6,
             brush: this._rawConfig.series?.some((serie) => serie.show?.in_brush) ? brushChartPixels(this._rawConfig.brush) : 0,
+            colors: config.chart_type === 'heatmap' && config.layout !== 'minimal' && config.apex_config?.legend?.show !== false,
           },
         ),
       this._rawConfig && cardRows(this._rawConfig, isRangeBar(this._rawConfig)),

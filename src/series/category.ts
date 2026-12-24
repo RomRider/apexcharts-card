@@ -10,7 +10,7 @@ import { cycleError, cycleOf } from '../data/cycle';
 import { parseOffset } from '../data/duration';
 
 // Charts whose x axis has slots (categories) instead of time
-export const CATEGORY_TYPES: ChartCardChartType[] = ['bar', 'radar', 'polarArea', 'treemap', 'funnel'];
+export const CATEGORY_TYPES: ChartCardChartType[] = ['bar', 'radar', 'polarArea', 'treemap', 'funnel', 'heatmap'];
 
 export function isCategoryChart(chartType: ChartCardChartType | undefined): boolean {
   return chartType !== undefined && CATEGORY_TYPES.includes(chartType);
@@ -44,6 +44,8 @@ export function drawsCompare(chartType: ChartCardChartType | undefined): boolean
 export function categoryConfigError(config: ChartCardExternalConfig): string | undefined {
   const series = config.series || [];
   const type = config.chart_type;
+  const withRows = series.findIndex((serie) => serie.rows !== undefined);
+  if (withRows >= 0 && type !== 'heatmap') return `series[${withRows}].rows is only supported with chart_type: heatmap`;
   if (!isCategoryChart(type)) {
     const only = `is only supported with chart_type: ${CATEGORY_TYPES.join(', ')}`;
     const withEntities = series.findIndex((serie) => serie.entities !== undefined);
@@ -84,8 +86,8 @@ export function categoryConfigError(config: ChartCardExternalConfig): string | u
     if (serie.stack_group !== undefined && !STACKED_TYPES.includes(chart)) return notSupported(`${name}.stack_group`);
     // A color per value: a column's. A line, an area or a radar's shape would get an empty gradient, and vanish
     if (serie.color_threshold !== undefined) {
-      if (type !== 'bar') return notSupported(`${name}.color_threshold`);
-      if ((serie.type ?? 'column') !== 'column') return `${name}.color_threshold is only supported on the columns of chart_type: bar`;
+      if (type !== 'bar' && type !== 'heatmap') return notSupported(`${name}.color_threshold`);
+      if (type === 'bar' && (serie.type ?? 'column') !== 'column') return `${name}.color_threshold is only supported on the columns of chart_type: bar`;
     }
     if (serie.compare !== undefined && !COMPARE_TYPES.includes(chart)) return notSupported(`${name}.compare`);
     if (serie.entities) {
@@ -102,6 +104,7 @@ export function categoryConfigError(config: ChartCardExternalConfig): string | u
   if (other) {
     return `series[${other.index}].cycle: its slots are not those of series[${first.index}]: the series of a card share the same length and group_by.duration`;
   }
+  if (chart === 'heatmap') return heatmapError(config);
   if (ONE_ROW_TYPES.includes(chart)) {
     // A series in the header only adds no row
     const drawn = series.filter((serie) => serie.show?.in_chart !== false);
@@ -111,6 +114,22 @@ export function categoryConfigError(config: ChartCardExternalConfig): string | u
     }
   }
   return undefined;
+}
+
+// What a heatmap can't draw of a category chart's config
+function heatmapError({ series, yaxis }: ChartCardExternalConfig): string | undefined {
+  if (yaxis) return 'yaxis is not supported with chart_type: heatmap';
+  const drawn = series.flatMap((serie, index) => (serie.show?.in_chart === false ? [] : [{ serie, name: `series[${index}]` }]));
+  for (const { serie, name } of drawn) {
+    if (!serie.cycle && !serie.entities && !serie.data_generator) return `${name}: a heatmap needs columns, from a cycle, entities or a data_generator`;
+    const inverted = [serie, ...(serie.entities ?? [])].findIndex(({ invert }) => invert);
+    if (inverted >= 0) return `${name}${inverted ? `.entities[${inverted - 1}]` : ''}.invert is not supported with chart_type: heatmap`;
+  }
+  const split = drawn.find(({ serie }) => serie.rows);
+  if (split && drawn.length > 1) return `${split.name}.rows: a heatmap draws one series with rows, or several without`;
+  const scaleOf = ({ color_threshold }: ChartCardSeriesExternalConfig) => JSON.stringify(color_threshold);
+  const other = drawn.find(({ serie }) => scaleOf(serie) !== scaleOf(drawn[0].serie));
+  return other && `${other.name}.color_threshold is not that of ${drawn[0].name}: a heatmap has one scale of colors, set it in all_series_config`;
 }
 
 function entitiesError(
@@ -158,13 +177,15 @@ function entitiesError(
  * (default: not). `entry_of` is its series' index, `slot` its index in `entities`. The series with entries have no value
  * of their own: the header shows at most their name (see namedInHeader), the legend no value. The entries of a compared copy (see compareSeries)
  * are copies of its series' entries, their `compare_of`, out of the header; those with an offset of their own aren't.
+ * A heatmap's series have cells, no value of their own: they are out of the header.
  */
 export function entrySeries(config: ChartCardExternalConfig): ChartCardSeriesExternalConfig[] {
   const entries: ChartCardSeriesExternalConfig[] = [];
   // The index of each entry, by its series' index and its slot: a copy's entries are copies of its series' (compare_of)
   const entryIndex = new Map<string, number>();
+  const cells = config.chart_type === 'heatmap';
   const series = config.series.map((serie, index) => {
-    if (!serie.entities) return serie;
+    if (!serie.entities) return cells && serie.show?.in_chart !== false ? { ...serie, show: { ...serie.show, in_header: false } } : serie;
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { entities, id, compare, name, show, ...options } = serie;
     const compareOf = (serie as { compare_of?: number }).compare_of;
@@ -196,7 +217,7 @@ export function entrySeries(config: ChartCardExternalConfig): ChartCardSeriesExt
     });
     return { ...serie, show: { ...show, in_header: show?.in_header !== false, legend_value: false } };
   });
-  return entries.length ? [...series, ...entries] : config.series;
+  return entries.length || cells ? [...series, ...entries] : config.series;
 }
 
 // The name of a series' state in the header: an entry's names its series too, its own name being only its slot's
@@ -301,7 +322,13 @@ export function categorySlots(
   };
   return {
     labels,
-    data: rows.map((row, r) => labels.map((label) => cell(r, row.values, label) ?? null)),
+    // NaN or Infinity (0 / 0, parseFloat of nothing) is no value: a heatmap has no scale with it
+    data: rows.map((row, r) =>
+      labels.map((label) => {
+        const value = cell(r, row.values, label);
+        return Number.isFinite(value) ? (value as number) : null;
+      }),
+    ),
     sources: rows.map((row, r) => labels.map((label) => cell(r, row.indexes, label))),
   };
 }

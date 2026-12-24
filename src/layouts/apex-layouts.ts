@@ -36,6 +36,7 @@ import {
   TooltipContext,
 } from '../interaction/time-tooltip';
 import { defaultLineWidth, headerShowsDots, layoutModern, MODERN_AREA_OPACITY, modernBar } from './modern';
+import { cellColor } from '../series/heatmap';
 import { barGroup, hasSlotAxis, hasSlots, isCategoryChart, isOneRow, oneRowName, POLAR_OPACITY, slotLane } from '../series/category';
 import { RADAR_MARKER_SIZE, RADAR_OPACITY, RADAR_STROKE_WIDTH, radarFitOf } from '../series/radar';
 import { ownPositions } from '../data/compare-apex';
@@ -116,6 +117,8 @@ export function getLayoutConfig(
     yaxis: getYAxis(config, getHass),
     tooltip: {
       x: {
+        // The column, which ApexCharts leaves out of a heatmap's own tooltip
+        ...(config.chart_type === 'heatmap' ? { show: true } : {}),
         formatter: getXTooltipFormatter(config, getHass),
       },
       y: {
@@ -142,10 +145,12 @@ export function getLayoutConfig(
             style: { colors: [({ dataPointIndex, w }: { dataPointIndex: number; w: { globals: { colors: string[] } } }) => w.globals.colors[dataPointIndex]] },
           }
         : {}),
+      ...(config.chart_type === 'heatmap' ? { style: { fontSize: '11px', fontWeight: 400 } } : {}),
     },
     plotOptions: {
       radialBar: getPlotOptions_radialBar(config, getHass),
       ...(config.chart_type === 'radar' ? { radar: getPlotOptions_radar(config) } : {}),
+      ...(config.chart_type === 'heatmap' ? { heatmap: getPlotOptions_heatmap(config, getHass) } : {}),
       ...(config.chart_type === 'polarArea' && config.layout === 'modern'
         ? { polarArea: { rings: { strokeColor: MODERN_LINES }, spokes: { connectorColors: MODERN_LINES } } }
         : {}),
@@ -176,7 +181,12 @@ export function getLayoutConfig(
     stroke: {
       curve: getStrokeCurve(config, false),
       lineCap: config.chart_type === 'radialBar' ? 'round' : 'butt',
-      colors: ['pie', 'donut', 'polarArea', 'treemap'].includes(config.chart_type ?? '') ? ['var(--card-background-color)'] : undefined,
+      colors:
+        config.chart_type === 'heatmap'
+          ? [CARD_BACKGROUND]
+          : ['pie', 'donut', 'polarArea', 'treemap'].includes(config.chart_type ?? '')
+            ? ['var(--card-background-color)']
+            : undefined,
       width: getStrokeWidth(config, false),
       dashArray: getStrokeDash(config, false),
     },
@@ -231,6 +241,15 @@ function baseChart(config: ChartCardConfig, hass: HomeAssistant | undefined) {
 // Category charts: the series whose value is drawn in slot `dataPointIndex` of the chart's series `seriesIndex`
 export type SlotSerie = (seriesIndex: number, dataPointIndex: number) => ChartCardSeriesConfig | undefined;
 
+// What Home Assistant's ha-card paints
+export const CARD_BACKGROUND = 'var(--ha-card-background, var(--card-background-color))';
+
+// In every layout: an empty cell of a heatmap shows the card, not grid lines, and its scale of colours is under it
+const HEATMAP_LAYOUT = {
+  grid: { xaxis: { lines: { show: false } }, yaxis: { lines: { show: false } } },
+  legend: { position: 'bottom', onItemHover: { highlightDataSeries: false } },
+};
+
 // The card's options, then the `layout`'s, then the user's `apex_config`.
 const NO_X_AXIS = ['pie', 'donut', 'radar', 'polarArea', 'treemap'];
 
@@ -243,6 +262,12 @@ function withLayoutAndApexConfig(config: ChartCardConfig, def: ApexOptions): Ape
   if (config.layout === 'minimal' && NO_X_AXIS.includes(config.chart_type ?? 'line')) {
     const pie = ['pie', 'donut', 'polarArea'].includes(config.chart_type ?? 'line');
     merged = mergeDeep(merged, { grid: { padding: { bottom: pie ? 2 : 0 } } }) as ApexOptions;
+  }
+  if (config.chart_type === 'heatmap') {
+    // Without its strip, only the ranges of apex_config make a legend: the card has too many
+    const own = config.apex_config?.plotOptions?.heatmap?.colorScale as { ranges?: unknown; gradientLegend?: { enabled?: boolean } } | undefined;
+    const show = config.layout !== 'minimal' && (own?.gradientLegend?.enabled !== false || !!own.ranges);
+    merged = mergeDeep(merged, { ...HEATMAP_LAYOUT, legend: { ...HEATMAP_LAYOUT.legend, show } }) as ApexOptions;
   }
   return config.apex_config
     ? keepDefaultLocale(mergeDeep(merged, config.apex_config) as ApexOptions, defaultLocales)
@@ -382,8 +407,8 @@ export function getBrushLayoutConfig(
 function getFillOpacity(config: ChartCardConfig, brush: boolean): number[] | number {
   // Its slices', once they are known
   if (config.chart_type === 'polarArea') return POLAR_OPACITY;
-  // ApexCharts shades a treemap's tiles from it, one for all
-  if (config.chart_type === 'treemap') return 1;
+  // ApexCharts shades a treemap's tiles from it, one for all; a heatmap's cells have the colours of its scale
+  if (config.chart_type === 'treemap' || config.chart_type === 'heatmap') return 1;
   const series = brush ? config.series_in_brush : config.series_in_graph;
   return series.map((serie) =>
     serie.opacity !== undefined ? serie.opacity : config.chart_type === 'radar' ? RADAR_OPACITY : defaultOpacity(serie.type),
@@ -397,6 +422,8 @@ function chartType(config: ChartCardConfig): string {
 }
 
 function getSeries(config: ChartCardConfig, hass: HomeAssistant | undefined, brush: boolean) {
+  // ApexCharts can't place the names of no rows
+  if (config.chart_type === 'heatmap') return [NO_ROW];
   const series = brush ? config.series_in_brush : config.series_in_graph;
   if (hasSlotAxis(config.chart_type)) {
     const names = seriesNames(series, hass);
@@ -436,8 +463,17 @@ function getLabels(config: ChartCardConfig, hass: HomeAssistant | undefined) {
   );
 }
 
+// A heatmap without data
+export const NO_ROW = { name: '', data: [] };
+
 // The y-axis' labels beside the plot, and the margin on its other side
 const BESIDE_PLOT = 50;
+
+/** The same with the names of a heatmap's rows as labels. shortcut: estimated, as the names under the axis (see fittingTicks) */
+export function besidePlot(rows: string[] | undefined): number {
+  // ApexCharts cuts them at 160px
+  return rows?.length ? Math.min(160, Math.max(...rows.map((name) => name.length)) * 6) + 30 : BESIDE_PLOT;
+}
 
 /**
  * The axis of a bar chart of a cycle, which names the slots that fit under it: known once its data came, for the width of
@@ -448,18 +484,21 @@ export function cycleAxis(
   config: ChartCardConfig,
   getGraphs: () => (GraphEntry | undefined)[] | undefined,
   chartWidth: (() => number | undefined) | undefined,
+  // Of the names beside the plot: a heatmap's rows
+  beside: () => number = () => BESIDE_PLOT,
 ) {
   const own = config.apex_config?.xaxis;
-  if (config.chart_type !== 'bar' || config.horizontal || own?.labels?.formatter || !config.series.some((serie) => serie.cycle)) return undefined;
+  if (!['bar', 'heatmap'].includes(config.chart_type ?? '') || config.horizontal || own?.labels?.formatter || !config.series.some((serie) => serie.cycle)) return undefined;
   let last: { ticks?: string[][]; width?: number; names: Map<string, string> } = { names: new Map() };
   const formatter = (name: string) => {
     // ApexCharts leaves out names itself then
     if (own?.tickAmount !== undefined) return name;
     const graph = getGraphs()?.find((entry) => entry?.ticks);
+    if (!graph && config.chart_type === 'heatmap') return '';
     const width = chartWidth?.() ?? 0;
     if (graph?.ticks && graph.slots && (last.ticks !== graph.ticks || last.width !== width)) {
-      const shown = fittingTicks(graph.ticks, Math.max(0, width - BESIDE_PLOT));
-      last = { ticks: graph.ticks, width, names: new Map(graph.slots.map(([slot], index) => [slot, shown[index]])) };
+      const shown = fittingTicks(graph.ticks, Math.max(0, width - beside()));
+      last = { ticks: graph.ticks, width, names: new Map(shown.map((text, index) => [graph.slots?.[index]?.[0] ?? '', text])) };
     }
     return last.names.get(name) ?? name;
   };
@@ -482,6 +521,12 @@ function getXAxis(
     };
     return { type: 'category', categories: [], labels: { formatter } };
   }
+  if (config.chart_type === 'heatmap') {
+    // Not the numbers ApexCharts gives an axis without columns, before the data
+    const formatter = (name: string, _time?: number, opts?: { w: { config: { xaxis: { categories?: string[] } } } }) =>
+      opts?.w.config.xaxis.categories?.length ? name : '';
+    return { type: 'category', categories: [], crosshairs: { show: false }, labels: { formatter }, ...cycleAxis(config, () => graphs, chartWidth) };
+  }
   // Its crosshair stays at the edge of the plot, it marks no stage
   if (config.chart_type === 'funnel') return { type: 'category', categories: [], crosshairs: { show: false } };
   if (!TIMESERIES_TYPES.includes(config.chart_type)) return {};
@@ -496,6 +541,8 @@ function getXAxis(
 
 function getYAxis(config: ChartCardConfig, getHass: () => HomeAssistant | undefined) {
   if (Array.isArray(config.apex_config?.yaxis) || config.yaxis) return undefined;
+  // The names of its rows, the first at the top
+  if (config.chart_type === 'heatmap') return { reversed: true };
   // A radar's or a polar area's scale writes its numbers over its points or slices, in the modern layout's small labels
   const overPlot = config.chart_type === 'radar' || config.chart_type === 'polarArea';
   const show = overPlot && config.layout === 'modern' ? { show: false } : {};
@@ -527,7 +574,7 @@ function getXTooltipFormatter(
   if (config.apex_config?.tooltip?.x?.format) return undefined;
   if (isCategoryChart(config.chart_type)) {
     // ApexCharts' own tooltip has the names of the axis, which some slots of a cycle don't have (see cycleAxis)
-    const cycle = hasSlotAxis(config.chart_type) && config.series.some((serie) => serie.cycle);
+    const cycle = (hasSlotAxis(config.chart_type) || config.chart_type === 'heatmap') && config.series.some((serie) => serie.cycle);
     return cycle ? (val, opts) => (opts && slotName(opts.w, opts.dataPointIndex)) || String(val) : undefined;
   }
   const dateOptions = withDate ? DATE_OPTIONS : {};
@@ -714,6 +761,21 @@ function getCategoryTooltip(
       return slotTooltip(slot, dataPointIndex, String(tile?.x ?? ''), (y) => formatY(y, seriesIndex, dataPointIndex), custom);
     };
   }
+  if (config.chart_type === 'heatmap') {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return ({ w, seriesIndex, dataPointIndex }: { w: any; seriesIndex: number; dataPointIndex: number }) => {
+      const value = w.seriesData.series[seriesIndex]?.[dataPointIndex];
+      const color = cellColor(w.config.plotOptions?.heatmap?.colorScale?.ranges ?? [], value) ?? '';
+      const row = String(w.globals.seriesNames[seriesIndex] ?? '');
+      const column = slotName(w, dataPointIndex);
+      const serie = slotSerie?.(seriesIndex, dataPointIndex);
+      // A series is a row, named beside the value; one of several rows is named there, and its row with the column
+      const split = !!serie && (!!serie.rows || !!graphs?.[serie.index]?.grid);
+      const name = split ? seriesNames([serie], getHass())[0] : row;
+      const formatY = tooltipFormatY(w);
+      return slotTooltip({ value, color, name }, dataPointIndex, split ? `${row} · ${column}` : column, (y) => formatY(y, seriesIndex, dataPointIndex), custom);
+    };
+  }
   const compared = comparedSeries(config, getHass, slotSerie);
   // ApexCharts' `w`, not typed by it
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -837,7 +899,7 @@ function candleTooltip(
 }
 
 function getDataLabelsEnabled(config: ChartCardConfig): boolean {
-  const ownLabels = TIMESERIES_TYPES.includes(config.chart_type) || hasSlotAxis(config.chart_type);
+  const ownLabels = TIMESERIES_TYPES.includes(config.chart_type) || hasSlotAxis(config.chart_type) || config.chart_type === 'heatmap';
   return !ownLabels || config.series_in_graph.some((serie) => serie.show.datalabels);
 }
 
@@ -886,7 +948,10 @@ function getDataLabelsFormatter(
     };
   }
   return function (value: number | null, opts: FormatterOptions) {
-    const drawn = config.series_in_graph[opts.seriesIndex];
+    // A heatmap's rows aren't the card's series: an empty cell has none
+    const cell = config.chart_type === 'heatmap' ? slotSerie?.(opts.seriesIndex, opts.dataPointIndex) : undefined;
+    if (config.chart_type === 'heatmap' && (value === null || !cell?.show.datalabels)) return '';
+    const drawn = cell ?? config.series_in_graph[opts.seriesIndex];
     // An entry has its own invert and states; the series' labels show or not
     const serie = { ...(slotSerie?.(opts.seriesIndex, opts.dataPointIndex) ?? drawn), show: drawn.show };
     const locale = getHass()?.locale;
@@ -949,6 +1014,26 @@ function getPlotOptions_radar(config: ChartCardConfig) {
   };
 }
 
+/** A value at the end of a heatmap's scale, with the unit of its first series, or its first entry */
+export function scaleLabel(value: number, config: ChartCardConfig, hass: HomeAssistant | undefined): string {
+  const [first] = config.series_in_graph;
+  const serie = config.series.find((entry) => first && entry.entry_of === first.index) ?? first;
+  if (serie?.show.as_duration) return prettyPrintTime(value, serie.show.as_duration);
+  const text = myFormatNumber(value, hass?.locale, serie?.float_precision);
+  const uom = serie?.show.unit === false ? '' : computeUom(0, [serie], undefined, hass?.states[serie?.entity]);
+  return (serie?.show.unit === 'before_value' ? `${uom} ${text}` : `${text} ${uom}`).trim();
+}
+
+// A heatmap's cells have the colours of the ranges the card gives on each update, and its scale shows them, with the unit
+// of its series
+function getPlotOptions_heatmap(config: ChartCardConfig, getHass: () => HomeAssistant | undefined) {
+  const formatter = (value: number) => scaleLabel(value, config, getHass());
+  return {
+    enableShades: false,
+    colorScale: { gradientLegend: { enabled: true, width: 120, thickness: 8, align: 'end', showLabels: true, showHoverValue: false, formatter } },
+  };
+}
+
 function getLegendFormatter(
   config: ChartCardConfig,
   getHass: () => HomeAssistant | undefined,
@@ -956,6 +1041,8 @@ function getLegendFormatter(
   getLegendState?: (index: number) => number | null | undefined,
   slotSerie?: SlotSerie,
 ) {
+  // ApexCharts' own legend of a heatmap lists ranges of colours, not the card's series
+  if (config.chart_type === 'heatmap') return (label: string) => label;
   // A chart of one row of values lists its slots: a polar area's slices (ApexCharts' series), a funnel's stages
   if (isOneRow(config.chart_type)) {
     return function (label: string, opts: FormatterOptions) {
@@ -1007,7 +1094,7 @@ function getLegendFormatter(
 
 function getLegendMarkers(config: ChartCardConfig) {
   // One per slot
-  if (isOneRow(config.chart_type)) return { size: DEFAULT_LEGEND_MARKER_WIDTH };
+  if (isOneRow(config.chart_type) || config.chart_type === 'heatmap') return { size: DEFAULT_LEGEND_MARKER_WIDTH };
   return { size: config.series_in_graph.map((serie) => (serie.show.in_legend ? DEFAULT_LEGEND_MARKER_WIDTH : 0)) };
 }
 
@@ -1020,7 +1107,7 @@ function getStrokeCurve(config: ChartCardConfig, brush: boolean) {
 function getDataLabels_enabledOnSeries(config: ChartCardConfig) {
   // One row's slots are the points of one series, a treemap's series its groups: every one is labelled, the formatter
   // leaves out the slots without
-  if (isOneRow(config.chart_type) || config.chart_type === 'treemap') return undefined;
+  if (isOneRow(config.chart_type) || config.chart_type === 'treemap' || config.chart_type === 'heatmap') return undefined;
   return config.series_in_graph.flatMap((serie, index) => (serie.show.datalabels ? [index] : []));
 }
 
@@ -1028,6 +1115,8 @@ function getStrokeWidth(config: ChartCardConfig, brush: boolean) {
   if (config.chart_type === 'radar') return config.series_in_graph.map((serie) => serie.stroke_width ?? RADAR_STROKE_WIDTH);
   // A funnel's stages, like columns
   if (config.chart_type === 'funnel') return config.apex_config?.stroke?.width ?? 0;
+  // The gaps between a heatmap's cells
+  if (config.chart_type === 'heatmap') return config.apex_config?.stroke?.width ?? 2;
   if (config.chart_type !== undefined && config.chart_type !== 'line' && config.chart_type !== 'bar')
     return config.apex_config?.stroke?.width === undefined ? 3 : config.apex_config?.stroke?.width;
   const series = brush ? config.series_in_brush : config.series_in_graph;

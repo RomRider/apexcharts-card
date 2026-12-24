@@ -2,7 +2,7 @@
 
 How much power does the house use at 7 pm? Which day of the week uses the most energy? `cycle` shows a typical day, week, month or year. It takes all the data of the chart, puts together the same hours of the day, the same days of the week or the same months, and shows their average. With `cycle: week` over 12 weeks, the chart has 7 columns: the average of the 12 Mondays, of the 12 Tuesdays, and so on.
 
-It is an option of the [series](../config/series.md). It needs a [category chart](category.md): set `chart_type` to `bar`, or to `radar`, `polarArea`, `funnel` or `treemap`.
+It is an option of the [series](../config/series.md). It needs a [category chart](category.md): set `chart_type` to `bar`, or to `radar`, `polarArea`, `funnel` or `treemap`. On a [`heatmap`](heatmap.md), the option `rows` adds rows: a usual Monday, a usual Tuesday..., or each day on its own.
 
 | `cycle` | What the chart shows |
 | ------- | -------------------- |
@@ -78,7 +78,7 @@ The card works in two steps. First, it gets one value for each hour, day or mont
 
 * **A power, a temperature, a humidity...**: nothing to set. It is the average over the hour or the day, or the highest with `func: max` and the lowest with `func: min`.
 * **An energy meter, or another counter**: add `statistics: {type: change}`, as above, for what was used in the hour or the day. If Home Assistant has no statistics for it, use `group_by: {func: increase, start_with_last: true}`.
-* **An on/off entity** (a `binary_sensor`, a `switch`...): it is the share of the time it was on, eg. `0.1` for 6 minutes of an hour, on an axis from Off to On. To read it in minutes with `cycle: day`, add `unit: min` and `transform: "return x === 'on' ? 60 : 0;"`. To read it in hours with `cycle: week`, add `unit: h` and use `24` instead of `60`.
+* **An on/off entity** (a `binary_sensor`, a `switch`...): it is the share of the time it was on, eg. `0.1` for 6 minutes of an hour, on an axis from Off to On. To read it in minutes with `cycle: day`, add `unit: min` and `transform: "return x === 'on' ? 60 : 0;"`. To read it in hours with `cycle: week`, add `unit: h` and use `24` instead of `60`. For a thermostat, set `attribute: hvac_action` and write `'heating'` instead of `'on'`. To count how many times it turned on instead, eg. a door or a motion sensor, use `transform: "return x === 'on' ? 1 : 0;"` and `group_by: {func: sum, fill: zero}`, with a `graph_span` of 10 days at most: the days that Home Assistant no longer has would count as 0.
 * **A [`data_generator`](../advanced/data-generator.md)**: each point counts until the next one, like a state. When a point is the value of its whole hour or day, eg. the total of the day given at noon, set `group_by: {func: avg, fill: 'null'}`.
 
 Another [`group_by` `func`](../config/group-by.md) changes this first value, eg. `group_by: {func: max}` with `cycle: day` for the average of the highest value of each hour.

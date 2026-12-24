@@ -586,3 +586,66 @@ cards:
           const before = [655, 590, 521, 446, 352, 318, 309, 331, 362, 437, 541, 633];
           const last = end.getFullYear() < new Date().getFullYear() || (end.getMonth() === 0 && end.getFullYear() === new Date().getFullYear());
           return (last ? before : months).map((value, month) => [new Date(start.getFullYear(), month, 2).getTime(), value]);
+  # heatmap-week.png: the first example of docs/source/charts/heatmap.md, its power made up
+  - type: custom:apexcharts-card
+    chart_type: heatmap
+    graph_span: 8w
+    header:
+      title: Power
+      icon: mdi:flash
+    series:
+      - entity: sensor.outside_temperature
+        name: Power
+        unit: W
+        float_precision: 0
+        cycle: day
+        rows: weekday
+        data_generator: |
+          const HOUR = 3600000, points = [];
+          for (let t = Math.ceil(start.getTime() / HOUR) * HOUR; t < end.getTime(); t += HOUR) {
+            const at = new Date(t), h = at.getHours() + 0.5, day = at.getDay(), weekend = day === 0 || day === 6;
+            const peak = (hour, width, high) => high * Math.exp(-(((h - hour) / width) ** 2));
+            // Washing on Wednesday, late on Friday and Saturday
+            const own = (day === 3 ? peak(10, 1.6, 900) : 0) + (day === 5 || day === 6 ? peak(22, 1.8, 700) : 0);
+            points.push([t, 210 + peak(weekend ? 9.5 : 7.3, 1.3, weekend ? 500 : 900) + peak(12.7, 1.3, weekend ? 1200 : 450) + peak(19, 1.9, 1700) + (weekend ? peak(15.5, 2.4, 650) : 0) + own]);
+          }
+          return points;
+  # heatmap-rooms.png: the rooms of docs/source/charts/heatmap.md, made up: this month until the 24th
+  - type: custom:apexcharts-card
+    chart_type: heatmap
+    graph_span: 1month
+    span: { start: month }
+    header:
+      title: Rooms
+      icon: mdi:thermometer
+    all_series_config:
+      entity: sensor.outside_temperature
+      unit: °C
+      cycle: month
+      color_threshold: [{ value: 17, color: blue }, { value: 20, color: green }, { value: 23, color: orange }, { value: 25, color: red }]
+    series:
+      - { name: Living room, group_by: &daily { func: avg, fill: 'null' }, data_generator: "return Array.from({ length: 24 }, (_, i) => [start.getTime() + (i + 0.5) * 86400000, 21.4 + 0.9 * Math.sin(i / 3) + 0.4 * Math.sin(i * 2.3)]);" }
+      - { name: Bedroom, group_by: *daily, data_generator: "return Array.from({ length: 24 }, (_, i) => [start.getTime() + (i + 0.5) * 86400000, 18.6 + 0.9 * Math.sin(i / 3 + 0.8) + 0.4 * Math.sin(i * 1.9)]);" }
+      - { name: Bathroom, group_by: *daily, data_generator: "return Array.from({ length: 24 }, (_, i) => [start.getTime() + (i + 0.5) * 86400000, 22.8 + 1.5 * Math.sin(i / 4 + 2) + 0.5 * Math.sin(i * 2.9)]);" }
+  # heatmap-lessons.png: the table of docs/source/charts/heatmap.md
+  - type: custom:apexcharts-card
+    chart_type: heatmap
+    header:
+      title: Lessons
+      icon: mdi:school
+    categories: [Mon, Tue, Wed, Thu, Fri]
+    series:
+      - entity: sensor.outside_temperature
+        name: Lessons
+        unit: h
+        float_precision: 0
+        show: { datalabels: true }
+        data_generator: |
+          const lessons = {
+            Maths: { Mon: 2, Thu: 1, Fri: 1 },
+            English: { Mon: 1, Tue: 2, Fri: 1 },
+            History: { Tue: 1, Thu: 2 },
+            Science: { Mon: 1, Wed: 2, Fri: 2 },
+            Sport: { Wed: 3 },
+          };
+          return Object.entries(lessons).flatMap(([lesson, days]) => Object.entries(days).map(([day, hours]) => [lesson, day, hours]));

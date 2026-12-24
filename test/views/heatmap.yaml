@@ -1,0 +1,242 @@
+# `chart_type: heatmap`: rows of each kind, the colours, and the rows and columns of entities and of a data_generator.
+# The power, the solar power and the temperatures are generated, the energy is the demo's hourly statistics
+# (test/docs-data.js). The config errors are in src/series/category.test.ts.
+title: Heatmap
+path: heatmap
+panel: true
+cards:
+  - type: grid
+    columns: 3
+    square: false
+    cards:
+      - type: custom:apexcharts-card
+        chart_type: heatmap
+        graph_span: 8w
+        header: { show: true, title: 'cycle: day, rows: weekday: a usual week, hour by hour' }
+        series:
+          - &power
+            entity: sensor.outside_temperature
+            name: Power
+            unit: W
+            float_precision: 0
+            cycle: day
+            rows: weekday
+            data_generator: |
+              const HOUR = 3600000, points = [];
+              for (let t = Math.ceil(start.getTime() / HOUR) * HOUR; t < Math.min(end.getTime(), Date.now()); t += HOUR / 4) {
+                const at = new Date(t), h = at.getHours() + at.getMinutes() / 60, weekend = [0, 6].includes(at.getDay());
+                const peak = (hour, width, high) => high * Math.exp(-(((h - hour) / width) ** 2));
+                const day = 1 + 0.25 * Math.sin(at.getDate() * 2.1);
+                points.push([t, day * (180 + peak(7.5, 1, weekend ? 100 : 650) + peak(12.5, 1, 500) + peak(19, 2, 1400) + (weekend ? peak(15, 3, 700) : 0))]);
+              }
+              return points;
+
+      - type: custom:apexcharts-card
+        chart_type: heatmap
+        graph_span: 14d
+        header: { show: true, title: 'cycle: day, rows: day: each of the last 14 days' }
+        series:
+          - { <<: *power, rows: day }
+
+      - type: custom:apexcharts-card
+        chart_type: heatmap
+        graph_span: 1y
+        header: { show: true, title: 'cycle: day, rows: month: the usual day of each month' }
+        series:
+          - &solar
+            entity: sensor.outside_temperature
+            name: Solar power
+            unit: W
+            float_precision: 0
+            cycle: day
+            rows: month
+            data_generator: |
+              const HOUR = 3600000, points = [];
+              for (let t = Math.ceil(start.getTime() / HOUR) * HOUR; t < Math.min(end.getTime(), Date.now()); t += HOUR) {
+                const at = new Date(t), summer = Math.sin(((at.getMonth() - 2.3) / 12) * 2 * Math.PI);
+                const x = (at.getHours() + 0.5 - 13) / (4.2 + 3.6 * summer);
+                points.push([t, Math.abs(x) >= 1 ? 0 : (2500 + 1700 * summer) * Math.cos((x * Math.PI) / 2) ** 1.3 * (0.6 + 0.4 * Math.abs(Math.sin(at.getDate())))]);
+              }
+              return points;
+
+      - type: custom:apexcharts-card
+        chart_type: heatmap
+        graph_span: 3y
+        header: { show: true, title: 'cycle: year, rows: year: the months of the last years' }
+        series:
+          - { <<: *solar, cycle: year, rows: year }
+
+      - type: custom:apexcharts-card
+        chart_type: heatmap
+        graph_span: 1y
+        header: { show: true, title: 'cycle: month, rows: month: each day of a year, from statistics' }
+        series:
+          - &energy
+            entity: sensor.energy_consumption
+            name: Energy
+            float_precision: 1
+            statistics: { type: change }
+            cycle: month
+            rows: month
+
+      - type: custom:apexcharts-card
+        chart_type: heatmap
+        graph_span: 6w
+        header: { show: true, title: 'cycle: week, rows: week, the values in the cells' }
+        series:
+          - { <<: *energy, cycle: week, rows: week, float_precision: 0, show: { datalabels: true } }
+
+      - type: custom:apexcharts-card
+        chart_type: heatmap
+        graph_span: 1y
+        header: { show: true, title: 'cycle: week, rows: month: the usual week of each month' }
+        series:
+          - { <<: *energy, cycle: week, rows: month }
+
+      - type: custom:apexcharts-card
+        chart_type: heatmap
+        graph_span: 30d
+        header: { show: true, title: 'a row for each series: rooms, their days of the month' }
+        all_series_config: { entity: sensor.outside_temperature, unit: °C, cycle: month }
+        series:
+          - { name: Living room, data_generator: "return Array.from({ length: 721 }, (_, i) => [start.getTime() + i * 3600000, 21 + 1.4 * Math.sin(i / 90) + 0.6 * Math.sin(i / 7)]);" }
+          - { name: Bedroom, data_generator: "return Array.from({ length: 721 }, (_, i) => [start.getTime() + i * 3600000, 18.5 + 1.4 * Math.sin(i / 90 + 1) + 0.6 * Math.sin(i / 11)]);" }
+          - { name: Bathroom, data_generator: "return Array.from({ length: 721 }, (_, i) => [start.getTime() + i * 3600000, 22.4 + 1.4 * Math.sin(i / 90 + 2) + 0.6 * Math.sin(i / 5)]);" }
+
+      - type: custom:apexcharts-card
+        chart_type: heatmap
+        graph_span: 8w
+        header: { show: true, title: 'color_threshold, blended: 0%, 50%, 100%' }
+        series:
+          - { <<: *power, color_threshold: [{ value: 0%, color: '#2166ac' }, { value: 50%, color: '#fddc7a' }, { value: 100%, color: '#b2182b' }] }
+
+      - type: custom:apexcharts-card
+        chart_type: heatmap
+        graph_span: 30d
+        header: { show: true, title: 'color_threshold, hard steps: each value twice' }
+        all_series_config:
+          entity: sensor.outside_temperature
+          unit: °C
+          cycle: month
+          color_threshold:
+            - { value: 20, color: blue }
+            - { value: 20, color: green }
+            - { value: 22, color: green }
+            - { value: 22, color: red }
+        series:
+          - { name: Living room, data_generator: "return Array.from({ length: 721 }, (_, i) => [start.getTime() + i * 3600000, 21 + 1.4 * Math.sin(i / 90) + 0.6 * Math.sin(i / 7)]);" }
+          - { name: Bedroom, data_generator: "return Array.from({ length: 721 }, (_, i) => [start.getTime() + i * 3600000, 18.5 + 1.4 * Math.sin(i / 90 + 1) + 0.6 * Math.sin(i / 11)]);" }
+
+      - type: custom:apexcharts-card
+        chart_type: heatmap
+        header: { show: true, title: 'entities: a cell each, one without' }
+        all_series_config: { show: { datalabels: true } }
+        series:
+          - name: Downstairs
+            entities:
+              - { entity: sensor.living_room_temperature, name: Living room }
+              - { entity: sensor.office_temperature, name: Office }
+          - name: Upstairs
+            entities:
+              - { entity: sensor.office_temperature, name: Office }
+              - { entity: sensor.bedroom_temperature, name: Bedroom }
+
+      - type: custom:apexcharts-card
+        chart_type: heatmap
+        header: { show: true, title: 'data_generator: [row, column, value], columns ordered by categories' }
+        categories: [Mon, Tue, Wed, Thu, Fri]
+        series:
+          - entity: sensor.outside_temperature
+            name: Lessons
+            unit: h
+            float_precision: 0
+            show: { datalabels: true }
+            data_generator: |
+              const hours = { Maths: { Mon: 2, Thu: 1, Fri: 1 }, English: { Tue: 1, Mon: 1, Fri: 2 }, Sport: { Wed: 3 } };
+              return Object.entries(hours).flatMap(([lesson, days]) => Object.entries(days).map(([day, value]) => [lesson, day, value]));
+
+      - type: custom:apexcharts-card
+        chart_type: heatmap
+        header: { show: true, title: 'data_generator: a row for each series, [column, value]' }
+        all_series_config: { entity: sensor.outside_temperature, unit: '%', float_precision: 0 }
+        series:
+          - { name: Kitchen, data_generator: "return [['Door', 80], ['Motion', 35], ['Light', 100]];" }
+          - { name: Hall, data_generator: "return [['Door', 15], ['Light', 60]];" }
+
+      - type: custom:apexcharts-card
+        chart_type: heatmap
+        graph_span: 7d
+        header: { show: true, title: 'slots of 15 minutes' }
+        series:
+          - { <<: *power, rows: day, group_by: { duration: 15min } }
+
+      - type: custom:apexcharts-card
+        chart_type: heatmap
+        graph_span: 31d
+        header: { show: true, title: '31 rows: names left out, the hours from statistics' }
+        series:
+          - { <<: *energy, cycle: day, rows: day }
+
+      - type: custom:apexcharts-card
+        chart_type: heatmap
+        layout: classic
+        graph_span: 8w
+        header: { show: true, title: 'classic' }
+        series:
+          - *power
+
+      - type: custom:apexcharts-card
+        chart_type: heatmap
+        layout: minimal
+        graph_span: 8w
+        header: { show: true, title: 'minimal' }
+        series:
+          - *power
+
+      - type: custom:apexcharts-card
+        chart_type: heatmap
+        hours_12: true
+        locale: fr
+        graph_span: 8w
+        header: { show: true, title: "hours_12, locale: fr, ApexCharts' own tooltip" }
+        modern_tooltip: { enabled: false }
+        series:
+          - *power
+
+      - type: custom:apexcharts-card
+        chart_type: heatmap
+        header: { show: true, title: 'range_selector: the rows follow the period' }
+        range_selector: { presets: [this_week, last_month, this_year], default: last_month, navigation: true }
+        series:
+          - { <<: *energy, cycle: week, rows: week }
+
+      - type: custom:apexcharts-card
+        chart_type: heatmap
+        graph_span: 8w
+        header: { show: true, title: 'the state of now in the header, no scale' }
+        apex_config: { legend: { show: false } }
+        series:
+          - *power
+          - { entity: sensor.outside_temperature, name: Now, show: { in_chart: false, in_header: raw } }
+
+      - type: custom:apexcharts-card
+        graph_span: 24h
+        header: { show: true, title: 'range_selector: a line chart and a heatmap' }
+        range_selector:
+          presets: [last_24h, { name: Heatmap, config: { chart_type: heatmap, graph_span: 4w, all_series_config: { cycle: day, rows: weekday } } }]
+          default: Heatmap
+        series:
+          - { entity: sensor.energy_consumption, name: Energy, statistics: { type: change } }
+
+      - type: custom:apexcharts-card
+        chart_type: heatmap
+        graph_span: 1w
+        header: { show: true, title: 'one row: a usual day' }
+        series:
+          - { entity: sensor.energy_consumption, name: Energy, statistics: { type: change }, cycle: day }
+
+      - type: custom:apexcharts-card
+        chart_type: heatmap
+        header: { show: true, title: 'error: a data_generator that gives times without a cycle, the warning above the chart' }
+        series:
+          - { entity: sensor.outside_temperature, data_generator: 'return [[start, 5]];' }

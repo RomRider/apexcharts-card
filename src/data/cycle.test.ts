@@ -3,7 +3,7 @@ import { createCheckers } from 'ts-interface-checker';
 import exportedTypeSuite from '../types/types-config-ti';
 import { moment } from '../card/const';
 import { ChartCardSeriesConfig } from '../types/types';
-import { Cycle, cycleError, cycleLabels, cycleOf, cycleStarts, cycleTicks, fillCycle, fittingTicks, foldCycle } from './cycle';
+import { Cycle, CycleRows, cycleError, cycleLabels, cycleOf, cycleStarts, cycleTicks, fillCycle, fittingTicks, foldCycle, foldRows, rowLabels } from './cycle';
 
 const TZ = 'Europe/Paris';
 const at = (date: string, tz = TZ) => moment.tz(date, tz).valueOf();
@@ -304,5 +304,98 @@ describe('fittingTicks', () => {
   it('is the fewest when none fits, all of them before the width is known', () => {
     expect(fittingTicks([['00:00', '01:00'], ['00:00', '01:00']], 10)).toEqual(['00:00', '01:00']);
     expect(fitting(0)).toBe(0);
+  });
+});
+
+describe('rows, a cycle split over a heatmap', () => {
+  const EN = { lang: 'en', hour12: false, weekStart: 1 };
+  // The buckets of a cycle over a window, each worth what `value` gives
+  const folded = (of: Cycle, rows: CycleRows, from: string, to: string, value: (ts: number) => number | null, now = at(to), tz = TZ, weekStart = 1) => {
+    const starts = cycleStarts(at(from, tz), at(to, tz), of.slot as NonNullable<Cycle['slot']>, tz);
+    const buckets = starts.slice(1, -1).map((start, i) => ({ start, end: starts[i + 2], value: start < now ? value(start) : null }));
+    const grid = foldRows(buckets, starts.slice(1, -1), of, rows, at(from, tz), now, tz, weekStart);
+    return grid.map(({ start, values }, i) => ({ name: rowLabels(rows, grid.map((row) => row.start), { ...EN, weekStart }, tz)[i], start, values }));
+  };
+  const hourOf = (ts: number) => moment.tz(ts, TZ).hour();
+  const dayOf = (ts: number) => moment.tz(ts, TZ).date();
+
+  it('has a row for each day of the week, from its first, averaged', () => {
+    // Two weeks from Monday 1 June 2026: the hour, and 100 more the second week
+    const grid = folded(cycle('day'), 'weekday', '2026-06-01', '2026-06-15', (ts) => hourOf(ts) + (dayOf(ts) > 7 ? 100 : 0));
+    expect(grid.map(({ name }) => name)).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+    expect(grid[2].values).toEqual(Array.from({ length: 24 }, (_, hour) => hour + 50));
+    expect(folded(cycle('day'), 'weekday', '2026-06-01', '2026-06-15', hourOf, undefined, TZ, 0).map(({ name }) => name)[0]).toBe('Sun');
+    // Those without data too
+    const short = folded(cycle('day'), 'weekday', '2026-06-03', '2026-06-04', hourOf);
+    expect(short.map(({ values }) => values[5])).toEqual([null, null, 5, null, null, null, null]);
+  });
+
+  it('has a row for each day of the window, today up to now', () => {
+    const grid = folded(cycle('day'), 'day', '2026-06-01', '2026-06-04', (ts) => dayOf(ts), at('2026-06-03 02:30'));
+    expect(grid.map(({ name }) => name)).toEqual(['Jun 1', 'Jun 2', 'Jun 3']);
+    expect(grid[1].values).toEqual(Array(24).fill(2));
+    // The hour in progress shows: it has no other
+    expect(grid[2].values.slice(0, 4)).toEqual([3, 3, 3, null]);
+  });
+
+  it('has a row for each week, named after its first day, and for each month and year', () => {
+    const weeks = folded(cycle('week'), 'week', '2026-06-03', '2026-06-17', dayOf);
+    expect(weeks.map(({ name, values }) => [name, values])).toEqual([
+      ['Jun 1', [null, null, 3, 4, 5, 6, 7]],
+      ['Jun 8', [8, 9, 10, 11, 12, 13, 14]],
+      ['Jun 15', [15, 16, null, null, null, null, null]],
+    ]);
+    expect(folded(cycle('week'), 'week', '2026-06-07', '2026-06-21', dayOf, undefined, TZ, 0).map(({ name }) => name)).toEqual(['Jun 7', 'Jun 14']);
+    const months = folded(cycle('month'), 'month', '2026-01-01', '2026-04-01', dayOf);
+    expect(months.map(({ name }) => name)).toEqual(['Jan', 'Feb', 'Mar']);
+    expect(months[1].values.slice(26)).toEqual([27, 28, null, null, null]);
+    const years = folded(cycle('year'), 'year', '2025-01-01', '2027-01-01', (ts) => moment.tz(ts, TZ).month() + 1);
+    expect(years.map(({ name, values }) => [name, values.length])).toEqual([['2025', 12], ['2026', 12]]);
+  });
+
+  it('folds the days of a month or a year on one', () => {
+    const grid = folded(cycle('day'), 'month', '2026-01-01', '2026-03-01', dayOf);
+    expect(grid.map(({ name, values }) => [name, values[0]])).toEqual([['Jan', 16], ['Feb', 14.5]]);
+  });
+
+  it('adds the year where a name would come twice', () => {
+    const months = folded(cycle('month'), 'month', '2025-11-01', '2027-01-01', dayOf);
+    expect(months.map(({ name }) => name)).toEqual(['Nov 2025', 'Dec 2025', ...['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map((name) => `${name} 2026`)]);
+  });
+
+  it('starts at the first whole row of a window that starts during a day, not of one on the calendar', () => {
+    const names = (of: Cycle, rows: CycleRows, from: string, to: string) => folded(of, rows, from, to, dayOf).map(({ name }) => name);
+    expect(names(cycle('day'), 'day', '2026-06-01 09:20', '2026-06-04 09:20')).toEqual(['Jun 2', 'Jun 3', 'Jun 4']);
+    expect(names(cycle('month'), 'month', '2025-06-10 09:20', '2026-06-10 09:20')).toEqual(['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun']);
+    expect(names(cycle('month'), 'month', '2026-06-30 09:20', '2026-08-10 09:20')).toEqual(['Jul', 'Aug']);
+    // A month of weeks has all its days, from the 1st
+    expect(names(cycle('week'), 'week', '2026-07-01', '2026-08-01')).toEqual(['Jun 29', 'Jul 6', 'Jul 13', 'Jul 20', 'Jul 27']);
+    // The only one, and the days of the week
+    expect(names(cycle('day'), 'day', '2026-06-01 09:20', '2026-06-01 18:00')).toEqual(['Jun 1']);
+    expect(names(cycle('day'), 'weekday', '2026-06-01 09:20', '2026-06-04 09:20')).toHaveLength(7);
+  });
+
+  it('has a row for the last periods only', () => {
+    const grid = folded(cycle({ length: 'day', periods: 2 }), 'day', '2026-06-01', '2026-06-06', dayOf);
+    expect(grid.map(({ name }) => name)).toEqual(['Jun 4', 'Jun 5']);
+  });
+
+  it('keeps its days where the clock changes, in the time zone given', () => {
+    // 23 hours on 29 March 2026 in Paris; no midnight on 6 September in Chile
+    const paris = folded(cycle('day'), 'day', '2026-03-28', '2026-03-31', hourOf);
+    expect(paris.map(({ name, values }) => [name, values.filter((value) => value !== null).length])).toEqual([['Mar 28', 24], ['Mar 29', 23], ['Mar 30', 24]]);
+    const chile = folded(cycle('day'), 'day', '2026-09-05', '2026-09-08', () => 1, undefined, 'America/Santiago');
+    expect(chile.map(({ name }) => name)).toEqual(['Sep 5', 'Sep 6', 'Sep 7']);
+  });
+
+  it('takes rows as long as its cycle or longer, and a cycle', () => {
+    const error = (extra: object) => cycleError(serie(extra), 'series[0]');
+    for (const [length, rows] of [['day', 'weekday'], ['day', 'day'], ['day', 'week'], ['day', 'month'], ['day', 'year'], ['week', 'week'], ['week', 'month'], ['month', 'month'], ['month', 'year'], ['year', 'year']]) {
+      expect(error({ cycle: length, rows }), `${length} ${rows}`).toBeUndefined();
+    }
+    expect(error({ cycle: 'week', rows: 'day' })).toBe("series[0].rows: day doesn't fit cycle: week, which takes week, month or year");
+    expect(error({ cycle: 'month', rows: 'weekday' })).toBe("series[0].rows: weekday doesn't fit cycle: month, which takes month or year");
+    expect(error({ cycle: 'year', rows: 'month' })).toBe("series[0].rows: month doesn't fit cycle: year, which takes year");
+    expect(error({ rows: 'day' })).toBe('series[0].rows needs a cycle, whose slots are the columns');
   });
 });

@@ -36,7 +36,7 @@ const rooms = {
 
 describe('isCategoryChart', () => {
   it('knows the charts whose x axis has slots', () => {
-    for (const type of ['bar', 'radar', 'polarArea', 'treemap', 'funnel'] as const) expect(isCategoryChart(type)).toBe(true);
+    for (const type of ['bar', 'radar', 'polarArea', 'treemap', 'funnel', 'heatmap'] as const) expect(isCategoryChart(type)).toBe(true);
     for (const type of [undefined, 'line', 'scatter', 'pie', 'donut', 'radialBar', 'timeline'] as const) {
       expect(isCategoryChart(type)).toBe(false);
     }
@@ -47,7 +47,7 @@ describe('category options in the config', () => {
   const check = createCheckers(exportedTypeSuite).ChartCardExternalConfig;
 
   it('accepts the new chart types, horizontal, categories and entities', () => {
-    for (const chart_type of ['bar', 'radar', 'polarArea', 'treemap', 'funnel']) {
+    for (const chart_type of ['bar', 'radar', 'polarArea', 'treemap', 'funnel', 'heatmap']) {
       expect(() => check.strictCheck(config({ chart_type }))).not.toThrow();
     }
     expect(() =>
@@ -107,10 +107,10 @@ describe('categoryConfigError', () => {
   it('keeps entities, horizontal and categories to category charts', () => {
     for (const chart_type of [undefined, 'line', 'pie', 'timeline']) {
       expect(categoryConfigError(config({ chart_type }, [rooms]))).toBe(
-        'series[0].entities is only supported with chart_type: bar, radar, polarArea, treemap, funnel',
+        'series[0].entities is only supported with chart_type: bar, radar, polarArea, treemap, funnel, heatmap',
       );
       expect(categoryConfigError(config({ chart_type, categories: ['a'] }))).toBe(
-        'categories is only supported with chart_type: bar, radar, polarArea, treemap, funnel',
+        'categories is only supported with chart_type: bar, radar, polarArea, treemap, funnel, heatmap',
       );
     }
     expect(categoryConfigError(config({ chart_type: 'radar', horizontal: true }))).toBe(
@@ -739,5 +739,57 @@ describe('categoryRange', () => {
   it('gives the range of the values before invert, which the y-axis turns over', () => {
     // Drawn at -12 and -7
     expect(categoryRange([-12, -7], true, false)).toEqual({ min: [1, 7], max: [0, 12] });
+  });
+});
+
+describe('categorySlots with values that are no numbers', () => {
+  it('leaves NaN and Infinity empty: 0 / 0, or parseFloat of nothing', () => {
+    const rows = [{ labels: ['a', 'b', 'c', 'd'], values: [5, NaN, 1, Infinity], indexes: [0, 0, 0, 0] }];
+    expect(categorySlots(undefined, rows).data).toEqual([[5, null, 1, null]]);
+  });
+});
+
+describe('a heatmap in the config', () => {
+  const heatmap = (series: Record<string, unknown>[], extra: Record<string, unknown> = {}) => categoryConfigError(config({ chart_type: 'heatmap', ...extra }, series));
+  const usual = { entity: 'sensor.a', cycle: 'day' };
+
+  it('takes series that have columns: a cycle, entities or a data_generator', () => {
+    expect(heatmap([usual, usual])).toBeUndefined();
+    expect(heatmap([rooms, { ...rooms, name: 'Humidity' }])).toBeUndefined();
+    expect(heatmap([{ entity: 'sensor.a', data_generator: 'return [];' }])).toBeUndefined();
+    expect(heatmap([usual, { entity: 'sensor.a' }])).toBe('series[1]: a heatmap needs columns, from a cycle, entities or a data_generator');
+    // In the header only: no row
+    expect(heatmap([usual, { entity: 'sensor.a', show: { in_chart: false } }])).toBeUndefined();
+  });
+
+  it('splits its only series into rows, which other charts refuse', () => {
+    const rows = { ...usual, rows: 'day' };
+    expect(heatmap([rows])).toBeUndefined();
+    expect(heatmap([rows, { entity: 'sensor.a', show: { in_chart: false } }])).toBeUndefined();
+    expect(heatmap([rows, usual])).toBe('series[0].rows: a heatmap draws one series with rows, or several without');
+    expect(categoryConfigError(config({}, [rows]))).toBe('series[0].rows is only supported with chart_type: heatmap');
+    expect(categoryConfigError(config({ chart_type: 'line' }, [{ entity: 'sensor.a', rows: 'day' }]))).toBe('series[0].rows is only supported with chart_type: heatmap');
+  });
+
+  it('has one scale of colours', () => {
+    const warm = [{ value: 20, color: 'red' }];
+    expect(heatmap([{ ...usual, color_threshold: warm }, { ...usual, color_threshold: warm }])).toBeUndefined();
+    expect(heatmap([{ ...usual, color_threshold: warm }, usual])).toBe(
+      'series[1].color_threshold is not that of series[0]: a heatmap has one scale of colors, set it in all_series_config',
+    );
+  });
+
+  it('refuses what it has not: a value axis, stacks, previous periods, opposite values', () => {
+    expect(heatmap([usual], { yaxis: [{ min: 0 }] })).toBe('yaxis is not supported with chart_type: heatmap');
+    expect(heatmap([usual], { stacked: true })).toBe('stacked is not supported with chart_type: heatmap');
+    expect(heatmap([{ ...usual, compare: true }])).toBe('series[0].compare is not supported with chart_type: heatmap');
+    expect(heatmap([{ ...usual, invert: true }])).toBe('series[0].invert is not supported with chart_type: heatmap');
+    expect(heatmap([{ ...rooms, entities: [{ entity: 'sensor.a', invert: true }] }])).toBe('series[0].entities[0].invert is not supported with chart_type: heatmap');
+    expect(heatmap([{ ...usual, type: 'column' }])).toBe('series[0].type is not supported with chart_type: heatmap');
+  });
+
+  it('has no value of its series in the header, but of those out of the chart', () => {
+    const all = entrySeries(config({ chart_type: 'heatmap' }, [{ ...usual, show: { in_header: 'raw' } }, { entity: 'sensor.a', show: { in_chart: false } }]));
+    expect(all.map((serie) => serie.show?.in_header)).toEqual([false, undefined]);
   });
 });
