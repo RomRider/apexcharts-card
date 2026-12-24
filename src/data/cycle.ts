@@ -36,13 +36,19 @@ const ROWS: Record<CycleLength, CycleRows[]> = {
 
 type CycleSerie = Pick<ChartCardSeriesExternalConfig, 'cycle' | 'rows' | 'group_by' | 'statistics' | 'entities'>;
 
-function slotOf(length: CycleLength, duration: string, name: string): Cycle['slot'] {
+/** The buckets on the calendar a group_by.duration makes: a month, a day or a part of it in minutes. undefined for others */
+export function calendarSlot(duration: string, name: string): Cycle['slot'] {
   const { ms, calendar } = parseDuration(duration, `${name}.group_by.duration`);
-  if (calendar?.unit === 'month') return length === 'year' && calendar.count === 1 ? 'month' : undefined;
+  if (calendar?.unit === 'month') return calendar.count === 1 ? 'month' : undefined;
   const minutes = ms / MINUTE;
-  if (minutes === DAY_MINUTES) return length === 'day' ? undefined : 'day';
-  const fits = Number.isInteger(minutes) && minutes > 0 && minutes < DAY_MINUTES && DAY_MINUTES % minutes === 0;
-  return fits && (length === 'day' || length === 'week') ? minutes : undefined;
+  if (minutes === DAY_MINUTES) return 'day';
+  return Number.isInteger(minutes) && minutes > 0 && minutes < DAY_MINUTES && DAY_MINUTES % minutes === 0 ? minutes : undefined;
+}
+
+function slotOf(length: CycleLength, duration: string, name: string): Cycle['slot'] {
+  const slot = calendarSlot(duration, name);
+  const fits = slot === 'month' ? length === 'year' : slot === 'day' ? length !== 'day' : length === 'day' || length === 'week';
+  return fits ? slot : undefined;
 }
 
 /** The cycle of a series, undefined without one. `name`: its place in the config, for the error of a wrong duration */
@@ -79,10 +85,12 @@ export function cycleError(serie: CycleSerie, name: string): string | undefined 
     return `${name}.rows: ${serie.rows} doesn't fit cycle: ${length}, which takes ${fits}`;
   }
   const period = serie.statistics?.period;
-  if (period && (period === 'week' || statisticsPeriodDuration(period).ms > slotMinutes(slot) * MINUTE)) {
-    return `${name}.statistics.period: ${period} doesn't fit in the slots of cycle: ${length}`;
-  }
-  return undefined;
+  return tooLong(period, slot) ? `${name}.statistics.period: ${period} doesn't fit in the slots of cycle: ${length}` : undefined;
+}
+
+/** Whether a statistics period doesn't fit in the buckets of a slot */
+export function tooLong(period: StatisticsPeriod | undefined, slot: NonNullable<Cycle['slot']>): boolean {
+  return !!period && (period === 'week' || statisticsPeriodDuration(period).ms > slotMinutes(slot) * MINUTE);
 }
 
 function slotMinutes(slot: NonNullable<Cycle['slot']>): number {
@@ -108,17 +116,24 @@ function statisticsPeriodOf(slot: NonNullable<Cycle['slot']>): StatisticsPeriod 
 export function fillCycle(serie: ChartCardSeriesExternalConfig): void {
   const cycle = cycleOf(serie);
   if (!cycle?.slot) return;
+  fillSlots(serie, cycle.slot, SLOTS[cycle.length], cycle.func === 'min' || cycle.func === 'max' ? cycle.func : 'time_avg');
+}
+
+/**
+ * The same for buckets of `slot`, whose duration is `duration` unless set: the function of a history is `historyFunc`
+ * unless set, that of statistics after what they are
+ */
+export function fillSlots(serie: ChartCardSeriesExternalConfig, slot: NonNullable<Cycle['slot']>, duration: string, historyFunc: GroupByFunc): void {
   const { statistics, group_by: groupBy } = serie;
-  const extreme = cycle.func === 'min' || cycle.func === 'max' ? cycle.func : 'time_avg';
-  const func = statistics ? STATISTICS_FUNC[statistics.type ?? 'mean'] : extreme;
+  const func = statistics ? STATISTICS_FUNC[statistics.type ?? 'mean'] : historyFunc;
   serie.group_by = {
     // No row: nothing happened, or Home Assistant didn't compute it yet. Not the value of the slot before
     ...(statistics ? { fill: 'null' } : {}),
     ...groupBy,
-    duration: groupBy?.duration ?? SLOTS[cycle.length],
+    duration: groupBy?.duration ?? duration,
     func: groupBy?.func && groupBy.func !== 'raw' ? groupBy.func : func,
   };
-  if (statistics) serie.statistics = { ...statistics, period: statistics.period ?? statisticsPeriodOf(cycle.slot) };
+  if (statistics) serie.statistics = { ...statistics, period: statistics.period ?? statisticsPeriodOf(slot) };
 }
 
 const inZone = (ts: number, timezone?: string) => (timezone ? moment.tz(ts, timezone) : moment(ts));

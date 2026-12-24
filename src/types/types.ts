@@ -1,5 +1,6 @@
 import { ApexOptions } from 'apexcharts';
 import type { ColorThreshold } from '../series/color-threshold';
+import type { Cycle } from '../data/cycle';
 import {
   ChartCardBrushExtConfig,
   ChartCardExternalConfig,
@@ -30,6 +31,10 @@ export interface ChartCardSeriesConfig extends ChartCardSeriesExternalConfig {
   // A copy `compare` draws over a previous period: the index of its series
   compare_of?: number;
   // An entry of a series with `entities` (category charts): the index of its series, and its own in `entities`
+  // xy charts: the series whose x this one is, or whose trend line (see xySeries), and how long a point is (see Cycle.slot)
+  x_of?: number;
+  trend_of?: number;
+  point_slot?: Cycle['slot'];
   entry_of?: number;
   slot?: number;
   // Its 5-minute statistics were picked by the range selector: hourly ones can replace them (see _fetchPeriod)

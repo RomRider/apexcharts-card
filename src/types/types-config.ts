@@ -193,6 +193,7 @@ export type ChartCardChartType =
   | 'polarArea'
   | 'treemap'
   | 'heatmap'
+  | 'xy'
   | 'funnel';
 
 export interface ChartCardBrushExtConfig {
@@ -260,6 +261,9 @@ export interface ChartCardAllSeriesExternalConfig {
   cycle?: 'day' | 'week' | 'month' | 'year' | ChartCardCycleConfig;
   // Heatmaps: a row for each day, week, month or year of the period, or for each day of the week, its weeks averaged
   rows?: 'weekday' | 'day' | 'week' | 'month' | 'year';
+  // xy charts: what the points are drawn against, an entity or its options, and a line through them
+  x?: string | ChartCardXConfig;
+  trend?: boolean;
   transform?: string;
   color_threshold?: ChartCardColorThreshold[];
   state_map?: ChartCardStateMap;
@@ -270,6 +274,19 @@ export interface ChartCardAllSeriesExternalConfig {
     low?: ChartCardRangeEdgeConfig | string;
     high?: ChartCardRangeEdgeConfig | string;
   };
+}
+
+export interface ChartCardXConfig {
+  // The series' own by default, with another attribute
+  entity?: string;
+  attribute?: string;
+  // Of its values over the time of a point
+  func?: 'avg' | 'min' | 'max' | 'last' | 'first' | 'sum' | 'median' | 'delta' | 'diff' | 'increase' | 'time_avg';
+  statistics?: ChartCardStatisticsConfig;
+  transform?: string;
+  name?: string;
+  unit?: string;
+  float_precision?: number;
 }
 
 export type CycleLength = 'day' | 'week' | 'month' | 'year';
