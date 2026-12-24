@@ -742,6 +742,13 @@ describe('categoryRange', () => {
   });
 });
 
+describe('categorySlots with values that are no numbers', () => {
+  it('leaves NaN and Infinity empty: 0 / 0, or parseFloat of nothing', () => {
+    const rows = [{ labels: ['a', 'b', 'c', 'd'], values: [5, NaN, 1, Infinity], indexes: [0, 0, 0, 0] }];
+    expect(categorySlots(undefined, rows).data).toEqual([[5, null, 1, null]]);
+  });
+});
+
 describe('a heatmap in the config', () => {
   const heatmap = (series: Record<string, unknown>[], extra: Record<string, unknown> = {}) => categoryConfigError(config({ chart_type: 'heatmap', ...extra }, series));
   const usual = { entity: 'sensor.a', cycle: 'day' };

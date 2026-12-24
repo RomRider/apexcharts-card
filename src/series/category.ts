@@ -322,7 +322,13 @@ export function categorySlots(
   };
   return {
     labels,
-    data: rows.map((row, r) => labels.map((label) => cell(r, row.values, label) ?? null)),
+    // NaN or Infinity (0 / 0, parseFloat of nothing) is no value: a heatmap has no scale with it
+    data: rows.map((row, r) =>
+      labels.map((label) => {
+        const value = cell(r, row.values, label);
+        return Number.isFinite(value) ? (value as number) : null;
+      }),
+    ),
     sources: rows.map((row, r) => labels.map((label) => cell(r, row.indexes, label))),
   };
 }

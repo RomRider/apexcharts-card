@@ -55,6 +55,7 @@ const drawn = async (config: Record<string, unknown>) => {
     getState: () => ({}),
     updateOptions,
     update: vi.fn(),
+    destroy: vi.fn(),
   };
   Object.defineProperty(card, 'updateComplete', { value: Promise.resolve(true) });
   card._redrawGradientFills = vi.fn();
@@ -62,7 +63,7 @@ const drawn = async (config: Record<string, unknown>) => {
   const [options] = updateOptions.mock.calls[0];
   const { ranges } = options.plotOptions.heatmap.colorScale;
   const colorOf = (value: number) => ranges.filter((range: { from: number; to: number }) => value >= range.from && value <= range.to).pop().color;
-  return { card, options, ranges, colorOf, update: async () => (await card._updateData('loaded'), updateOptions.mock.calls[updateOptions.mock.calls.length - 1][0]) };
+  return { card, options, ranges, colorOf, updates: () => updateOptions.mock.calls, update: async () => (await card._updateData('loaded'), updateOptions.mock.calls[updateOptions.mock.calls.length - 1][0]) };
 };
 
 describe('a heatmap', () => {
@@ -78,6 +79,18 @@ describe('a heatmap', () => {
     expect(options.colors).toEqual(['transparent', 'transparent', 'transparent']);
     expect(card._slotSerie(2, 1).entity).toBe('sensor.energy');
     expect([card._chartSeriesCount(), card._inChart(card._config.series[0])]).toEqual([3, -1]);
+  });
+
+  it('leaves out the first week of a period that starts during a day', async () => {
+    const { options } = await drawn({ graph_span: '2w', series: [{ ...energy, rows: 'week' }] });
+    expect(options.series.map(({ name }: { name: string }) => name)).toEqual(['Jun 1', 'Jun 8']);
+  });
+
+  it('has a 29 February only with a value, over several years too', async () => {
+    const { options } = await drawn({ graph_span: '2y', span: { end: 'year' }, series: [{ ...energy, cycle: 'year', rows: 'year', group_by: { duration: '1d' } }] });
+    expect(options.series.map(({ name }: { name: string }) => name)).toEqual(['2025', '2026']);
+    expect(options.xaxis.categories).toHaveLength(365);
+    expect(options.xaxis.categories.slice(58, 60)).toEqual(['Feb 28', 'Mar 1']);
   });
 
   it('has a row for each series, named after it', async () => {
@@ -121,6 +134,42 @@ describe('a heatmap', () => {
     // 1 to 31: 16 is the middle
     expect([colorOf(1), colorOf(16), colorOf(31)]).toEqual([expect.stringMatching(/^#000[0-9a-f]f[0-9a-f]$/), '#ff0000', '#ff0000']);
     expect(colorOf(15.9)).toMatch(/^#000[0-9a-f]|^#00f/);
+  });
+
+  it('gives its rows once a chart of another type becomes a heatmap', async () => {
+    const data_generator = "return [['Kitchen', 'Door', 80], ['Hall', 'Door', 100]];";
+    const card = new Card();
+    card._initialLoad = vi.fn();
+    const show = async (chart_type: string) => {
+      card.setConfig({ type: 'custom:apexcharts-card', chart_type, cache: false, series: [{ entity: 'sensor.energy', data_generator }] });
+      card.hass = hass;
+      const { start, end } = card._getSpanDates();
+      await card._loadSeries(start, end, Date.now());
+      return card._categoryData().slots.labels;
+    };
+    await show('radar');
+    expect(await show('heatmap')).toEqual(['Door']);
+  });
+
+  it('shows the value its code gives a series of the header only', async () => {
+    const now42 = { entity: 'sensor.energy', name: 'Now', show: { in_chart: false }, data_generator: 'return [[Date.now(), 42]];' };
+    const { card } = await drawn({ graph_span: '1w', series: [energy, now42] });
+    expect(card._dataErrors()).toEqual([]);
+    expect(card._headerState[1]).toBe(42);
+    expect(card._stateShown(card._config.series[1])).toBe(true);
+  });
+
+  it('draws its updates at once: ApexCharts moves each cell, or grows them all again without animations', async () => {
+    const { card, updates } = await drawn({ graph_span: '1w', series: [energy] });
+    await card._updateData('load');
+    expect(updates().every(([, , animate]: unknown[]) => animate === false)).toBe(true);
+  });
+
+  it('keeps the series of its cells until the next chart is built: its tooltip needs them while another period loads', async () => {
+    const { card } = await drawn({ graph_span: '1w', series: [energy] });
+    expect(card._slotSerie(0, 1).entity).toBe('sensor.energy');
+    card.setConfig({ type: 'custom:apexcharts-card', chart_type: 'heatmap', cache: false, graph_span: '2w', series: [energy] });
+    expect(card._slotSerie(0, 1)?.entity).toBe('sensor.energy');
   });
 
   it('keeps the ranges of apex_config', async () => {

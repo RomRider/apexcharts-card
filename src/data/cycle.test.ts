@@ -345,6 +345,7 @@ describe('rows, a cycle split over a heatmap', () => {
       ['Jun 8', [8, 9, 10, 11, 12, 13, 14]],
       ['Jun 15', [15, 16, null, null, null, null, null]],
     ]);
+    expect(folded(cycle('week'), 'week', '2026-06-07', '2026-06-21', dayOf, undefined, TZ, 0).map(({ name }) => name)).toEqual(['Jun 7', 'Jun 14']);
     const months = folded(cycle('month'), 'month', '2026-01-01', '2026-04-01', dayOf);
     expect(months.map(({ name }) => name)).toEqual(['Jan', 'Feb', 'Mar']);
     expect(months[1].values.slice(26)).toEqual([27, 28, null, null, null]);
@@ -366,6 +367,7 @@ describe('rows, a cycle split over a heatmap', () => {
     const names = (of: Cycle, rows: CycleRows, from: string, to: string) => folded(of, rows, from, to, dayOf).map(({ name }) => name);
     expect(names(cycle('day'), 'day', '2026-06-01 09:20', '2026-06-04 09:20')).toEqual(['Jun 2', 'Jun 3', 'Jun 4']);
     expect(names(cycle('month'), 'month', '2025-06-10 09:20', '2026-06-10 09:20')).toEqual(['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun']);
+    expect(names(cycle('month'), 'month', '2026-06-30 09:20', '2026-08-10 09:20')).toEqual(['Jul', 'Aug']);
     // A month of weeks has all its days, from the 1st
     expect(names(cycle('week'), 'week', '2026-07-01', '2026-08-01')).toEqual(['Jun 29', 'Jul 6', 'Jul 13', 'Jul 20', 'Jul 27']);
     // The only one, and the days of the week

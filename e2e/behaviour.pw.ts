@@ -1577,13 +1577,48 @@ test.describe('category charts', () => {
     await open(page, { chart_type: 'heatmap', series: [{ entity: 'sensor.temperature', name: 'Battery', unit: '%', color: '#ff0000', data_generator }] });
     await expect.poll(async () => (await cells(page)).map((row) => row.map(({ value }) => value))).toEqual([[0, 50], [100]]);
     // From a tint to the color itself, once the cells stop moving
-    await expect.poll(async () => (await cells(page)).flat().map(({ color }) => color)).toEqual(['#ffe8e8', '#ff7373', '#ff0101']);
+    await expect.poll(async () => (await cells(page)).flat().map(({ color }) => color)).toEqual(['#ffe8e8', '#ff7373', '#ff0000']);
     const texts = (selector: string) => page.locator(`#graph ${selector}`).evaluateAll((all) => all.map((text) => text.textContent).filter((text) => text));
     expect(await texts('.apexcharts-yaxis-label tspan')).toEqual(['Kitchen', 'Hall']);
     expect(await texts('.apexcharts-xaxis-label tspan')).toEqual(['Door', 'Light']);
     expect(await texts('.apexcharts-gradient-legend text')).toEqual(['0 %', '100 %']);
     await page.locator('#graph .apexcharts-heatmap-rect[val="50"]').hover();
     await expect(tooltip(page)).toHaveText(/^Kitchen · Light\s*Battery\s*50 %/);
+  });
+
+  test('the tooltip of a heatmap follows the mouse while another period loads', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    // Its values: the day of the month
+    const data_generator = `if (window.slow) await new Promise((done) => setTimeout(done, 4000));
+      const points = []; for (let t = start.getTime(); t < end.getTime(); t += 3600000) points.push([t, new Date(t).getDate()]); return points;`;
+    const range_selector = { presets: ['last_7d', 'last_30d'], default: 'last_7d' };
+    await open(page, { chart_type: 'heatmap', range_selector, series: [{ entity: 'sensor.temperature', name: 'Day', cycle: 'day', rows: 'day', data_generator }] });
+    await expect.poll(async () => (await cells(page)).length).toBe(7);
+    await page.evaluate(() => ((window as any).slow = true));
+    await page.locator('.range-preset').nth(1).click();
+    for (const row of [4, 2]) {
+      const cell = page.locator(`#graph .apexcharts-heatmap-rect[i="${row}"][j="5"]`);
+      await cell.hover();
+      await expect(tooltip(page)).toHaveText(new RegExp(`Day\\s*${await cell.getAttribute('val')} `));
+    }
+    expect(errors).toEqual([]);
+    expect((await cells(page)).length, 'the period before still shows').toBe(7);
+  });
+
+  test('a time chart in place of a bar chart has the tooltip of its own series', async ({ page }) => {
+    await open(page, { chart_type: 'bar', series: [{ name: 'Rooms', entities: ROOMS.slice(0, 2) }] });
+    await expect(page.locator(`#graph ${SHAPES.bar}`)).toHaveCount(2);
+    await page.evaluate(() => {
+      const card = document.querySelector('apexcharts-card') as any;
+      const data_generator = 'return [[start.getTime(), 3], [end.getTime(), 3]];';
+      card.setConfig({ ...card._givenConfig, chart_type: 'line', series: [{ entity: 'sensor.humidity', name: 'Own', data_generator }, { entity: 'sensor.temperature', name: 'Other', data_generator }] });
+    });
+    await expect(page.locator('#graph .apexcharts-line')).toHaveCount(2);
+    const box = (await page.locator('#graph .apexcharts-grid').first().boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2 - 4, box.y + box.height / 2);
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(tooltip(page)).toHaveText(/Own\s*3 %\s*Other\s*3 °C/);
   });
 
   test('a heatmap of the days, hour by hour, names the hours that fit', async ({ page }) => {

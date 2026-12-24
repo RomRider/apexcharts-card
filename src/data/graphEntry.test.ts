@@ -839,6 +839,19 @@ describe('GraphEntry rows of a heatmap', () => {
     expect(entry.lastState).toBeNull();
   });
 
+  it('has the days of the window in the statistics of a Home Assistant further east', async () => {
+    // Midnight in the browser (UTC) is 1:00 in Paris, where these days start
+    const callWS = async () => ({
+      'sensor.test': Array.from({ length: 14 }, (_, i) => ({ start: T0 - HOUR + i * DAY, end: T0 - HOUR + (i + 1) * DAY, change: i + 1 })),
+    });
+    const east = { callWS, config: { time_zone: 'Europe/Paris' }, locale: { time_zone: 'local', first_weekday: 'monday' } };
+    const { entry } = await heatmap({ cycle: 'week', rows: 'week', statistics: { type: 'change' } }, 14, east);
+    expect(entry.grid?.map(({ name, slots }) => [name, slots.map(([, value]) => value)])).toEqual([
+      ['Jan 1', [1, 2, 3, 4, 5, 6, 7]],
+      ['Jan 8', [8, 9, 10, 11, 12, 13, 14]],
+    ]);
+  });
+
   it('has its rows without data too, and none without a cycle', async () => {
     const { entry, hasData } = await heatmap({ cycle: 'week', rows: 'week', statistics: { type: 'change' } }, 14, { callWS: days(0) });
     expect(hasData).toBe(false);

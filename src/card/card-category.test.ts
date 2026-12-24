@@ -458,15 +458,6 @@ describe('the header of a polar area', () => {
   });
 });
 
-describe('a new config on the same card', () => {
-  it("leaves no slots of a category chart to a time chart's tooltip and data labels", async () => {
-    const { card } = await drawn({ series: [{ name: 'T', entities: [{ entity: 'sensor.kitchen' }, { entity: 'sensor.bedroom' }] }] });
-    expect(card._slotSerie(0, 0)).toBeDefined();
-    card.setConfig({ type: 'custom:apexcharts-card', series: [{ entity: 'sensor.kitchen' }, { entity: 'sensor.bedroom' }] });
-    expect(card._slotSerie(0, 0)).toBeUndefined();
-  });
-});
-
 describe('the y axis of a bar chart with yaxis', () => {
   it('is drawn again from the slots when a series is hidden or shown, not from the time charts\' history', async () => {
     vi.useFakeTimers();

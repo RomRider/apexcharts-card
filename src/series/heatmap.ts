@@ -111,7 +111,9 @@ export function colorRanges({ min, max, colorOf, breaks }: Scale): ColorRange[] 
   if (!(max > min)) return [{ from: min, to: max, color: colorOf(min) }];
   const steps = Array.from({ length: STEPS - 1 }, (_, i) => min + ((i + 1) * (max - min)) / STEPS);
   const cuts = [...new Set([min, ...steps, ...breaks.filter((value) => value > min && value < max), max])].sort((a, b) => a - b);
-  return cuts.slice(1).map((to, i) => ({ from: cuts[i], to, color: colorOf((cuts[i] + to) / 2) }));
+  const ranges = cuts.slice(1).map((to, i) => ({ from: cuts[i], to, color: colorOf((cuts[i] + to) / 2) }));
+  // The highest value has its own colour, also right on a threshold
+  return [...ranges, { from: max, to: max, color: colorOf(max) }];
 }
 
 /** The colour ApexCharts gives a value: that of the last range that holds it. undefined for a cell without a value */
@@ -120,8 +122,11 @@ export function cellColor(ranges: ColorRange[], value: number | null | undefined
   return [...ranges].reverse().find(({ from, to }) => value >= from && value <= to)?.color;
 }
 
-/** The card's background as a colour to blend with: a theme's may be transparent, or a picture */
-export function solidBackground(background: string, dark: boolean): string {
+/**
+ * The card's background as a colour to blend with. A theme's may be transparent, a gradient or a picture: then dark or
+ * light as its `text` says. Home Assistant's `darkMode` is false in the dark themes without modes
+ */
+export function solidBackground(background: string, text: string): string {
   const color = new TinyColor(background);
-  return color.isValid && color.getAlpha() === 1 ? color.toHexString() : dark ? '#1c1c1c' : '#ffffff';
+  return color.isValid && color.getAlpha() === 1 ? color.toHexString() : new TinyColor(text).isLight() ? '#1c1c1c' : '#ffffff';
 }

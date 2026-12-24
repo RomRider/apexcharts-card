@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cellColor, cellGap, colorRanges, generatedGrid, heatmapRows, scaleColors } from './heatmap';
+import { cellColor, cellGap, colorRanges, generatedGrid, heatmapRows, scaleColors, solidBackground } from './heatmap';
 import { ChartCardSeriesConfig } from '../types/types';
 
 describe('generatedGrid, the rows and columns a data_generator gives', () => {
@@ -81,18 +81,35 @@ describe('the colours of a heatmap', () => {
   });
 
   it('covers the values with ranges, cut at the thresholds, each in the colour of its middle', () => {
-    const ranges = colorRanges(scaleColors(0, 10, '#ff0000', '#ffffff', [{ value: 5, color: '#0000ff' }, { value: 5, color: '#00ff00' }]));
+    // At 3 of 10, between two of the even steps
+    const ranges = colorRanges(scaleColors(0, 10, '#ff0000', '#ffffff', [{ value: 3, color: '#0000ff' }, { value: 3, color: '#00ff00' }]));
     expect(ranges[0].from).toBe(0);
     expect(ranges[ranges.length - 1].to).toBe(10);
     ranges.slice(1).forEach((range, i) => expect(range.from).toBe(ranges[i].to));
-    expect(ranges.filter(({ to }) => to <= 5).every(({ color }) => color === '#0000ff')).toBe(true);
-    expect(ranges.filter(({ from }) => from >= 5).every(({ color }) => color === '#00ff00')).toBe(true);
-    expect(cellColor(ranges, 5)).toBe('#00ff00');
-    expect(cellColor(ranges, 4.99)).toBe('#0000ff');
+    expect(ranges.filter(({ to }) => to <= 3).every(({ color }) => color === '#0000ff')).toBe(true);
+    expect(ranges.filter(({ from }) => from >= 3).every(({ color }) => color === '#00ff00')).toBe(true);
+    expect(cellColor(ranges, 3)).toBe('#00ff00');
+    expect(cellColor(ranges, 2.99)).toBe('#0000ff');
     expect(cellColor(ranges, null)).toBeUndefined();
     // All the same value: one range that holds it
     const one = colorRanges(scaleColors(7, 7, '#ff0000', '#ffffff'));
     expect(one).toHaveLength(1);
     expect(cellColor(one, 7)).toBe('#ff0000');
+  });
+
+  it('gives the highest value the colour from its threshold on, and the full colour without', () => {
+    const [grey, blue, red] = ['#888888', '#0000ff', '#ff0000'];
+    const levels = [{ value: 0, color: grey }, { value: 1, color: grey }, { value: 1, color: blue }, { value: 2, color: blue }, { value: 2, color: red }];
+    const ranges = colorRanges(scaleColors(0, 2, red, '#ffffff', levels));
+    expect([0, 1, 2].map((value) => cellColor(ranges, value))).toEqual([grey, blue, red]);
+    expect(cellColor(colorRanges(scaleColors(0, 100, red, '#ffffff')), 100)).toBe(red);
+  });
+
+  it('blends with the background of the card, or one like it when it is no plain colour', () => {
+    expect(solidBackground('#123456', '#ffffff')).toBe('#123456');
+    // Dark or light as its text says
+    expect(solidBackground('rgba(20, 22, 30, 0.6)', '#e1e1e1')).toBe('#1c1c1c');
+    expect(solidBackground('linear-gradient(red, blue)', '#e1e1e1')).toBe('#1c1c1c');
+    expect(solidBackground('transparent', '#212121')).toBe('#ffffff');
   });
 });

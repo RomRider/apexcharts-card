@@ -117,6 +117,8 @@ export function getLayoutConfig(
     yaxis: getYAxis(config, getHass),
     tooltip: {
       x: {
+        // The column, which ApexCharts leaves out of a heatmap's own tooltip
+        ...(config.chart_type === 'heatmap' ? { show: true } : {}),
         formatter: getXTooltipFormatter(config, getHass),
       },
       y: {
@@ -179,7 +181,12 @@ export function getLayoutConfig(
     stroke: {
       curve: getStrokeCurve(config, false),
       lineCap: config.chart_type === 'radialBar' ? 'round' : 'butt',
-      colors: ['pie', 'donut', 'polarArea', 'treemap', 'heatmap'].includes(config.chart_type ?? '') ? ['var(--card-background-color)'] : undefined,
+      colors:
+        config.chart_type === 'heatmap'
+          ? [CARD_BACKGROUND]
+          : ['pie', 'donut', 'polarArea', 'treemap'].includes(config.chart_type ?? '')
+            ? ['var(--card-background-color)']
+            : undefined,
       width: getStrokeWidth(config, false),
       dashArray: getStrokeDash(config, false),
     },
@@ -234,6 +241,9 @@ function baseChart(config: ChartCardConfig, hass: HomeAssistant | undefined) {
 // Category charts: the series whose value is drawn in slot `dataPointIndex` of the chart's series `seriesIndex`
 export type SlotSerie = (seriesIndex: number, dataPointIndex: number) => ChartCardSeriesConfig | undefined;
 
+// What Home Assistant's ha-card paints
+export const CARD_BACKGROUND = 'var(--ha-card-background, var(--card-background-color))';
+
 // In every layout: an empty cell of a heatmap shows the card, not grid lines, and its scale of colours is under it
 const HEATMAP_LAYOUT = {
   grid: { xaxis: { lines: { show: false } }, yaxis: { lines: { show: false } } },
@@ -254,7 +264,10 @@ function withLayoutAndApexConfig(config: ChartCardConfig, def: ApexOptions): Ape
     merged = mergeDeep(merged, { grid: { padding: { bottom: pie ? 2 : 0 } } }) as ApexOptions;
   }
   if (config.chart_type === 'heatmap') {
-    merged = mergeDeep(merged, { ...HEATMAP_LAYOUT, legend: { ...HEATMAP_LAYOUT.legend, show: config.layout !== 'minimal' } }) as ApexOptions;
+    // Without its strip, only the ranges of apex_config make a legend: the card has too many
+    const own = config.apex_config?.plotOptions?.heatmap?.colorScale as { ranges?: unknown; gradientLegend?: { enabled?: boolean } } | undefined;
+    const show = config.layout !== 'minimal' && (own?.gradientLegend?.enabled !== false || !!own.ranges);
+    merged = mergeDeep(merged, { ...HEATMAP_LAYOUT, legend: { ...HEATMAP_LAYOUT.legend, show } }) as ApexOptions;
   }
   return config.apex_config
     ? keepDefaultLocale(mergeDeep(merged, config.apex_config) as ApexOptions, defaultLocales)
@@ -458,7 +471,8 @@ const BESIDE_PLOT = 50;
 
 /** The same with the names of a heatmap's rows as labels. shortcut: estimated, as the names under the axis (see fittingTicks) */
 export function besidePlot(rows: string[] | undefined): number {
-  return rows?.length ? Math.max(...rows.map((name) => name.length)) * 6 + 30 : BESIDE_PLOT;
+  // ApexCharts cuts them at 160px
+  return rows?.length ? Math.min(160, Math.max(...rows.map((name) => name.length)) * 6) + 30 : BESIDE_PLOT;
 }
 
 /**
@@ -560,7 +574,7 @@ function getXTooltipFormatter(
   if (config.apex_config?.tooltip?.x?.format) return undefined;
   if (isCategoryChart(config.chart_type)) {
     // ApexCharts' own tooltip has the names of the axis, which some slots of a cycle don't have (see cycleAxis)
-    const cycle = hasSlotAxis(config.chart_type) && config.series.some((serie) => serie.cycle);
+    const cycle = (hasSlotAxis(config.chart_type) || config.chart_type === 'heatmap') && config.series.some((serie) => serie.cycle);
     return cycle ? (val, opts) => (opts && slotName(opts.w, opts.dataPointIndex)) || String(val) : undefined;
   }
   const dateOptions = withDate ? DATE_OPTIONS : {};
@@ -1004,9 +1018,10 @@ function getPlotOptions_radar(config: ChartCardConfig) {
 export function scaleLabel(value: number, config: ChartCardConfig, hass: HomeAssistant | undefined): string {
   const [first] = config.series_in_graph;
   const serie = config.series.find((entry) => first && entry.entry_of === first.index) ?? first;
+  if (serie?.show.as_duration) return prettyPrintTime(value, serie.show.as_duration);
   const text = myFormatNumber(value, hass?.locale, serie?.float_precision);
   const uom = serie?.show.unit === false ? '' : computeUom(0, [serie], undefined, hass?.states[serie?.entity]);
-  return `${text} ${uom}`.trim();
+  return (serie?.show.unit === 'before_value' ? `${uom} ${text}` : `${text} ${uom}`).trim();
 }
 
 // A heatmap's cells have the colours of the ranges the card gives on each update, and its scale shows them, with the unit
@@ -1026,6 +1041,8 @@ function getLegendFormatter(
   getLegendState?: (index: number) => number | null | undefined,
   slotSerie?: SlotSerie,
 ) {
+  // ApexCharts' own legend of a heatmap lists ranges of colours, not the card's series
+  if (config.chart_type === 'heatmap') return (label: string) => label;
   // A chart of one row of values lists its slots: a polar area's slices (ApexCharts' series), a funnel's stages
   if (isOneRow(config.chart_type)) {
     return function (label: string, opts: FormatterOptions) {
@@ -1077,7 +1094,7 @@ function getLegendFormatter(
 
 function getLegendMarkers(config: ChartCardConfig) {
   // One per slot
-  if (isOneRow(config.chart_type)) return { size: DEFAULT_LEGEND_MARKER_WIDTH };
+  if (isOneRow(config.chart_type) || config.chart_type === 'heatmap') return { size: DEFAULT_LEGEND_MARKER_WIDTH };
   return { size: config.series_in_graph.map((serie) => (serie.show.in_legend ? DEFAULT_LEGEND_MARKER_WIDTH : 0)) };
 }
 

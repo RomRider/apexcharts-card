@@ -8,6 +8,7 @@ import {
   getLayoutConfig,
   timeTooltipOn,
   tooltipTimeFormatter,
+  besidePlot,
 } from './apex-layouts';
 import { liveHass } from '../data/eval-hass';
 import { TIMELINE_ROW_HEIGHT } from '../series/timeline';
@@ -1565,7 +1566,7 @@ describe('a heatmap', () => {
     // ApexCharts writes the names of the rows, fewer when they don't fit, unless a formatter does
     expect((yaxis as { labels?: { formatter?: unknown } }).labels?.formatter).toBeUndefined();
     expect([grid?.xaxis?.lines?.show, grid?.yaxis?.lines?.show]).toEqual([false, false]);
-    expect(stroke).toMatchObject({ width: 2, colors: ['var(--card-background-color)'] });
+    expect(stroke).toMatchObject({ width: 2, colors: ['var(--ha-card-background, var(--card-background-color))'] });
     // ApexCharts numbers the axis of a chart without data
     const names = (formatter: unknown, categories: string[]) => (formatter as Fn)('3', undefined, { w: { config: { xaxis: { categories } } } });
     expect(names(xaxis?.labels?.formatter, [])).toBe('');
@@ -1586,8 +1587,35 @@ describe('a heatmap', () => {
     config.series.push({ entity: 'sensor.a', index: 1, entry_of: 0, float_precision: 0, show: { unit: true } } as never);
     expect((getLayoutConfig(config, () => unitHass, undefined).plotOptions?.heatmap?.colorScale as any).gradientLegend.formatter(12.3)).toBe('12 W');
     expect(options({ apex_config: { legend: { show: false } } }).legend?.show).toBe(false);
+    // Written as in the tooltip
+    const ends = (show: Record<string, unknown>, unit?: string) => (options({}, { show, unit }).plotOptions?.heatmap?.colorScale as any).gradientLegend.formatter(90);
+    expect(ends({ as_duration: 'minute' })).toBe('1h 30m');
+    expect(ends({ unit: 'before_value' }, '$')).toBe('$ 90.0');
+    expect(ends({ unit: false })).toBe('90.0');
     // The minimal layout has no names around the cells either
     expect(options({ layout: 'minimal' }).legend?.show).toBe(false);
+  });
+
+  it("lists the ranges of apex_config in ApexCharts' own legend, without its strip, not the card's many", () => {
+    const without = (colorScale: Record<string, unknown>) => options({ apex_config: { plotOptions: { heatmap: { colorScale: { gradientLegend: { enabled: false }, ...colorScale } } } } }).legend;
+    expect(without({})?.show).toBe(false);
+    const own = without({ ranges: [{ from: 0, to: 5, color: 'green', name: 'low' }, { from: 5, to: 10, color: 'red', name: 'high' }] });
+    expect(own?.show).toBe(true);
+    expect((own?.formatter as Fn)('high', { seriesIndex: 1, w })).toBe('high');
+    // One size for all: they are more than the series
+    expect(own?.markers?.size).toBeTypeOf('number');
+  });
+
+  it("names the column in ApexCharts' own tooltip, also one without a name under the axis", () => {
+    const { tooltip } = options({ modern_tooltip: { enabled: false } });
+    expect(tooltip?.x?.show).toBe(true);
+    expect((tooltip?.x?.formatter as Fn)('', { w, dataPointIndex: 1 })).toBe('01:00');
+  });
+
+  it('counts with the room the names of its rows take, cut at 160px by ApexCharts', () => {
+    expect(besidePlot(['Mon', 'Tue'])).toBeLessThan(besidePlot(['Living room']));
+    expect(besidePlot(['x'.repeat(30)])).toBe(besidePlot(['x'.repeat(60)]));
+    expect(besidePlot(undefined)).toBe(besidePlot([]));
   });
 
   it('writes the values in its cells with show.datalabels, nothing in an empty one', () => {

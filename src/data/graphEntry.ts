@@ -636,6 +636,10 @@ export default class GraphEntry {
     // Already checked in _updateHistory(), but TS doesn't carry the narrowing
     // across methods, so _entityState needs to be checked again here.
     if (!this._entityState) return false;
+    // The days and months of statistics are Home Assistant's: the same dates there, wherever the browser is
+    if (this._cycle && this._cycleTimezone !== this._timezone) {
+      [start, end] = [start, end].map((date) => moment(date).tz(this._cycleTimezone as string, true).toDate());
+    }
     let startHistory = new Date(start);
     // The buckets of a cycle, on the calendar
     const starts = this._cycle?.slot && cycleStarts(start.getTime(), end.getTime(), this._cycle.slot, this._cycleTimezone);
