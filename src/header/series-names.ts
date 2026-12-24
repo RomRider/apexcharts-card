@@ -3,14 +3,14 @@ import { headerShowsDots } from '../layouts/modern';
 import { hasSlotAxis, hasSlots } from '../series/category';
 
 /**
- * The series the header shows by their name only, on the bar charts and radars whose legend it stands for: those of
- * several slots, which have no value of their own. Not the chart's only series, which needs no legend, nor compared
+ * The series the header shows by their name only, on the bar charts, radars and xy charts whose legend it stands for:
+ * those of several slots or of pairs, which have no value of their own. Not the chart's only series, which needs no legend, nor compared
  * periods, as on time charts, nor a series with an entry in the header, whose state names it too.
  */
 export function namedInHeader(config: ChartCardConfig, graphs?: Parameters<typeof hasSlots>[1]): ChartCardSeriesConfig[] {
-  if (!hasSlotAxis(config.chart_type) || !headerShowsDots(config)) return [];
-  // Entries are out of the chart: their series draws them
-  const drawn = config.series.filter((serie) => serie.show?.in_chart !== false && serie.compare_of === undefined);
+  if ((!hasSlotAxis(config.chart_type) && config.chart_type !== 'xy') || !headerShowsDots(config)) return [];
+  // Entries are out of the chart: their series draws them. A trend line goes with its series
+  const drawn = config.series.filter((serie) => serie.show?.in_chart !== false && serie.compare_of === undefined && serie.trend_of === undefined);
   if (drawn.length < 2) return [];
   const byEntry = new Set(config.series.filter((serie) => serie.show?.in_header).map((serie) => serie.entry_of));
   return drawn.filter((serie) => {

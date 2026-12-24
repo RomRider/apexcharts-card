@@ -22,7 +22,7 @@ cards:
 
       - type: custom:apexcharts-card
         chart_type: xy
-        header: { show: true, title: 'pairs: points and a curve, in the legend' }
+        header: { show: true, title: 'pairs: points and a curve, their names in the header' }
         series:
           - &days
             entity: sensor.outside_temperature
@@ -64,8 +64,8 @@ cards:
 
       - type: custom:apexcharts-card
         chart_type: xy
-        header: { show: true, title: 'type: area, curve: smooth, a hidden legend' }
-        apex_config: { legend: { show: false } }
+        header: { show: true, title: 'type: area, curve: smooth, the legend of ApexCharts' }
+        apex_config: { legend: { show: true, showForSingleSeries: true } }
         series:
           - { entity: sensor.outside_temperature, name: Charge, unit: V, type: area, curve: smooth, float_precision: 2, data_generator: 'return Array.from({ length: 21 }, (_, i) => [i * 5, 2.95 + 1.2 * (1 - Math.exp(-i / 2.2))]);' }
 

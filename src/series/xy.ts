@@ -13,7 +13,7 @@ const COUNTED = ['increase', 'delta', 'diff'];
 const TIME_OPTIONS = ['extend_to', 'time_delta', 'min', 'max', 'range', 'color_threshold', 'stack_group'] as const;
 const TIME_SHOW_OPTIONS = ['extremas', 'chart_stats'] as const;
 
-type Drawn = ChartCardSeriesExternalConfig & { compare_of?: number; x_of?: number; trend_of?: number; pairs?: true; point_slot?: Cycle['slot'] };
+type Drawn = ChartCardSeriesExternalConfig & { compare_of?: number; x_of?: number; trend_of?: number; pairs?: true; only_name?: true; point_slot?: Cycle['slot'] };
 
 const xOf = ({ x }: ChartCardSeriesExternalConfig): ChartCardXConfig | undefined => (typeof x === 'string' ? { entity: x } : x);
 
@@ -73,7 +73,7 @@ export function xyConfigError(config: ChartCardExternalConfig): string | undefin
 /**
  * The series of an xy chart, then for each drawn one, previous periods of `compare` included, the series of its `x`
  * (`x_of` its index, out of the chart) and with `trend` that of its line (`trend_of`). Both follow its offset. The pairs
- * of a data_generator have no last value: out of the header unless asked, and named without one in the legend.
+ * of a data_generator have no last value: named without one in the header, unless asked, and in the legend.
  */
 export function xySeries(config: ChartCardExternalConfig): ChartCardSeriesExternalConfig[] {
   if (config.chart_type !== 'xy') return config.series;
@@ -115,9 +115,10 @@ export function xySeries(config: ChartCardExternalConfig): ChartCardSeriesExtern
     }
     return added;
   });
-  const series = config.series.map((serie) =>
-    givesPairs(serie) && serie.show?.in_chart !== false ? { ...serie, show: { in_header: false, legend_value: false, ...serie.show } } : serie,
-  );
+  const series = config.series.map((serie): Drawn => {
+    if (!givesPairs(serie) || serie.show?.in_chart === false) return serie;
+    return { ...serie, ...(serie.show?.in_header === undefined ? { only_name: true } : {}), show: { legend_value: false, ...serie.show } };
+  });
   return [...series, ...more];
 }
 

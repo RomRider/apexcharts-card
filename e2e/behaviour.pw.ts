@@ -1632,6 +1632,26 @@ test.describe('category charts', () => {
     await expect(tooltip(page)).toHaveText(/Days\s*24 kWh\s*Outside\s*3 °C/);
   });
 
+  test('the header of an xy chart is its legend: the names of its own points, which a tap hides', async ({ page }) => {
+    const pairs = { entity: 'sensor.temperature', data_generator: 'return [[0, 1], [5, 9], [10, 12]];' };
+    const config = { chart_type: 'xy', series: [{ ...pairs, name: 'Days', trend: true }, { ...pairs, name: 'Curve', type: 'line' }] };
+    await open(page, config);
+    const states = page.locator('#states__state');
+    await expect(states).toHaveText([/^\s*Days\s*$/, /^\s*Curve\s*$/]);
+    // Without the empty one of the trend line, hidden
+    const legend = page.locator('#graph .apexcharts-legend-text').filter({ hasText: /./ });
+    await expect(legend).toHaveCount(0);
+    await expect.poll(() => drawnLines(page)).toBe(2);
+    await states.first().click();
+    await expect.poll(() => drawnLines(page)).toBe(1);
+    // Nor without a header
+    await mountCard(page, { ...FAST, ...config, header: { show: false } }, MASONRY);
+    await expect.poll(() => drawnLines(page)).toBe(2);
+    await expect(legend).toHaveCount(0);
+    await mountCard(page, { ...FAST, ...config, apex_config: { legend: { show: true } } }, MASONRY);
+    await expect(legend).toHaveText(['Days', 'Curve']);
+  });
+
   test('an xy chart keeps the trend lines of the series it shows, isolated or shown again', async ({ page }) => {
     const pairs = { entity: 'sensor.temperature', data_generator: 'return [[0, 1], [5, 9], [10, 12]];', trend: true, show: { in_header: true } };
     const isolate = { header_actions: { tap_action: { action: 'isolate-series' } } };

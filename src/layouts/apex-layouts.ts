@@ -184,7 +184,7 @@ export function getLayoutConfig(
         config.chart_type !== 'treemap' &&
         // ApexCharts would show it for a series and its trend line, not for a series alone
         (config.chart_type !== 'xy' || config.series_in_graph.filter((serie) => serie.trend_of === undefined).length > 1) &&
-        (config.layout !== 'modern' || ((isCategoryChart(config.chart_type) || config.chart_type === 'xy') && !headerShowsDots(config))),
+        (config.layout !== 'modern' || (isCategoryChart(config.chart_type) && !headerShowsDots(config))),
       formatter: getLegendFormatter(config, getHass, graphs, getLegendState, slotSerie),
       markers: getLegendMarkers(config),
       // The groups of a bar chart's columns are the card's own (see barGroup)

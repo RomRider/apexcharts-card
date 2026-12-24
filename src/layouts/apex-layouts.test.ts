@@ -1737,9 +1737,16 @@ describe('an xy chart', () => {
       expect(options([{ ...energy, trend: true }], { layout }).legend?.show).toBe(false);
       expect(options([{ ...energy, trend: true }, energy], { layout }).legend?.show).toBe(true);
     }
+  });
+
+  it("has no legend in the modern layout, whatever its header shows, unless apex_config asks for it", () => {
     const pairs = { entity: 'sensor.energy', data_generator: 'return [];', trend: true };
-    expect([options([pairs]).legend?.show, options([pairs, pairs]).legend?.show]).toEqual([false, true]);
-    expect(options([pairs], { apex_config: { legend: { show: true } } }).legend?.show).toBe(true);
+    for (const header of [undefined, { show: false }, { show_states: false }, { show_dots: false }]) {
+      for (const series of [[pairs], [pairs, pairs], [energy, pairs]]) {
+        expect(options(series, { header }).legend?.show).toBe(false);
+        expect(options(series, { header, apex_config: { legend: { show: true } } }).legend?.show).toBe(true);
+      }
+    }
   });
 
   it("writes the x in ApexCharts' own tooltip, not a date", () => {

@@ -145,13 +145,15 @@ describe('an xy chart', () => {
     expect(sun.card._headerState[0]).toBe(18);
   });
 
-  it('draws the pairs of a data_generator, out of the header', async () => {
+  it('draws the pairs of a data_generator, their name in the header', async () => {
     const { card, options } = await drawn({ series: [energy, { entity: 'sensor.energy', name: 'Curve', type: 'line', data_generator: 'return [[-5.5, 40], [20.25, 3]];' }] });
     expect(options.series[1].data).toEqual([[-5.5, 40], [20.25, 3]]);
     expect(options.xaxis.min).toBeLessThanOrEqual(-5.5);
     expect(options.xaxis.max).toBeGreaterThanOrEqual(20.25);
     expect(card._pointTime(1, 0)).toBeUndefined();
-    expect(card._stateShown(card._config.series[1])).toBe(false);
+    // After the sensor and its value, on one line
+    expect(card._config.series.slice(0, 2).map((serie: unknown) => [card._stateShown(serie), card._onlyName(serie)])).toEqual([[true, false], [true, true]]);
+    expect(card._statesHeader()).toMatchObject({ mode: 'compact', states_align: 'start' });
   });
 
   it('draws the pairs of a data_generator with a name for their x', async () => {

@@ -79,7 +79,12 @@ describe('xySeries, the series a chart draws from', () => {
   it('names what the pairs of a data_generator are drawn against, without loading anything', () => {
     const pairs = { entity: 'sensor.curve', data_generator: 'return [];' };
     const [serie, x] = xySeries(config([{ ...pairs, x: { name: 'Charge', unit: '%' } }])) as any[];
-    expect(serie.show).toMatchObject({ in_header: false, legend_value: false });
+    expect([serie.only_name, serie.show.legend_value]).toEqual([true, false]);
+    // Its last value, or nothing, when asked
+    for (const in_header of [true, false, 'raw']) {
+      const [own] = xySeries(config([{ ...pairs, show: { in_header } }])) as any[];
+      expect([own.only_name, own.show.in_header]).toEqual([undefined, in_header]);
+    }
     expect(x).toMatchObject({ entity: 'sensor.curve', x_of: 0, name: 'Charge', unit: '%', pairs: true, show: { unit: true } });
     // Not the unit of its entity, which is that of y
     expect((xySeries(config([{ ...pairs, x: { name: 'Charge' } }])) as any[])[1].show.unit).toBe(false);
