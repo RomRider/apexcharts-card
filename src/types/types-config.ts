@@ -255,7 +255,8 @@ export interface ChartCardAllSeriesExternalConfig {
     align?: GroupByAlign;
   };
   // Category charts: folds the period on a day, a week, a month or a year, a slot per bucket of group_by.duration
-  cycle?: CycleLength | ChartCardCycleConfig;
+  // The lengths written out: the config's check names them in its error
+  cycle?: 'day' | 'week' | 'month' | 'year' | ChartCardCycleConfig;
   transform?: string;
   color_threshold?: ChartCardColorThreshold[];
   state_map?: ChartCardStateMap;

@@ -446,14 +446,16 @@ const BESIDE_PLOT = 50;
  */
 export function cycleAxis(
   config: ChartCardConfig,
-  graphs: (GraphEntry | undefined)[] | undefined,
+  getGraphs: () => (GraphEntry | undefined)[] | undefined,
   chartWidth: (() => number | undefined) | undefined,
 ) {
   const own = config.apex_config?.xaxis;
   if (config.chart_type !== 'bar' || config.horizontal || own?.labels?.formatter || !config.series.some((serie) => serie.cycle)) return undefined;
   let last: { ticks?: string[][]; width?: number; names: Map<string, string> } = { names: new Map() };
   const formatter = (name: string) => {
-    const graph = graphs?.find((entry) => entry?.ticks);
+    // ApexCharts leaves out names itself then
+    if (own?.tickAmount !== undefined) return name;
+    const graph = getGraphs()?.find((entry) => entry?.ticks);
     const width = chartWidth?.() ?? 0;
     if (graph?.ticks && graph.slots && (last.ticks !== graph.ticks || last.width !== width)) {
       const shown = fittingTicks(graph.ticks, Math.max(0, width - BESIDE_PLOT));
@@ -473,7 +475,7 @@ function getXAxis(
   // The slots, set on each update of the data. Horizontal bars have their values along the bottom, which ApexCharts
   // formats with the x axis' formatter: the y axis' one there, the card's numbers and states
   if (hasSlotAxis(config.chart_type)) {
-    if (!config.horizontal) return { type: 'category', categories: [], ...cycleAxis(config, graphs, chartWidth) };
+    if (!config.horizontal) return { type: 'category', categories: [], ...cycleAxis(config, () => graphs, chartWidth) };
     const formatter = (value: number, index: number, w?: { config?: { yaxis?: ApexCharts.ApexYAxis[] } }) => {
       const own = w?.config?.yaxis?.[0]?.labels?.formatter as ((...args: unknown[]) => string) | undefined;
       return own ? own(value, index, w) : value;

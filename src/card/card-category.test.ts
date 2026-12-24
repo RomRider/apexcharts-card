@@ -832,6 +832,48 @@ describe('a cycle', () => {
     expect(barPoints(c._config, c._graphs)).toEqual([6, 6]);
   });
 
+  it('writes its slots in the language and on the clock of a new config', async () => {
+    const { card: c } = await card({ series: [power] });
+    const names = async (config: Record<string, unknown>) => {
+      c.setConfig({ type: 'custom:apexcharts-card', chart_type: 'bar', cache: false, graph_span: '2d', series: [power], ...config });
+      const { start, end } = c._getSpanDates();
+      await c._loadSeries(start, end, Date.now());
+      return c._categoryData().slots.labels.slice(0, 2);
+    };
+    expect(await names({ hours_12: false })).toEqual(['00:00', '01:00']);
+    const graph = c._graphs[0];
+    // The same names: its data is kept
+    expect(await names({ hours_12: false, stacked: true })).toEqual(['00:00', '01:00']);
+    expect(c._graphs[0]).toBe(graph);
+    expect(await names({ series: [{ ...power, cycle: 'week' }], locale: 'fr' })).toEqual(['dim.', 'lun.']);
+  });
+
+  it('keeps its slots in their order after a series that names some of them', async () => {
+    const target = { name: 'Target', type: 'line', entity: 'sensor.kitchen', data_generator: "return [['Fri', 5], ['Sat', 5]];" };
+    const { slots } = await card({ series: [target, { ...power, cycle: 'week' }] });
+    expect(slots.labels).toEqual(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']);
+    const { slots: sorted } = await card({ categories: ['Sat', 'Other'], series: [target, { ...power, cycle: 'week' }] });
+    expect(sorted.labels).toEqual(['Sat', 'Other', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri']);
+  });
+
+  it('sends the same axis on each update: ApexCharts skips one that changes nothing', async () => {
+    const { card: c } = await card({ series: [power] });
+    const updateOptions = vi.fn();
+    c._apexChart = {
+      w: { globals: { collapsedSeriesIndices: [], ancillaryCollapsedSeriesIndices: [] } },
+      getState: () => ({}),
+      updateOptions,
+      update: vi.fn(),
+    };
+    Object.defineProperty(c, 'updateComplete', { value: Promise.resolve(true) });
+    c._redrawGradientFills = vi.fn();
+    await c._updateData('loaded');
+    await c._updateData('loaded');
+    const [first, second] = updateOptions.mock.calls.map(([options]) => options.xaxis.labels.formatter);
+    expect(first).toBeInstanceOf(Function);
+    expect(second).toBe(first);
+  });
+
   it('compares the previous period, slot by slot', async () => {
     const { slots } = await card({ graph_span: '1d', series: [{ ...power, compare: true }] });
     expect(slots.data.map((values: number[]) => values[12])).toEqual([20, 10]);

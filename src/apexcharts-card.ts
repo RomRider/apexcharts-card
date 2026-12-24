@@ -466,6 +466,9 @@ class ChartsCard extends LitElement {
 
   private _yAxisConfig?: ChartCardYAxis[];
   // The default y-axis of the chart, and the same once it shows states (see _defaultStateYAxis)
+  // Of the config, not of each update: ApexCharts compares its function by identity, and skips an update without changes
+  private _cycleAxis?: ReturnType<typeof cycleAxis>;
+
   private _stateYAxis?: { axis: ApexCharts.ApexYAxis; withRange?: ApexCharts.ApexYAxis };
 
   // The series that were hidden in the chart when the y-axes' automatic range was last computed
@@ -1322,7 +1325,9 @@ class ChartsCard extends LitElement {
   private _keepLoaded(shown: ReturnType<ChartsCard['_shownData']>): boolean {
     this._graphs = this._graphs?.map((graph, index) => {
       const previous = shown.graphs?.[index];
-      return graph && previous?.dataKey === graph.dataKey && previous.namesSlots === graph.namesSlots ? previous : graph;
+      // The names of the slots of a cycle are made with its data
+      const sameNames = !this._config?.series[index].cycle || deepEqual(previous?.cycleFormat(), graph?.cycleFormat());
+      return graph && previous?.dataKey === graph.dataKey && previous.namesSlots === graph.namesSlots && sameNames ? previous : graph;
     });
     this._linkBands();
     if (!this._allLoaded()) return false;
@@ -1436,6 +1441,7 @@ class ChartsCard extends LitElement {
     const config = withCardDefaults(configDup);
     config.section_mode = sectionMode(configDup.section_mode, this._layout, { rows: cardRows(configDup, isRangeBar(configDup)) });
     this._config = config;
+    this._cycleAxis = cycleAxis(config, () => this._graphs, this._chartWidth);
 
     const defColors = config.color_list || DEFAULT_COLORS;
     // disable caching for editor
@@ -2701,7 +2707,7 @@ class ChartsCard extends LitElement {
       } else if (hasSlotAxis(this._config.chart_type)) {
         const { series, rows, slots } = this._categoryData();
         graphData.series = this._slotSeries(series, slots, names);
-        const { tickAmount, labels } = cycleAxis(this._config, this._graphs, this._chartWidth) ?? {};
+        const { tickAmount, labels } = this._cycleAxis ?? {};
         graphData.xaxis = { categories: slots.labels, ...(labels ? { labels: { formatter: labels.formatter } } : {}), ...(tickAmount ? { tickAmount } : {}) };
         if (this._yAxisConfig) graphData.yaxis = this._categoryYAxis(series, rows, names);
         else {
@@ -3088,7 +3094,9 @@ class ChartsCard extends LitElement {
     const rows = categoryRows(config.series, (index) => graphs?.[index]?.lastState ?? null, label, slotsOf);
     // 29 February only with a value: a line would stop at it
     const leap = graphs?.map((graph) => leapDay(graph?.slots)).find((day) => day);
-    const all = categorySlots(config.categories, rows, leap);
+    // Those of a cycle in their order, also after a series that names some of them
+    const cycled = rows.find((row) => config.series[row.indexes[0]]?.cycle)?.labels ?? [];
+    const all = categorySlots([...(config.categories ?? []), ...cycled], rows, leap);
     const slots = isOneRow(config.chart_type) ? oneRow(all) : all;
     // A treemap's series are groups of tiles, each a slot with a value
     const drawn = config.series_in_graph;

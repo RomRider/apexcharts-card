@@ -1107,9 +1107,21 @@ describe('bar charts', () => {
     // apex_config's own
     const formatter = () => 'mine';
     expect(labels(140, { apex_config: { xaxis: { labels: { formatter } } } })).toMatchObject({ formatter });
+    // The number of names it asks for: ApexCharts leaves out the others
+    const counted = labels(140, { apex_config: { xaxis: { tickAmount: 2 } } });
+    expect(slots.map(([name]) => (counted?.formatter as any)(name))).toEqual(['00:00', '01:00', '02:00', '03:00']);
     // Along the side of horizontal bars, around a radar: all of them
     expect(labels(140, { chart_type: 'radar' })?.rotate).toBeUndefined();
     expect(labels(140, { horizontal: true })?.rotate).toBeUndefined();
+  });
+
+  it("names every slot of a cycle in ApexCharts' own tooltip, also those without a name under the axis", () => {
+    const formatter = layout({ modern_tooltip: { enabled: false } }, [{ entity: 'sensor.s0', cycle: 'day' }]).tooltip?.x?.formatter as any;
+    const title = (xaxis: object, categoryLabels: string[]) => formatter('', { w: { config: { xaxis }, globals: { categoryLabels } }, dataPointIndex: 1 });
+    expect(title({ categories: ['12:00', '13:00'] }, [])).toBe('13:00');
+    // With a line, ApexCharts keeps the names with the formatter
+    const names = Object.assign(() => '', { categoryNames: ['12:00', '13:00'] });
+    expect(title({ labels: { formatter: names } }, ['12:00', ''])).toBe('13:00');
   });
 
   it('joins the points of its lines straight by default: its slots have nothing between them', () => {
