@@ -41,6 +41,7 @@ nav = [
     { "Bar, radar and more" = "charts/category.md" },
     { "A usual day, week or year" = "charts/cycle.md" },
     { "Heatmap" = "charts/heatmap.md" },
+    { "A sensor against another" = "charts/xy.md" },
     { "Candlestick" = "charts/candlestick.md" },
     { "Range area" = "charts/range-area.md" },
   ] },
