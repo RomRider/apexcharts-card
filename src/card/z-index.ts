@@ -1,6 +1,6 @@
 // `z_index`: which series is drawn in front. ApexCharts draws a chart that mixes types one type at a time, in a
 // fixed order (areas, columns, range areas, lines, candlesticks): each type in a group of its own, holding its series.
-// After each draw, the card moves the series in `z_index` order, in copies of their group where types alternate.
+// After each draw, the card moves the series in `z_index` order, in copies of their groups when there are several.
 
 // The series, back to front, in `z_index` order. Series of the same `z_index` keep the order ApexCharts drew them in.
 // `series` lists positions in `drawn`; consecutive series of the same group share a run.
@@ -28,6 +28,14 @@ export function applyZIndex(graphical: Element | null | undefined, zIndex: (inde
     elements.map((el) => ({ group: el.parentElement, z: zIndex(Number(el.getAttribute('data:realIndex'))) })),
   );
   if (!runs) return;
+  const [{ group, series }] = runs;
+  if (runs.length === 1 && group) {
+    // All in one group: in their place in it, under its data labels. A copy would keep the transform of a radar that
+    // ApexCharts is still moving to its new size
+    const next = [...group.childNodes].slice([...group.childNodes].indexOf(elements[0])).find((node) => !elements.includes(node as Element));
+    series.forEach((position) => group.insertBefore(elements[position], next ?? null));
+    return;
+  }
   const before = graphical.querySelector(':scope > .apexcharts-plot-series');
   runs.forEach((run) => {
     const copy = run.group?.cloneNode(false) as Element;

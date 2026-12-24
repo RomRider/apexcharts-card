@@ -1568,4 +1568,21 @@ test.describe('category charts', () => {
     });
     expect(shape / chart).toBeGreaterThan(0.8);
   });
+
+  // ApexCharts animates a radar from its size without data to its size, in a transform of the group of its series
+  test('a radar with a z_index keeps its size: its series in order, not in a copy of their moving group', async ({ page }) => {
+    const limit = { name: 'Limit', entity: 'sensor.temperature', transform: 'return 100;', z_index: -1, entities: ROOMS.map(({ name }) => ({ name })) };
+    const animated = { chart: { animations: { enabled: true } } };
+    await open(page, { chart_type: 'radar', header: { show: true, show_states: true }, apex_config: animated, series: [levels, limit] });
+    const drawn = () =>
+      page.evaluate(() => {
+        const groups = [...document.querySelector('apexcharts-card')!.shadowRoot!.querySelectorAll('#graph .apexcharts-radar-series')];
+        return groups.map((g) => ({
+          scaled: /scale/.test(g.getAttribute('transform') ?? ''),
+          series: [...g.querySelectorAll(':scope > .apexcharts-series')].map((serie) => serie.getAttribute('data:realIndex')),
+        }));
+      });
+    await page.waitForTimeout(2000);
+    expect(await drawn()).toEqual([{ scaled: false, series: ['1', '0'] }]);
+  });
 });
