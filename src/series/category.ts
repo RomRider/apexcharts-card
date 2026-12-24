@@ -293,10 +293,17 @@ export function categorySlots(
 // The fill of a polar area's slices without an `opacity`: ApexCharts' own
 export const POLAR_OPACITY = 0.7;
 
-// The name of a chart of one row of values: its series of several slots' (`grouped`: with entities, or the names of
-// its data_generator), none for series of their own, each a slot
-export function oneRowName(series: ChartCardSeriesConfig[], names: string[], grouped: boolean[]): string {
-  return series.length === 1 && grouped[0] ? names[0] : '';
+// Whether a series has several slots: with entities, or whose data_generator names them, known once it has run (`graphs`)
+export function hasSlots(
+  serie: Pick<ChartCardSeriesConfig, 'index' | 'entities'>,
+  graphs?: ({ slots?: GeneratedSlot[] } | undefined)[],
+): boolean {
+  return !!serie.entities || !!graphs?.[serie.index]?.slots;
+}
+
+// The name of a chart of one row of values: its series of several slots', none for series of their own, each a slot
+export function oneRowName(series: ChartCardSeriesConfig[], names: string[], graphs?: Parameters<typeof hasSlots>[1]): string {
+  return series.length === 1 && hasSlots(series[0], graphs) ? names[0] : '';
 }
 
 /** The slots of a chart of one row of values: the value of each slot, from whichever row has one, and its series */

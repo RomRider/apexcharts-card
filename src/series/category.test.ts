@@ -527,10 +527,10 @@ describe('generatedSlots', () => {
 
 describe('oneRowName', () => {
   it('names the row after its only series with entities or names, not after series of their own', () => {
-    expect(oneRowName([{ entities: [] }] as never, ['T'], [true])).toBe('T');
-    expect(oneRowName([{}] as never, ['T'], [true])).toBe('T');
-    expect(oneRowName([{}] as never, ['T'], [false])).toBe('');
-    expect(oneRowName([{}, {}] as never, ['A', 'B'], [false, false])).toBe('');
+    expect(oneRowName([{ index: 0, entities: [] }] as never, ['T'])).toBe('T');
+    expect(oneRowName([{ index: 0 }] as never, ['T'], [{ slots: [['A', 1]] }])).toBe('T');
+    expect(oneRowName([{ index: 0 }] as never, ['T'], [{}])).toBe('');
+    expect(oneRowName([{ index: 0 }, { index: 1 }] as never, ['A', 'B'], [{}, {}])).toBe('');
   });
 });
 

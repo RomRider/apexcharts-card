@@ -1367,7 +1367,7 @@ describe('polarArea, funnel and treemap charts', () => {
     expect(stage).toContain('blue');
   });
 
-  it("names a stage after the series whose data_generator names the slots, once it has loaded", () => {
+  it("names the row of a funnel's tooltip after the series whose data_generator names the stages, once it has loaded", () => {
     const external = {
       type: 'custom:apexcharts-card',
       chart_type: 'funnel',

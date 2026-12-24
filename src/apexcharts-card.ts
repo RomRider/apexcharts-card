@@ -136,6 +136,7 @@ import {
   categorySlots,
   entrySeries,
   hasSlotAxis,
+  hasSlots,
   isCategoryChart,
   isOneRow,
   oneRow,
@@ -2291,7 +2292,7 @@ class ChartsCard extends LitElement {
   // one series, the series of their own share a treemap's group
   private _inChart(serie: ChartCardSeriesConfig): number {
     const type = this._config?.chart_type;
-    // The slices of the slots a data_generator names are the points of one series, as a funnel's stages
+    // Several slices of one series: a tap or a button can't hide them all
     if (type === 'polarArea') return this._namesSlots(serie) ? -1 : (this._slotSources?.[0]?.indexOf(serie.index) ?? -1);
     if (type === 'funnel') return -1;
     if (type === 'treemap') {
@@ -2696,8 +2697,7 @@ class ChartsCard extends LitElement {
           // A slice's fill is its series' opacity
           graphData.fill = { opacity: slots.sources[0].map((source) => (source === undefined ? undefined : this._config?.series[source].opacity) ?? POLAR_OPACITY) };
         } else {
-          const drawn = this._config.series_in_graph;
-          const name = oneRowName(drawn, names, drawn.map((serie) => this._hasSlots(serie)));
+          const name = oneRowName(this._config.series_in_graph, names, this._graphs);
           graphData.series = [{ name, data: values as unknown as ChartPoints }];
           graphData.xaxis = { categories: slots.labels };
         }
@@ -3053,7 +3053,7 @@ class ChartsCard extends LitElement {
     const drawn = config.series_in_graph;
     const groups =
       config.chart_type === 'treemap'
-        ? treemapGroups(config.categories, rows, drawn.map(label), drawn.map((serie) => this._hasSlots(serie)))
+        ? treemapGroups(config.categories, rows, drawn.map(label), drawn.map((serie) => hasSlots(serie, this._graphs)))
         : undefined;
     this._slotSources = groups ? groups.map((group) => group.sources) : slots.sources;
     // A chart of one row of values: a colour per slot, its series' or entry's, or the palette's for the slots a
@@ -3077,11 +3077,6 @@ class ChartsCard extends LitElement {
     return !!this._graphs?.[serie.index]?.slots;
   }
 
-  // A series of several slots: with entities, or whose data_generator names them
-  private _hasSlots(serie: ChartCardSeriesConfig): boolean {
-    return !!serie.entities || this._namesSlots(serie);
-  }
-
   // The series of a bar chart or a radar, slot by slot: a bar chart's columns in their group (see barGroup)
   private _slotSeries(series: ChartCardSeriesConfig[], slots: ReturnType<typeof categorySlots>, names: string[]) {
     const config = this._config as ChartCardConfig;
@@ -3089,7 +3084,7 @@ class ChartsCard extends LitElement {
     return seriesUpdates(
       slots.data.map((data, i) => ({
         data: data as unknown as ChartPoints,
-        ...(bar ? { group: barGroup(config, series[i], this._hasSlots(series[i])) } : {}),
+        ...(bar ? { group: barGroup(config, series[i], hasSlots(series[i], this._graphs)) } : {}),
       })),
       names,
       this._chartHiddenSeries(names),
@@ -3134,7 +3129,7 @@ class ChartsCard extends LitElement {
         // Each state has its label on the axis, also those the chart doesn't show (#1386)
         return this._valueSeries([serie]).reduce((all, value) => withStateRange(all, value.state_map, this._drawnOf(value)), range);
       },
-      stacked: (serie) => ({ group: barGroup(config, serie, this._hasSlots(serie)), data: points(serie.index) }),
+      stacked: (serie) => ({ group: barGroup(config, serie, hasSlots(serie, this._graphs)), data: points(serie.index) }),
     });
     return withSeriesNames(apexYAxes, axes, names).map((apexYAxis, index) =>
       axisStateRange(this._valueSeries(axisSeries(config, axes[index])), this._drawnOf) ? withRepeatedLabels(apexYAxis) : apexYAxis,

@@ -36,7 +36,7 @@ import {
   TooltipContext,
 } from '../interaction/time-tooltip';
 import { defaultLineWidth, headerShowsDots, layoutModern, MODERN_AREA_OPACITY, modernBar } from './modern';
-import { barGroup, hasSlotAxis, isCategoryChart, isOneRow, oneRowName, POLAR_OPACITY, slotLane } from '../series/category';
+import { barGroup, hasSlotAxis, hasSlots, isCategoryChart, isOneRow, oneRowName, POLAR_OPACITY, slotLane } from '../series/category';
 import { RADAR_MARKER_SIZE, RADAR_OPACITY, RADAR_STROKE_WIDTH, radarFitOf } from '../series/radar';
 import { ownPositions } from '../data/compare-apex';
 import { getLocales, getDefaultLocale, resolveLocaleName } from '../i18n/locales';
@@ -411,7 +411,7 @@ function getSeries(config: ChartCardConfig, hass: HomeAssistant | undefined, bru
   }
   // One series of a value per stage
   if (config.chart_type === 'funnel') {
-    return [{ name: oneRowName(series, seriesNames(series, hass), series.map((serie) => !!serie.entities)), data: [] }];
+    return [{ name: oneRowName(series, seriesNames(series, hass)), data: [] }];
   }
   if (TIMESERIES_TYPES.includes(config.chart_type)) {
     const names = seriesNames(series, hass);
@@ -645,8 +645,7 @@ function getCategoryTooltip(
     return ({ w, seriesIndex, dataPointIndex }: { w: any; seriesIndex: number; dataPointIndex: number }) => {
       // Once its series loaded: the slots a data_generator names are only known then
       const drawn = config.series_in_graph;
-      const grouped = drawn.map((serie) => !!serie.entities || !!graphs?.[serie.index]?.slots);
-      const name = oneRowName(drawn, seriesNames(drawn, getHass()), grouped);
+      const name = oneRowName(drawn, seriesNames(drawn, getHass()), graphs);
       // A polar area's slice is ApexCharts' series, a funnel's stage the point of its one series
       const polar = config.chart_type === 'polarArea';
       const j = polar ? seriesIndex : dataPointIndex;
@@ -933,8 +932,8 @@ function getLegendFormatter(
     const entity = hass?.states[serie.entity];
     const name = computeName(opts.seriesIndex, config.series_in_graph, hass, entity);
     const source = serie.show.legend_value;
-    // A series whose data_generator names slots has no value of its own, as one with entities
-    if (!source || graphs?.[serie.index]?.slots) return [name];
+    // A series of several slots has no value of its own
+    if (!source || hasSlots(serie, graphs)) return [name];
     // `raw`, `before_now` and `after_now` show the series' own value, the way `in_header` does. So does `true`
     // for a rangeArea series, whose chart data is only its band, or a column series (see `legendStates`).
     const state = getLegendState?.(serie.index);
