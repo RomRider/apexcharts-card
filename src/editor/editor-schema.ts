@@ -217,7 +217,7 @@ export const configForm = {
   schema: [
     {
       name: 'chart_type',
-      selector: select('line', 'scatter', 'pie', 'donut', 'radialBar', 'timeline', 'bar', 'radar', 'polarArea', 'treemap', 'funnel', 'heatmap'),
+      selector: select('line', 'scatter', 'pie', 'donut', 'radialBar', 'timeline', 'bar', 'radar', 'polarArea', 'treemap', 'funnel', 'heatmap', 'xy'),
     },
     { name: 'horizontal', selector: boolean },
     {
@@ -455,6 +455,10 @@ export const NOT_IN_FORM = [
   'all_series_config.cycle',
   'series.rows',
   'all_series_config.rows',
+  'series.x',
+  'all_series_config.x',
+  'series.trend',
+  'all_series_config.trend',
   // Deprecated: range_selector.layout
   'range_selector.position',
   'range_selector.align',

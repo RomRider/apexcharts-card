@@ -11,6 +11,7 @@ import {
   besidePlot,
 } from './apex-layouts';
 import { liveHass } from '../data/eval-hass';
+import { xySeries } from '../series/xy';
 import { TIMELINE_ROW_HEIGHT } from '../series/timeline';
 import { DEFAULT_AREA_OPACITY, DEFAULT_LEGEND_MARKER_WIDTH } from '../card/const';
 import { ChartCardConfig, ChartCardSeriesConfig } from '../types/types';
@@ -1648,5 +1649,90 @@ describe('a heatmap', () => {
     expect(text).toContain('00:00');
     expect(text).not.toContain('·');
     expect(text).toContain('Tue');
+  });
+});
+
+describe('an xy chart', () => {
+  const unitHass = {
+    states: {
+      'sensor.energy': { entity_id: 'sensor.energy', state: '21', attributes: { unit_of_measurement: 'kWh', friendly_name: 'Heat pump' } },
+      'sensor.outside': { entity_id: 'sensor.outside', state: '3', attributes: { unit_of_measurement: '°C', friendly_name: 'Outside' } },
+      'sensor.bedroom': { entity_id: 'sensor.bedroom', state: '3', attributes: { unit_of_measurement: '°C', friendly_name: 'Bedroom' } },
+    },
+  } as unknown as HomeAssistant;
+  const energy = { entity: 'sensor.energy', x: 'sensor.outside', group_by: { duration: '1d' } };
+  const TIME = new Date(2026, 11, 12).getTime();
+  const options = (series: Record<string, unknown>[], card: Record<string, unknown> = {}, time: number | undefined = TIME) => {
+    const external = { type: 'custom:apexcharts-card', chart_type: 'xy', series, ...card } as ChartCardExternalConfig;
+    const config = withCardDefaults({ ...external, series: xySeries(external) });
+    config.series.forEach((serie, index) => fillSeries(serie, index, config.chart_type, config.graph_span));
+    config.series_in_graph = config.series.filter((serie) => serie.show.in_chart);
+    config.series_in_brush = [];
+    return getLayoutConfig(config, () => unitHass, undefined, undefined, undefined, undefined, undefined, undefined, undefined, () => (series[0].x ? time : undefined));
+  };
+  type Fn = (...args: any[]) => any;
+
+  it('draws points, lines and areas over a numeric axis, and the trend lines without points', () => {
+    const { chart, series, xaxis, stroke, markers, grid } = options([{ ...energy, trend: true }, { ...energy, type: 'line' }, { ...energy, type: 'area', compare_of: 1, opacity: 0.4 }]);
+    expect([chart?.type, xaxis?.type, chart?.zoom?.enabled]).toEqual(['line', 'numeric', false]);
+    expect((series as any[]).map(({ type }) => type)).toEqual(['scatter', 'line', 'area', 'line']);
+    expect((stroke?.width as number[])[0]).toBe(0);
+    expect((stroke?.width as number[]).slice(1).every((width) => width > 0)).toBe(true);
+    // Lines have points that don't show, for the tooltip; a trend line has none
+    const { size, fillOpacity } = markers as unknown as { size: number[]; fillOpacity: number[] };
+    expect(size.map((own) => own > 0)).toEqual([true, true, true, false]);
+    expect(fillOpacity).toEqual([1, 0, 0, 0]);
+    expect(grid?.xaxis?.lines?.show).toBe(true);
+  });
+
+  it('names its axes after its entities, with their units', () => {
+    const titles = (series: Record<string, unknown>[], card = {}) => {
+      const { xaxis, yaxis } = options(series, card);
+      return [xaxis?.title?.text, (yaxis as ApexYAxis)?.title?.text];
+    };
+    expect(titles([energy])).toEqual(['Outside (°C)', 'Heat pump (kWh)']);
+    expect(titles([{ ...energy, name: 'Energy', x: { entity: 'sensor.outside', name: 'Temperature', unit: 'C' } }])).toEqual(['Temperature (C)', 'Energy (kWh)']);
+    // Several entities: their unit, when it is the same
+    expect(titles([energy, { entity: 'sensor.bedroom', x: 'sensor.bedroom' }])).toEqual(['°C', undefined]);
+    expect(titles([{ entity: 'sensor.energy', data_generator: 'return [];' }])).toEqual([undefined, 'Heat pump (kWh)']);
+    expect(titles([energy], { layout: 'minimal' })).toEqual([undefined, undefined]);
+    expect(titles([energy], { apex_config: { xaxis: { title: { text: 'Mine' } } } })[0]).toBe('Mine');
+  });
+
+  it('writes round numbers under its axis, with the decimals of their step', () => {
+    const format = options([energy]).xaxis?.labels?.formatter as unknown as Fn;
+    const at = (min: number, max: number, tickAmount: number) => ({ w: { config: { xaxis: { min, max, tickAmount } } } });
+    expect(format('5', undefined, at(-7.5, 17.5, 10))).toBe('5.0');
+    expect(format(10, undefined, at(0, 100, 10))).toBe('10');
+    // Without data
+    expect(format(3, undefined, at(undefined as never, undefined as never, undefined as never))).toBe('');
+  });
+
+  it('shows both values of the point under the mouse, and its day', () => {
+    const { tooltip } = options([energy]);
+    expect(tooltip).toMatchObject({ shared: false, intersect: true });
+    const w = {
+      globals: { seriesNames: ['Heat pump'], colors: ['red'], collapsedSeriesIndices: [] },
+      seriesData: { series: [[24.13]], seriesX: [[7.32]] },
+      config: { series: [{ data: [[7.32, 24.13]] }], tooltip },
+    };
+    const text = String((tooltip?.custom as Fn)({ w, seriesIndex: 0, dataPointIndex: 0 }));
+    expect(text).toContain('Dec 12, 2026');
+    expect(text).toMatch(/Heat pump[\s\S]*24\.1 kWh[\s\S]*Outside[\s\S]*7\.3 °C/);
+  });
+
+  it('shows the pair of a data_generator without a time', () => {
+    const external = [{ entity: 'sensor.energy', name: 'Curve', data_generator: 'return [];' }];
+    const { tooltip, legend } = options(external, { apex_config: { xaxis: { title: { text: 'Charge' } } } });
+    const w = {
+      globals: { seriesNames: ['Curve'], colors: ['red'], collapsedSeriesIndices: [] },
+      seriesData: { series: [[4]], seriesX: [[80]] },
+      config: { series: [{ data: [[80, 4]] }], tooltip, xaxis: { title: { text: 'Charge' } } },
+    };
+    const text = String((tooltip?.custom as Fn)({ w, seriesIndex: 0, dataPointIndex: 0 }));
+    expect(text).toMatch(/Curve[\s\S]*4(\.0)? kWh[\s\S]*Charge[\s\S]*80/);
+    expect(text).not.toContain('2026');
+    // It has no value for the header: the legend names it
+    expect(legend?.show).toBe(true);
   });
 });

@@ -308,8 +308,8 @@ function setBucket(config: ChartCardExternalConfig, period: StatisticsPeriod) {
   config.series.forEach((serie: ChartCardSeriesExternalConfig & Pick<ChartCardSeriesConfig, 'period_picked'>) => {
     // An entry's own statistics would replace its series' period
     serie.entities?.forEach((entry) => entry.statistics && setPeriod(entry));
-    // A cycle has its own slots, whatever the window
-    if (serie.cycle) return;
+    // A cycle has its own slots, whatever the window, and an xy chart its points
+    if (serie.cycle || config.chart_type === 'xy') return;
     if (serie.statistics) setPeriod(serie);
     else if (groups && serie.group_by?.func && serie.group_by.func !== 'raw') {
       serie.group_by = { ...serie.group_by, duration: SAMPLINGS[period] };

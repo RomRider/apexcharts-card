@@ -41,6 +41,7 @@ export function xyConfigError(config: ChartCardExternalConfig): string | undefin
     if (serie.type !== undefined && !TYPES.includes(serie.type)) return notSupported(`${name}.type: ${serie.type}`);
     const x = xOf(serie);
     if (!x) {
+      if (serie.show?.header_stats?.length) return `${name}.show.header_stats needs times: without x, its data_generator returns [x, y]`;
       if (!serie.data_generator) return `${name}: an xy chart needs its x, or a data_generator that returns [x, y]`;
       if (serie.group_by?.func && serie.group_by.func !== 'raw') return `${name}.group_by needs times: without x, its data_generator returns [x, y]`;
       continue;
@@ -63,7 +64,8 @@ export function xyConfigError(config: ChartCardExternalConfig): string | undefin
 
 /**
  * The series of an xy chart, then for each drawn one, previous periods of `compare` included, the series of its `x`
- * (`x_of` its index, out of the chart) and with `trend` that of its line (`trend_of`). Both follow its offset.
+ * (`x_of` its index, out of the chart) and with `trend` that of its line (`trend_of`). Both follow its offset. The pairs
+ * of a data_generator have no last value: out of the header unless asked, and named without one in the legend.
  */
 export function xySeries(config: ChartCardExternalConfig): ChartCardSeriesExternalConfig[] {
   if (config.chart_type !== 'xy') return config.series;
@@ -99,7 +101,10 @@ export function xySeries(config: ChartCardExternalConfig): ChartCardSeriesExtern
     }
     return added;
   });
-  return more.length ? [...config.series, ...more] : config.series;
+  const series = config.series.map((serie) =>
+    serie.data_generator && !serie.x && serie.show?.in_chart !== false ? { ...serie, show: { in_header: false, legend_value: false, ...serie.show } } : serie,
+  );
+  return [...series, ...more];
 }
 
 /** Fills in the buckets of a series against an `x`, or of that x, in the series itself: a point for each */

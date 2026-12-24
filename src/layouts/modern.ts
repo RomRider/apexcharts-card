@@ -54,7 +54,7 @@ export function headerShowsDots(config: ChartCardConfig): boolean {
     !!config.header.show_states &&
     config.header.show_dots !== false &&
     (hasSlotAxis(config.chart_type) ||
-      // The copies `compare` draws over the previous periods go with their series
-      config.series_in_graph.every((serie) => (serie.show.in_header && !hasSlots(serie)) || serie.compare_of !== undefined))
+      // The copies `compare` draws over the previous periods go with their series, and trend lines
+      config.series_in_graph.every((serie) => (serie.show.in_header && !hasSlots(serie)) || serie.compare_of !== undefined || serie.trend_of !== undefined))
   );
 }

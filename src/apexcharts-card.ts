@@ -150,6 +150,7 @@ import {
   treemapSeries,
 } from './series/category';
 import { cellGap, colorRanges, heatmapRows, scaleColors, solidBackground } from './series/heatmap';
+import { niceAxis, trendLine, XYPoint, xyPoints, xySeries } from './series/xy';
 import { apexForCompared, comparedYAxes, drawColumnsInOrder, ownPositions } from './data/compare-apex';
 import {
   checkEnergyDate,
@@ -483,6 +484,9 @@ class ChartsCard extends LitElement {
   private _slotColors?: string[];
   // The names of a heatmap's rows
   private _rowNames?: string[];
+  // The points of an xy chart's series, and the series hidden when its trend lines were drawn
+  private _xyPoints?: XYPoint[][];
+  private _hiddenTrends: number[] = [];
 
   // `show.header_stats` of each series, in the order it asks for them, computed at each update
   private _headerStats: (number | null)[][] = [];
@@ -537,7 +541,7 @@ class ChartsCard extends LitElement {
     },
     zoom: (window) => {
       // Not the chart about to be replaced: the new one gets the group's zoom when it joins. Not slots: no time to zoom
-      if (!this._swap && !isCategoryChart(this._config?.chart_type)) this._apexChart?.zoomX(window?.min as number, window?.max as number);
+      if (!this._swap && !isCategoryChart(this._config?.chart_type) && this._config?.chart_type !== 'xy') this._apexChart?.zoomX(window?.min as number, window?.max as number);
     },
   };
 
@@ -1334,7 +1338,7 @@ class ChartsCard extends LitElement {
       const previous = shown.graphs?.[index];
       // The names of the slots of a cycle are made with its data
       const sameNames = !this._config?.series[index].cycle || deepEqual(previous?.cycleFormat(), graph?.cycleFormat());
-      return graph && previous?.dataKey === graph.dataKey && previous.namesSlots === graph.namesSlots && previous.givesRows === graph.givesRows && sameNames ? previous : graph;
+      return graph && previous?.dataKey === graph.dataKey && previous.namesSlots === graph.namesSlots && previous.givesRows === graph.givesRows && previous.givesPairs === graph.givesPairs && sameNames ? previous : graph;
     });
     this._linkBands();
     if (!this._allLoaded()) return false;
@@ -1406,6 +1410,7 @@ class ChartsCard extends LitElement {
     if (error) throw new Error(error);
     // After the checks, which name the entries by their series
     configDup = { ...configDup, series: entrySeries(configDup) };
+    configDup = { ...configDup, series: xySeries(configDup) };
     // setConfig can be called again on a card that is already displayed (dashboard editor,
     // card wrappers updating a template): start from the defaults so that nothing set by the
     // previous config survives in the new one.
@@ -1456,10 +1461,11 @@ class ChartsCard extends LitElement {
       const own = serie.entry_of === undefined ? index : isOneRow(config.chart_type) ? (serie.slot as number) : serie.entry_of;
       this._headerColors[index] = haColor(serie.color || defColors[own % defColors.length]);
       // A series with entities draws their values: it loads none of its own
-      if (!serie.entity || serie.entities) return undefined;
+      if (!serie.entity || serie.entities || serie.trend_of !== undefined) return undefined;
       const graphEntry = new GraphEntry(index, this._graphSpan, caching, serie, config.span, this._codeScope(config));
       // Not an entry, which is one slot
       graphEntry.namesSlots = isCategoryChart(config.chart_type) && serie.entry_of === undefined;
+      graphEntry.givesPairs = config.chart_type === 'xy' && !!serie.data_generator && !serie.x && serie.show.in_chart;
       graphEntry.givesRows = config.chart_type === 'heatmap' && serie.entry_of === undefined && serie.show.in_chart;
       graphEntry.cycleFormat = () => ({ lang: getLang(config, this._hass), hour12: is12Hour(config, this._hass) });
       graphEntry.onNewStates = () => this._dataChanged();
@@ -2462,6 +2468,7 @@ class ChartsCard extends LitElement {
         (index, time) => this._outsideChart(index, time),
         (seriesIndex, dataPointIndex) => this._slotSerie(seriesIndex, dataPointIndex),
         this._chartWidth,
+        (seriesIndex, dataPointIndex) => this._pointTime(seriesIndex, dataPointIndex),
       );
       // First: a scroll's moves don't reach the tooltip
       this._chartListeners?.abort();
@@ -2583,10 +2590,12 @@ class ChartsCard extends LitElement {
     const linesChanged =
       this._config.series_in_graph.some((serie) => serie.show.chart_stats?.length) &&
       hidden.join() !== this._statLinesHidden.join();
-    if (!rangeChanged && !linesChanged) return;
+    // A trend line hides with its series
+    const trendsChanged = this._config.series_in_graph.some((serie) => serie.trend_of !== undefined) && hidden.join() !== this._hiddenTrends.join();
+    if (!rangeChanged && !linesChanged && !trendsChanged) return;
     // Bands at the top or the bottom of a y-axis follow its new range, a category chart's from its slots: the chart
     // is drawn again from its data
-    if (rangeChanged && (this._config.series.some(hasSideEdge) || hasSlotAxis(this._config.chart_type))) {
+    if (trendsChanged || (rangeChanged && (this._config.series.some(hasSideEdge) || hasSlotAxis(this._config.chart_type) || this._config.chart_type === 'xy'))) {
       setTimeout(() => {
         if (chart !== this._apexChart || this._updating) return;
         this._updating = true;
@@ -2727,6 +2736,16 @@ class ChartsCard extends LitElement {
           const stateYAxis = this._stateYAxis && this._defaultStateYAxis(this._stateYAxis);
           if (stateYAxis) graphData.yaxis = stateYAxis;
         }
+      } else if (this._config.chart_type === 'xy') {
+        const { points, xaxis } = this._xyData();
+        graphData.series = seriesUpdates(points.map((data) => ({ data: data.map(([x, y]) => [x, y]) as ChartPoints })), names, this._chartHiddenSeries(names));
+        if (xaxis) graphData.xaxis = xaxis;
+        const rows = points.map((data): CategoryRow => ({ labels: [], values: data.map(([, y]) => y), indexes: [] }));
+        if (this._yAxisConfig) graphData.yaxis = this._categoryYAxis(this._config.series_in_graph, rows, names);
+        else {
+          const stateYAxis = this._stateYAxis && this._defaultStateYAxis(this._stateYAxis);
+          if (stateYAxis) graphData.yaxis = stateYAxis;
+        }
       } else if (this._config.chart_type === 'heatmap') {
         const { heatmap = [], slots } = this._categoryData();
         graphData.series = heatmap.length ? heatmap.map(({ name }, row) => ({ name, data: slots.data[row] })) : [NO_ROW];
@@ -2806,7 +2825,8 @@ class ChartsCard extends LitElement {
       const chartState = this._apexChart?.getState();
       const brushState = this._apexBrush?.getState();
       this._headerStats = this._config.series.map((serie) => this._seriesStats(serie, serie.show.header_stats, start, end));
-      this._comparedValues = this._comparedAt(Math.min(viewNow, now.getTime()), viewNow >= now.getTime());
+      // The last points of an xy chart, already set (see _xyData): the header shows no value of the moment
+      if (this._config.chart_type !== 'xy') this._comparedValues = this._comparedAt(Math.min(viewNow, now.getTime()), viewNow >= now.getTime());
       this._headerState = [...this._headerState];
       if (this._apexBrush) {
         const { min: newMin, max: newMax } = this._chartAxis(start, end, true);
@@ -2847,7 +2867,7 @@ class ChartsCard extends LitElement {
       if (!(await this.updateComplete)) await this.updateComplete;
       if (!current()) return;
       // Nor a heatmap: ApexCharts moves every cell on its own, and grows them all again when its animations are off
-      const animate = data !== 'loaded' && !TIMESERIES_TYPES.includes(this._config.chart_type) && !['timeline', 'heatmap'].includes(this._config.chart_type ?? '');
+      const animate = data !== 'loaded' && !TIMESERIES_TYPES.includes(this._config.chart_type) && !['timeline', 'heatmap', 'xy'].includes(this._config.chart_type ?? '');
       this._redrawn = false;
       await Promise.all([
         chart.updateOptions(graphData, false, animate),
@@ -3180,6 +3200,60 @@ class ChartsCard extends LitElement {
       ...range,
       foreColor: computeTextColor(range.color, config.ha_label_contrast),
     }));
+  }
+
+  // The points of the series of an xy chart, `[x, y]` and their time, an inverted y drawn as its opposite, then those of
+  // the trend lines, none for a hidden series; the bounds of its axis; and the header's values: those of the last points
+  private _xyData(): { points: XYPoint[][]; xaxis?: ApexCharts.ApexXAxis } {
+    const config = this._config as ChartCardConfig;
+    const drawn = config.series_in_graph;
+    const compared: (number | null)[] = [];
+    this._graphs?.forEach((graph, index) => {
+      const serie = config.series[index];
+      if (!graph) return;
+      if (serie.show.in_header !== 'raw') this._headerState[index] = graph.lastState;
+      this._legendNow[index] = graph.lastState;
+      if (serie.compare_of !== undefined && !(serie.compare_of in compared)) compared[serie.compare_of] = graph.lastState;
+    });
+    this._comparedValues = compared;
+    const pointsOf = (serie: ChartCardSeriesConfig): XYPoint[] => {
+      const history = this._graphs?.[serie.index]?.history ?? [];
+      const x = config.series.findIndex((other) => other.x_of === serie.index);
+      const points = x < 0 ? (history as XYPoint[]) : xyPoints(history, this._graphs?.[x]?.history);
+      return serie.invert ? points.map(([own, y, ts]) => [own, -y, ts]) : points;
+    };
+    const hidden = this._chartHiddenSeries(this._seriesNames());
+    const own = drawn.map((serie) => (serie.trend_of === undefined ? pointsOf(serie) : []));
+    const points = drawn.map((serie, i) => {
+      if (serie.trend_of === undefined) return own[i];
+      const of = drawn.findIndex(({ index }) => index === serie.trend_of);
+      return hidden.includes(of) ? [] : trendLine(own[of] ?? []);
+    });
+    this._hiddenTrends = hidden;
+    this._xyPoints = points;
+    // The bounds of apex_config are kept: the others around them
+    const bounds = config.apex_config?.xaxis ?? {};
+    const xs = own.flatMap((series) => series.map(([x]) => x));
+    const number = (bound: unknown, value: number) => (typeof bound === 'number' ? bound : value);
+    const [low, high] = [xs.reduce((a, b) => Math.min(a, b), Infinity), xs.reduce((a, b) => Math.max(a, b), -Infinity)];
+    // shortcut: a name every 60px, not after their width
+    const count = Math.min(10, Math.max(3, Math.floor((this._chartWidth() ?? 500) / 60)));
+    const axis = xs.length ? niceAxis(number(bounds.min, low), number(bounds.max, high), count) : undefined;
+    if (!axis) return { points };
+    return {
+      points,
+      xaxis: {
+        ...(bounds.min === undefined ? { min: axis.min } : {}),
+        ...(bounds.max === undefined ? { max: axis.max } : {}),
+        ...(bounds.tickAmount === undefined ? { tickAmount: Math.round((axis.max - axis.min) / axis.step) } : {}),
+      },
+    };
+  }
+
+  // The time in the chart point `dataPointIndex` of an xy chart's series is of, undefined for the pairs of a data_generator
+  private _pointTime(seriesIndex: number, dataPointIndex: number): number | undefined {
+    const time = this._xyPoints?.[seriesIndex]?.[dataPointIndex]?.[2];
+    return time === undefined ? undefined : this._chartTime(time);
   }
 
   // A series whose data_generator names slots, on a category chart (see GraphEntry.slots)

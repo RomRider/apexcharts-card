@@ -103,8 +103,8 @@ export function energyConfig(
     serie.entities?.forEach((entry) => {
       if (entry.statistics && !entry.statistics.period) entry.statistics.period = sampling;
     });
-    // A cycle has its own slots, whatever the period
-    if (serie.cycle) return;
+    // A cycle has its own slots, whatever the period, and an xy chart its points
+    if (serie.cycle || config.chart_type === 'xy') return;
     if (serie.statistics && !serie.statistics.period) serie.statistics.period = sampling;
     // A category chart's group_by without a bucket covers the whole period
     else if (!isCategoryChart(config.chart_type) && serie.group_by?.func && serie.group_by.func !== 'raw' && !serie.group_by.duration) {

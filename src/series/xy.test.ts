@@ -51,6 +51,7 @@ describe('an xy chart in the config', () => {
     expect(error([{ ...energy, statistics: { type: 'change', period: 'month' } }])).toBe("series[0].statistics.period: month doesn't fit in points of 1d");
     expect(error([{ ...energy, x: { entity: 'sensor.a', statistics: { period: 'month' } } }])).toBe("series[0].x.statistics.period: month doesn't fit in points of 1d");
     const pairs = { entity: 'sensor.a', data_generator: 'return [];' };
+    expect(error([{ ...pairs, show: { header_stats: ['min'] } }])).toBe('series[0].show.header_stats needs times: without x, its data_generator returns [x, y]');
     expect(error([{ ...pairs, group_by: { func: 'avg' } }])).toBe('series[0].group_by needs times: without x, its data_generator returns [x, y]');
   });
 });

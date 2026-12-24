@@ -110,6 +110,8 @@ export interface TooltipRow {
 export interface TooltipContext {
   time?: Date;
   category?: string;
+  // An xy chart: what the point is drawn against, `html` its row
+  x?: { name: string; value: number; text: string; html: string };
   title: string;
   rows: TooltipRow[];
   points: TooltipRow[];
@@ -278,6 +280,36 @@ export function slotTooltip(
     seriesData: { seriesX: [], series: [data] },
   };
   return categoryTooltip(w, j, label, (value) => formatY(value), custom);
+}
+
+// The point `j` of the series `i` of an xy chart: its value, then its `x`, under the `title` of its time if it has one
+export function xyTooltip(
+  w: TimeTooltipW,
+  i: number,
+  j: number,
+  x: { name: string; text: string; value: number },
+  formatY: (value: number, seriesIndex: number, dataPointIndex: number) => string[],
+  time: Date | undefined,
+  title: string | undefined,
+  custom?: (context: TooltipContext) => unknown,
+): string {
+  const row = tooltipRow(w, i, j, formatY);
+  if (!row) return '';
+  const html =
+    `<div class="apexcharts-tooltip-series-group apexcharts-active" style="display: flex;">` +
+    `<span class="apexcharts-tooltip-marker" style="visibility: hidden;"></span>` +
+    `<div class="apexcharts-tooltip-text"><div class="apexcharts-tooltip-y-group">` +
+    `<span class="apexcharts-tooltip-text-y-label">${escape(x.name)}</span>` +
+    `<span class="apexcharts-tooltip-text-y-value">${x.text}</span></div></div></div>`;
+  if (custom) {
+    try {
+      const own = custom({ title: escape(title ?? ''), time, rows: [row], points: [row], w, x: { ...x, html } });
+      if (own) return String(own);
+    } catch (e) {
+      console.error('apexcharts-card: modern_tooltip.custom failed', e);
+    }
+  }
+  return `${title ? `<div class="apexcharts-tooltip-title">${escape(title)}</div>` : ''}${row.html}${html}`;
 }
 
 // Of `points`, the one nearest `time`: the first of them on a tie

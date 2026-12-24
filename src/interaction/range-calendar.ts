@@ -122,7 +122,7 @@ export function samplingOptions(periodMs: number): { id: StatisticsPeriod; tooMa
 /** What "Auto" samples by: the bucket of the first series that groups its data in that config */
 export function autoSampling(config: ChartCardExternalConfig): string | undefined {
   // A category chart's group_by covers the whole window: the sampling doesn't change it
-  const groups = !isCategoryChart(config.chart_type);
+  const groups = !isCategoryChart(config.chart_type) && config.chart_type !== 'xy';
   for (const serie of config.series) {
     if (serie.statistics) return serie.statistics.period ?? 'hour';
     const entry = serie.entities?.find((e) => e.statistics);
