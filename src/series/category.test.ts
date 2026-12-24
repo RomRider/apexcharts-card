@@ -259,7 +259,7 @@ describe('categoryConfigError', () => {
     for (const chart_type of ['polarArea', 'funnel']) {
       expect(categoryConfigError(config({ chart_type }, [rooms]))).toBeUndefined();
       expect(categoryConfigError(config({ chart_type }, [{ entity: 'sensor.a' }, { entity: 'sensor.b' }]))).toBeUndefined();
-      const twoRows = `chart_type: ${chart_type} draws one series with entities, or series without entities`;
+      const twoRows = `chart_type: ${chart_type} draws one series with entities or a cycle, or series of one value`;
       expect(categoryConfigError(config({ chart_type }, [rooms, { entity: 'sensor.a' }]))).toBe(twoRows);
       expect(categoryConfigError(config({ chart_type }, [rooms, rooms]))).toBe(twoRows);
       // A series out of the chart, in the header only, adds no row
@@ -267,6 +267,39 @@ describe('categoryConfigError', () => {
       expect(categoryConfigError(config({ chart_type }, [rooms, headerOnly]))).toBeUndefined();
     }
     expect(categoryConfigError(config({ chart_type: 'treemap' }, [rooms, rooms, { entity: 'sensor.a' }]))).toBeUndefined();
+  });
+});
+
+describe('the cycle of the series of a category chart', () => {
+  const error = (series: Record<string, unknown>[], extra: Record<string, unknown> = {}) => categoryConfigError(config(extra, series));
+  const power = { entity: 'sensor.a', cycle: 'day' };
+
+  it('is for the category charts, whose slots it makes', () => {
+    for (const chart_type of ['bar', 'radar', 'polarArea', 'treemap', 'funnel']) expect(error([power], { chart_type })).toBeUndefined();
+    for (const chart_type of [undefined, 'donut', 'timeline']) {
+      expect(error([{ entity: 'sensor.b' }, power], { chart_type })).toMatch('series[1].cycle is only supported with chart_type: bar');
+    }
+  });
+
+  it('refuses one that can not be drawn', () => {
+    expect(error([{ ...power, group_by: { duration: '2d' } }])).toMatch("series[0].group_by.duration: 2d doesn't fit in cycle: day");
+    expect(error([{ ...rooms, cycle: 'day' }])).toMatch('series[0].cycle is not supported with entities');
+  });
+
+  it('has the same slots for all the series', () => {
+    const other = (serie: object) => error([{ entity: 'sensor.b' }, power, { ...power, ...serie }]);
+    expect(other({ cycle: { length: 'day', periods: 1 } })).toBeUndefined();
+    expect(other({ group_by: { duration: '60min' } })).toBeUndefined();
+    const message = 'series[2].cycle: its slots are not those of series[1]: the series of a card share the same length and group_by.duration';
+    expect(other({ cycle: 'week' })).toBe(message);
+    expect(other({ group_by: { duration: '15min' } })).toBe(message);
+  });
+
+  it('is alone in a polar area or a funnel, as a series with entities', () => {
+    for (const chart_type of ['polarArea', 'funnel']) {
+      expect(error([power, { entity: 'sensor.b' }], { chart_type })).toMatch('draws one series with entities or a cycle');
+      expect(error([power, { entity: 'sensor.b', show: { in_chart: false } }], { chart_type })).toBeUndefined();
+    }
   });
 });
 
@@ -504,7 +537,7 @@ describe('generatedSlots', () => {
       ['Kitchen', 5],
       ['Office', null],
     ];
-    expect(generatedSlots(points, 'series[0]', false)).toEqual({
+    expect(generatedSlots(points, 'series[0]')).toEqual({
       slots: [
         ['Kitchen', 5],
         ['2026-12-23', 2],
@@ -514,20 +547,20 @@ describe('generatedSlots', () => {
   });
 
   it('gives nothing for times, numbers or Dates read as numbers, nor for no points', () => {
-    expect(generatedSlots([[1, 2], null, [3, 4]], 'series[0]', true)).toBeUndefined();
-    expect(generatedSlots([], 'series[0]', true)).toBeUndefined();
+    expect(generatedSlots([[1, 2], null, [3, 4]], 'series[0]', 'cycle')).toBeUndefined();
+    expect(generatedSlots([], 'series[0]', 'cycle')).toBeUndefined();
   });
 
   it('leaves out the points that are nothing, as among times', () => {
-    expect(generatedSlots([['A', 1], null, undefined], 'series[0]', false)).toEqual({ slots: [['A', 1]] });
+    expect(generatedSlots([['A', 1], null, undefined], 'series[0]')).toEqual({ slots: [['A', 1]] });
   });
 
   it('refuses names among times, and names with a group_by func, which needs times', () => {
-    expect(generatedSlots([['A', 1], [2, 3]], 'series[1]', false)).toEqual({
+    expect(generatedSlots([['A', 1], [2, 3]], 'series[1]')).toEqual({
       slots: [],
       error: 'series[1].data_generator: gives both slot names and times. On a category chart, a time is a number or a Date, not text',
     });
-    expect(generatedSlots([['A', 1]], 'series[1]', true)).toEqual({
+    expect(generatedSlots([['A', 1]], 'series[1]', 'group_by.func')).toEqual({
       slots: [],
       error: 'series[1].group_by.func: needs times, and the data_generator gives slot names',
     });

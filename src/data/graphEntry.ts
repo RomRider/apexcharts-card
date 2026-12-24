@@ -1,6 +1,8 @@
 import { CodeScope, liveHass, variablesOf } from './eval-hass';
 import { callDataAction, DataActionError } from './data-action';
 import { timeWeightedAverage } from './time-weighted';
+import { Cycle, CycleFormat, cycleLabels, cycleOf, cycleStarts, foldCycle } from './cycle';
+import { firstWeekday } from './first-weekday';
 import { HomeAssistant } from 'custom-card-helpers';
 import {
   ChartCardSeriesConfig,
@@ -199,6 +201,8 @@ export default class GraphEntry {
 
   private _groupByDuration: Duration;
 
+  private _cycle?: Cycle;
+
   // The same for two series that load the same data: the card keeps the data loaded when only their look differs
   public readonly dataKey: string;
 
@@ -210,11 +214,14 @@ export default class GraphEntry {
   private _named?: { points: [unknown, number | null][]; only: boolean };
   // Why the last `data_action` failed, for the card to show
   public actionError?: string;
+  // How the card writes hours and days, for the names of the slots of a `cycle`
+  public cycleFormat: () => Omit<CycleFormat, 'weekStart'> = () => ({ lang: 'en', hour12: false });
   // On a category chart, set by the card: the points of its data_generator named by text are slots (see `slots`)
   public namesSlots = false;
   // Why the slots its data_generator names can't be drawn, for the card to show
   public slotsError?: string;
-  // The slots its data_generator names on a category chart, its values those of no time (see generatedSlots)
+  // The slots of a category chart its data_generator names, its values those of no time (see generatedSlots), or those of
+  // its `cycle`
   public slots?: GeneratedSlot[];
   // `series[index]`, in its messages
   private _name: string;
@@ -259,6 +266,7 @@ export default class GraphEntry {
     this._config = config;
     this._func = aggregateFuncMap[config.group_by.func];
     this._groupByDuration = parseDuration(config.group_by.duration, `series[${index}].group_by.duration`);
+    this._cycle = cycleOf(config, `series[${index}]`);
     // The values of the `variables` too, when the code that makes the points uses them
     const variables = [config.transform, config.data_generator, JSON.stringify(config.data_action)].some((code) => /\bvariables\b/.test(code ?? '')) && scope.variables;
     // A state_map's labels and colors are its look, its values are data
@@ -622,7 +630,12 @@ export default class GraphEntry {
     // across methods, so _entityState needs to be checked again here.
     if (!this._entityState) return false;
     let startHistory = new Date(start);
-    if (this._config.group_by.func !== 'raw') {
+    // The buckets of a cycle, on the calendar
+    const starts = this._cycle?.slot && cycleStarts(start.getTime(), end.getTime(), this._cycle.slot, this._cycleTimezone);
+    if (starts) {
+      if (starts.length < 3) return this._foldCycle([], end);
+      startHistory = new Date(starts[0]);
+    } else if (this._config.group_by.func !== 'raw') {
       startHistory = new Date(historyStart(start.getTime(), end.getTime(), this._groupByDuration, this._timezone));
     }
 
@@ -656,9 +669,10 @@ export default class GraphEntry {
             : point,
         );
       }
-      let named = this.namesSlots ? generatedSlots(history.data, this._name, this._config.group_by.func !== 'raw') : undefined;
+      const timed = this._cycle ? 'cycle' : this._config.group_by.func !== 'raw' ? 'group_by.func' : undefined;
+      let named = this.namesSlots ? generatedSlots(history.data, this._name, timed) : undefined;
       // Nothing after names: no slots, rather than one of its own
-      if (this.slots && !history.data.length) named = { slots: [] };
+      if (this.slots && !this._cycle && !history.data.length) named = { slots: [] };
       // Only now: a run that failed leaves the slots it had
       this.slots = named?.slots;
       this.slotsError = named?.error;
@@ -711,7 +725,8 @@ export default class GraphEntry {
         const newHistory = await this._fetchPeriodOnce(fetchStart, fetchEnd, leadsIn);
         if (newHistory && newHistory.length > 0) {
           updateGraphHistory = true;
-          const { align } = this._config.statistics;
+          // In the slot of a cycle they start in
+          const align = this._cycle ? 'start' : this._config.statistics.align;
           const period = this.statisticsPeriod;
           // HA writes no row for a period without a valid state: an empty row for each marks the gap, as unavailable
           // does in the history. Periods follow HA's calendar (months, DST), in its time zone.
@@ -848,7 +863,7 @@ export default class GraphEntry {
     [this._bandLeadIn, this._bandLeadOut] = [leadIn, leadOut];
     if (!history || history.data.length === 0) {
       this._computedHistory = undefined;
-      return false;
+      return this._cycle ? this._foldCycle([], end) : false;
     }
     if (candle) {
       // A candle opens and closes on the value of the series; from a history, its high and low are its states too
@@ -861,12 +876,19 @@ export default class GraphEntry {
       // A bucket ends where the next starts, the last one at the end of the graph, and none after now
       const limit = this._config.data_generator ? Infinity : Date.now();
       const bucketed = (data: EntityCachePoints, func: (items: EntityCachePoints, end: number) => number | null) =>
-        this._dataBucketer({ ...cache, data }, startHistory, end).map(
+        this._dataBucketer({ ...cache, data }, startHistory, end, starts || undefined).map(
           (bucket, i, all): HistoryPoint => [
             bucket.timestamp,
             func(bucket.data, Math.min(all[i + 1]?.timestamp ?? end.getTime(), limit)),
           ],
         );
+      if (starts) {
+        // A bucket of nulls has no value, where a sum of them is 0
+        const values = bucketed(history.data, (items, bucketEnd) =>
+          items.every(([, value]) => value === null) ? null : this._func(items, bucketEnd),
+        );
+        return this._foldCycle(values.map(([ts, value], i) => ({ start: ts, end: starts[i + 2], value })), end);
+      }
       const res = bucketed(history.data, (items, bucketEnd) => this._func(items, bucketEnd));
       this._ungrouped = { points: history.data, from: startHistory.getTime(), to: end.getTime() };
       // A bucket of a band spans from its lowest low to its highest high
@@ -892,6 +914,24 @@ export default class GraphEntry {
       this._computedOpen = openData;
     }
     return true;
+  }
+
+  // The time zone of the slots of a cycle: the chart's, but the days and months of statistics are Home Assistant's
+  private get _cycleTimezone(): string | undefined {
+    const days = ['day', 'month'].includes(this._config.statistics?.period ?? '');
+    return days ? this._hass?.config.time_zone : this._timezone;
+  }
+
+  // The slots of a `cycle`, all of them, from its buckets in a window up to `end`. Whether one has a value
+  private _foldCycle(buckets: Parameters<typeof foldCycle>[0], end: Date): boolean {
+    const cycle = this._cycle as Cycle;
+    const weekStart = firstWeekday(this._hass?.locale);
+    // The points of a data_generator are whole, those to come too
+    const until = this._config.data_generator ? end.getTime() : Math.min(Date.now(), end.getTime());
+    const values = foldCycle(buckets, cycle, until, this._cycleTimezone, weekStart);
+    this.slots = cycleLabels(cycle, { ...this.cycleFormat(), weekStart }).map((label, i): GeneratedSlot => [label, values[i]]);
+    this._computedHistory = undefined;
+    return values.some((value) => value !== null);
   }
 
   // Timeline series: the raw states as text, cached like the numeric history.
@@ -1164,13 +1204,14 @@ export default class GraphEntry {
     return undefined;
   }
 
-  private _dataBucketer(history: EntityEntryCache, from: Date, to: Date): HistoryBuckets {
-    const buckets: HistoryBuckets = bucketStarts(
-      from.getTime(),
-      to.getTime(),
-      this._groupByDuration,
-      this._timezone,
-    ).map((timestamp) => ({ timestamp, data: [] }));
+  // `starts`: of the buckets of a cycle, else counted back from the end
+  private _dataBucketer(
+    history: EntityEntryCache,
+    from: Date,
+    to: Date,
+    starts = bucketStarts(from.getTime(), to.getTime(), this._groupByDuration, this._timezone),
+  ): HistoryBuckets {
+    const buckets: HistoryBuckets = starts.map((timestamp) => ({ timestamp, data: [] }));
     // Each entry goes into the last bucket starting at or before it. Entries before the first
     // bucket or at/after the start of the last one are dropped. Bucket timestamps are sorted,
     // so a binary search keeps this fast with many points and small group_by durations.

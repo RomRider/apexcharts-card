@@ -378,6 +378,14 @@ describe('presetConfig', () => {
     expect(presetConfig(bar, builtIn('this_month'), true, 'week').series[1].group_by).toEqual({ func: 'avg', duration: '1h' });
   });
 
+  it('leaves the statistics of a series with a cycle alone: their period is that of its slots', () => {
+    const statistics = { type: 'change' as const };
+    const bar = card({ chart_type: 'bar', series: [{ entity: 'sensor.a', statistics, cycle: 'day' }, { entity: 'sensor.a', statistics }] });
+    for (const config of [presetConfig(bar, builtIn('this_year'), true), presetConfig(bar, preset({}), false, 'month')]) {
+      expect(config.series.map((serie) => serie.statistics?.period)).toEqual([undefined, 'month']);
+    }
+  });
+
   it('gives the statistics of the entries of a category chart the bucket size too', () => {
     const bar = card({
       chart_type: 'bar',

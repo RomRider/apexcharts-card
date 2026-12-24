@@ -880,9 +880,12 @@ function getPlotOptions_radialBar(config: ChartCardConfig, getHass: () => HomeAs
 
 // A radar's series drawn with points: not its previous periods, nor one with `show.points: false`
 const radarPointed = (serie: ChartCardSeriesConfig) => serie.compare_of === undefined && serie.show.points !== false;
-// A series of a bar chart drawn as points: a scatter, a line or an area of a single slot, which has no line to draw
-const pointed = (serie: ChartCardSeriesConfig, graphs?: (GraphEntry | undefined)[]) =>
-  serie.type === 'scatter' || (serie.type !== 'column' && !serie.entities && (graphs?.[serie.index]?.slots?.length ?? 0) < 2);
+// A series of a bar chart drawn as points: a scatter, a line or an area of a single value, which has no line to draw
+const pointed = (serie: ChartCardSeriesConfig, graphs?: (GraphEntry | undefined)[]) => {
+  if (serie.type === 'scatter' || serie.type === 'column' || serie.entities) return serie.type === 'scatter';
+  const slots = graphs?.[serie.index]?.slots;
+  return slots ? slots.filter(([, value]) => value !== null).length < 2 : !serie.cycle;
+};
 
 // The size of the points of each series of a bar chart, once its generators have run (`graphs`) by the slots they name
 export function barPoints(config: ChartCardConfig, graphs?: (GraphEntry | undefined)[]): number[] {

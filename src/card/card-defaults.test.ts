@@ -127,6 +127,14 @@ describe('fillSeries', () => {
     expect(filled({ group_by: { func: 'max' } }, undefined, '7d').group_by.duration).toBe('1h');
   });
 
+  it('groups a series with a cycle in its slots, from its history or its statistics', () => {
+    expect(filled({ cycle: 'week' }, 'bar', '30d')).toMatchObject({ ignore_history: false, group_by: { duration: '1d', func: 'time_avg', fill: 'last' } });
+    expect(filled({ cycle: 'day', statistics: { type: 'max' } }, 'bar', '30d')).toMatchObject({
+      group_by: { duration: '1h', func: 'max', fill: 'null' },
+      statistics: { period: 'hour' },
+    });
+  });
+
   it('needs no history for the current state in a category chart', () => {
     for (const chartType of ['bar', 'radar', 'polarArea', 'treemap', 'funnel']) {
       expect(filled({}, chartType).ignore_history).toBe(true);

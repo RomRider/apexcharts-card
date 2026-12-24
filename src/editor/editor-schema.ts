@@ -76,14 +76,16 @@ export function seriesSummary(series: Record<string, unknown>, card: Record<stri
   const groupBy = obj(series.group_by);
   const statistics = obj(series.statistics);
   const entries = Array.isArray(series.entities) ? series.entities.map(obj) : undefined;
-  // A category chart's group_by without a duration is over the whole period
+  const cycle = obj(series.cycle)?.length ?? series.cycle;
+  // A category chart's group_by without a duration is over the whole period, or the slots of its cycle
   const duration = groupBy?.duration ?? (isCategoryChart(card.chart_type as never) ? undefined : '1h');
   return [
     !series.entity && typeof series.name === 'string' ? series.name : undefined,
     entries?.map((entry) => (typeof entry?.name === 'string' ? entry.name : entry?.entity ?? series.entity)).join(', '),
     series.type,
     groupBy?.func && groupBy.func !== 'raw' ? [groupBy.func, duration].filter(Boolean).join(' ') : undefined,
-    statistics ? `statistics: ${statistics.type ?? 'mean'} ${statistics.period ?? 'hour'}` : undefined,
+    statistics ? ['statistics:', statistics.type ?? 'mean', statistics.period ?? (cycle ? undefined : 'hour')].filter(Boolean).join(' ') : undefined,
+    cycle ? `cycle: ${cycle}` : undefined,
     series.data_generator ? 'data_generator' : undefined,
   ]
     .filter((part) => typeof part === 'string' && part)
@@ -447,6 +449,9 @@ export const NOT_IN_FORM = [
   'experimental.hidden_by_default',
   // Lists of entries: in YAML
   'series.entities',
+  // A length or an object: in YAML
+  'series.cycle',
+  'all_series_config.cycle',
   // Deprecated: range_selector.layout
   'range_selector.position',
   'range_selector.align',

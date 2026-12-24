@@ -757,3 +757,107 @@ describe('a data_generator that names slots', () => {
     expect(bar.card._dataErrors()).toEqual([]);
   });
 });
+
+describe('a cycle', () => {
+  const HOUR = 3600 * 1000;
+  // Two days of one entity: 10 all along the first, 20 the second
+  const now = Date.UTC(2026, 5, 10, 9, 30);
+  const card = async (config: Record<string, unknown>, down = false) => {
+    vi.useFakeTimers({ now, toFake: ['Date'] });
+    try {
+      const c = new Card();
+      c._initialLoad = vi.fn();
+      c.setConfig({ type: 'custom:apexcharts-card', chart_type: 'bar', cache: false, graph_span: '2d', header: { show: true, show_states: true }, ...config });
+      const at = (ts: number, value: string) => ({ entity_id: 'sensor.kitchen', state: value, attributes: {}, last_changed: new Date(ts).toISOString(), last_updated: new Date(ts).toISOString() });
+      c.hass = {
+        ...hass,
+        locale: { time_zone: 'server', time_format: '12', first_weekday: 'sunday' },
+        callApi: async () => [[at(now - 96 * HOUR, '10'), at(now - 24 * HOUR, '20')]],
+        // The live feed of a window up to now
+        connection: {
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+          subscribeMessage: async (send: (message: unknown) => void) => {
+            if (down) throw new Error('down');
+            const states = [[now - 96 * HOUR, '10'], [now - 24 * HOUR, '20']].map(([ts, s]) => ({ s, a: {}, lu: (ts as number) / 1000 }));
+            queueMicrotask(() => send({ states: { 'sensor.kitchen': states }, start_time: 0, end_time: now / 1000 }));
+            return async () => undefined;
+          },
+        },
+      };
+      const { start, end } = c._getSpanDates();
+      await c._loadSeries(start, end, Date.now());
+      return { card: c, ...c._categoryData() };
+    } finally {
+      vi.useRealTimers();
+    }
+  };
+  const power = { entity: 'sensor.kitchen', name: 'Power', cycle: 'day' };
+
+  it("draws a value per slot of its cycle, named as in the user's profile", async () => {
+    const { slots, rows } = await card({ series: [power] });
+    expect(slots.labels).toHaveLength(24);
+    expect(slots.labels.slice(0, 2)).toEqual(['12 AM', '1 AM']);
+    // 9 AM: the whole one of the day before, 10 until 9:30 then 20. 10 AM: 10 two days before, 20 the day before
+    expect(slots.data[0].slice(9, 11)).toEqual([15, 15]);
+    expect(rows[0].indexes.every((index: number) => index === 0)).toBe(true);
+    const week = await card({ series: [{ ...power, cycle: 'week' }] });
+    expect(week.slots.labels).toEqual(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']);
+  });
+
+  it('draws no slot named after it when its data does not come', async () => {
+    expect((await card({ series: [power] }, true)).slots.labels).toEqual([]);
+  });
+
+  it('names its series in the header before its data is there, without a value', async () => {
+    const { card: c } = await card({ series: [power, { ...power, name: 'Highest', type: 'line', cycle: { length: 'day', func: 'max' } }] });
+    c._graphs.forEach((graph: any) => (graph.slots = undefined));
+    expect(inHeader(c)).toEqual([
+      ['Power', false],
+      ['Highest', false],
+    ]);
+    // Alone, nor its name nor a value
+    const { card: alone } = await card({ series: [power] });
+    alone._graphs[0].slots = undefined;
+    expect(inHeader(alone)).toEqual([]);
+  });
+
+  it('draws a line over its slots without points', async () => {
+    const { card: c } = await card({ series: [{ ...power, type: 'line' }, { entity: 'sensor.panel', type: 'line' }] });
+    const { barPoints } = await import('../layouts/apex-layouts');
+    expect(barPoints(c._config, c._graphs)).toEqual([0, 6]);
+    expect(barPoints(c._config)).toEqual([0, 6]);
+    // Just after midnight, today has one value: no line to draw yet
+    c._graphs[0].slots = c._graphs[0].slots.map(([name]: [string], i: number) => [name, i ? null : 5]);
+    expect(barPoints(c._config, c._graphs)).toEqual([6, 6]);
+  });
+
+  it('compares the previous period, slot by slot', async () => {
+    const { slots } = await card({ graph_span: '1d', series: [{ ...power, compare: true }] });
+    expect(slots.data.map((values: number[]) => values[12])).toEqual([20, 10]);
+  });
+
+  it('shows only the last day over the others, the hour not over yet too', async () => {
+    const { slots } = await card({ series: [power, { ...power, name: 'Today', cycle: { length: 'day', periods: 1 } }] });
+    expect(slots.data[1].slice(8, 11)).toEqual([20, 20, null]);
+  });
+
+  it('is a slice per slot of a polar area, a group of tiles in a treemap', async () => {
+    const polar = await card({ chart_type: 'polarArea', series: [power] });
+    expect(polar.slots.labels).toHaveLength(24);
+    expect(new Set(polar.card._slotColors.slice(0, 3)).size).toBe(3);
+    const treemap = await card({ chart_type: 'treemap', series: [power] });
+    expect(treemap.groups).toHaveLength(1);
+  });
+
+  it('counts for a name in the minimum rows, not for a value', () => {
+    const minRows = (series: unknown[]) => {
+      const c = new Card();
+      c.setConfig({ type: 'custom:apexcharts-card', chart_type: 'bar', grid_options: { columns: 6 }, series });
+      return c.getGridOptions().min_rows;
+    };
+    const none = minRows([{ entity: 'sensor.panel', show: { in_header: false } }]);
+    expect(minRows([power])).toBe(none);
+    expect(minRows([power, { ...power, name: 'Highest' }])).toBeGreaterThan(none);
+  });
+});

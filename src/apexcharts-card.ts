@@ -1449,6 +1449,7 @@ class ChartsCard extends LitElement {
       const graphEntry = new GraphEntry(index, this._graphSpan, caching, serie, config.span, this._codeScope(config));
       // Not an entry, which is one slot
       graphEntry.namesSlots = isCategoryChart(config.chart_type) && serie.entry_of === undefined;
+      graphEntry.cycleFormat = () => ({ lang: getLang(config, this._hass), hour12: is12Hour(config, this._hass) });
       graphEntry.onNewStates = () => this._dataChanged();
       if (this._hass) graphEntry.hass = this._hass;
       return graphEntry;
@@ -2750,8 +2751,8 @@ class ChartsCard extends LitElement {
         graphData.stroke = this._computeThresholdStroke(false, graphData.colors);
         if (this._apexBrush) brushData.stroke = this._computeThresholdStroke(true, brushData.colors);
       }
-      // A line over the slots its data_generator names has no points, one of a single value does: known now
-      const generated = this._config.series_in_graph.some((serie) => serie.data_generator && serie.type !== 'column');
+      // A line over the slots its data_generator names, or of a cycle, has no points, one of a single value does: known now
+      const generated = this._config.series_in_graph.some((serie) => (serie.data_generator || serie.cycle) && serie.type !== 'column');
       if (this._config.chart_type === 'bar' && generated && this._config.apex_config?.markers?.size === undefined) {
         graphData.markers = { ...graphData.markers, size: barPoints(this._config, this._graphs) };
       }
@@ -3076,7 +3077,9 @@ class ChartsCard extends LitElement {
     graphs?.forEach((graph, index) => {
       if (graph && !graph.history.length && naming.includes(original(config.series[index]))) graph.slots ??= [];
     });
-    const rows = categoryRows(config.series, (index) => graphs?.[index]?.lastState ?? null, label, (index) => graphs?.[index]?.slots);
+    // Those of a cycle that didn't load yet: none, rather than one of its own
+    const slotsOf = (index: number) => graphs?.[index]?.slots ?? (config.series[index].cycle ? [] : undefined);
+    const rows = categoryRows(config.series, (index) => graphs?.[index]?.lastState ?? null, label, slotsOf);
     const all = categorySlots(config.categories, rows);
     const slots = isOneRow(config.chart_type) ? oneRow(all) : all;
     // A treemap's series are groups of tiles, each a slot with a value
@@ -3667,7 +3670,7 @@ class ChartsCard extends LitElement {
     // The entries of a series, in the header in its place, and the names of series
     const all = this._rawConfig?.series ? entrySeries(this._rawConfig) : [];
     const named = namedInHeader({ ...config, series: all as ChartCardSeriesConfig[] });
-    const series = all.filter((serie) => serie.show?.in_header !== false && (!serie.entities || named.includes(serie as ChartCardSeriesConfig)));
+    const series = all.filter((serie) => serie.show?.in_header !== false && (!hasSlots(serie) || named.includes(serie as ChartCardSeriesConfig)));
     return sectionGridOptions(
       this._rawConfig?.section_mode,
       !!this._rawConfig && isRangeBar(this._rawConfig),
@@ -3679,7 +3682,7 @@ class ChartsCard extends LitElement {
           series.length,
           this._placedRange(config.header, isRangeBar(this._rawConfig), !!this._rawConfig.sync?.follow),
           {
-            stats: series.some((serie) => !serie.entities && serie.show?.header_stats?.length),
+            stats: series.some((serie) => !hasSlots(serie) && serie.show?.header_stats?.length),
             narrow: ((this._rawConfig.grid_options as { columns?: unknown } | undefined)?.columns as number) <= 6,
             brush: this._rawConfig.series?.some((serie) => serie.show?.in_brush) ? brushChartPixels(this._rawConfig.brush) : 0,
           },
