@@ -711,6 +711,49 @@ describe('data pipeline: group_by', () => {
   });
 });
 
+describe('data pipeline: cycle', () => {
+  // The states of the true timeline over a bucket, each weighted by how long it held; none while unavailable
+  const average = (rows: Row[], from: number, to: number): number | null => {
+    const changes = [from, ...rows.map((row) => ms(row.updated)).filter((ts) => ts > from && ts < to), to];
+    let [sum, total] = [0, 0];
+    changes.slice(0, -1).forEach((ts, i) => {
+      const value = num(rowAt(rows, ts)?.state);
+      if (value === null || value === undefined) return;
+      sum += value * (changes[i + 1] - ts);
+      total += changes[i + 1] - ts;
+    });
+    return total ? sum / total : null;
+  };
+
+  for (const [minutes, periods] of [[60, undefined], [15, undefined], [60, 1]] as const) {
+    const name = `slots of ${minutes} minutes${periods ? ', the last day' : ''}`;
+    it(`averages the state at each time of the day over the days of the chart, cached or not: ${name}`, async () => {
+      const extra = { cycle: { length: 'day', periods }, group_by: { func: 'time_avg', duration: `${minutes}min`, fill: 'last' } };
+      await run(3, extra, (cached, fresh, start, end, rows) => {
+        const slot = minutes * MIN;
+        const midnight = Math.floor((end - 1) / DAY) * DAY;
+        const values = Array.from({ length: DAY / slot }, (_, i) => {
+          const buckets: { value: number | null; whole: boolean }[] = [];
+          for (let from = Math.ceil(start / DAY - 1) * DAY + i * slot; from < end; from += DAY) {
+            if (from >= start && (!periods || from >= midnight)) buckets.push({ value: average(rows, from, Math.min(from + slot, end)), whole: from + slot <= end });
+          }
+          const known = buckets.filter(({ value }) => value !== null);
+          const whole = known.filter((bucket) => bucket.whole);
+          const counted = whole.length ? whole : known;
+          return counted.length ? counted.reduce((sum, { value }) => sum + (value as number), 0) / counted.length : null;
+        });
+        for (const series of [cached, fresh]) {
+          const wrong = values.findIndex((value, i) => {
+            const drawn = series.slots?.[i][1] ?? null;
+            return value === null || drawn === null ? value !== drawn : Math.abs(value - drawn) > 1e-6;
+          });
+          if (wrong >= 0) expect(series.slots?.[wrong], `the slot ${wrong} at ${new Date(end).toISOString()}`).toEqual([expect.anything(), values[wrong]]);
+        }
+      }, { graphSpan: '60h', rows: timeline(3, 4), step: 53 * MIN + 3001 });
+    });
+  }
+});
+
 describe('data pipeline: charts that do not end now', () => {
   const spans: [string, ChartCardSpanExtConfig | undefined][] = [
     ['24h', { end: 'day' }],
