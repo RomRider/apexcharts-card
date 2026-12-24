@@ -1,0 +1,238 @@
+import { describe, expect, it } from 'vitest';
+import { createCheckers } from 'ts-interface-checker';
+import exportedTypeSuite from '../types/types-config-ti';
+import { moment } from '../card/const';
+import { ChartCardSeriesConfig } from '../types/types';
+import { Cycle, cycleError, cycleLabels, cycleOf, cycleStarts, fillCycle, foldCycle } from './cycle';
+
+const TZ = 'Europe/Paris';
+const at = (date: string, tz = TZ) => moment.tz(date, tz).valueOf();
+const serie = (extra: object) => ({ entity: 'sensor.a', ...extra }) as unknown as ChartCardSeriesConfig;
+const cycle = (config: unknown, duration?: string) => cycleOf(serie({ cycle: config, group_by: { duration } })) as Cycle;
+
+describe('the cycle option', () => {
+  const check = createCheckers(exportedTypeSuite).ChartCardExternalConfig;
+  const card = (value: unknown) => ({ type: 'custom:apexcharts-card', chart_type: 'bar', series: [{ entity: 'sensor.a', cycle: value }] });
+
+  it('is a length, or an object with one', () => {
+    for (const value of ['day', 'week', 'month', 'year', { length: 'day' }, { length: 'week', func: 'max', periods: 2, include_current: true }]) {
+      expect(() => check.strictCheck(card(value))).not.toThrow();
+    }
+    for (const value of ['hour', {}, { func: 'avg' }, { length: 'day', func: 'diff' }, { length: 'day', period: 1 }]) {
+      expect(() => check.strictCheck(card(value))).toThrow();
+    }
+  });
+
+  it('has slots of an hour, a day or a month by default, the average of their values', () => {
+    expect(cycle('day')).toEqual({ length: 'day', func: 'avg', slot: 60, current: false });
+    expect(cycle('week')).toMatchObject({ slot: 'day' });
+    expect(cycle('month')).toMatchObject({ slot: 'day' });
+    expect(cycle('year')).toMatchObject({ slot: 'month' });
+    expect(cycleOf(serie({}))).toBeUndefined();
+  });
+
+  it('takes its slots from group_by.duration', () => {
+    expect(cycle('day', '15min').slot).toBe(15);
+    expect(cycle('week', '1h').slot).toBe(60);
+    expect(cycle('week', '24h').slot).toBe('day');
+    expect(cycle('year', '1d').slot).toBe('day');
+  });
+
+  it('leaves the slot not over yet out of what it would distort, unless include_current says', () => {
+    const current = (func: string, include_current?: boolean) => cycle({ length: 'day', func, include_current }).current;
+    expect(['avg', 'median', 'min'].map((func) => current(func))).toEqual([false, false, false]);
+    expect(['max', 'sum', 'last'].map((func) => current(func))).toEqual([true, true, true]);
+    expect([current('avg', true), current('max', false)]).toEqual([true, false]);
+  });
+});
+
+describe('cycleError', () => {
+  const error = (extra: object) => cycleError(serie(extra), 'series[0]');
+
+  it('accepts the durations that fit in the cycle', () => {
+    for (const [length, duration] of [['day', '5min'], ['day', '6h'], ['week', '1d'], ['week', '30min'], ['month', '1d'], ['year', '1month'], ['year', '1d']]) {
+      expect(error({ cycle: length, group_by: { duration } })).toBeUndefined();
+    }
+    expect(error({})).toBeUndefined();
+  });
+
+  it('names the ones that do not', () => {
+    const cases = [['day', '1d'], ['day', '7min'], ['day', '5h'], ['week', '2d'], ['week', '1w'], ['month', '1h'], ['month', '1month'], ['year', '1w'], ['year', '3month']];
+    for (const [length, duration] of cases) {
+      expect(error({ cycle: length, group_by: { duration } })).toMatch(`series[0].group_by.duration: ${duration} doesn't fit in cycle: ${length}`);
+    }
+    expect(error({ cycle: 'day', group_by: { duration: 'often' } })).toMatch('series[0].group_by.duration');
+  });
+
+  it('names a statistics.period longer than the slots, or of a week, which starts in a month or another', () => {
+    expect(error({ cycle: 'day', statistics: { period: 'day' } })).toMatch("series[0].statistics.period: day doesn't fit in the slots of cycle: day");
+    expect(error({ cycle: 'year', statistics: { period: 'week' } })).toMatch('series[0].statistics.period: week');
+    expect(error({ cycle: 'week', statistics: { period: 'hour' } })).toBeUndefined();
+    expect(error({ cycle: 'year', statistics: { period: 'month' } })).toBeUndefined();
+  });
+
+  it('needs whole periods, one or more', () => {
+    for (const periods of [0, -1, 1.5]) expect(error({ cycle: { length: 'day', periods } })).toMatch('series[0].cycle.periods');
+    expect(error({ cycle: { length: 'day', periods: 1 } })).toBeUndefined();
+  });
+
+  it('is not for a series with entities', () => {
+    expect(error({ cycle: 'day', entities: [{}] })).toMatch('series[0].cycle is not supported with entities');
+  });
+});
+
+describe('fillCycle, the group_by and the statistics of a series with a cycle', () => {
+  const filled = (extra: object) => {
+    const own = serie(extra);
+    fillCycle(own);
+    return { group_by: own.group_by, period: own.statistics?.period };
+  };
+
+  it('groups the history in slots: its average over time, or the extreme the cycle keeps', () => {
+    expect(filled({ cycle: 'day' }).group_by).toEqual({ duration: '1h', func: 'time_avg' });
+    expect(filled({ cycle: { length: 'week', func: 'max' } }).group_by).toEqual({ duration: '1d', func: 'max' });
+    expect(filled({ cycle: { length: 'week', func: 'min' } }).group_by.func).toBe('min');
+    expect(filled({ cycle: 'week', group_by: { func: 'raw' } }).group_by.func).toBe('time_avg');
+    expect(filled({ cycle: 'week', group_by: { func: 'increase', fill: 'zero' } }).group_by).toEqual({ duration: '1d', func: 'increase', fill: 'zero' });
+  });
+
+  it('reads the statistics of the slots, a missing one left empty', () => {
+    expect(filled({ cycle: 'week', statistics: { type: 'change' } })).toEqual({ group_by: { duration: '1d', func: 'sum', fill: 'null' }, period: 'day' });
+    expect(filled({ cycle: 'day', statistics: {} })).toMatchObject({ group_by: { func: 'avg' }, period: 'hour' });
+    expect(filled({ cycle: 'day', statistics: {}, group_by: { duration: '15min' } }).period).toBe('5minute');
+    expect(filled({ cycle: 'year', statistics: { type: 'max' } })).toMatchObject({ group_by: { func: 'max' }, period: 'month' });
+    expect(filled({ cycle: 'week', statistics: { type: 'state', period: 'hour' } })).toMatchObject({ group_by: { func: 'last' }, period: 'hour' });
+  });
+
+  it('leaves a series without a cycle alone', () => {
+    expect(filled({ statistics: {} })).toEqual({ group_by: undefined, period: undefined });
+  });
+});
+
+describe('cycleStarts, the buckets of a cycle on the calendar', () => {
+  const dates = (from: string, to: string, slot: NonNullable<Cycle['slot']>, tz = TZ) =>
+    cycleStarts(at(from, tz), at(to, tz), slot, tz).map((ts) => moment.tz(ts, tz).format('MM-DD HH:mm'));
+
+  it('starts at the first whole one, after the one before it, and ends with the one after the window', () => {
+    expect(dates('2026-06-10 09:20', '2026-06-10 12:10', 60)).toEqual(['06-10 09:00', '06-10 10:00', '06-10 11:00', '06-10 12:00', '06-10 13:00']);
+    expect(dates('2026-06-10 09:20', '2026-06-13 08:00', 'day')).toEqual(['06-10 00:00', '06-11 00:00', '06-12 00:00', '06-13 00:00', '06-14 00:00']);
+    expect(dates('2025-12-24 09:20', '2026-02-10 00:00', 'month')).toEqual(['12-01 00:00', '01-01 00:00', '02-01 00:00', '03-01 00:00']);
+  });
+
+  it('takes a window that starts and ends on a slot whole', () => {
+    expect(dates('2026-06-10', '2026-06-12', 'day')).toEqual(['06-09 00:00', '06-10 00:00', '06-11 00:00', '06-12 00:00']);
+  });
+
+  it('has none in a window without a whole one', () => {
+    expect(cycleStarts(at('2026-06-10 09:20'), at('2026-06-10 09:40'), 60, TZ).length).toBeLessThan(3);
+  });
+
+  it('keeps the hours of the clock on the days the clock changes', () => {
+    // 23 hours on 29 March 2026, 25 on 25 October
+    expect(dates('2026-03-29', '2026-03-30', 60).slice(1, -1)).toHaveLength(23);
+    expect(dates('2026-10-25', '2026-10-26', 60).slice(1, -1)).toHaveLength(25);
+    expect(dates('2026-03-29', '2026-03-30', 360)).toEqual(['03-28 18:00', '03-29 00:00', '03-29 06:00', '03-29 12:00', '03-29 18:00', '03-30 00:00']);
+    expect(dates('2026-10-25', '2026-10-26', 'day')).toEqual(['10-24 00:00', '10-25 00:00', '10-26 00:00']);
+  });
+});
+
+describe('foldCycle', () => {
+  const HOUR = 3600000;
+  // Buckets one after the other: `[start, value]`, the last one until `end`
+  const buckets = (end: string, ...points: [string, number | null][]) =>
+    points.map(([start, value], i) => ({ start: at(start), end: at(points[i + 1]?.[0] ?? end), value }));
+  const week = (config: unknown = 'week') => cycle(config);
+  // Two weeks of days from Monday 1 June 2026
+  const days = (values: (number | null)[]) =>
+    values.map((value, i) => ({ start: at(`2026-06-${String(i + 1).padStart(2, '0')}`), end: at(`2026-06-${String(i + 2).padStart(2, '0')}`), value }));
+  const two = days([1, 2, 3, 4, 5, 6, 7, 3, 4, 5, 6, 7, 8, 9]);
+  const over = at('2026-06-15');
+
+  it('averages the values of each slot, from the first day of the week', () => {
+    expect(foldCycle(two, week(), over, TZ, 1)).toEqual([2, 3, 4, 5, 6, 7, 8]);
+    expect(foldCycle(two, week(), over, TZ, 0)).toEqual([8, 2, 3, 4, 5, 6, 7]);
+  });
+
+  it('keeps the function asked for', () => {
+    const first = (func: string) => foldCycle(days([1, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 8]), week({ length: 'week', func }), at('2026-06-16'), TZ, 1)[0];
+    expect(['avg', 'median', 'min', 'max', 'sum', 'last'].map(first)).toEqual([4, 3, 1, 8, 12, 8]);
+  });
+
+  it('skips the empty values, and leaves a slot without any empty', () => {
+    expect(foldCycle(days([1, null, 3, null, 5, 6, 7, 3, 4]), week(), over, TZ, 1)).toEqual([2, 4, 3, null, 5, 6, 7]);
+    expect(foldCycle([], week(), over, TZ, 1)).toEqual(Array(7).fill(null));
+  });
+
+  it('leaves the day not over yet out of the average, but where it is alone', () => {
+    // Monday 15 June at 9:00, 1 so far
+    const now = at('2026-06-15 09:00');
+    const values = days([...two.map(({ value }) => value), 1]);
+    expect(foldCycle(values, week(), now, TZ, 1)[0]).toBe(2);
+    expect(foldCycle(values, week({ length: 'week', include_current: true }), now, TZ, 1)[0]).toBeCloseTo(5 / 3);
+    expect(foldCycle(values, week({ length: 'week', func: 'sum' }), now, TZ, 1)[0]).toBe(5);
+    expect(foldCycle(values.slice(-1), week(), now, TZ, 1)[0]).toBe(1);
+  });
+
+  it('counts the last periods only, the one not over yet the first of them', () => {
+    const now = at('2026-06-15 09:00');
+    const values = days([...two.map(({ value }) => value), 1]);
+    expect(foldCycle(values, week({ length: 'week', periods: 1 }), now, TZ, 1)).toEqual([1, null, null, null, null, null, null]);
+    expect(foldCycle(values, week({ length: 'week', periods: 2 }), now, TZ, 1)).toEqual([3, 4, 5, 6, 7, 8, 9]);
+    // A window over: its last week, not the one that starts at its end
+    expect(foldCycle(two, week({ length: 'week', periods: 1 }), over, TZ, 1)).toEqual([3, 4, 5, 6, 7, 8, 9]);
+  });
+
+  it('puts the hours in the slots of the clock, twice the same one when it goes back', () => {
+    // 2:00 comes twice on 25 October 2026 in Paris
+    const start = at('2026-10-25');
+    const hours = Array.from({ length: 25 }, (_, i) => ({ start: start + i * HOUR, end: start + (i + 1) * HOUR, value: i }));
+    const values = foldCycle(hours, cycle('day'), at('2026-10-26'), TZ, 1);
+    expect(values).toHaveLength(24);
+    expect(values.slice(0, 5)).toEqual([0, 1, 2.5, 4, 5]);
+  });
+
+  it('has a slot per part of the week, per date and per month', () => {
+    const wednesday = buckets('2026-06-03 15:00', ['2026-06-03 14:00', 9]);
+    expect(foldCycle(wednesday, cycle('week', '1h'), over, TZ, 1).indexOf(9)).toBe(2 * 24 + 14);
+    expect(foldCycle(wednesday, cycle('month'), over, TZ, 1).indexOf(9)).toBe(2);
+    expect(foldCycle(wednesday, cycle('year'), over, TZ, 1).indexOf(9)).toBe(5);
+    // 29 February has its slot every year
+    const year = foldCycle(buckets('2026-03-02', ['2026-03-01', 9]), cycle('year', '1d'), over, TZ, 1);
+    expect([year.length, year.indexOf(9)]).toEqual([366, 60]);
+  });
+});
+
+describe('cycleLabels', () => {
+  const labels = (length: string, duration?: string, format: object = {}) => cycleLabels(cycle(length, duration), { lang: 'en', hour12: false, weekStart: 1, ...format });
+
+  it('names the hours as Home Assistant shows them', () => {
+    const hours = labels('day');
+    expect(hours).toHaveLength(24);
+    expect([hours[0], hours[14]]).toEqual(['00:00', '14:00']);
+    const hours12 = labels('day', undefined, { hour12: true });
+    expect([hours12[0], hours12[14]]).toEqual(['12 AM', '2 PM']);
+    expect(labels('day', '15min')[57]).toBe('14:15');
+    expect(labels('day', '15min', { hour12: true })[57]).toBe('2:15 PM');
+  });
+
+  it('names the days from the first of the week, the dates and the months, in the language', () => {
+    expect(labels('week')).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+    expect(labels('week', undefined, { weekStart: 0 })[0]).toBe('Sun');
+    expect(labels('week', undefined, { lang: 'fr' })[0]).toBe('lun.');
+    expect(labels('week', '1h')[2 * 24 + 14]).toBe('Wed 14:00');
+    expect([labels('month').length, labels('month')[30]]).toEqual([31, '31']);
+    expect([labels('year').length, labels('year')[11]]).toEqual([12, 'Dec']);
+    expect([labels('year', '1d').length, labels('year', '1d')[60]]).toEqual([366, 'Mar 1']);
+  });
+
+  it('gives each slot a name of its own, in every language', () => {
+    for (const lang of ['en', 'fr', 'de', 'ja', 'ar', 'zh-Hant', 'pt-BR', 'he', 'fa', 'th']) {
+      for (const [length, duration] of [['day', '15min'], ['week', '1h'], ['year', undefined], ['year', '1d']] as const) {
+        for (const hour12 of [true, false]) {
+          const all = labels(length, duration, { lang, hour12 });
+          expect(new Set(all).size, `${lang} ${length} ${duration}`).toBe(all.length);
+        }
+      }
+    }
+  });
+});
