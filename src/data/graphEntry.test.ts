@@ -628,6 +628,21 @@ describe('GraphEntry slots named by a data_generator', () => {
     expect(entry.slots).toEqual([['A', 1]]);
     expect(entry.slotsError).toBeUndefined();
   });
+
+  it('keeps its slots when a later run fails, as other series keep their points, not when it gives times', async () => {
+    const code = `if (entity.state === 'fails') throw new Error('down');
+      return entity.state === 'names' ? [['A', 1]] : [[start.getTime(), 2]];`;
+    const entry = await named(code, 'raw', 'names');
+    const update = (state: string) => {
+      entry.hass = { states: { 'sensor.test': { state, attributes: {}, last_updated: '2026' } } };
+      return entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    };
+    await expect(update('fails')).rejects.toThrow('down');
+    expect(entry.slots).toEqual([['A', 1]]);
+    await update('times');
+    expect(entry.slots).toBeUndefined();
+    expect(entry.lastState).toBe(2);
+  });
 });
 
 describe('GraphEntry data_generator object points', () => {

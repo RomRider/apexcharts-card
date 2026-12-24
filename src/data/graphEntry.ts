@@ -643,8 +643,6 @@ export default class GraphEntry {
     const candle = this._config.type === 'candlestick';
 
     if (this._config.data_generator) {
-      this._slots = undefined;
-      this.slotsError = undefined;
       history = await this._generateData(start, end);
       if (this._config.type === 'rangeArea') {
         const band = splitGeneratedRange(history.data);
@@ -661,9 +659,10 @@ export default class GraphEntry {
         );
       }
       const named = this.namesSlots ? generatedSlots(history.data, this._name, this._config.group_by.func !== 'raw') : undefined;
+      // Only now: a run that failed leaves the slots it had
+      this._slots = named?.slots;
+      this.slotsError = named?.error;
       if (named) {
-        this._slots = named.slots;
-        this.slotsError = named.error;
         this._computedHistory = undefined;
         return named.slots.length > 0;
       }
