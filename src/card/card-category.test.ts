@@ -604,6 +604,13 @@ describe('a data_generator that names slots', () => {
     expect(series.map((group: any) => group.data.map((tile: any) => tile.fillColor))).toEqual([[undefined, undefined], [undefined], ['#ff0000']]);
   });
 
+  it('draws the previous period of a radar as its own shape, over the same slots', async () => {
+    const code = "return start.getTime() < Date.now() - 36 * 3600 * 1000 ? [['Office', 1], ['Kitchen', 3]] : [['Kitchen', 4], ['Office', 2]];";
+    const { slots } = await drawn({ chart_type: 'radar', series: [{ ...energy, compare: true, data_generator: code }] });
+    expect(slots.labels).toEqual(['Kitchen', 'Office']);
+    expect(slots.data).toEqual([[4, 2], [3, 1]]);
+  });
+
   it('draws the previous period beside its slots, from the generator run over that period', async () => {
     const before = 'start.getTime() < Date.now() - 36 * 3600 * 1000';
     const { slots } = await drawn({
@@ -669,11 +676,10 @@ describe('a data_generator that names slots', () => {
     expect(numbers.card._graphs[0].onlyNamed).toBe(false);
   });
 
-  // Its slots keep apart from the columns of the series of one slot, whose name one has
-  it("counts its columns apart from those of a series of their name in the y-axis' range", async () => {
-    const { card, series, rows } = await drawn({ yaxis: [{}], series: [energy, { entity: 'sensor.kitchen' }] });
+  it('stacks its columns on those of the series of the same slots, in the range of the y-axis too', async () => {
+    const { card, series, rows } = await drawn({ stacked: true, yaxis: [{}], series: [energy, { entity: 'sensor.kitchen' }] });
     const [yaxis] = card._categoryYAxis(series, rows, card._seriesNames());
-    expect([yaxis.min, yaxis.max]).toEqual([0, 21]);
+    expect([yaxis.min, yaxis.max]).toEqual([0, 25]);
   });
 
   it('loads its slots again for a chart that comes from a pie, whose points are times', async () => {

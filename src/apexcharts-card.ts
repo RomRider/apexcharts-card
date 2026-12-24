@@ -3148,7 +3148,7 @@ class ChartsCard extends LitElement {
         // Each state has its label on the axis, also those the chart doesn't show (#1386)
         return this._valueSeries([serie]).reduce((all, value) => withStateRange(all, value.state_map, this._drawnOf(value)), range);
       },
-      stacked: (serie) => ({ group: barGroup(config, serie, hasSlots(serie, this._graphs)), data: points(serie.index) }),
+      stacked: (serie) => ({ group: barGroup(config, serie), data: points(serie.index) }),
     });
     return withSeriesNames(apexYAxes, axes, names).map((apexYAxis, index) =>
       axisStateRange(this._valueSeries(axisSeries(config, axes[index])), this._drawnOf) ? withRepeatedLabels(apexYAxis) : apexYAxis,
