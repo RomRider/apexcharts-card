@@ -100,3 +100,4 @@ views:
   - !include views/band-edges.yaml
   - !include views/data-action.yaml
   - !include views/category.yaml
+  - !include views/cycle.yaml

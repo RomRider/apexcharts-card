@@ -1,0 +1,232 @@
+# `cycle`: the period of a series folded on a day, a week, a month or a year. The power is generated: the same every
+# week, more in the evening and on the weekend, with a few differences between the weeks. The energy is the demo's
+# hourly statistics (test/docs-data.js). The config errors are in src/data/cycle.test.ts.
+title: Cycle
+path: cycle
+panel: true
+cards:
+  - type: grid
+    columns: 3
+    square: false
+    cards:
+      - type: custom:apexcharts-card
+        chart_type: bar
+        graph_span: 30d
+        header: { show: true, title: 'day: 24 hours, average and highest' }
+        all_series_config: &power
+          entity: sensor.outside_temperature
+          unit: W
+          float_precision: 0
+          data_generator: |
+            const HOUR = 3600000, points = [];
+            for (let t = Math.ceil(start.getTime() / HOUR) * HOUR; t < Math.min(end.getTime(), Date.now()); t += HOUR / 4) {
+              const at = new Date(t), h = at.getHours() + at.getMinutes() / 60, weekend = [0, 6].includes(at.getDay());
+              const peak = (hour, width, high) => high * Math.exp(-(((h - hour) / width) ** 2));
+              const week = 1 + 0.15 * Math.sin(Math.floor(t / (7 * 24 * HOUR)) * 2.1);
+              points.push([t, week * (180 + peak(7.5, 1, 650) + peak(12.5, 1, 500) + peak(19, 2, 1400) + (weekend ? peak(15, 3, 500) : 0))]);
+            }
+            return points;
+        series:
+          - { name: Average, cycle: day }
+          - { name: Highest, type: line, cycle: { length: day, func: max } }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        graph_span: 30d
+        header: { show: true, title: 'day: a slot every 15 minutes, a curve' }
+        all_series_config: *power
+        series:
+          - { name: Power, type: area, cycle: day, group_by: { duration: 15min } }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        graph_span: 7d
+        header: { show: true, title: 'day: today over the last 7 days (periods: 1)' }
+        all_series_config: *power
+        series:
+          - { name: Usual day, type: area, color: gray, cycle: day }
+          - { name: Today, type: line, color: orange, cycle: { length: day, periods: 1 } }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        graph_span: 30d
+        header: { show: true, title: 'day: slots of 3 hours' }
+        all_series_config: *power
+        series:
+          - { name: Power, cycle: day, group_by: { duration: 3h } }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        graph_span: 12w
+        header: { show: true, title: 'week: energy by day of the week, from statistics' }
+        series:
+          - &energy
+            entity: sensor.energy_consumption
+            name: Energy
+            float_precision: 1
+            show: { datalabels: true }
+            statistics: { type: change }
+            cycle: week
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        graph_span: 4w
+        header: { show: true, title: 'week: include_current, today counts in its average' }
+        series:
+          - <<: *energy
+            cycle: { length: week, include_current: true }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        graph_span: 4w
+        header: { show: true, title: 'week: this week on top of the usual one' }
+        all_series_config: { entity: sensor.energy_consumption, statistics: { type: change } }
+        series:
+          - { name: Usual week, cycle: week }
+          - { name: This week, type: scatter, cycle: { length: week, periods: 1 } }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        graph_span: 30d
+        header: { show: true, title: 'week: a slot per hour, the days under the axis' }
+        all_series_config: *power
+        series:
+          - { name: Power, type: area, cycle: week, group_by: { duration: 1h } }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        graph_span: 4w
+        header: { show: true, title: 'week: sum, min and max of the days' }
+        all_series_config: { entity: sensor.energy_consumption, statistics: { type: change } }
+        series:
+          - { name: Sum, cycle: { length: week, func: sum } }
+          - { name: Highest, type: scatter, cycle: { length: week, func: max } }
+          - { name: Lowest, type: scatter, cycle: { length: week, func: min } }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        graph_span: 1y
+        header: { show: true, title: 'month: a slot per date' }
+        series:
+          - { <<: *energy, show: { datalabels: false }, cycle: month }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        graph_span: 1y
+        header: { show: true, title: 'year: a slot per month, December not over' }
+        series:
+          - { <<: *energy, cycle: year }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        graph_span: 1y
+        header: { show: true, title: 'year: a slot per day, the months under the axis' }
+        series:
+          - { <<: *energy, type: area, show: { datalabels: false }, cycle: year, group_by: { duration: 1d } }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        graph_span: 4w
+        header: { show: true, title: 'week: compare, the 4 weeks before' }
+        series:
+          - { <<: *energy, show: { datalabels: false }, compare: true }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        horizontal: true
+        graph_span: 4w
+        header: { show: true, title: 'week: horizontal' }
+        series:
+          - *energy
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        graph_span: 4w
+        header: { show: true, title: 'week: color_threshold on the slots' }
+        series:
+          - <<: *energy
+            color_threshold: [{ value: 0%, color: green }, { value: 60%, color: orange }, { value: 90%, color: red }]
+
+      - type: custom:apexcharts-card
+        chart_type: radar
+        graph_span: 4w
+        header: { show: true, title: 'radar: a week, and the one that runs' }
+        all_series_config: { entity: sensor.energy_consumption, statistics: { type: change } }
+        series:
+          - { name: Usual week, cycle: week }
+          - { name: This week, cycle: { length: week, periods: 1 } }
+
+      - type: custom:apexcharts-card
+        chart_type: polarArea
+        graph_span: 1y
+        header: { show: true, title: 'polarArea: a year' }
+        series:
+          - { <<: *energy, show: { datalabels: false }, cycle: year }
+
+      - type: custom:apexcharts-card
+        chart_type: treemap
+        graph_span: 4w
+        header: { show: true, title: 'treemap: a week' }
+        series:
+          - *energy
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        layout: classic
+        graph_span: 30d
+        header: { show: true, title: "classic: 24 hours, ApexCharts' tooltip and legend" }
+        all_series_config: *power
+        series:
+          - { name: Average, cycle: day }
+          - { name: Highest, type: line, cycle: { length: day, func: max } }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        layout: minimal
+        graph_span: 30d
+        header: { show: true, title: 'minimal: 24 hours' }
+        all_series_config: *power
+        series:
+          - { name: Average, cycle: day }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        hours_12: true
+        locale: fr
+        graph_span: 30d
+        header: { show: true, title: 'hours_12 and locale: fr' }
+        all_series_config: *power
+        series:
+          - { name: Moyenne, cycle: day }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        header: { show: true, title: 'range_selector: the presets change the period, not the slots' }
+        range_selector: { presets: [this_week, last_month, this_year], default: last_month, navigation: true, compare: true }
+        series:
+          - { <<: *energy, show: { datalabels: false } }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        graph_span: 7d
+        header: { show: true, title: 'the history of a sensor, no statistics asked for' }
+        series:
+          - { entity: sensor.outside_temperature, name: Temperature, cycle: day }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        graph_span: 4w
+        header: { show: true, title: 'a target next to the days, from a data_generator that names them' }
+        series:
+          - { <<: *energy, show: { datalabels: false } }
+          - entity: sensor.energy_consumption
+            name: Target
+            type: scatter
+            data_generator: "return ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((day) => [day, 12]);"
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        graph_span: 30d
+        header: { show: true, title: 'error: a data_generator that names slots, the warning above the chart' }
+        series:
+          - { entity: sensor.outside_temperature, cycle: day, data_generator: "return [['Kitchen', 4]];" }
