@@ -97,6 +97,7 @@ export const stylesApex: CSSResultGroup = css`
   .states-left div#header__states,
   .states-right div#header__states {
     flex-flow: column nowrap;
+    align-items: stretch;
     height: calc(100% + 10px);
   }
   #header__states.valign-start {
@@ -734,7 +735,10 @@ export const stylesApex: CSSResultGroup = css`
     font-weight: 500;
   }
 
-  /* header.mode: compact: the name, value and stats of a series on one line */
+  /* header.mode: compact: the name, value and stats of a series on one line. A name alone on the line of the others */
+  #header__states.mode-compact {
+    align-items: baseline;
+  }
   #header__states.mode-compact #states__state {
     display: flex;
     align-items: baseline;

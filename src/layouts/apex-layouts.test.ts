@@ -1084,8 +1084,10 @@ describe('bar charts', () => {
     expect(layout({}, [rooms, { entity: 'sensor.s0', type: 'line' }]).stroke?.width).toEqual([0, 2]);
   });
 
-  it('shows the legend in the modern layout when the header doesn’t name every series', () => {
-    expect(layout({}, [rooms]).legend?.show).toBe(true);
+  it('shows the legend in the modern layout when the header doesn’t name every series: a polar area’s slices, a funnel’s stages', () => {
+    expect(layout({}, [rooms, rooms]).legend?.show).toBe(false);
+    expect(layout({ header: { show: true, show_states: true, show_dots: false } }, [rooms, rooms]).legend?.show).toBe(true);
+    expect(layout({ chart_type: 'polarArea' }, [rooms]).legend?.show).toBe(true);
     expect(layout({}, [{ entity: 'sensor.s0' }, { entity: 'sensor.s0' }]).legend?.show).toBe(false);
     expect(layout({ layout: 'classic' }, [{ entity: 'sensor.s0' }]).legend?.show).toBe(true);
   });

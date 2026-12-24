@@ -280,7 +280,7 @@ describe('entrySeries', () => {
     const series = entrySeries(config({}, [{ ...rooms, id: 't', color: 'red', unit: '°C' }, { entity: 'sensor.a' }]));
     expect(series).toHaveLength(4);
     // The series itself draws the entries' values: it has no value of its own in the header
-    expect(series[0]).toMatchObject({ name: 'Temperature', id: 't', show: { in_header: false, legend_value: false } });
+    expect(series[0]).toMatchObject({ name: 'Temperature', id: 't', show: { in_header: true, legend_value: false } });
     expect(series[1]).toEqual({ entity: 'sensor.a' });
     expect(series[2]).toEqual({
       entity: 'sensor.kitchen',
@@ -321,6 +321,11 @@ describe('entrySeries', () => {
     expect(entry.name).toBeUndefined();
   });
 
+  it("keeps the series' own in_header: false, which hides its name", () => {
+    const own = (show?: object) => entrySeries(config({}, [{ ...rooms, show }] as never))[0].show?.in_header;
+    expect([own(), own({ in_header: 'raw' }), own({ in_header: true }), own({ in_header: false })]).toEqual([true, true, true, false]);
+  });
+
   it('shows entries in the header with show.in_header, of the series or the entry', () => {
     const series = entrySeries(
       config({}, [
@@ -331,7 +336,7 @@ describe('entrySeries', () => {
         },
       ]),
     );
-    expect(series[0].show).toMatchObject({ in_header: false, datalabels: true });
+    expect(series[0].show).toMatchObject({ in_header: true, datalabels: true });
     expect(series.slice(1).map((serie) => serie.show?.in_header)).toEqual([true, false, 'raw']);
   });
 
@@ -358,7 +363,7 @@ describe('entrySeries of the compared copies', () => {
   it('makes the entries of a copy copies of the entries of its series, out of the header', () => {
     const series = compared([{ entity: 'sensor.a' }, { entity: 'sensor.b', show: { in_header: true } }]);
     expect(series.map((serie) => [serie.entity, serie.entry_of, serie.compare_of, serie.offset, serie.show?.in_header])).toEqual([
-      [undefined, undefined, undefined, undefined, false],
+      [undefined, undefined, undefined, undefined, true],
       [undefined, undefined, 0, '-1d', false],
       ['sensor.a', 0, undefined, undefined, true],
       ['sensor.b', 0, undefined, undefined, true],

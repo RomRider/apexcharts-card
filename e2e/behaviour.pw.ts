@@ -1510,6 +1510,24 @@ test.describe('category charts', () => {
     await expect(slice).toHaveAttribute('data:value', '0');
   });
 
+  test("the header names the series of several slots in place of the legend, on a line with the others' values", async ({ page }) => {
+    const header = { show: true, show_states: true };
+    const target = { name: 'Target', type: 'scatter', entities: [{ entity: 'sensor.temperature', name: 'Bedroom' }] };
+    await open(page, { chart_type: 'bar', header, series: [levels, target, { entity: 'sensor.humidity', name: 'Panel' }] });
+    const states = page.locator('#states__state');
+    await expect(states).toHaveText([/^\s*Levels\s*$/, /^\s*Target\s*$/, /Panel/]);
+    await expect(states.nth(2)).toHaveText(/58/);
+    await expect(page.locator('#graph .apexcharts-legend-series')).toHaveCount(0);
+    const lines = await page.locator('#state__name').evaluateAll((all) => all.map((name) => Math.round(name.getBoundingClientRect().bottom)));
+    expect(new Set(lines).size, 'one line').toBe(1);
+    // As a tap on the legend: its columns are hidden
+    const columns = () => page.locator(`#graph ${SHAPES.bar}`).evaluateAll((all) => all.filter((p) => p.getBoundingClientRect().height > 1).length);
+    await expect.poll(columns).toBe(4);
+    await states.first().click();
+    await expect(states.first()).toHaveClass(/hidden/);
+    await expect.poll(columns).toBe(1);
+  });
+
   // The build patch scripts/slot-lanes.mjs: ApexCharts keeps a place for every series in every slot
   test('the columns of a slot close up in its middle', async ({ page }) => {
     await open(page, { chart_type: 'bar', series: [{ name: 'A', entities: ROOMS.slice(0, 2) }, { name: 'B', entities: [ROOMS[0]] }] });

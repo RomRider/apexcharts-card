@@ -341,6 +341,17 @@ describe('headerShowsDots with compared copies', () => {
     expect(headerShowsDots(config)).toBe(true);
   });
 
+  it('is on for a bar chart or a radar whatever its series: the header names those without a value', () => {
+    const shows = (chart_type: string, serie: object) =>
+      headerShowsDots({ layout: 'modern', chart_type, header: { show: true, show_states: true }, series_in_graph: [serie] } as unknown as ChartCardConfig);
+    const rooms = { index: 0, entities: [{}], show: { in_header: true } };
+    expect(shows('bar', rooms)).toBe(true);
+    expect(shows('radar', rooms)).toBe(true);
+    expect(shows('bar', { index: 0, entity: 'sensor.a', show: { in_header: false } })).toBe(true);
+    // The legend of a polar area or a funnel names the entries, as slices and stages
+    for (const type of ['polarArea', 'funnel']) expect(shows(type, rooms)).toBe(false);
+  });
+
   it('is off with show_dots: false', () => {
     const config = {
       layout: 'modern',

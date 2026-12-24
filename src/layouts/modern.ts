@@ -1,4 +1,5 @@
 import { ChartCardConfig } from '../types/types';
+import { hasSlotAxis } from '../series/category';
 
 // `layout: modern`: the look of Home Assistant's own charts. Faint horizontal grid lines, axes without borders or
 // ticks, small grey labels. Its thin lines and faded areas are defaults of each series: see `apex-layouts.ts`.
@@ -44,14 +45,16 @@ export function defaultLineWidth(layout: string | undefined): number {
   return layout === 'modern' ? MODERN_STROKE_WIDTH : 5;
 }
 
-// The header shows the value of every series of the chart, each with a dot of its color: the legend would repeat it
+// The header shows every series of the chart, each with a dot of its color: the legend would repeat it. On a bar chart or
+// a radar, it shows the name of those without a value (see namedInHeader)
 export function headerShowsDots(config: ChartCardConfig): boolean {
   return (
     config.layout === 'modern' &&
     !!config.header?.show &&
     !!config.header.show_states &&
     config.header.show_dots !== false &&
-    // The copies `compare` draws over the previous periods go with their series
-    config.series_in_graph.every((serie) => serie.show.in_header || serie.compare_of !== undefined)
+    (hasSlotAxis(config.chart_type) ||
+      // The copies `compare` draws over the previous periods go with their series
+      config.series_in_graph.every((serie) => (serie.show.in_header && !serie.entities) || serie.compare_of !== undefined))
   );
 }

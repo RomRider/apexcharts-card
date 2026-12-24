@@ -72,6 +72,10 @@ const sent = async (config: Record<string, unknown>) => {
   return updateOptions.mock.calls[0][0];
 };
 
+// The names of the states in the header, and whether each has a value
+const inHeader = (card: any) =>
+  card._config.series.filter((serie: any) => card._stateShown(serie)).map((serie: any) => [card._headerName(serie), !card._onlyName(serie)]);
+
 describe('a bar chart', () => {
   it('draws a series with entities and a series of its own in their slots', async () => {
     const { slots, card } = await drawn({
@@ -135,6 +139,26 @@ describe('a bar chart', () => {
     expect(card._headerColors[1]).not.toBe(card._headerColors[0]);
   });
 
+  it('shows the names of the series with entities in the header, which a tap hides', async () => {
+    const entities = [{ entity: 'sensor.kitchen' }, { entity: 'sensor.bedroom' }];
+    const { card } = await drawn({ series: [{ name: 'T', entities }, { entity: 'sensor.panel' }, { name: 'U', entities }] });
+    expect(inHeader(card)).toEqual([
+      ['T', false],
+      ['Panel', true],
+      ['U', false],
+    ]);
+    const handle = vi.spyOn(card, '_handleAction').mockImplementation(() => undefined);
+    card._stateEntry(card._config.series[2]).onAction({ detail: { action: 'tap' } });
+    // No entity of its own: no more-info either
+    expect(handle).toHaveBeenCalledWith(expect.anything(), { tap_action: { action: 'toggle-series' } }, undefined, 2, 2);
+    // The header of names is compact, on the left, unless the card sets it
+    expect(card._statesHeader()).toMatchObject({ mode: 'compact', states_align: 'start' });
+    const { card: own } = await drawn({ header: { mode: 'stacked' }, series: [{ name: 'T', entities }, { entity: 'sensor.panel' }] });
+    expect(own._statesHeader()).toMatchObject({ mode: 'stacked', states_align: 'start' });
+    const { card: values } = await drawn({ series: [{ entity: 'sensor.kitchen' }, { entity: 'sensor.panel' }] });
+    expect(values._statesHeader().mode).toBeUndefined();
+  });
+
   it('hides, shows and highlights the series of an entry from its state in the header', async () => {
     const { card } = await drawn({
       series: [{ name: 'T', show: { in_header: true }, entities: [{ entity: 'sensor.kitchen' }] }, { entity: 'sensor.panel' }],
@@ -159,6 +183,9 @@ describe('a bar chart', () => {
     const none = minRows([{ entity: 'sensor.panel', show: { in_header: false } }]);
     expect(minRows([{ name: 'T', entities }])).toBe(none);
     expect(minRows([{ name: 'T', show: { in_header: true }, entities }])).toBeGreaterThan(minRows([{ entity: 'sensor.panel' }]));
+    // Two such series are named in the header, on a line
+    expect(minRows([{ name: 'T', entities }, { name: 'U', entities }])).toBeGreaterThan(none);
+    expect(minRows([{ name: 'T', entities }, { name: 'U', entities }])).toBeLessThan(minRows([{ name: 'T', show: { in_header: true }, entities }]));
   });
 
   it('draws the previous period of each slot beside it, and compares the header with it', async () => {
@@ -540,28 +567,40 @@ describe('a data_generator that names slots', () => {
     ]);
   });
 
-  it('leaves the series out of the header, and lets the legend name it', async () => {
+  it("shows the series' name in the header, without a value, in place of the legend", async () => {
     const header = { show: true, show_states: true };
     const { card } = await drawn({ header, series: [energy, { entity: 'sensor.kitchen' }] });
-    expect(card._stateShown(card._config.series[0])).toBe(false);
-    expect(card._stateShown(card._config.series[1])).toBe(true);
-    expect(card._headerDots()).toBe(false);
-    expect(card._legendShown()).toBe(true);
-    // A generator of one value is in the header, which names every series
-    const one = await drawn({ header, series: [{ entity: 'sensor.panel', data_generator: 'return [[Date.now(), 3]];' }] });
-    expect(one.card._stateShown(one.card._config.series[0])).toBe(true);
-    expect(one.card._headerDots()).toBe(true);
-    expect(one.card._legendShown()).toBe(false);
-    // apex_config's legend wins
-    const own = await drawn({ header, apex_config: { legend: { show: false } }, series: [energy] });
-    expect(own.card._legendShown()).toBeUndefined();
-  });
-
-  it('keeps the dots of the header, and no legend, for a series left out of the legend', async () => {
-    const header = { show: true, show_states: true };
-    const { card } = await drawn({ header, series: [{ ...energy, show: { in_legend: false } }, { entity: 'sensor.kitchen' }] });
+    expect(inHeader(card)).toEqual([
+      ['Energy', false],
+      ['Kitchen', true],
+    ]);
     expect(card._headerDots()).toBe(true);
     expect(card._legendShown()).toBe(false);
+    // Alone, it needs no name
+    expect(inHeader((await drawn({ header, series: [energy] })).card)).toEqual([]);
+    // A generator of one value has its state
+    const one = { entity: 'sensor.panel', data_generator: 'return [[Date.now(), 3]];' };
+    expect(inHeader((await drawn({ header, series: [one] })).card)).toEqual([['Panel', true]]);
+    // In the other layouts, and without dots, the legend names it
+    for (const other of [{ layout: 'classic', header }, { header: { ...header, show_dots: false } }]) {
+      const { card: legend } = await drawn({ ...other, series: [energy, { entity: 'sensor.kitchen' }] });
+      expect(inHeader(legend)).toEqual([['Kitchen', true]]);
+      expect(legend._headerDots()).toBe(false);
+    }
+  });
+
+  it('leaves it to the legend of a polar area to name the slices, unless apex_config sets it', async () => {
+    const header = { show: true, show_states: true };
+    const { card } = await drawn({ chart_type: 'polarArea', header, series: [energy] });
+    expect(inHeader(card)).toEqual([]);
+    expect(card._headerDots()).toBe(false);
+    expect(card._legendShown()).toBe(true);
+    const own = await drawn({ chart_type: 'polarArea', header, apex_config: { legend: { show: false } }, series: [energy] });
+    expect(own.card._legendShown()).toBeUndefined();
+    // Left out of the legend, it has no legend, and the header keeps its dots
+    const out = await drawn({ chart_type: 'polarArea', header, series: [{ ...energy, show: { in_legend: false } }] });
+    expect(out.card._headerDots()).toBe(true);
+    expect(out.card._legendShown()).toBe(false);
   });
 
   it('draws a line over its slots without points, as over entries, and one of a single slot as its point', async () => {

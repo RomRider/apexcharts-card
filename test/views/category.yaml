@@ -911,7 +911,7 @@ cards:
 
       - type: custom:apexcharts-card
         chart_type: bar
-        header: { show: true, title: 'header: the generated series out of it, the legend names it, no dots; one value stays' }
+        header: { show: true, title: 'header: the name of the generated series, the value of the other' }
         series:
           - entity: sensor.outside_temperature
             name: Rooms
@@ -1019,11 +1019,11 @@ cards:
 
       - type: custom:apexcharts-card
         chart_type: bar
-        header: { show: true, title: 'show.in_legend: false on the generated series: no legend, the dot of Garage stays' }
+        header: { show: true, title: 'show.in_header: false on the generated series: no name, no legend' }
         series:
           - entity: sensor.outside_temperature
             name: Rooms
-            show: { in_legend: false }
+            show: { in_header: false }
             data_generator: "return [['Kitchen', 21.4], ['Office', 19.8]];"
           - entity: sensor.outside_temperature
             name: Garage
@@ -1081,3 +1081,121 @@ cards:
           - entity: sensor.outside_temperature
             name: Rooms
             data_generator: "return [['Kitchen', 4], ['Office', 2]];"
+
+      # The names of the series of several slots in the header, in place of the legend
+      - type: custom:apexcharts-card
+        chart_type: bar
+        header: { show: true, title: 'names: two series, compact on the left; tap one' }
+        series: &named
+          - name: Energy
+            unit: kWh
+            entities:
+              - { entity: sensor.outside_temperature, name: Kitchen }
+              - { entity: sensor.outside_humidity, name: Office }
+          - name: Target
+            type: scatter
+            unit: kWh
+            entities:
+              - { entity: sensor.outside_humidity, name: Kitchen }
+              - { entity: sensor.outside_temperature, name: Office }
+
+      - type: custom:apexcharts-card
+        chart_type: radar
+        header: { show: true, title: 'names: a radar' }
+        series:
+          - name: Energy
+            entities: &rooms_named
+              - { entity: sensor.outside_temperature, name: Kitchen }
+              - { entity: sensor.outside_humidity, name: Office }
+              - { entity: sensor.random0_100, name: Bedroom }
+          - name: Target
+            entities:
+              - { entity: sensor.outside_humidity, name: Kitchen }
+              - { entity: sensor.outside_temperature, name: Office }
+              - { entity: sensor.outside_temperature, name: Bedroom }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        header: { show: true, title: 'names: next to a value, and an entry in the header, not named twice' }
+        series:
+          - name: Energy
+            entities:
+              - { entity: sensor.outside_temperature, name: Kitchen, show: { in_header: true } }
+              - { entity: sensor.outside_humidity, name: Office }
+          - { name: Target, type: scatter, entities: *rooms_named }
+          - { entity: sensor.random0_100, name: Garage }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        header: { show: true, title: 'names: mode stacked, states_align spread', mode: stacked, states_align: spread }
+        series: &named_mixed
+          - { name: Energy, entities: *rooms_named }
+          - { name: Target, type: scatter, entities: *rooms_named }
+          - { entity: sensor.random0_100, name: Garage, show: { header_stats: [min, max] } }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        header: { show: true, title: 'names: mode table', mode: table }
+        series: *named_mixed
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        header: { show: true, title: 'names: position bottom', position: bottom }
+        series: *named_mixed
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        header: { show: true, title: 'names: position right', position: right }
+        series: *named_mixed
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        header: { show: true, title: 'names: compare, the previous period not named; two series' }
+        all_series_config: { compare: true }
+        series: *named
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        header: { show: true, title: 'names: compare on a single series, no name' }
+        series:
+          - { name: Energy, compare: true, entities: *rooms_named }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        header: { show: true, title: 'names: the same series again with an offset, both named' }
+        series:
+          - { name: Energy, entities: *rooms_named }
+          - { name: Energy, offset: -1d, opacity: 0.5, entities: *rooms_named }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        header: { show: true, title: 'names: Target hidden by default' }
+        series:
+          - { name: Energy, entities: *rooms_named }
+          - { name: Target, type: scatter, show: { hidden_by_default: true }, entities: *rooms_named }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        header: { show: true, title: 'names: many, on several lines' }
+        series:
+          - { name: Energy of the heat pump, entities: *rooms_named }
+          - { name: Energy of the washing machine, entities: *rooms_named }
+          - { name: Energy of the dryer, entities: *rooms_named }
+          - { name: Everything else, entities: *rooms_named }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        header: { show: true, title: 'show_dots: false, the legend names the series', show_dots: false }
+        series: *named
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        layout: classic
+        header: { show: true, title: 'classic: the legend names the series', show_states: true }
+        series: *named
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        header: { show: true, title: 'names, and the legend with apex_config' }
+        apex_config: { legend: { show: true } }
+        series: *named

@@ -144,7 +144,7 @@ function entitiesError(
  * The series, then a series for each entry of those with `entities`: the series' options with the entry's over them,
  * out of the chart (its series draws its value), in the header with `show.in_header`, of the entry or its series
  * (default: not). `entry_of` is its series' index, `slot` its index in `entities`. The series with entries have no value
- * of their own: they stay out of the header and the legend's values. The entries of a compared copy (see compareSeries)
+ * of their own: the header shows at most their name (see namedInHeader), the legend no value. The entries of a compared copy (see compareSeries)
  * are copies of its series' entries, their `compare_of`, out of the header; those with an offset of their own aren't.
  */
 export function entrySeries(config: ChartCardExternalConfig): ChartCardSeriesExternalConfig[] {
@@ -182,7 +182,7 @@ export function entrySeries(config: ChartCardExternalConfig): ChartCardSeriesExt
       entryIndex.set(`${index} ${slot}`, config.series.length + entries.length);
       entries.push(copy);
     });
-    return { ...serie, show: { ...show, in_header: false, legend_value: false } };
+    return { ...serie, show: { ...show, in_header: show?.in_header !== false, legend_value: false } };
   });
   return entries.length ? [...series, ...entries] : config.series;
 }

@@ -164,8 +164,7 @@ export function getLayoutConfig(
     legend: {
       position: 'bottom',
       // The modern header already names every series with its value: apex_config.legend.show brings the legend back.
-      // Not the series of a category chart that has entries, which stay out of the header unless asked
-      // Nor a treemap's groups: its tiles have their names
+      // Not the entries of a polar area or a funnel, which stay out of it unless asked. A treemap's tiles have their names
       show: config.chart_type !== 'treemap' && (config.layout !== 'modern' || (isCategoryChart(config.chart_type) && !headerShowsDots(config))),
       formatter: getLegendFormatter(config, getHass, graphs, getLegendState, slotSerie),
       markers: getLegendMarkers(config),
