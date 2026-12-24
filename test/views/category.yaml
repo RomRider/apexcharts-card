@@ -881,7 +881,7 @@ cards:
 
       - type: custom:apexcharts-card
         chart_type: bar
-        header: { show: true, title: 'bar: daily forecast from data_action, a slot per day, high and low' }
+        header: { show: true, title: 'bar: daily forecast from data_action, a slot per day in the language of HA, high and low, no points on the line' }
         all_series_config:
           entity: weather.demo_weather_south
           unit: °C
@@ -891,11 +891,11 @@ cards:
         series:
           - name: High
             data_generator: |
-              return response[entity.entity_id].forecast.map((day) => [moment(day.datetime).format('ddd D'), day.temperature]);
+              return response[entity.entity_id].forecast.map((day) => [new Date(day.datetime).toLocaleDateString(hass.locale.language, { weekday: 'short', day: 'numeric' }), day.temperature]);
           - name: Low
             type: line
             data_generator: |
-              return response[entity.entity_id].forecast.map((day) => [moment(day.datetime).format('ddd D'), day.templow]);
+              return response[entity.entity_id].forecast.map((day) => [new Date(day.datetime).toLocaleDateString(hass.locale.language, { weekday: 'short', day: 'numeric' }), day.templow]);
 
       - type: custom:apexcharts-card
         chart_type: bar
@@ -999,3 +999,85 @@ cards:
         series:
           - entity: sensor.outside_temperature
             data_generator: "return [['A', 1], ['B', 2], ['A', 5]];"
+
+      - type: custom:apexcharts-card
+        chart_type: radar
+        header: { show: true, title: 'radar: a single generated series, no legend' }
+        series:
+          - entity: sensor.outside_temperature
+            name: Living room
+            data_generator: "return [['CO₂', 0.8], ['PM2.5', 0.4], ['VOC', 0.6], ['Noise', 0.3]];"
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        layout: classic
+        header: { show: true, title: 'classic: a single generated series, no legend' }
+        series:
+          - entity: sensor.outside_temperature
+            name: Load
+            data_generator: "return [['CPU', 85], ['Memory', 40]];"
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        header: { show: true, title: 'show.in_legend: false on the generated series: no legend, the dot of Garage stays' }
+        series:
+          - entity: sensor.outside_temperature
+            name: Rooms
+            show: { in_legend: false }
+            data_generator: "return [['Kitchen', 21.4], ['Office', 19.8]];"
+          - entity: sensor.outside_temperature
+            name: Garage
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        update_interval: 10s
+        header: { show: true, title: 'the code fails every other 10 s: the columns stay' }
+        series:
+          - entity: sensor.outside_temperature
+            name: Rooms
+            data_generator: |
+              if (Math.floor(Date.now() / 10000) % 2) throw new Error('every other run');
+              return [['Kitchen', 21.4], ['Office', 19.8]];
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        update_interval: 10s
+        header: { show: true, title: 'the code returns [] every other 10 s: Kitchen and Office go, no slot named Lights' }
+        series:
+          - entity: sensor.outside_temperature
+            name: Lights
+            data_generator: "return Math.floor(Date.now() / 10000) % 2 ? [] : [['Kitchen', 4], ['Office', 2]];"
+          - entity: sensor.outside_temperature
+            name: Garage
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        yaxis: [{}]
+        header: { show: true, title: 'state_map names the numbers: Low, Mid and High on the axis' }
+        series:
+          - entity: sensor.outside_temperature
+            name: Pollen
+            state_map: { 0: { label: Low }, 1: { label: Mid }, 2: { label: High } }
+            data_generator: "return [['Grass', 0], ['Birch', 1], ['Ragweed', 1]];"
+
+      - type: custom:apexcharts-card
+        chart_type: polarArea
+        header: { show: true, title: 'an entry whose code gives text: a time, its last value (5)' }
+        series:
+          - name: Rooms
+            entities:
+              - entity: sensor.outside_temperature
+                name: Generated
+                data_generator: "return [['2026-01-01T00:00:00', 3], [new Date().toISOString(), 5]];"
+              - entity: sensor.outside_temperature
+                name: Sensor
+
+      - type: custom:apexcharts-card
+        chart_type: polarArea
+        header: { show: true, title: 'error: generated slots next to another series, the warning above the chart' }
+        series:
+          - entity: sensor.outside_temperature
+            name: Garage
+          - entity: sensor.outside_temperature
+            name: Rooms
+            data_generator: "return [['Kitchen', 4], ['Office', 2]];"
