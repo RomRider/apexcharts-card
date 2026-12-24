@@ -398,7 +398,8 @@ export function formatApexDate(
 }
 
 export function getLang(config: ChartCardConfig | undefined, hass: HomeAssistant | undefined): string {
-  return config?.locale || hass?.language || 'en';
+  // `pt_BR`: Intl only knows `pt-BR`, and throws
+  return (config?.locale || hass?.language || 'en').replace(/_/g, '-');
 }
 
 export function truncateFloat(

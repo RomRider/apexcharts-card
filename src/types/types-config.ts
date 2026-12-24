@@ -254,6 +254,9 @@ export interface ChartCardAllSeriesExternalConfig {
     start_with_last?: boolean;
     align?: GroupByAlign;
   };
+  // Category charts: folds the period on a day, a week, a month or a year, a slot per bucket of group_by.duration
+  // The lengths written out: the config's check names them in its error
+  cycle?: 'day' | 'week' | 'month' | 'year' | ChartCardCycleConfig;
   transform?: string;
   color_threshold?: ChartCardColorThreshold[];
   state_map?: ChartCardStateMap;
@@ -264,6 +267,18 @@ export interface ChartCardAllSeriesExternalConfig {
     low?: ChartCardRangeEdgeConfig | string;
     high?: ChartCardRangeEdgeConfig | string;
   };
+}
+
+export type CycleLength = 'day' | 'week' | 'month' | 'year';
+
+export interface ChartCardCycleConfig {
+  length: CycleLength;
+  // Of the values of each slot
+  func?: 'avg' | 'median' | 'min' | 'max' | 'sum' | 'last';
+  // Only the last ones, counted back from the end of the chart
+  periods?: number;
+  // Whether the slot not over yet counts: by default, not for avg, median and min
+  include_current?: boolean;
 }
 
 // A Home Assistant action that returns data, for the data_generator. Home Assistant checks the target and the data

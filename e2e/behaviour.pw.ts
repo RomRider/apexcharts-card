@@ -1541,6 +1541,29 @@ test.describe('category charts', () => {
     await expect.poll(columns).toBe(1);
   });
 
+  // Every hour of the last two days, its value the hour it is
+  const hourly = 'return Array.from({ length: 48 }, (_, i) => new Date(end.getTime() - i * 3600000)).map((at) => [at.setMinutes(0, 0, 0), at.getHours()]);';
+  const day = { entity: 'sensor.temperature', name: 'Hour', cycle: 'day', data_generator: hourly, group_by: { func: 'last' }, unit: 'h' };
+  const names = (page: Page) => page.locator('#graph .apexcharts-xaxis-texts-g text tspan').evaluateAll((all) => all.map((t) => t.textContent).filter((name) => name));
+  for (const [name, config] of Object.entries({
+    columns: { series: [day] },
+    'columns and a line': { series: [day, { ...day, name: 'Line', type: 'line' }] },
+    'a line': { series: [{ ...day, type: 'line' }] },
+    'the classic layout': { layout: 'classic', series: [day] },
+    'the classic layout, a line': { layout: 'classic', series: [{ ...day, type: 'line' }] },
+  }))
+    test(`a cycle names the slots that fit under the axis, and the one under the mouse: ${name}`, async ({ page }) => {
+      await open(page, { chart_type: 'bar', graph_span: '2d', hours_12: false, ...config });
+      await expect.poll(() => names(page)).toEqual(['00:00', '03:00', '06:00', '09:00', '12:00', '15:00', '18:00', '21:00']);
+      // 13:00, which has no name under the axis
+      const box = (await page.locator('#graph .apexcharts-grid').first().boundingBox())!;
+      const line = name.includes('a line') && name !== 'columns and a line';
+      const x = box.x + box.width * (line ? 13 / 23 : 13.5 / 24);
+      await page.mouse.move(x - 4, box.y + box.height / 2);
+      await page.mouse.move(x, box.y + box.height / 2);
+      await expect(tooltip(page)).toHaveText(/^13:00\s*Hour:?\s*13 h/);
+    });
+
   // The build patch scripts/slot-lanes.mjs: ApexCharts keeps a place for every series in every slot
   test('the columns of a slot close up in its middle', async ({ page }) => {
     await open(page, { chart_type: 'bar', series: [{ name: 'A', entities: ROOMS.slice(0, 2) }, { name: 'B', entities: [ROOMS[0]] }] });

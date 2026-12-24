@@ -43,7 +43,7 @@ import ApexCharts from 'apexcharts';
 import { stylesApex } from './card/styles';
 import { HassEntityState } from 'home-assistant-js-websocket';
 import { brushSelection, Span } from './interaction/brush-selection';
-import { barPoints, runApexConfig, getBrushLayoutConfig, getLayoutConfig, modernTooltipOn } from './layouts/apex-layouts';
+import { barPoints, cycleAxis, runApexConfig, getBrushLayoutConfig, getLayoutConfig, modernTooltipOn } from './layouts/apex-layouts';
 import { historyState, legendStates, rawState, timelineHeaderState } from './series/series-state';
 import { deepEqual } from './utils/deep-equal';
 import { missedUpdates, sameWindow } from './data/kept-data';
@@ -103,6 +103,7 @@ import { groupedAxis } from './data/bucket-align';
 import { bandPoints, ChartPoints, chartPoints } from './data/chart-points';
 import { addDuration, Duration, offsetPointTime, offsetWindow, parseDuration, parseOffset } from './data/duration';
 import { firstWeekday } from './data/first-weekday';
+import { leapDay } from './data/cycle';
 import { spanDates } from './data/span';
 import { NearScreen } from './card/near-screen';
 import { brushHeight, chartHeight } from './card/reserved-height';
@@ -465,6 +466,9 @@ class ChartsCard extends LitElement {
 
   private _yAxisConfig?: ChartCardYAxis[];
   // The default y-axis of the chart, and the same once it shows states (see _defaultStateYAxis)
+  // Of the config, not of each update: ApexCharts compares its function by identity, and skips an update without changes
+  private _cycleAxis?: ReturnType<typeof cycleAxis>;
+
   private _stateYAxis?: { axis: ApexCharts.ApexYAxis; withRange?: ApexCharts.ApexYAxis };
 
   // The series that were hidden in the chart when the y-axes' automatic range was last computed
@@ -1321,7 +1325,9 @@ class ChartsCard extends LitElement {
   private _keepLoaded(shown: ReturnType<ChartsCard['_shownData']>): boolean {
     this._graphs = this._graphs?.map((graph, index) => {
       const previous = shown.graphs?.[index];
-      return graph && previous?.dataKey === graph.dataKey && previous.namesSlots === graph.namesSlots ? previous : graph;
+      // The names of the slots of a cycle are made with its data
+      const sameNames = !this._config?.series[index].cycle || deepEqual(previous?.cycleFormat(), graph?.cycleFormat());
+      return graph && previous?.dataKey === graph.dataKey && previous.namesSlots === graph.namesSlots && sameNames ? previous : graph;
     });
     this._linkBands();
     if (!this._allLoaded()) return false;
@@ -1435,6 +1441,7 @@ class ChartsCard extends LitElement {
     const config = withCardDefaults(configDup);
     config.section_mode = sectionMode(configDup.section_mode, this._layout, { rows: cardRows(configDup, isRangeBar(configDup)) });
     this._config = config;
+    this._cycleAxis = cycleAxis(config, () => this._graphs, this._chartWidth);
 
     const defColors = config.color_list || DEFAULT_COLORS;
     // disable caching for editor
@@ -1449,6 +1456,7 @@ class ChartsCard extends LitElement {
       const graphEntry = new GraphEntry(index, this._graphSpan, caching, serie, config.span, this._codeScope(config));
       // Not an entry, which is one slot
       graphEntry.namesSlots = isCategoryChart(config.chart_type) && serie.entry_of === undefined;
+      graphEntry.cycleFormat = () => ({ lang: getLang(config, this._hass), hour12: is12Hour(config, this._hass) });
       graphEntry.onNewStates = () => this._dataChanged();
       if (this._hass) graphEntry.hass = this._hass;
       return graphEntry;
@@ -2442,6 +2450,7 @@ class ChartsCard extends LitElement {
         this,
         (index, time) => this._outsideChart(index, time),
         (seriesIndex, dataPointIndex) => this._slotSerie(seriesIndex, dataPointIndex),
+        this._chartWidth,
       );
       // First: a scroll's moves don't reach the tooltip
       this._chartListeners?.abort();
@@ -2536,6 +2545,9 @@ class ChartsCard extends LitElement {
       if (this._apexChart === apexChart) this._firstDataLoad();
     }
   }
+
+  // As ApexCharts last measured it, before each draw
+  private _chartWidth = () => (this._apexChart as unknown as { w?: { globals: { svgWidth?: number } } } | undefined)?.w?.globals.svgWidth;
 
   // `z_index`: after each draw, the series in its order. Only when a series sets one: the chart is left as drawn
   private _applyZIndex(host: Element, series: ChartCardSeriesConfig[] | undefined) {
@@ -2695,7 +2707,8 @@ class ChartsCard extends LitElement {
       } else if (hasSlotAxis(this._config.chart_type)) {
         const { series, rows, slots } = this._categoryData();
         graphData.series = this._slotSeries(series, slots, names);
-        graphData.xaxis = { categories: slots.labels };
+        const { tickAmount, labels } = this._cycleAxis ?? {};
+        graphData.xaxis = { categories: slots.labels, ...(labels ? { labels: { formatter: labels.formatter } } : {}), ...(tickAmount ? { tickAmount } : {}) };
         if (this._yAxisConfig) graphData.yaxis = this._categoryYAxis(series, rows, names);
         else {
           const stateYAxis = this._stateYAxis && this._defaultStateYAxis(this._stateYAxis);
@@ -2750,8 +2763,8 @@ class ChartsCard extends LitElement {
         graphData.stroke = this._computeThresholdStroke(false, graphData.colors);
         if (this._apexBrush) brushData.stroke = this._computeThresholdStroke(true, brushData.colors);
       }
-      // A line over the slots its data_generator names has no points, one of a single value does: known now
-      const generated = this._config.series_in_graph.some((serie) => serie.data_generator && serie.type !== 'column');
+      // A line over the slots its data_generator names, or of a cycle, has no points, one of a single value does: known now
+      const generated = this._config.series_in_graph.some((serie) => (serie.data_generator || serie.cycle) && serie.type !== 'column');
       if (this._config.chart_type === 'bar' && generated && this._config.apex_config?.markers?.size === undefined) {
         graphData.markers = { ...graphData.markers, size: barPoints(this._config, this._graphs) };
       }
@@ -3076,8 +3089,14 @@ class ChartsCard extends LitElement {
     graphs?.forEach((graph, index) => {
       if (graph && !graph.history.length && naming.includes(original(config.series[index]))) graph.slots ??= [];
     });
-    const rows = categoryRows(config.series, (index) => graphs?.[index]?.lastState ?? null, label, (index) => graphs?.[index]?.slots);
-    const all = categorySlots(config.categories, rows);
+    // Those of a cycle that didn't load yet: none, rather than one of its own
+    const slotsOf = (index: number) => graphs?.[index]?.slots ?? (config.series[index].cycle ? [] : undefined);
+    const rows = categoryRows(config.series, (index) => graphs?.[index]?.lastState ?? null, label, slotsOf);
+    // 29 February only with a value: a line would stop at it
+    const leap = graphs?.map((graph) => leapDay(graph?.slots)).find((day) => day);
+    // Those of a cycle in their order, also after a series that names some of them
+    const cycled = rows.find((row) => config.series[row.indexes[0]]?.cycle)?.labels ?? [];
+    const all = categorySlots([...(config.categories ?? []), ...cycled], rows, leap);
     const slots = isOneRow(config.chart_type) ? oneRow(all) : all;
     // A treemap's series are groups of tiles, each a slot with a value
     const drawn = config.series_in_graph;
@@ -3667,7 +3686,7 @@ class ChartsCard extends LitElement {
     // The entries of a series, in the header in its place, and the names of series
     const all = this._rawConfig?.series ? entrySeries(this._rawConfig) : [];
     const named = namedInHeader({ ...config, series: all as ChartCardSeriesConfig[] });
-    const series = all.filter((serie) => serie.show?.in_header !== false && (!serie.entities || named.includes(serie as ChartCardSeriesConfig)));
+    const series = all.filter((serie) => serie.show?.in_header !== false && (!hasSlots(serie) || named.includes(serie as ChartCardSeriesConfig)));
     return sectionGridOptions(
       this._rawConfig?.section_mode,
       !!this._rawConfig && isRangeBar(this._rawConfig),
@@ -3679,7 +3698,7 @@ class ChartsCard extends LitElement {
           series.length,
           this._placedRange(config.header, isRangeBar(this._rawConfig), !!this._rawConfig.sync?.follow),
           {
-            stats: series.some((serie) => !serie.entities && serie.show?.header_stats?.length),
+            stats: series.some((serie) => !hasSlots(serie) && serie.show?.header_stats?.length),
             narrow: ((this._rawConfig.grid_options as { columns?: unknown } | undefined)?.columns as number) <= 6,
             brush: this._rawConfig.series?.some((serie) => serie.show?.in_brush) ? brushChartPixels(this._rawConfig.brush) : 0,
           },

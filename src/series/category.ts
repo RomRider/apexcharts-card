@@ -6,6 +6,7 @@ import {
 } from '../types/types-config';
 import { ChartCardConfig, ChartCardSeriesConfig, HistoryPoint } from '../types/types';
 import { mergeDeepConfig, validateInterval } from '../utils/utils';
+import { cycleError, cycleOf } from '../data/cycle';
 import { parseOffset } from '../data/duration';
 
 // Charts whose x axis has slots (categories) instead of time
@@ -47,6 +48,8 @@ export function categoryConfigError(config: ChartCardExternalConfig): string | u
     const only = `is only supported with chart_type: ${CATEGORY_TYPES.join(', ')}`;
     const withEntities = series.findIndex((serie) => serie.entities !== undefined);
     if (withEntities >= 0) return `series[${withEntities}].entities ${only}`;
+    const withCycle = series.findIndex((serie) => serie.cycle !== undefined);
+    if (withCycle >= 0) return `series[${withCycle}].cycle ${only}`;
     if (config.categories !== undefined) return `categories ${only}`;
     if (config.horizontal) return 'horizontal is only supported with chart_type: bar';
     const scatter = series.findIndex((serie) => serie.type === 'scatter');
@@ -89,13 +92,22 @@ export function categoryConfigError(config: ChartCardExternalConfig): string | u
       const error = entitiesError(serie, serie.entities, name, chart);
       if (error) return error;
     }
+    const error = cycleError(serie, name);
+    if (error) return error;
+  }
+  // One axis: hours among days, or quarters of an hour after the hours, would be out of order
+  const cycles = series.flatMap((serie, index) => (serie.cycle ? [{ index, cycle: cycleOf(serie) }] : []));
+  const [first] = cycles;
+  const other = cycles.find(({ cycle }) => cycle?.length !== first.cycle?.length || cycle?.slot !== first.cycle?.slot);
+  if (other) {
+    return `series[${other.index}].cycle: its slots are not those of series[${first.index}]: the series of a card share the same length and group_by.duration`;
   }
   if (ONE_ROW_TYPES.includes(chart)) {
     // A series in the header only adds no row
     const drawn = series.filter((serie) => serie.show?.in_chart !== false);
-    const withEntities = drawn.filter((serie) => serie.entities).length;
-    if (withEntities > 1 || (withEntities === 1 && drawn.length > 1)) {
-      return `chart_type: ${type} draws one series with entities, or series without entities`;
+    const withSlots = drawn.filter((serie) => hasSlots(serie)).length;
+    if (withSlots > 1 || (withSlots === 1 && drawn.length > 1)) {
+      return `chart_type: ${type} draws one series with entities or a cycle, or series of one value`;
     }
   }
   return undefined;
@@ -205,21 +217,22 @@ export interface CategoryRow {
   indexes: number[];
 }
 
-// A slot a data_generator names, and its value
+// A slot a data_generator names, or of a cycle, and its value
 export type GeneratedSlot = [string, number | null];
 
 /**
  * The slots a data_generator names on a category chart: its points whose first item is text, in the order of their
  * names, the last value of a name. undefined when it gives times (numbers, Dates read as numbers). None and an `error`
- * when it gives both, or when a `group_by` func (`grouped`) would need times. `name` names the series in it.
+ * when it gives both, or when an option of the series needs times (`timed`: `group_by.func`, `cycle`). `name` names the
+ * series in it.
  */
-export function generatedSlots(points: unknown[], name: string, grouped: boolean): { slots: GeneratedSlot[]; error?: string } | undefined {
+export function generatedSlots(points: unknown[], name: string, timed?: string): { slots: GeneratedSlot[]; error?: string } | undefined {
   const named = points.filter((point): point is [string, number | null] => Array.isArray(point) && typeof point[0] === 'string');
   if (!named.length) return undefined;
   if (named.length < points.filter((point) => point != null).length) {
     return { slots: [], error: `${name}.data_generator: gives both slot names and times. On a category chart, a time is a number or a Date, not text` };
   }
-  if (grouped) return { slots: [], error: `${name}.group_by.func: needs times, and the data_generator gives slot names` };
+  if (timed) return { slots: [], error: `${name}.${timed}: needs times, and the data_generator gives slot names` };
   return { slots: [...new Map(named.map(([slot, value]) => [slot, value ?? null]))] };
 }
 
@@ -271,12 +284,15 @@ export function categoryRows(
 /**
  * The slots of a category chart: `categories` in their order, then the other labels of the rows in order of
  * appearance; and the values of each row in these slots, null where a row has none, with the index of their series.
+ * `optional`: a slot left out without any value.
  */
 export function categorySlots(
   categories: string[] | undefined,
   rows: CategoryRow[],
+  optional?: string,
 ): { labels: string[]; data: (number | null)[][]; sources: (number | undefined)[][] } {
-  const labels = [...new Set([...(categories ?? []), ...rows.flatMap((row) => row.labels)])];
+  const empty = (label: string) => label === optional && rows.every((row) => (row.values[row.labels.indexOf(label)] ?? null) === null);
+  const labels = [...new Set([...(categories ?? []), ...rows.flatMap((row) => row.labels)])].filter((label) => !empty(label));
   const slotsOf = (row: CategoryRow) => new Map(row.labels.map((label, index) => [label, index]));
   const slots = rows.map(slotsOf);
   const cell = <T>(row: number, values: T[], label: string) => {
@@ -293,12 +309,12 @@ export function categorySlots(
 // The fill of a polar area's slices without an `opacity`: ApexCharts' own
 export const POLAR_OPACITY = 0.7;
 
-// Whether a series has several slots: with entities, or whose data_generator names them, known once it has run (`graphs`)
+// Whether a series has several slots: with entities, a cycle, or whose data_generator names them, known once it has run (`graphs`)
 export function hasSlots(
-  serie: Pick<ChartCardSeriesConfig, 'index' | 'entities'>,
+  serie: Pick<ChartCardSeriesExternalConfig, 'entities' | 'cycle'> & { index?: number },
   graphs?: ({ slots?: GeneratedSlot[] } | undefined)[],
 ): boolean {
-  return !!serie.entities || !!graphs?.[serie.index]?.slots;
+  return !!serie.entities || !!serie.cycle || (serie.index !== undefined && !!graphs?.[serie.index]?.slots);
 }
 
 // The name of a chart of one row of values: its series of several slots', none for series of their own, each a slot

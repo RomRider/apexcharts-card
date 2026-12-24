@@ -5,13 +5,14 @@
 * without `group_by` or `statistics`, the entity's current state
 * with a [`group_by`](../config/group-by.md) `func` and no `duration`, one value over the whole period of the chart: the max of the day, the sum of the week...
 * with a `duration`, the value of the last bucket
+* with a [`cycle`](cycle.md), the average of each hour of the day, day of the week or month of the year, each in its slot
 * with [`statistics`](../config/statistics.md), Home Assistant's long-term statistics instead of the states: without `group_by`, the last statistics period, eg. the energy of the last hour with `type: change`; with `group_by: {func: sum}`, the energy of the whole period
 
-The period is the chart's [`graph_span`](../config/main.md), the last 24 hours by default. [`span`](../config/span.md) lines it up with the calendar or moves it back, eg. `graph_span: 1w` with `span: {start: week}` for this week. A [`range_selector`](../config/range-selector.md), the [energy date picker](../config/energy-date.md) or a [`sync`](../config/sync.md) group with `follow` change it, like on charts over time. They give `statistics` their period too, but `group_by` keeps its own: without `duration`, one value over the whole period. A slot that shows the current state doesn't change with the period.
+The period is the chart's [`graph_span`](../config/main.md), the last 24 hours by default. [`span`](../config/span.md) lines it up with the calendar or moves it back, eg. `graph_span: 1w` with `span: {start: week}` for this week. A [`range_selector`](../config/range-selector.md), the [energy date picker](../config/energy-date.md) or a [`sync`](../config/sync.md) group with `follow` change it, like on charts over time. They give `statistics` their period too, but `group_by` keeps its own: without `duration`, one value over the whole period. A series with a [`cycle`](cycle.md) keeps both. A slot that shows the current state doesn't change with the period.
 
 ## Series with entities
 
-A series with `entities` draws one value per entry, each in its slot. An entry is named after its entity unless it has a `name`, and the entries of different series with the same name share a slot. A series without `entities` draws its own value, in a slot named after the series, unless its `data_generator` [names the slots](#slots-from-a-data_generator).
+A series with `entities` draws one value per entry, each in its slot. An entry is named after its entity unless it has a `name`, and the entries of different series with the same name share a slot. A series without `entities` draws its own value, in a slot named after the series, unless it has a [`cycle`](cycle.md) or its `data_generator` [names the slots](#slots-from-a-data_generator).
 
 Here the rooms' temperatures are columns, and their thermostats' targets a second series drawn as points. The kitchen has no thermostat: its slot has no point.
 
@@ -308,7 +309,7 @@ series:
 
 ## Polar area and funnel
 
-A polar area and a funnel take either one series with `entities`, each entry a slice or a stage, or series without `entities`, each a slice or a stage. Not both, but a series in the header only (`show.in_chart: false`) can be added. A series whose `data_generator` [names the slots](#slots-from-a-data_generator) counts as one with `entities`. Each slice takes the next color of `color_list` (or of the default colors), and a series without `entities` can set its own `color`. Their values are written on them: `show.datalabels: false` hides them.
+A polar area and a funnel take either one series with `entities`, each entry a slice or a stage, or series without `entities`, each a slice or a stage. Not both, but a series in the header only (`show.in_chart: false`) can be added. A series with a [`cycle`](cycle.md), or whose `data_generator` [names the slots](#slots-from-a-data_generator), counts as one with `entities`. Each slice takes the next color of `color_list` (or of the default colors), and a series without `entities` can set its own `color`. Their values are written on them: `show.datalabels: false` hides them.
 
 The slices of a polar area are a little transparent: set the series' `opacity` to change it.
 
@@ -371,7 +372,7 @@ series:
 
 ## Treemap
 
-A treemap draws each value as a tile, as large as its value. A series with `entities`, or whose `data_generator` names the slots, is a group of tiles in its color, lighter for the smaller values. The other series are tiles of their own color, together in one group. The tiles carry their names and values, so there is no legend: `show.datalabels: false` leaves only the names. `categories` sets the order of the tiles.
+A treemap draws each value as a tile, as large as its value. A series with `entities` or a `cycle`, or whose `data_generator` names the slots, is a group of tiles in its color, lighter for the smaller values. The other series are tiles of their own color, together in one group. The tiles carry their names and values, so there is no legend: `show.datalabels: false` leaves only the names. `categories` sets the order of the tiles.
 
 ![Energy of the last 7 days, by room and device](../images/examples/category-energy-rooms.png)
 
@@ -420,9 +421,9 @@ A polar area, a funnel and a treemap have no room for a previous period: they re
 
 ## Header and tooltip
 
-The entries of a series aren't in the header by default. `show.in_header: true` (or `raw`) on a series with `entities` shows each of them, named after both, eg. `Energy · Oven`, and on an entry only that one. A series without `entities` is in the header as on any chart, unless its `data_generator` [names the slots](#slots-from-a-data_generator). `before_now` and `after_now` don't apply: there is no time axis.
+The entries of a series aren't in the header by default. `show.in_header: true` (or `raw`) on a series with `entities` shows each of them, named after both, eg. `Energy · Oven`, and on an entry only that one. A series without `entities` is in the header as on any chart, unless it has a [`cycle`](cycle.md) or its `data_generator` [names the slots](#slots-from-a-data_generator). `before_now` and `after_now` don't apply: there is no time axis.
 
-On a bar chart or a radar in the `modern` layout, the header takes the place of the legend. A series with several slots (with `entities`, or whose `data_generator` names them) has no value of its own: the header shows its name, after a dot of its color. The header is then compact, with everything on the left, unless you set its [`mode`](../config/header.md#mode) or [`states_align`](../config/header.md#states_align). It leaves out:
+On a bar chart or a radar in the `modern` layout, the header takes the place of the legend. A series with several slots (with `entities` or a `cycle`, or whose `data_generator` names them) has no value of its own: the header shows its name, after a dot of its color. The header is then compact, with everything on the left, unless you set its [`mode`](../config/header.md#mode) or [`states_align`](../config/header.md#states_align). It leaves out:
 
 * the only series of a chart (the periods of `compare` don't count, and aren't named either),
 * a series with an entry in the header, whose name is there already, eg. `Energy · Oven`,
@@ -444,6 +445,6 @@ These options need a time axis: a category chart refuses them, with an error tha
 * the series' `extend_to`, `time_delta`, `min`, `max`, `range`
 * `show.extremas` and `show.chart_stats`
 
-A series' `type`, `stacked` and `stack_group` only work on a bar chart, `color_threshold` only on its columns, and `compare` on a bar chart and a radar. `entities` only work on these chart types.
+A series' `type`, `stacked` and `stack_group` only work on a bar chart, `color_threshold` only on its columns, and `compare` on a bar chart and a radar. `entities` and `cycle` only work on these chart types.
 
 In a [`sync`](../config/sync.md) group, a category chart takes the group's presets and arrows. Hovering or zooming another chart of the group doesn't change it.

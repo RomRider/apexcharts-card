@@ -124,7 +124,7 @@ With `adapt_period: true` (the default), the built-in presets also set the bucke
 
 A preset's own `config` can set another bucket size (see below). To keep the series' own bucket sizes on every preset, set `range_selector.adapt_period: false`.
 
-On a [category chart](../charts/category.md#over-a-period), a `group_by` keeps its own `duration`, by default the whole period: only the `statistics` `period` changes.
+On a [category chart](../charts/category.md#over-a-period), a `group_by` keeps its own `duration`, by default the whole period: only the `statistics` `period` changes. A series with a [`cycle`](../charts/cycle.md) keeps both.
 
 Going back further than Home Assistant's history, the series show their hourly statistics, also where the table above says `5minute`, see [Older than the history](statistics.md#older-than-the-history).
 

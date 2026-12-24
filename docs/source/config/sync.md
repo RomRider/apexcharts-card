@@ -56,7 +56,7 @@ cards:
       - entity: sensor.temperature
 ```
 
-A follower takes the time window of the main card's preset: its `graph_span` and `span`, and, for a built-in preset with `adapt_period`, the bucket size of the series that group their data (on a [category chart](../charts/category.md#over-a-period), only of the `statistics`). The dates and the sampling picked in a [calendar](range-selector.md#calendar) pop-up go to the followers too. The rest of the preset's `config` (title, series...) stays on the main card. A follower with its own preset of the same `name` uses that one instead, so it can, for example, group its data differently for a period. A follower doesn't show its `range_selector`: only the main card's controls move the group. Its arrows move by the main card's steps.
+A follower takes the time window of the main card's preset: its `graph_span` and `span`, and, for a built-in preset with `adapt_period`, the bucket size of the series that group their data (on a [category chart](../charts/category.md#over-a-period), only of the `statistics`, and not of a series with a [`cycle`](../charts/cycle.md)). The dates and the sampling picked in a [calendar](range-selector.md#calendar) pop-up go to the followers too. The rest of the preset's `config` (title, series...) stays on the main card. A follower with its own preset of the same `name` uses that one instead, so it can, for example, group its data differently for a period. A follower doesn't show its `range_selector`: only the main card's controls move the group. Its arrows move by the main card's steps.
 
 ### A range bar
 

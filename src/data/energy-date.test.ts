@@ -137,6 +137,11 @@ describe('energyConfig, the config that shows the picked period', () => {
     expect(config.series[2].group_by?.duration).toBeUndefined();
   });
 
+  it('leaves the statistics of a series with a cycle alone: their period is that of its slots', () => {
+    const series = [{ entity: 'sensor.a', statistics: { type: 'change' as const }, cycle: 'week' as const }];
+    expect(energyConfig({ ...card, chart_type: 'bar', series }, { period }, TZ).series[0].statistics?.period).toBeUndefined();
+  });
+
   it('gives the statistics of the entries of a category chart without a period of their own the picker\'s', () => {
     const series = [{ name: 'Energy', entities: [{ entity: 'sensor.a', statistics: { type: 'change' as const } }, { entity: 'sensor.b', statistics: { period: 'hour' as const } }] }];
     const config = energyConfig({ ...card, chart_type: 'bar', series }, { period }, TZ);

@@ -308,6 +308,8 @@ function setBucket(config: ChartCardExternalConfig, period: StatisticsPeriod) {
   config.series.forEach((serie: ChartCardSeriesExternalConfig & Pick<ChartCardSeriesConfig, 'period_picked'>) => {
     // An entry's own statistics would replace its series' period
     serie.entities?.forEach((entry) => entry.statistics && setPeriod(entry));
+    // A cycle has its own slots, whatever the window
+    if (serie.cycle) return;
     if (serie.statistics) setPeriod(serie);
     else if (groups && serie.group_by?.func && serie.group_by.func !== 'raw') {
       serie.group_by = { ...serie.group_by, duration: SAMPLINGS[period] };
@@ -359,7 +361,10 @@ function presetChanges(card: ChartCardExternalConfig, preset: RangePreset, adapt
     config.graph_span = preset.builtIn.graph_span;
     if (preset.builtIn.span) config.span = clone(preset.builtIn.span);
     else delete config.span;
-    if (adaptPeriod) setBucket(config, bucketSize(parseDuration(preset.builtIn.graph_span, 'graph_span').ms).statistics);
+    // A cycle has its own slots, also one that only the preset sets
+    const { series: own = [], all_series_config: all } = preset.config ?? {};
+    const cycle = [all, ...own].some((change) => change?.cycle);
+    if (adaptPeriod && !cycle) setBucket(config, bucketSize(parseDuration(preset.builtIn.graph_span, 'graph_span').ms).statistics);
   }
   if (!preset.config) return config;
   const { series: changes, all_series_config: presetAllSeries, span, ...options } = clone(preset.config);

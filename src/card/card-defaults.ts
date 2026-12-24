@@ -17,6 +17,7 @@ import { withSeriesName } from '../series/entity-name';
 import { rangeAreaConfigError } from '../series/range-area';
 import { entityEdge } from '../series/band-edges';
 import { timelineConfigError } from '../series/timeline';
+import { fillCycle } from '../data/cycle';
 import { categoryConfigError, isCategoryChart } from '../series/category';
 
 // The card's options a config leaves out. `layout: classic` (or any other name) keeps the look of the card before 3.0.0
@@ -76,6 +77,7 @@ export function fillSeries(
   graphSpan: string,
 ): void {
   serie.index = index;
+  fillCycle(serie);
   serie.ignore_history =
     (['donut', 'pie', 'radialBar'].includes(chartType ?? '') || isCategoryChart(chartType)) &&
     (!serie.group_by || serie.group_by.func === 'raw') &&

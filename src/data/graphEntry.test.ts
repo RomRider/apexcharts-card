@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import GraphEntry from './graphEntry';
 import { moment } from '../card/const';
+import { fillSeries } from '../card/card-defaults';
 import { EntityCachePoints, EntityEntryCache, HistoryBuckets } from '../types/types';
 
 const HOUR = 3600 * 1000;
@@ -651,6 +652,158 @@ describe('GraphEntry slots named by a data_generator', () => {
     await update('times');
     expect(entry.slots).toBeUndefined();
     expect(entry.lastState).toBe(2);
+  });
+});
+
+describe('GraphEntry cycle', () => {
+  const DAY = 24 * HOUR;
+  // A series of the card's, its defaults filled in; T0 is a Monday
+  const folded = async (extra: Record<string, unknown>, days: number, hass: Record<string, unknown> = {}, from = T0) => {
+    const serie = { entity: 'sensor.test', ...extra } as any;
+    fillSeries(serie, 0, 'bar', `${days}d`);
+    const entry = new GraphEntry(0, days * DAY, false, serie, undefined);
+    entry.namesSlots = true;
+    entry.cycleFormat = () => ({ lang: 'en', hour12: false });
+    entry.hass = {
+      states: { 'sensor.test': { entity_id: 'sensor.test', state: '1', attributes: {}, last_updated: '2024', last_changed: '2024' } },
+      config: { time_zone: 'UTC' },
+      locale: { time_zone: 'server', first_weekday: 'monday' },
+      ...hass,
+    } as any;
+    const hasData = await entry._updateHistory(new Date(from), new Date(from + days * DAY));
+    return { entry, hasData };
+  };
+  const state = (at: number, value: string) => ({ entity_id: 'sensor.test', state: value, last_updated: new Date(at).toISOString(), last_changed: new Date(at).toISOString() });
+  const values = (entry: GraphEntry) => entry.slots?.map(([, value]) => value);
+
+  it('averages the hours of the days of its history, each held as long as it lasted', async () => {
+    // 10 the first day, 20 the second, but 0 from 6:00 to 6:30 on both
+    const history = [0, 1].flatMap((day) => [state(T0 + day * DAY, String(10 + day * 10)), state(T0 + day * DAY + 6 * HOUR, '0'), state(T0 + day * DAY + 6.5 * HOUR, String(10 + day * 10))]);
+    const { entry, hasData } = await folded({ cycle: 'day' }, 2, { callApi: async () => [history] });
+    expect(hasData).toBe(true);
+    expect(entry.slots).toHaveLength(24);
+    expect(entry.slots?.[0]).toEqual(['00:00', 15]);
+    expect(entry.slots?.[6]).toEqual(['06:00', 7.5]);
+    expect(entry.slots?.[23]).toEqual(['23:00', 15]);
+    // Its slots are its data: no points nor state of its own
+    expect(entry.history).toEqual([]);
+    expect(entry.lastState).toBeNull();
+  });
+
+  // Statistics of `length` ms from T0, asked with the period of the slots
+  const statistics = (length: number, changes: (number | null)[]) => {
+    const asked: string[] = [];
+    const callWS = async ({ period }: { period: string }) => {
+      asked.push(period);
+      return {
+        'sensor.test': changes.flatMap((change, i) =>
+          change === null ? [] : [{ start: T0 + i * length, end: T0 + (i + 1) * length, change, mean: null, min: null, max: null, sum: null, state: null, last_reset: null }],
+        ),
+      };
+    };
+    return { asked, callWS };
+  };
+
+  it('averages the days of the week of its statistics, without those Home Assistant has none for', async () => {
+    const { asked, callWS } = statistics(DAY, [1, 2, 3, 4, 5, 6, 7, 3, null, 5]);
+    const { entry } = await folded({ cycle: 'week', statistics: { type: 'change' } }, 14, { callWS });
+    expect(asked).toEqual(['day']);
+    expect(entry.slots).toEqual([['Mon', 2], ['Tue', 2], ['Wed', 4], ['Thu', 4], ['Fri', 5], ['Sat', 6], ['Sun', 7]]);
+  });
+
+  it('adds up shorter statistics in its slots first', async () => {
+    const { callWS } = statistics(HOUR, Array.from({ length: 48 }, (_, i) => (i < 24 ? 1 : 2)));
+    const { entry } = await folded({ cycle: 'week', statistics: { type: 'change', period: 'hour' } }, 7, { callWS });
+    expect(values(entry)).toEqual([24, 48, null, null, null, null, null]);
+  });
+
+  it("reads the days of the statistics in Home Assistant's time zone, wherever the browser is", async () => {
+    const callWS = async () => ({
+      'sensor.test': [{ start: Date.UTC(2024, 0, 1, 12), end: Date.UTC(2024, 0, 2, 12), change: 5 }],
+    });
+    // A day of Fiji starts at 12:00 UTC the day before: this one is a Tuesday there, shown with the browser's time zone (UTC)
+    const hass = { callWS, config: { time_zone: 'Pacific/Fiji' }, locale: { time_zone: 'local', first_weekday: 'monday' } };
+    const { entry } = await folded({ cycle: 'week', statistics: { type: 'change' } }, 7, hass);
+    expect(entry.slots?.[1]).toEqual(['Tue', 5]);
+  });
+
+  it('folds the times a data_generator gives, and says why with the names of slots', async () => {
+    const data_generator = `return [[${T0 + HOUR}, 4], [${T0 + DAY + HOUR}, 6]];`;
+    const { entry } = await folded({ cycle: 'day', data_generator, group_by: { func: 'avg', fill: 'null' } }, 2);
+    expect(entry.slots?.[1]).toEqual(['01:00', 5]);
+    const { entry: named } = await folded({ cycle: 'day', data_generator: "return [['Kitchen', 4]];" }, 2);
+    expect(named.slotsError).toBe('series[0].cycle: needs times, and the data_generator gives slot names');
+  });
+
+  it('has all its slots, empty, without data or in a window shorter than one', async () => {
+    const { entry, hasData } = await folded({ cycle: 'week' }, 7, { callApi: async () => [] });
+    expect(hasData).toBe(false);
+    expect(values(entry)).toEqual(Array(7).fill(null));
+    const { entry: short } = await folded({ cycle: 'year' }, 7, { callApi: async () => [[state(T0, '1')]] }, T0 + DAY);
+    expect(values(short)).toEqual(Array(12).fill(null));
+  });
+
+  it('starts at the first whole hour of the window', async () => {
+    const callApi = async () => [[state(T0, '1'), state(T0 + 1 * HOUR, '5')]];
+    const { entry } = await folded({ cycle: 'day' }, 1, { callApi }, T0 + 0.5 * HOUR);
+    // 0:30 to 1:00 isn't one; 0:00 is the next day's, held at 5
+    expect(entry.slots?.[0]).toEqual(['00:00', 5]);
+  });
+
+  it('counts the state a slot starts with in its highest and its lowest, as in its average', async () => {
+    // A setpoint: 17 at night, 21 from 6:30 to 22:30
+    const history = [0, 1].flatMap((day) => [state(T0 + (day * 24 + 6.5) * HOUR, '21'), state(T0 + (day * 24 + 22.5) * HOUR, '17')]);
+    const callApi = async () => [[state(T0 - HOUR, '17'), ...history]];
+    const of = async (func: string) => values((await folded({ cycle: { length: 'day', func } }, 2, { callApi })).entry) as number[];
+    const [highest, lowest] = [await of('max'), await of('min')];
+    expect([highest[22], highest[12], highest[23]]).toEqual([21, 21, 17]);
+    expect([lowest[6], lowest[12], lowest[5]]).toEqual([17, 21, 17]);
+  });
+
+  it('gives the highest of the values that start with a slot: the one before is not in it', async () => {
+    const data_generator = `return Array.from({ length: 24 }, (_, i) => [${T0} + i * ${HOUR}, 24 - i]);`;
+    const { entry } = await folded({ cycle: { length: 'day', func: 'max' }, data_generator }, 1);
+    expect(values(entry)).toEqual(Array.from({ length: 24 }, (_, i) => 24 - i));
+  });
+
+  it('counts the same days in all its slots of less than an hour, on a line too: no hours before the 5 minutes kept', async () => {
+    const asked: string[] = [];
+    // Home Assistant only has the last day of the 5 minute ones
+    const callWS = async ({ period }: { period: string }) => {
+      asked.push(period);
+      const [length, first, mean] = period === 'hour' ? [HOUR, T0, 10] : [HOUR / 12, T0 + DAY, 40];
+      const rows = Array.from({ length: (T0 + 2 * DAY - first) / length }, (_, i) => ({ start: first + i * length, end: first + (i + 1) * length, mean }));
+      return { 'sensor.test': rows };
+    };
+    const { entry } = await folded({ type: 'line', cycle: 'day', group_by: { duration: '15min' }, statistics: { type: 'mean' } }, 2, { callWS });
+    expect(asked).toEqual(['5minute']);
+    expect(values(entry)?.slice(0, 5)).toEqual([40, 40, 40, 40, 40]);
+  });
+
+  it('keeps its statistics in the slot they start in, whatever their align', async () => {
+    const { callWS } = statistics(DAY, [1, 2, 3, 4, 5, 6, 7]);
+    const { entry } = await folded({ cycle: 'week', statistics: { type: 'change', align: 'end' } }, 7, { callWS });
+    expect(values(entry)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  });
+
+  describe('in a window that ends later', () => {
+    // The second day at 12:30, in a window up to its end
+    beforeEach(() => vi.useFakeTimers({ now: T0 + DAY + 12.5 * HOUR, toFake: ['Date'] }));
+    afterEach(() => vi.useRealTimers());
+
+    it('leaves the hour not over yet out of the average, and those to come empty', async () => {
+      const callApi = async () => [[state(T0, '10'), state(T0 + DAY + 12 * HOUR, '100')]];
+      const { entry } = await folded({ cycle: 'day' }, 2, { callApi });
+      expect(values(entry)?.slice(11, 14)).toEqual([10, 10, 10]);
+      const { entry: all } = await folded({ cycle: { length: 'day', include_current: true } }, 2, { callApi });
+      expect(values(all)?.slice(11, 14)).toEqual([10, 55, 10]);
+    });
+
+    it('counts all the values its code gives, also those to come', async () => {
+      const data_generator = `return [0, 1].flatMap((day) => Array.from({ length: 24 }, (_, i) => [${T0} + (day * 24 + i) * ${HOUR}, day * 10]));`;
+      const { entry } = await folded({ cycle: 'day', data_generator }, 2);
+      expect(values(entry)).toEqual(Array(24).fill(5));
+    });
   });
 });
 

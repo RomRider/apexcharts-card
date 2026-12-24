@@ -39,6 +39,7 @@ nav = [
     { "Chart types" = "charts/chart-type.md" },
     { "Timeline" = "charts/timeline.md" },
     { "Bar, radar and more" = "charts/category.md" },
+    { "A usual day, week or year" = "charts/cycle.md" },
     { "Candlestick" = "charts/candlestick.md" },
     { "Range area" = "charts/range-area.md" },
   ] },
