@@ -658,6 +658,20 @@ describe('a data_generator that names slots', () => {
     expect(polar.slots.data).toEqual([[5, 19]]);
   });
 
+  it('loads its slots again for a chart that comes from a pie, whose points are times', async () => {
+    const polar = { type: 'custom:apexcharts-card', chart_type: 'polarArea' };
+    const serie = { ...energy, group_by: { duration: '1d' } };
+    const { card } = await drawn({ chart_type: 'pie', series: [serie] });
+    card.setConfig({ ...polar, series: [serie] });
+    const [graph] = card._graphs;
+    expect(graph.namesSlots).toBe(true);
+    const { start, end } = card._getSpanDates();
+    await card._loadSeries(start, end, Date.now());
+    // The same chart in another colour keeps them
+    card.setConfig({ ...polar, series: [{ ...serie, color: 'red' }] });
+    expect(card._graphs[0]).toBe(graph);
+  });
+
   it('shows above the chart why it draws nothing', async () => {
     const { card } = await drawn({ series: [{ ...energy, group_by: { func: 'avg' } }] });
     expect(card._dataErrors()).toEqual(['series[0].group_by.func: needs times, and the data_generator gives slot names']);
