@@ -7,6 +7,7 @@ import { DEFAULT_COLORS, DEFAULT_DURATION } from '../card/const';
 import { calendarSlot, Cycle, fillSlots, tooLong } from '../data/cycle';
 
 const TYPES = ['scatter', 'line', 'area'];
+const COUNTED = ['increase', 'delta', 'diff'];
 // Series options of time charts only
 const TIME_OPTIONS = ['extend_to', 'time_delta', 'min', 'max', 'range', 'color_threshold', 'stack_group'] as const;
 const TIME_SHOW_OPTIONS = ['extremas', 'chart_stats'] as const;
@@ -88,7 +89,8 @@ export function xySeries(config: ChartCardExternalConfig): ChartCardSeriesExtern
         ...options,
         entity,
         ...(offset === undefined ? {} : { offset }),
-        group_by: { ...(groupBy?.duration ? { duration: groupBy.duration } : {}), ...(func ? { func } : {}) },
+        // What a meter counts is from its value before the hour or the day
+        group_by: { ...(groupBy?.duration ? { duration: groupBy.duration } : {}), ...(func ? { func } : {}), ...(COUNTED.includes(func ?? '') ? { start_with_last: true } : {}) },
         // Its offset is that of the series, whose name has it. Without a unit, not that of the entity, which is y's
         show: { ...hidden, in_chart: false, offset_in_name: false, ...(givesPairs(serie) ? { unit: !!x.unit } : {}) },
         x_of: index,

@@ -81,6 +81,11 @@ describe('xySeries, the series a chart draws from', () => {
   it('takes an attribute of its own entity, its own options and the offset of its series', () => {
     const [, x] = xySeries(config([{ entity: 'sun.sun', attribute: 'elevation', offset: '-1d', x: { attribute: 'azimuth', func: 'max', transform: 'return x;', unit: '°' } }])) as any[];
     expect(x).toMatchObject({ entity: 'sun.sun', attribute: 'azimuth', offset: '-1d', transform: 'return x;', unit: '°', group_by: { func: 'max' } });
+    expect(x.group_by.start_with_last).toBeUndefined();
+    // A meter counts from its value before the hour or the day, not from its first change in it
+    for (const func of ['increase', 'delta', 'diff']) {
+      expect((xySeries(config([{ ...energy, x: { entity: 'sensor.meter', func } }])) as any[])[1].group_by).toMatchObject({ func, start_with_last: true });
+    }
   });
 
   it('gives a previous period its own x and its own trend line, dashed', () => {
