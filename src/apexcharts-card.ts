@@ -2207,6 +2207,8 @@ class ChartsCard extends LitElement {
   private _renderStates(): TemplateResult {
     const header = this._statesHeader();
     const series = headerOrder(this._config?.series || []).filter((serie) => this._stateShown(serie));
+    // Its margins would take room from the title
+    if (!series.length) return html``;
     if (header?.mode === 'table') return this._renderStatesTable(series);
     return html`
       <div id="header__states" class="${statesAlignClass(header)} mode-${header?.mode || 'stacked'}">

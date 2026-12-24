@@ -1391,6 +1391,19 @@ test.describe('arrows of the range selector', () => {
   }
 });
 
+// The states' box takes back the margin around them: without states, there is none to take back
+for (const mode of ['stacked', 'compact', 'table'])
+  test(`the title is whole above no state: ${mode}`, async ({ page }) => {
+    const series = [{ entity: 'sensor.temperature', show: { in_header: false } }];
+    await open(page, { header: { show: true, show_states: true, title: 'Energy', mode }, series });
+    const cut = await page.evaluate(() => {
+      const root = document.querySelector('apexcharts-card')!.shadowRoot!;
+      const bottom = (selector: string) => root.querySelector(selector)!.getBoundingClientRect().bottom;
+      return bottom('#header__title') - bottom('#header');
+    });
+    expect(cut).toBeLessThanOrEqual(0.1);
+  });
+
 // The states' box takes back the margin around them, which compact ones don't have above and below
 for (const [name, header] of Object.entries({ normal: {}, small: { size: 'small' }, large: { size: 'large' }, 'with a title': { title: 'Power' } }))
   test(`a compact header shows its names whole, down to the tail of a g: ${name}`, async ({ page }) => {
