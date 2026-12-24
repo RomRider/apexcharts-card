@@ -189,6 +189,7 @@ series:
 * A [`range_selector`](../config/range-selector.md) and the [energy date picker](../config/energy-date.md) change the period, never the slots.
 * All the series with a `cycle` need the same `length` and `group_by.duration`.
 * For several sensors, add a series for each: a series with `entities` can't have a `cycle`. A polar area and a funnel draw a single series with a `cycle`.
-* The [header](category.md#header-and-tooltip) shows the names of the series, not a value, and nothing for a single series. On a polar area and a funnel, it lists the slices with their values. For the current state of the sensor, add a series of the same entity without a `cycle`, with `show: {in_chart: false, in_header: raw}`.
+* The [header](category.md#header-and-legend) shows the names of the series, not a value, and nothing for a single series. On a polar area and a funnel, it lists the slices with their values. With many slots, eg. a day in `15min`, this list gets longer than the chart: `show: {in_header: false}` on the series leaves it out.
+* For the current state of the sensor in the header, add a series of the same entity without a `cycle`, with `show: {in_chart: false, in_header: raw}`. On a polar area or a funnel, give it a `color` too, eg. `gray`: the slices take the default colors.
 * When a series of the chart has no `cycle`, set `cycle` on each of the others, not in `all_series_config`, which gives it to all of them.
 * To draw a target on some days, add a series without a `cycle` whose `data_generator` [names the slots](category.md#slots-from-a-data_generator) exactly as the chart does, in your language: `Mon` in English, `lun.` in French.

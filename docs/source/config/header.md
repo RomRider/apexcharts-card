@@ -9,13 +9,20 @@
 | `floating` | boolean | `false` | Makes the header float above the graph. The states then stay in it, whatever `position` |
 | `show_states` | boolean | `true` | Show or hide the states in the header. `false` by default before 3.0.0 |
 | `colorize_states` | boolean | `true` | Colorize the states based on the color of the series. `false` by default before 3.0.0 |
-| `show_dots` | boolean | `true` | Show a dot of the series' color before each name. The dots only show in the `modern` [layout](layouts.md), when the header has the state of every series of the chart, and always on a [bar chart or a radar](../charts/category.md#header-and-tooltip) and an [xy chart](../charts/xy.md). |
-| `states_align` | string | `spread` (`start` when the header is a legend: with the names of series without a value on a [bar chart or a radar](../charts/category.md#header-and-tooltip) and an [xy chart](../charts/xy.md#good-to-know), with the slices on a [polar area or a funnel](../charts/category.md#header-and-tooltip)) | Where the states sit in the header: `start`, `center`, `end`, `spread` or `axis`. See [states_align](#states_align) |
+| `show_dots` | boolean | `true` | Show a dot of the series' color before each name. The dots only show in the `modern` [layout](layouts.md), when the header has the state of every series of the chart, and always on a [bar chart, a radar, a polar area or a funnel](../charts/category.md#header-and-legend) and an [xy chart](../charts/xy.md) |
+| `states_align` | string | `spread`, or `start` when the header is a [legend](#when-the-header-is-a-legend) | Where the states sit in the header: `start`, `center`, `end`, `spread` or `axis`. See [states_align](#states_align) |
 | `position` | string | `top` | Where the states are: `top` (in the header), `bottom` (under the chart), `left` or `right` (beside the chart). The title stays on top. See [position](#position) |
-| `mode` | string | `stacked` (`compact` when the header is a legend: with the names of series without a value on a [bar chart or a radar](../charts/category.md#header-and-tooltip) and an [xy chart](../charts/xy.md#good-to-know), with the slices on a [polar area or a funnel](../charts/category.md#header-and-tooltip)) | How the states look: `stacked`, `compact` or `table`. See [mode](#mode) |
+| `mode` | string | `stacked`, or `compact` when the header is a [legend](#when-the-header-is-a-legend) | How the states look: `stacked`, `compact` or `table`. See [mode](#mode) |
 | `size` | string | `medium` | The size of the title and the states: `small`, `medium` or `large`. See [size](#size) |
 | `standard_format` | boolean | `false` | Show the title as Home Assistant's own card title, even with `show: false`. That title has no `icon` and no `title_actions` |
 | `disable_actions` | boolean | `false` | If `true`, disable all header actions |
+
+## When the header is a legend
+
+In the `modern` layout, the header of these charts lists names, small and side by side from the left (`mode: compact` and `states_align: start`), unless you set these options:
+
+* a [bar chart, a radar](../charts/category.md#header-and-legend) or an [xy chart](../charts/xy.md#good-to-know) with the name of a series that has no value of its own
+* a [polar area or a funnel](../charts/category.md#header-and-legend) whose slices or stages come from one series
 
 ## `states_align`
 
@@ -23,7 +30,7 @@ How the states of the series are placed in the header, with `show_states: true`.
 
 | Value | Placement |
 | ----- | --------- |
-| `spread` | The default. The states are spread over the whole width: the first one on the left, the last one on the right |
+| `spread` | The default, [except for a legend](#when-the-header-is-a-legend). The states are spread over the whole width: the first one on the left, the last one on the right |
 | `start` | All the states on the left |
 | `center` | All the states in the middle |
 | `end` | All the states on the right |
@@ -110,7 +117,7 @@ How the state of each series looks.
 
 | Value | Look |
 | ----- | ---- |
-| `stacked` | The default. The value in large, the name under it, then the [`header_stats`](series.md#series-show-options) |
+| `stacked` | The default, [except for a legend](#when-the-header-is-a-legend). The value in large, the name under it, then the [`header_stats`](series.md#series-show-options) |
 | `compact` | The name, the value and the stats on one line |
 | `table` | A row per series: its name, its value, and a column for each stat any series shows in `header_stats`. A series without that stat leaves its cell empty. With [`compare`](series.md#comparing-with-previous-periods), a last column shows what [`show.header_compare`](series.md#series-show-options) sets, against the first compared period (`vs -1d`). Beside the chart (`position: left` or `right`), the table takes half the card |
 

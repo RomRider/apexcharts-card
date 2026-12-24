@@ -159,7 +159,7 @@ cards:
                   - { entity: sensor.temperature, name: Sold, data_generator: 'return [[Date.now(), 2.6]];' }
           - type: custom:apexcharts-card
             chart_type: treemap
-            # Like the other charts of the grid: no states, its tiles carry the values
+            # No states: its tiles carry the values
             header: { show: true, title: treemap, show_states: false }
             apex_config: { chart: { height: 297 } }
             all_series_config: { unit: kWh }

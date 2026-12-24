@@ -76,7 +76,7 @@ A series with `entities` needs a `name`. Each entry takes the options of its ser
 | `fill_raw` | string | the series' | See [series options](../config/series.md) |
 | `data_generator` | string | | Code that makes the entry's points, see [data_generator](../advanced/data-generator.md). The slot shows the last one. A series with `entities` can't have one: give it to the entries, or leave out `entities` to [name the slots in the code](#slots-from-a-data_generator) |
 | `data_action` | object | | A Home Assistant action whose answer the entry's `data_generator` gets, see [data_generator](../advanced/data-generator.md) |
-| `show.in_header` | boolean or string | `false` (`true` on a polar area and a funnel in the `modern` layout), or the series' if set | `true` or `raw`: shows the entry's value in the header, see [Header and tooltip](#header-and-tooltip) |
+| `show.in_header` | boolean or string | `false` (`true` on a polar area and a funnel in the `modern` layout), or the series' if set | `true` or `raw`: shows the entry's value in the header, see [Header and legend](#header-and-legend) |
 
 The card option `categories` sets the order of the slots, eg. `categories: [Living room, Kitchen]`. A slot in the list is always shown, even when no series has a value for it (not on a treemap, which has no tile without a value). Slots not in the list follow, in the order they first appear in `series`.
 
@@ -140,7 +140,7 @@ series:
 * Text in the first place of a point always names a slot, even when it is a date. A number or a `Date` there is a time: `return [[Date.now(), 42]];` draws one slot, named after the series.
 * When a name comes twice, its slot shows the last value.
 * The slots are shared with the series and entries of the same name, and `categories` orders them, as with `entities`.
-* The series has no value to show in the header, [only its name](#header-and-tooltip), or its slices on a polar area and a funnel. The card only knows that the code names slots once it has run: until then, the header shows `N/A` as its value.
+* The series has no value to show in the header, [only its name](#header-and-legend), or its slices on a polar area and a funnel. The card only knows that the code names slots once it has run: until then, the header shows `N/A` as its value.
 * On a polar area or a funnel, each name gets a color of the palette. Draw the series alone there: next to other series, the card shows a warning above the chart. On a treemap, the series is a group of tiles.
 * `compare` runs the code again over the previous period, with its `start` and `end`, and draws it beside each slot.
 * `invert` applies to each value. A `group_by` `func` needs times: with names, the card shows a warning above the chart, as it does when names come with times.
@@ -311,9 +311,11 @@ series:
 
 ## Polar area and funnel
 
-A polar area and a funnel take either one series with `entities`, each entry a slice or a stage, or series without `entities`, each a slice or a stage. Not both, but a series in the header only (`show.in_chart: false`) can be added. A series with a [`cycle`](cycle.md), or whose `data_generator` [names the slots](#slots-from-a-data_generator), counts as one with `entities`. Each slice takes the next color of `color_list` (or of the default colors), and a series without `entities` can set its own `color`. Their values are written on them: `show.datalabels: false` hides them.
+A polar area and a funnel take either one series with `entities`, each entry a slice or a stage, or series without `entities`, each a slice or a stage. Not both, but a series in the header only (`show.in_chart: false`) can be added. A series with a [`cycle`](cycle.md), or whose `data_generator` [names the slots](#slots-from-a-data_generator), counts as one with `entities`. Each slice takes the next color of `color_list` (or of the default colors), and a series without `entities` can set its own `color`. The values are written on the slices, and the names and the values on the stages of a funnel: `show.datalabels: false` hides them. In the `modern` layout, the [header](#header-and-legend) lists them too, in place of a legend: `show: {in_header: false}` on the series removes them there.
 
 The slices of a polar area are a little transparent: set the series' `opacity` to change it.
+
+Here, how long each device ran today. Each sensor is a [History stats](https://www.home-assistant.io/integrations/history_stats/) helper of type `time`, which counts the hours a device was on:
 
 ![Running time of devices today](../images/examples/category-running-time.png)
 
@@ -384,8 +386,9 @@ type: custom:apexcharts-card
 chart_type: treemap
 graph_span: 7d
 header:
-  title: Energy, last 7 days
+  title: Energy in kWh, last 7 days
   icon: mdi:home-lightning-bolt
+  show_states: false
 all_series_config:
   unit: kWh
   float_precision: 1
@@ -417,25 +420,57 @@ series:
 
 ## Comparing with previous periods
 
-On a bar chart and a radar, [`compare`](../config/series.md#comparing-with-previous-periods) draws the previous periods of a series beside it: lighter columns next to each of its own, or dashed shapes without points on a radar. The header and the tooltip show the change. An entry with its own `offset` isn't compared.
+On a bar chart and a radar, [`compare`](../config/series.md#comparing-with-previous-periods) draws the previous periods of a series beside it: lighter columns next to each of its own, or dashed shapes without points on a radar. The tooltip shows the change, and so does the header for the values it has: `show: {in_header: true}` adds those of the entries. An entry with its own `offset` isn't compared.
 
 A polar area, a funnel, a treemap and a heatmap have no room for a previous period: they refuse `compare` and `range_selector.compare`, and the energy date picker's comparison leaves them as they are.
 
-## Header and tooltip
+## Header and legend
 
-The entries of a series aren't in the header by default, except on a [polar area and a funnel](#polar-area-and-funnel) in the `modern` layout. `show.in_header: true` (or `raw`) on a series with `entities` shows each of them, named after both, eg. `Energy · Oven`, and on an entry only that one. A series without `entities` is in the header as on any chart, unless it has a [`cycle`](cycle.md) or its `data_generator` [names the slots](#slots-from-a-data_generator). `before_now` and `after_now` don't apply: there is no time axis.
+In the `modern` layout, the header is the legend of the chart. What it lists depends on the chart:
 
-On a bar chart or a radar in the `modern` layout, the header takes the place of the legend. A series with several slots (with `entities` or a `cycle`, or whose `data_generator` names them) has no value of its own: the header shows its name, after a dot of its color (`show_dots: false` leaves out the dot). The header is then compact, with everything on the left, unless you set its [`mode`](../config/header.md#mode) or [`states_align`](../config/header.md#states_align). It leaves out:
+| Chart | In the header |
+| ----- | ------------- |
+| Bar chart, radar | The name and the value of each series. A series with several slots (`entities`, a [`cycle`](cycle.md), or slots [named by a `data_generator`](#slots-from-a-data_generator)) has no value of its own: only its name shows, and nothing when it is alone in the chart (the periods of `compare` don't count) |
+| Polar area, funnel | The name and the value of each slice or stage |
+| Treemap | Only the series of a single value: the tiles carry the names |
+| Heatmap | Nothing: the scale of colors is under the chart |
 
-* the only series of a chart (the periods of `compare` don't count, and aren't named either),
-* a series with an entry in the header, whose name is there already, eg. `Energy · Oven`,
-* a series with `show.in_header: false`.
+To change it:
 
-The `classic` and `minimal` layouts have the legend of the chart instead. In the `modern` layout, it only shows when you ask for it, also when the header is hidden or shows no states (`show_states: false`): set `legend: { show: true }` in [`apex_config`](../advanced/apex-config.md), with `showForSingleSeries: true` for a single series.
+| To | Set |
+| -- | --- |
+| Remove a series, or its slices, from the header | `show: {in_header: false}` on the series, or on an entry for its slice only |
+| Show the value of each entry on a bar chart, a radar or a treemap | `show: {in_header: true}` (or `raw`) on the series, or on some of its entries. Each is then named after both, eg. `Energy · Oven`, in place of the series |
+| Keep only the title | `show_states: false` in the [`header`](../config/header.md) |
+| Hide the dots | `show_dots: false` in the `header` |
+| Put the names under the chart | `position: bottom` in the `header` |
+| Show large values over the whole width, as on a line chart | `mode: stacked` and `states_align: spread` in the `header` |
 
-On a polar area or a funnel, the header is the legend too: it lists the slices or the stages with their values, by their own name, on a line from the left, also those of a `cycle` or that a `data_generator` names. `show: { in_header: false }` on the series takes them out of the header. A treemap has no legend: its tiles carry their names. Under a heatmap is its scale of colors.
+ApexCharts' own legend doesn't show in this layout, even without a header, unless you ask for it. Here it is under the chart, with only the title in the header:
 
-In the `modern` layout, tapping a state or a name in the header hides or shows what it draws: its series on a bar chart or a radar, its slice on a polar area, its group on a treemap. Tapping doesn't hide a funnel's stages, nor the tiles of a treemap's series of a single value, nor the rows of a heatmap. The [buttons of other cards](../config/actions.md#hide-or-show-series-from-another-card) reach the same: they pick a series with `entities` by its `id` or `index`, and an entry by its `entity`. They pick a series whose `data_generator` names the slots by its `id` or `index` too, but can't hide its slices on a polar area: tap them in the header. `show.hidden_by_default` works on bar charts and radars only.
+```yaml
+header:
+  title: Running time today
+  show_states: false
+apex_config:
+  legend:
+    show: true
+    position: bottom # at the top without it
+```
+
+The `classic` and `minimal` layouts show this legend by themselves, except on a treemap. For a bar chart or a radar of a single series, it needs `showForSingleSeries: true` too, in every layout.
+
+A tap on a name in the header hides it in the chart, or shows it again:
+
+* on a bar chart and a radar, the series
+* on a polar area, the slice
+* on a treemap, the whole group of the entry, but not a series of a single value
+* on a heatmap, nothing
+* on a funnel, whose stages can't be hidden, it opens the more-info dialog instead
+
+A [button on another card](../config/actions.md#hide-or-show-series-from-another-card) hides the same, except the slices of a `cycle` or of a `data_generator`. To start with a series hidden, `show.hidden_by_default` works on bar charts and radars only. `in_header: before_now` and `after_now` don't apply: there is no time axis.
+
+## Tooltip
 
 Hovering a slot shows the value of every series there, under the slot's name. In a [`modern_tooltip.custom`](../config/tooltip.md#custom-tooltip), `category` is the slot's name, and `time` is not set. On a heatmap whose series has several rows, `category` has both names, eg. `Mon · 14:00`. On a polar area, a funnel, a treemap and a heatmap, `w` only has `globals.seriesNames` and `globals.colors`, and `seriesIndex` is `0`.
 
