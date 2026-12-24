@@ -3840,6 +3840,7 @@ class ChartsCard extends LitElement {
             narrow: ((this._rawConfig.grid_options as { columns?: unknown } | undefined)?.columns as number) <= 6,
             brush: this._rawConfig.series?.some((serie) => serie.show?.in_brush) ? brushChartPixels(this._rawConfig.brush) : 0,
             colors: config.chart_type === 'heatmap' && config.layout !== 'minimal' && config.apex_config?.legend?.show !== false,
+            title: config.chart_type === 'xy' && config.layout !== 'minimal',
           },
         ),
       this._rawConfig && cardRows(this._rawConfig, isRangeBar(this._rawConfig)),

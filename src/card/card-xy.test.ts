@@ -114,6 +114,15 @@ describe('an xy chart', () => {
     expect(JSON.stringify(await update())).toBe(JSON.stringify(options));
   });
 
+  it('asks for room for the title of its axis in a section', () => {
+    const rows = (config: Record<string, unknown>) => {
+      const card = new Card();
+      card.setConfig({ type: 'custom:apexcharts-card', chart_type: 'xy', header: { show: true, title: 'Energy', size: 'large' }, series: [energy], ...config });
+      return card.getGridOptions().min_rows;
+    };
+    expect(rows({})).toBeGreaterThanOrEqual(rows({ layout: 'minimal' }));
+  });
+
   it('fits a yaxis of the card to its points', async () => {
     const { options } = await drawn({ yaxis: [{ min: 0, max: '|+5|' }], series: [energy] });
     expect(options.yaxis[0]).toMatchObject({ min: 0, max: 33 });

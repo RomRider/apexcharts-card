@@ -182,6 +182,8 @@ export function getLayoutConfig(
       // Not the entries of a polar area or a funnel, which stay out of it unless asked. A treemap's tiles have their names
       show:
         config.chart_type !== 'treemap' &&
+        // ApexCharts would show it for a series and its trend line, not for a series alone
+        (config.chart_type !== 'xy' || config.series_in_graph.filter((serie) => serie.trend_of === undefined).length > 1) &&
         (config.layout !== 'modern' || ((isCategoryChart(config.chart_type) || config.chart_type === 'xy') && !headerShowsDots(config))),
       formatter: getLegendFormatter(config, getHass, graphs, getLegendState, slotSerie),
       markers: getLegendMarkers(config),
@@ -275,7 +277,11 @@ function withLayoutAndApexConfig(config: ChartCardConfig, def: ApexOptions): Ape
     merged = mergeDeep(merged, { grid: { padding: { bottom: pie ? 2 : 0 } } }) as ApexOptions;
   }
   // The points of an xy chart read along both axes
-  if (config.chart_type === 'xy') merged = mergeDeep(merged, { grid: { xaxis: { lines: { show: true } }, padding: { right: 20 } } }) as ApexOptions;
+  if (config.chart_type === 'xy') {
+    // Room for half a point where the minimal layout's plot ends at the card's edges, else for half the last number
+    const padding = config.layout === 'minimal' ? { left: 5, right: 5, bottom: -10 } : { right: 20 };
+    merged = mergeDeep(merged, { grid: { xaxis: { lines: { show: true } }, padding } }) as ApexOptions;
+  }
   if (config.chart_type === 'heatmap') {
     // Without its strip, only the ranges of apex_config make a legend: the card has too many
     const own = config.apex_config?.plotOptions?.heatmap?.colorScale as { ranges?: unknown; gradientLegend?: { enabled?: boolean } } | undefined;
@@ -594,8 +600,14 @@ function getXTooltipFormatter(
   config: ChartCardConfig,
   getHass: () => HomeAssistant | undefined,
   withDate = validateInterval(config.graph_span, 'graph_span') >= HOUR_24 || !!config.span?.offset,
-): ((val: number, opts?: { w: unknown; dataPointIndex: number }) => string) | undefined {
+): ((val: number, opts?: { w: unknown; dataPointIndex: number; seriesIndex?: number }) => string) | undefined {
   if (config.apex_config?.tooltip?.x?.format) return undefined;
+  if (config.chart_type === 'xy') {
+    return (value, opts) => {
+      const { name, text } = xValue(value, config, config.series_in_graph[opts?.seriesIndex ?? 0], getHass());
+      return `${name}: ${text.replace(/<\/?strong>/g, '')}`;
+    };
+  }
   if (isCategoryChart(config.chart_type)) {
     // ApexCharts' own tooltip has the names of the axis, which some slots of a cycle don't have (see cycleAxis)
     const cycle = (hasSlotAxis(config.chart_type) || config.chart_type === 'heatmap') && config.series.some((serie) => serie.cycle);
@@ -836,6 +848,13 @@ function xyTitles(config: ChartCardConfig, hass: HomeAssistant | undefined): (st
   });
 }
 
+// The x of a point as the tooltip shows it: named after its entity, with its unit, or for pairs after the axis of apex_config
+function xValue(value: number, config: ChartCardConfig, serie: ChartCardSeriesConfig | undefined, hass: HomeAssistant | undefined): { name: string; text: string } {
+  const x = xSerieOf(config, serie);
+  if (x) return { name: computeName(0, [x], hass, hass?.states[x.entity]), text: formatValue(value, x, hass) };
+  return { name: String(config.apex_config?.xaxis?.title?.text ?? 'x'), text: `<strong>${myFormatNumber(value, hass?.locale, serie?.float_precision)}</strong>` };
+}
+
 // The points of an xy chart. Those of its lines don't show: ApexCharts only shows its tooltip on a point
 function xyMarkers(config: ChartCardConfig): ApexCharts.ApexMarkers {
   const series = config.series_in_graph;
@@ -861,10 +880,7 @@ function getXYTooltip(
     const hass = getHass();
     const serie = config.series_in_graph[seriesIndex];
     const value = w.seriesData.seriesX[seriesIndex]?.[dataPointIndex];
-    const xSerie = xSerieOf(config, serie);
-    const x = xSerie
-      ? { name: computeName(0, [xSerie], hass, hass?.states[xSerie.entity]), text: formatValue(value, xSerie, hass) }
-      : { name: String(w.config.xaxis?.title?.text ?? 'x'), text: `<strong>${myFormatNumber(value, hass?.locale, serie?.float_precision)}</strong>` };
+    const x = xValue(value, config, serie, hass);
     const time = pointTime?.(seriesIndex, dataPointIndex);
     const when = time === undefined ? undefined : new Date(time);
     return xyTooltip(w, seriesIndex, dataPointIndex, { ...x, value }, tooltipFormatY(w), when, when && pointDate(when, serie, config, hass), custom);

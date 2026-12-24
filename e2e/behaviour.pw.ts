@@ -1606,6 +1606,32 @@ test.describe('category charts', () => {
     expect((await cells(page)).length, 'the period before still shows').toBe(7);
   });
 
+  test('an xy chart draws its pairs, their trend line and a curve, and names both values of a point', async ({ page }) => {
+    // y = 30 - 2x from 0 to 10
+    const pairs = 'return Array.from({ length: 11 }, (_, i) => [i, 30 - 2 * i]);';
+    const days = { entity: 'sensor.temperature', name: 'Days', unit: 'kWh', data_generator: pairs, x: { name: 'Outside', unit: '°C' }, trend: true };
+    await open(page, { chart_type: 'xy', series: [days, { ...days, name: 'Curve', type: 'line', trend: false }] });
+    const points = page.locator('#graph .apexcharts-marker[index="0"]');
+    await expect(points).toHaveCount(11);
+    const texts = (selector: string) => page.locator(`#graph ${selector}`).evaluateAll((all) => all.map((text) => text.textContent).filter((text) => text));
+    expect(await texts('.apexcharts-xaxis-label tspan')).toEqual(['0', '2', '4', '6', '8', '10']);
+    expect(await texts('.apexcharts-xaxis-title-text')).toEqual(['Outside (°C)']);
+    // The trend line goes through its points, from the first to the last
+    const ends = await page.evaluate(() => {
+      const root = document.querySelector('apexcharts-card')!.shadowRoot!;
+      const lines = [...root.querySelectorAll<SVGPathElement>('#graph .apexcharts-line')];
+      const line = lines[lines.length - 1];
+      const at = (length: number) => line.getPointAtLength(length).matrixTransform(line.getScreenCTM()!);
+      const marks = [...root.querySelectorAll('#graph .apexcharts-marker[index="0"]')].map((mark) => mark.getBoundingClientRect());
+      const [first, last] = [marks[0], marks[10]].map((mark) => ({ x: mark.left + mark.width / 2, y: mark.top + mark.height / 2 }));
+      const [start, end] = [at(0), at(line.getTotalLength())];
+      return [start.x - first.x, start.y - first.y, end.x - last.x, end.y - last.y].map(Math.abs);
+    });
+    for (const distance of ends) expect(distance).toBeLessThan(2);
+    await points.nth(3).hover({ force: true });
+    await expect(tooltip(page)).toHaveText(/Days\s*24 kWh\s*Outside\s*3 °C/);
+  });
+
   test('a time chart in place of a bar chart has the tooltip of its own series', async ({ page }) => {
     await open(page, { chart_type: 'bar', series: [{ name: 'Rooms', entities: ROOMS.slice(0, 2) }] });
     await expect(page.locator(`#graph ${SHAPES.bar}`)).toHaveCount(2);

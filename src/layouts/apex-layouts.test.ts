@@ -1723,9 +1723,25 @@ describe('an xy chart', () => {
     expect(text).toMatch(/Heat pump[\s\S]*24\.1 kWh[\s\S]*Outside[\s\S]*7\.3 °C/);
   });
 
+  it('has no legend for one series and its trend line, as any chart of one', () => {
+    for (const layout of ['classic', 'minimal']) {
+      expect(options([{ ...energy, trend: true }], { layout }).legend?.show).toBe(false);
+      expect(options([{ ...energy, trend: true }, energy], { layout }).legend?.show).toBe(true);
+    }
+    const pairs = { entity: 'sensor.energy', data_generator: 'return [];', trend: true };
+    expect([options([pairs]).legend?.show, options([pairs, pairs]).legend?.show]).toEqual([false, true]);
+    expect(options([pairs], { apex_config: { legend: { show: true } } }).legend?.show).toBe(true);
+  });
+
+  it("writes the x in ApexCharts' own tooltip, not a date", () => {
+    const { tooltip } = options([energy], { modern_tooltip: { enabled: false } });
+    expect(tooltip?.custom).toBeUndefined();
+    expect((tooltip?.x?.formatter as Fn)(7.32, { seriesIndex: 0 })).toBe('Outside: 7.3 °C');
+  });
+
   it('shows the pair of a data_generator without a time', () => {
     const external = [{ entity: 'sensor.energy', name: 'Curve', data_generator: 'return [];' }];
-    const { tooltip, legend } = options(external, { apex_config: { xaxis: { title: { text: 'Charge' } } } });
+    const { tooltip } = options(external, { apex_config: { xaxis: { title: { text: 'Charge' } } } });
     const w = {
       globals: { seriesNames: ['Curve'], colors: ['red'], collapsedSeriesIndices: [] },
       seriesData: { series: [[4]], seriesX: [[80]] },
@@ -1734,7 +1750,5 @@ describe('an xy chart', () => {
     const text = String((tooltip?.custom as Fn)({ w, seriesIndex: 0, dataPointIndex: 0 }));
     expect(text).toMatch(/Curve[\s\S]*4(\.0)? kWh[\s\S]*Charge[\s\S]*80/);
     expect(text).not.toContain('2026');
-    // It has no value for the header: the legend names it
-    expect(legend?.show).toBe(true);
   });
 });
