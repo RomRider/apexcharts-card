@@ -1632,6 +1632,20 @@ test.describe('category charts', () => {
     await expect(tooltip(page)).toHaveText(/Days\s*24 kWh\s*Outside\s*3 °C/);
   });
 
+  test('an xy chart does not send the value under the mouse to its sync group as a time', async ({ page }) => {
+    const pairs = 'return Array.from({ length: 11 }, (_, i) => [i, 30 - 2 * i]);';
+    await open(page, { chart_type: 'xy', sync: { group: 'xy' }, series: [{ entity: 'sensor.temperature', data_generator: pairs }] });
+    await page.evaluate(() => {
+      const card = document.querySelector('apexcharts-card') as any;
+      (window as any).sent = [];
+      card._syncSend = (kind: string, value: unknown) => (window as any).sent.push([kind, value]);
+    });
+    await page.locator('#graph .apexcharts-marker[index="0"]').nth(3).hover({ force: true });
+    await expect(tooltip(page)).toHaveText(/24/);
+    await page.waitForTimeout(200);
+    expect(await page.evaluate(() => (window as any).sent.filter(([, value]: [string, unknown]) => value !== undefined))).toEqual([]);
+  });
+
   test('a time chart in place of a bar chart has the tooltip of its own series', async ({ page }) => {
     await open(page, { chart_type: 'bar', series: [{ name: 'Rooms', entities: ROOMS.slice(0, 2) }] });
     await expect(page.locator(`#graph ${SHAPES.bar}`)).toHaveCount(2);

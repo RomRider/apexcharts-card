@@ -2489,7 +2489,8 @@ class ChartsCard extends LitElement {
         chart,
         card: () => this.shadowRoot?.querySelector('ha-card'),
         moved: (x) => (this._pointerX = x),
-        hover: (time) => this._syncSend('hover', time),
+        // What is under the mouse on an xy chart is no time
+        hover: (time) => this._syncSend('hover', this._config?.chart_type === 'xy' ? undefined : time),
         signal,
       });
       this._stateYAxis = undefined;
