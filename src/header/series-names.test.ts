@@ -59,9 +59,11 @@ describe('namedInHeader', () => {
 
   it('is none where the header is not the legend', () => {
     expect(names([rooms, target], { layout: 'classic' })).toEqual([]);
-    for (const header of [undefined, { show: false }, { show: true }, { show: true, show_states: true, show_dots: false }]) {
-      expect(names([rooms, target], { header })).toEqual([]);
-    }
+    for (const header of [undefined, { show: false }, { show: true }]) expect(names([rooms, target], { header })).toEqual([]);
+  });
+
+  it('is there without dots too', () => {
+    expect(names([rooms, target], { header: { show: true, show_states: true, show_dots: false } })).toEqual(['Rooms', 'Target']);
   });
 });
 

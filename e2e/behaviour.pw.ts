@@ -1539,6 +1539,17 @@ test.describe('category charts', () => {
     await states.first().click();
     await expect(states.first()).toHaveClass(/hidden/);
     await expect.poll(columns).toBe(1);
+    // Without dots, the names stay
+    await mountCard(page, { ...FAST, chart_type: 'bar', header: { ...header, show_dots: false }, series: [levels, target] }, MASONRY);
+    await expect(states).toHaveText([/^\s*Levels\s*$/, /^\s*Target\s*$/]);
+    await expect(page.locator('.legend-dot')).toHaveCount(0);
+    // No legend without a header either, unless apex_config asks for it
+    const bare = { ...FAST, chart_type: 'bar', header: { show: false }, series: [levels, target] };
+    await mountCard(page, bare, MASONRY);
+    await expect.poll(columns).toBe(3);
+    await expect(page.locator('#graph .apexcharts-legend-series')).toHaveCount(0);
+    await mountCard(page, { ...bare, apex_config: { legend: { show: true } } }, MASONRY);
+    await expect(page.locator('#graph .apexcharts-legend-text')).toHaveText(['Levels', 'Target']);
   });
 
   // Every hour of the last two days, its value the hour it is

@@ -425,13 +425,13 @@ A polar area, a funnel, a treemap and a heatmap have no room for a previous peri
 
 The entries of a series aren't in the header by default. `show.in_header: true` (or `raw`) on a series with `entities` shows each of them, named after both, eg. `Energy · Oven`, and on an entry only that one. A series without `entities` is in the header as on any chart, unless it has a [`cycle`](cycle.md) or its `data_generator` [names the slots](#slots-from-a-data_generator). `before_now` and `after_now` don't apply: there is no time axis.
 
-On a bar chart or a radar in the `modern` layout, the header takes the place of the legend. A series with several slots (with `entities` or a `cycle`, or whose `data_generator` names them) has no value of its own: the header shows its name, after a dot of its color. The header is then compact, with everything on the left, unless you set its [`mode`](../config/header.md#mode) or [`states_align`](../config/header.md#states_align). It leaves out:
+On a bar chart or a radar in the `modern` layout, the header takes the place of the legend. A series with several slots (with `entities` or a `cycle`, or whose `data_generator` names them) has no value of its own: the header shows its name, after a dot of its color (`show_dots: false` leaves out the dot). The header is then compact, with everything on the left, unless you set its [`mode`](../config/header.md#mode) or [`states_align`](../config/header.md#states_align). It leaves out:
 
 * the only series of a chart (the periods of `compare` don't count, and aren't named either),
 * a series with an entry in the header, whose name is there already, eg. `Energy · Oven`,
 * a series with `show.in_header: false`.
 
-The legend names the series instead in the other layouts, or when the header shows no states or no dots (`show_states: false` or `show_dots: false`). It doesn't show for a single series: `legend: { show: true, showForSingleSeries: true }` in [`apex_config`](../advanced/apex-config.md) brings it back.
+The `classic` and `minimal` layouts have the legend of the chart instead. In the `modern` layout, it only shows when you ask for it, also when the header is hidden or shows no states (`show_states: false`): set `legend: { show: true }` in [`apex_config`](../advanced/apex-config.md), with `showForSingleSeries: true` for a single series.
 
 A polar area and a funnel have a legend, which names the slices and the stages, unless each is a series of its own in the header. A treemap has none: its tiles carry their names. Under a heatmap is its scale of colors.
 

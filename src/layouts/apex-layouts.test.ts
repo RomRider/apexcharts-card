@@ -1093,10 +1093,20 @@ describe('bar charts', () => {
 
   it('shows the legend in the modern layout when the header doesn’t name every series: a polar area’s slices, a funnel’s stages', () => {
     expect(layout({}, [rooms, rooms]).legend?.show).toBe(false);
-    expect(layout({ header: { show: true, show_states: true, show_dots: false } }, [rooms, rooms]).legend?.show).toBe(true);
     expect(layout({ chart_type: 'polarArea' }, [rooms]).legend?.show).toBe(true);
     expect(layout({}, [{ entity: 'sensor.s0' }, { entity: 'sensor.s0' }]).legend?.show).toBe(false);
     expect(layout({ layout: 'classic' }, [{ entity: 'sensor.s0' }]).legend?.show).toBe(true);
+  });
+
+  it('has no legend on a bar chart or a radar in the modern layout, whatever the header shows, unless apex_config asks for it', () => {
+    for (const chart_type of ['bar', 'radar']) {
+      for (const header of [{ show: false }, { show: true, show_states: false }, { show: true, show_states: true, show_dots: false }]) {
+        expect(layout({ chart_type, header }, [rooms, rooms]).legend?.show).toBe(false);
+        expect(layout({ chart_type, header, apex_config: { legend: { show: true } } }, [rooms, rooms]).legend?.show).toBe(true);
+      }
+    }
+    // Nothing else names the slices
+    expect(layout({ chart_type: 'polarArea', header: { show: false } }, [rooms]).legend?.show).toBe(true);
   });
 
   it('names the slots of a cycle that fit under the axis, never slanted', () => {

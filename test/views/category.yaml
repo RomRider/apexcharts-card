@@ -1185,7 +1185,7 @@ cards:
 
       - type: custom:apexcharts-card
         chart_type: bar
-        header: { show: true, title: 'show_dots: false, the legend names the series', show_dots: false }
+        header: { show: true, title: 'show_dots: false: the names stay, without dots', show_dots: false }
         series: *named
 
       - type: custom:apexcharts-card
@@ -1199,3 +1199,11 @@ cards:
         header: { show: true, title: 'names, and the legend with apex_config' }
         apex_config: { legend: { show: true } }
         series: *named
+
+      - type: custom:apexcharts-card
+        chart_type: radar
+        header: { show: true, title: 'show_states: false, the legend with apex_config', show_states: false }
+        apex_config: { legend: { show: true } }
+        series:
+          - { name: Energy, entities: *rooms_named }
+          - { name: Twice as much, transform: 'return x * 2;', entities: *rooms_named }

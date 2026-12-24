@@ -178,13 +178,14 @@ export function getLayoutConfig(
     },
     legend: {
       position: 'bottom',
-      // The modern header already names every series with its value: apex_config.legend.show brings the legend back.
-      // Not the entries of a polar area or a funnel, which stay out of it unless asked. A treemap's tiles have their names
+      // In the modern layout, the header is the legend, and none shows without it: apex_config.legend.show brings it back.
+      // But the header leaves out the slices of a polar area and the stages of a funnel, unless asked, and nothing else
+      // names them. A treemap's tiles have their names
       show:
         config.chart_type !== 'treemap' &&
         // ApexCharts would show it for a series and its trend line, not for a series alone
         (config.chart_type !== 'xy' || config.series_in_graph.filter((serie) => serie.trend_of === undefined).length > 1) &&
-        (config.layout !== 'modern' || (isCategoryChart(config.chart_type) && !headerShowsDots(config))),
+        (config.layout !== 'modern' || (isCategoryChart(config.chart_type) && !hasSlotAxis(config.chart_type) && !headerShowsDots(config))),
       formatter: getLegendFormatter(config, getHass, graphs, getLegendState, slotSerie),
       markers: getLegendMarkers(config),
       // The groups of a bar chart's columns are the card's own (see barGroup)

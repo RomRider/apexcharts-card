@@ -572,12 +572,13 @@ describe('a data_generator that names slots', () => {
     // A generator of one value has its state
     const one = { entity: 'sensor.panel', data_generator: 'return [[Date.now(), 3]];' };
     expect(inHeader((await drawn({ header, series: [one] })).card)).toEqual([['Panel', true]]);
-    // In the other layouts, and without dots, the legend names it
-    for (const other of [{ layout: 'classic', header }, { header: { ...header, show_dots: false } }]) {
-      const { card: legend } = await drawn({ ...other, series: [energy, { entity: 'sensor.kitchen' }] });
-      expect(inHeader(legend)).toEqual([['Kitchen', true]]);
-      expect(legend._headerDots()).toBe(false);
-    }
+    // Not in the other layouts, where the legend names it
+    const { card: classic } = await drawn({ layout: 'classic', header, series: [energy, { entity: 'sensor.kitchen' }] });
+    expect(inHeader(classic)).toEqual([['Kitchen', true]]);
+    // Without dots, the names stay
+    const { card: plain } = await drawn({ header: { ...header, show_dots: false }, series: [energy, { entity: 'sensor.kitchen' }] });
+    expect(inHeader(plain)).toEqual([['Energy', false], ['Kitchen', true]]);
+    expect(plain._headerDots()).toBe(false);
   });
 
   it('leaves it to the legend of a polar area to name the slices, unless apex_config sets it', async () => {

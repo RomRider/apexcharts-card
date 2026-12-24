@@ -1,5 +1,4 @@
 import { ChartCardConfig, ChartCardSeriesConfig } from '../types/types';
-import { headerShowsDots } from '../layouts/modern';
 import { hasSlotAxis, hasSlots } from '../series/category';
 
 /**
@@ -8,7 +7,8 @@ import { hasSlotAxis, hasSlots } from '../series/category';
  * periods, as on time charts, nor a series with an entry in the header, whose state names it too.
  */
 export function namedInHeader(config: ChartCardConfig, graphs?: Parameters<typeof hasSlots>[1]): ChartCardSeriesConfig[] {
-  if ((!hasSlotAxis(config.chart_type) && config.chart_type !== 'xy') || !headerShowsDots(config)) return [];
+  if (!hasSlotAxis(config.chart_type) && config.chart_type !== 'xy') return [];
+  if (config.layout !== 'modern' || !config.header?.show || !config.header.show_states) return [];
   // Entries are out of the chart: their series draws them. A trend line goes with its series
   const drawn = config.series.filter((serie) => serie.show?.in_chart !== false && serie.compare_of === undefined && serie.trend_of === undefined);
   if (drawn.length < 2) return [];
