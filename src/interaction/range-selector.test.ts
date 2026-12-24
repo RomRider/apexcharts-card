@@ -386,6 +386,17 @@ describe('presetConfig', () => {
     }
   });
 
+  it('leaves the buckets alone too when it is the preset that sets the cycle', () => {
+    const usual = { chart_type: 'bar' as const, all_series_config: { cycle: 'week' as const } };
+    const adapted = presetConfig(card(), builtIn('last_year', { config: usual }), true);
+    expect(adapted.series.map((serie) => [serie.cycle, serie.statistics?.period, serie.group_by?.duration]).slice(0, 2)).toEqual([
+      ['week', 'hour', undefined],
+      ['week', undefined, '1h'],
+    ]);
+    const one = presetConfig(card(), builtIn('last_year', { config: { chart_type: 'bar', series: [{ index: 1, cycle: 'week' }] } }), true);
+    expect(one.series[1].group_by?.duration).toBe('1h');
+  });
+
   it('gives the statistics of the entries of a category chart the bucket size too', () => {
     const bar = card({
       chart_type: 'bar',
