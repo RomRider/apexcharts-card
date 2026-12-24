@@ -138,6 +138,18 @@ describe('a heatmap', () => {
     expect(JSON.stringify(next)).toBe(JSON.stringify(options));
   });
 
+  it('is updated when the theme changes: its tints are of the card behind them', async () => {
+    const refreshed = async (config: Record<string, unknown>) => {
+      const { card } = await drawn(config);
+      card._refreshForEval = vi.fn();
+      const [light, dark] = [{ darkMode: false }, { darkMode: true }];
+      for (const themes of [light, light, dark, dark]) card.hass = { ...hass, themes };
+      // The first themes, then the dark ones
+      return card._refreshForEval.mock.calls;
+    };
+    expect(await refreshed({ graph_span: '1w', series: [energy] })).toEqual([['update'], ['update']]);
+  });
+
   it('draws nothing before its data, nor a value of its series in the header', async () => {
     const { card } = await drawn({ graph_span: '1w', series: [energy, { entity: 'sensor.energy', name: 'Meter', show: { in_chart: false, in_header: 'raw' } }] });
     card._graphs[0].slots = undefined;

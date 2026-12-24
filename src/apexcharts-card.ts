@@ -811,6 +811,8 @@ class ChartsCard extends LitElement {
     const previousStates = this._hass?.states;
     // A rename of an entity, device or area changes the names, not the states
     const namesChanged = entityNameFormatterChanged(this._sourceHass, hass);
+    // The tints of a heatmap are of the card's background, light or dark
+    const themeChanged = this._config?.chart_type === 'heatmap' && this._sourceHass?.themes !== hass.themes;
     this._sourceHass = hass;
     this._hass = hass;
     // A config whose `[[[ ]]]` code waited for the states, or read an entity that changed and now gives another
@@ -906,6 +908,8 @@ class ChartsCard extends LitElement {
       // And the now marker, an annotation set by the update
       const now = [this._config.now?.label, this._config.now?.color].some(isCode);
       this._refreshForEval(bounds || thresholds || now || this._evalPending === 'update' ? 'update' : 'redraw');
+    } else if (themeChanged) {
+      this._refreshForEval('update');
     }
   }
 
