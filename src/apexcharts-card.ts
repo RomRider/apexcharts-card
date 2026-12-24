@@ -1905,6 +1905,11 @@ class ChartsCard extends LitElement {
   // data_generator names can't be drawn
   private _dataErrors(): string[] {
     const errors = (this._graphs ?? []).flatMap((graph) => [graph?.actionError, graph?.slotsError]);
+    // As categoryConfigError for a series with entities: these slots are only known now
+    const { chart_type: type, series_in_graph: drawn = [] } = this._config ?? {};
+    if (isOneRow(type) && drawn.length > 1 && drawn.some((serie) => this._namesSlots(serie))) {
+      errors.push(`chart_type: ${type} draws one series whose data_generator names slots, without other series`);
+    }
     return [...new Set(errors.filter((error): error is string => !!error))];
   }
 

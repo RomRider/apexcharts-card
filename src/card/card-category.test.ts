@@ -619,4 +619,20 @@ describe('a data_generator that names slots', () => {
     const { card } = await drawn({ series: [{ ...energy, group_by: { func: 'avg' } }] });
     expect(card._dataErrors()).toEqual(['series[0].group_by.func: needs times, and the data_generator gives slot names']);
   });
+
+  it('warns that a polar area or a funnel draws it alone, as a series with entities', async () => {
+    const other = { entity: 'sensor.kitchen' };
+    for (const chart_type of ['polarArea', 'funnel']) {
+      const { card } = await drawn({ chart_type, series: [other, energy] });
+      expect(card._dataErrors()).toEqual([
+        `chart_type: ${chart_type} draws one series whose data_generator names slots, without other series`,
+      ]);
+      const alone = await drawn({ chart_type, series: [{ ...other, show: { in_chart: false } }, energy] });
+      expect(alone.card._dataErrors()).toEqual([]);
+      const own = await drawn({ chart_type, series: [other, { entity: 'sensor.bedroom' }] });
+      expect(own.card._dataErrors()).toEqual([]);
+    }
+    const bar = await drawn({ series: [other, energy] });
+    expect(bar.card._dataErrors()).toEqual([]);
+  });
 });
