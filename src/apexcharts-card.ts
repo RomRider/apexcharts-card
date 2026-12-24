@@ -3207,23 +3207,24 @@ class ChartsCard extends LitElement {
   private _xyData(): { points: XYPoint[][]; xaxis?: ApexCharts.ApexXAxis } {
     const config = this._config as ChartCardConfig;
     const drawn = config.series_in_graph;
+    const pointsOf = (serie: ChartCardSeriesConfig): XYPoint[] => {
+      const history = this._graphs?.[serie.index]?.history ?? [];
+      const x = config.series.findIndex((other) => other.x_of === serie.index && !other.pairs);
+      return x < 0 ? (history as XYPoint[]) : xyPoints(history, this._graphs?.[x]?.history);
+    };
+    const values = drawn.map((serie) => (serie.trend_of === undefined ? pointsOf(serie) : []));
     const compared: (number | null)[] = [];
     this._graphs?.forEach((graph, index) => {
       const serie = config.series[index];
       if (!graph) return;
-      if (serie.show.in_header !== 'raw') this._headerState[index] = graph.lastState;
-      this._legendNow[index] = graph.lastState;
-      if (serie.compare_of !== undefined && !(serie.compare_of in compared)) compared[serie.compare_of] = graph.lastState;
+      const last = serie.show.in_chart ? (values[drawn.indexOf(serie)]?.slice(-1)[0]?.[1] ?? null) : graph.lastState;
+      if (serie.show.in_header !== 'raw') this._headerState[index] = last;
+      this._legendNow[index] = last;
+      if (serie.compare_of !== undefined && !(serie.compare_of in compared)) compared[serie.compare_of] = last;
     });
     this._comparedValues = compared;
-    const pointsOf = (serie: ChartCardSeriesConfig): XYPoint[] => {
-      const history = this._graphs?.[serie.index]?.history ?? [];
-      const x = config.series.findIndex((other) => other.x_of === serie.index && !other.pairs);
-      const points = x < 0 ? (history as XYPoint[]) : xyPoints(history, this._graphs?.[x]?.history);
-      return serie.invert ? points.map(([own, y, ts]) => [own, -y, ts]) : points;
-    };
     const hidden = this._chartHiddenSeries(this._seriesNames());
-    const own = drawn.map((serie) => (serie.trend_of === undefined ? pointsOf(serie) : []));
+    const own = drawn.map((serie, i) => (serie.invert ? values[i].map(([x, y, ts]): XYPoint => [x, -y, ts]) : values[i]));
     const points = drawn.map((serie, i) => {
       if (serie.trend_of === undefined) return own[i];
       const of = drawn.findIndex(({ index }) => index === serie.trend_of);

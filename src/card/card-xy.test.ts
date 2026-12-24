@@ -93,6 +93,18 @@ describe('an xy chart', () => {
     expect(card._comparedValues[0]).toBe(22);
   });
 
+  it('shows the value of the last point in the header, not of a later day without a temperature', async () => {
+    // Until the 5th
+    const span = { offset: '-4d' };
+    const { card, options } = await drawn({ span, series: [{ ...energy, invert: true, compare: '-1month' }] });
+    expect(options.series[0].data[options.series[0].data.length - 1]).toEqual([4, -22]);
+    expect(card._headerState[0]).toBe(22);
+    expect(card._comparedValues[0]).toBe(32);
+    // Nor of a day without an energy, eg. the elevation of the sun once it is down
+    const sun = await drawn({ series: [{ ...energy, transform: 'return x > 16 ? x : null;' }] });
+    expect(sun.card._headerState[0]).toBe(18);
+  });
+
   it('draws the pairs of a data_generator, out of the header', async () => {
     const { card, options } = await drawn({ series: [energy, { entity: 'sensor.energy', name: 'Curve', type: 'line', data_generator: 'return [[-5.5, 40], [20.25, 3]];' }] });
     expect(options.series[1].data).toEqual([[-5.5, 40], [20.25, 3]]);
