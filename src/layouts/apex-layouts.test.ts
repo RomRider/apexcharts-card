@@ -11,6 +11,7 @@ import {
   besidePlot,
 } from './apex-layouts';
 import { liveHass } from '../data/eval-hass';
+import GraphEntry from '../data/graphEntry';
 import { xySeries } from '../series/xy';
 import { TIMELINE_ROW_HEIGHT } from '../series/timeline';
 import { DEFAULT_AREA_OPACITY, DEFAULT_LEGEND_MARKER_WIDTH } from '../card/const';
@@ -1365,16 +1366,33 @@ describe('polarArea, funnel and treemap charts', () => {
     ],
   };
   // The slots' series once drawn: the entries Kitchen and Bedroom
-  const options = (chart_type: string, card: Record<string, unknown> = {}, series: Record<string, unknown>[] = [rooms]) => {
+  const options = (chart_type: string, card: Record<string, unknown> = {}, series: Record<string, unknown>[] = [rooms], graphs?: unknown[]) => {
     const external = { type: 'custom:apexcharts-card', chart_type, series, ...card } as ChartCardExternalConfig;
     const config = withCardDefaults({ ...external, series: entrySeries(external) });
     config.series.forEach((serie, index) => fillSeries(serie, index, config.chart_type, config.graph_span));
     config.series_in_graph = config.series.filter((serie) => serie.show.in_chart);
     config.series_in_brush = [];
     const slotSerie = (i: number, j: number) => (i === 0 ? config.series[1 + j] : undefined);
-    return getLayoutConfig(config, () => unitHass, undefined, undefined, undefined, undefined, undefined, slotSerie);
+    return getLayoutConfig(config, () => unitHass, graphs as GraphEntry[] | undefined, undefined, undefined, undefined, undefined, slotSerie);
   };
   type Fn = (...args: any[]) => any;
+
+  it('labels a slice or a stage without a value N/A, as the header, not the 0 it is drawn as', () => {
+    const globals = { labels: ['Kitchen', 'Bedroom'], series: [21, 0] };
+    const label = (chart_type: string, slot: number, series: Record<string, unknown>[], graphs: unknown[]) => {
+      const formatter = options(chart_type, {}, series, graphs).dataLabels?.formatter as Fn;
+      return chart_type === 'polarArea' ? formatter(50, { seriesIndex: slot, w: { globals } }) : formatter(slot ? null : 21, { seriesIndex: 0, dataPointIndex: slot, w: { globals } });
+    };
+    // Entries, and the slots of a series, which has them all
+    const entries = [undefined, { lastState: 21 }, { lastState: null }];
+    const slots = { slots: [['Kitchen', 21], ['Bedroom', null]] };
+    for (const graphs of [entries, [undefined, slots, slots]]) {
+      expect([0, 1].map((slot) => label('polarArea', slot, [rooms], graphs))).toEqual(['21', 'N/A']);
+      expect([0, 1].map((slot) => label('funnel', slot, [rooms], graphs))).toEqual(['Kitchen: 21', 'Bedroom: N/A']);
+    }
+    // A real 0
+    expect(label('polarArea', 1, [rooms], [undefined, { lastState: 21 }, { lastState: 0 }])).toBe('0');
+  });
 
   it('draws a polar area of values with their labels, as a pie', () => {
     const polar = options('polarArea');

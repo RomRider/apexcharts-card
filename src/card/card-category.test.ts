@@ -585,17 +585,23 @@ describe('a data_generator that names slots', () => {
     const items = (card: any) => card._stateItems().map(({ slice }: any) => slice && [slice.name, slice.value]);
     for (const chart_type of ['polarArea', 'funnel']) {
       const { card } = await drawn({ chart_type, header, categories: ['Garage', 'Office'], series: [energy] });
-      // In the order of the chart, without the slot of `categories` that has no slice
-      expect(items(card)).toEqual([['Office', 2], ['Kitchen', 4]]);
+      // In the order of the chart, with the slot of `categories` that has no value: the chart keeps its place
+      expect(items(card)).toEqual([['Garage', null], ['Office', 2], ['Kitchen', 4]]);
       expect(card._headerDots()).toBe(true);
       expect(card._statesHeader()).toMatchObject({ mode: 'compact', states_align: 'start' });
       // Each in its colour, and hidden by itself: a funnel's stages are the points of one series
       const slices = card._stateItems().map(({ slice }: any) => slice);
-      expect(slices.map(({ color }: any) => color)).toEqual(card._computeChartColors(false).slice(1));
-      const [state] = card._stateItems();
+      expect(slices.map(({ color }: any) => color)).toEqual(card._computeChartColors(false));
+      const [, state] = card._stateItems();
       card._hiddenInChart = [1];
       expect(card._stateEntry(state.serie, state.slice).classes.includes('hidden')).toBe(chart_type === 'polarArea');
     }
+  });
+
+  it('shows the values of its slices before `invert`, as their labels and the tooltip', async () => {
+    const series = [{ ...energy, invert: true, data_generator: "return [['A', -1], ['B', 2], ['C', null]];" }];
+    const { card } = await drawn({ chart_type: 'polarArea', header: { show: true, show_states: true }, series });
+    expect(card._stateItems().map(({ slice }: any) => slice.value)).toEqual([-1, 2, null]);
   });
 
   it('has none of them there when the series is out of the header, nor in the other layouts, whose legend has them', async () => {
@@ -628,7 +634,13 @@ describe('a data_generator that names slots', () => {
         c.setConfig({ type: 'custom:apexcharts-card', chart_type, header, series });
         return c.getGridOptions().min_rows;
       };
-      expect(rows([slices])).toBeGreaterThanOrEqual(rows([{ ...slices, show: { in_header: false } }]));
+      expect(rows([slices])).toBeGreaterThan(rows([{ ...slices, show: { in_header: false } }]));
+      // A tap on a stage, which ApexCharts can't hide, opens its more-info dialog
+      const [{ serie }] = card._stateItems();
+      const fired: any[] = [];
+      card.dispatchEvent = (ev: any) => fired.push(ev.detail);
+      card._stateEntry(serie).onAction({ detail: { action: 'tap' } });
+      expect(fired).toEqual(chart_type === 'funnel' ? [{ config: { entity: 'sensor.kitchen' }, action: 'tap' }] : []);
     }
     // Without dots, or with a mode of its own
     const { card: plain } = await drawn({ chart_type: 'polarArea', header: { ...header, show_dots: false, mode: 'stacked' }, series: [slices] });
@@ -637,6 +649,18 @@ describe('a data_generator that names slots', () => {
     // On a bar chart, with the name of their series
     const { card: bar } = await drawn({ header, series: [{ ...slices, show: { in_header: true } }] });
     expect(inHeader(bar)).toEqual([['Rooms · Kitchen', true], ['Rooms · Panel', true]]);
+  });
+
+  it('lists the entries in the order `categories` gives the chart, with its empty slots', async () => {
+    const entities = [{ entity: 'sensor.kitchen' }, { entity: 'sensor.bedroom' }, { entity: 'sensor.panel' }];
+    const { card } = await drawn({
+      chart_type: 'funnel',
+      header: { show: true, show_states: true },
+      categories: ['Panel', 'Garage', 'Bedroom'],
+      series: [{ name: 'Rooms', entities }, { entity: 'binary_sensor.front', show: { in_chart: false } }],
+    });
+    const names = card._stateItems().map(({ serie, slice }: any) => slice?.name ?? card._headerName(serie));
+    expect(names).toEqual(['Panel', 'Garage', 'Bedroom', 'Kitchen', 'Front']);
   });
 
   it('draws a line over its slots without points, as over entries, and one of a single slot as its point', async () => {

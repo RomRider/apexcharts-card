@@ -45,23 +45,16 @@ export function defaultLineWidth(layout: string | undefined): number {
   return layout === 'modern' ? MODERN_STROKE_WIDTH : 5;
 }
 
-// The header shows every series of the chart, each with a dot of its color: the legend would repeat it. On a bar chart, a
-// radar or an xy chart, it shows the name of those without a value (see namedInHeader)
+// The header shows every series of the chart, each with a dot of its color. Always on the charts whose header names what
+// they draw: series without a value (see namedInHeader), slices and stages
 export function headerShowsDots(config: ChartCardConfig): boolean {
   return (
     config.layout === 'modern' &&
     !!config.header?.show &&
     !!config.header.show_states &&
     config.header.show_dots !== false &&
-    (hasSlotAxis(config.chart_type) || config.chart_type === 'xy' ||
-      config.series_in_graph.every(
-        (serie) =>
-          // The copies `compare` draws over the previous periods go with their series
-          serie.compare_of !== undefined ||
-          (serie.show.in_header && !hasSlots(serie)) ||
-          // A polar area's slices, a funnel's stages: entries, or those of the series
-          (isOneRow(config.chart_type) &&
-            (serie.entities ? config.series.every((entry) => entry.entry_of !== serie.index || !!entry.show.in_header) : !!serie.show.in_header)),
-      ))
+    (hasSlotAxis(config.chart_type) || isOneRow(config.chart_type) || config.chart_type === 'xy' ||
+      // The copies `compare` draws over the previous periods go with their series
+      config.series_in_graph.every((serie) => serie.compare_of !== undefined || (serie.show.in_header && !hasSlots(serie))))
   );
 }

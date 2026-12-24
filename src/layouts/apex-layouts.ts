@@ -1067,7 +1067,10 @@ function getDataLabelsFormatter(
       if (!serie || serie.show.datalabels === false) return '';
       const drawn = polar && serie.show.datalabels !== 'percent' ? (opts.w.globals.series[slot] as number) : value;
       const shown = serie.invert && drawn ? -drawn : drawn;
-      const text = myFormatNumber(shown, getHass()?.locale, serie.float_precision);
+      // Without a value, a slice is drawn as 0
+      const graph = graphs?.[serie.index];
+      const own = graph?.slots ? graph.slots.find(([name]) => name === opts.w.globals.labels?.[slot])?.[1] : graph?.lastState;
+      const text = graph && own == null ? NO_VALUE : myFormatNumber(shown, getHass()?.locale, serie.float_precision);
       return polar ? text : `${opts.w.globals.labels?.[slot] ?? ''}: ${text}`;
     };
   }

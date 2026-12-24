@@ -225,6 +225,11 @@ export const stylesApex: CSSResultGroup = css`
     position: relative;
   }
 
+  /* Reached with the keyboard: the ring inside, or the header cuts it */
+  #states__state:focus-visible {
+    outline-offset: -2px;
+  }
+
   /* header.states_align */
   #header__states.align-start,
   #header__states.align-axis {

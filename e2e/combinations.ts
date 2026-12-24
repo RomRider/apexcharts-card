@@ -134,7 +134,7 @@ export function caseConfig(c: Case): Record<string, unknown> {
     case 'funnel':
     case 'treemap':
       config.chart_type = c.chart;
-      // A value per room, the first one in the header: one state, as the line chart's
+      // A value per room, the first one in the header: one state, as the line chart's (on a polar area and a funnel, all)
       series.splice(0, series.length, {
         name: 'Humidity',
         entities: ROOMS.map((name, i) => ({

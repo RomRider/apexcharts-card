@@ -573,6 +573,27 @@ cards:
             entities: *levels
 
       - type: custom:apexcharts-card
+        chart_type: polarArea
+        categories: [CO2, Garage]
+        header: { show: true, title: 'polarArea: categories: CO2, Garage empty, then the others; one left out of the header, the dots stay' }
+        series:
+          - name: Levels
+            entities:
+              - { entity: sensor.outside_humidity, name: Humidity }
+              - { entity: sensor.carbon_monoxide, name: CO, show: { in_header: false } }
+              - { entity: sensor.carbon_dioxide, name: CO2 }
+
+      - type: custom:apexcharts-card
+        chart_type: funnel
+        categories: [Used, Stored]
+        header: { show: true, title: 'funnel: names from the code, invert (-6, -4, -2 in the header too), Stored empty, Sold N/A; a tap opens the more-info' }
+        series:
+          - entity: sensor.outside_temperature
+            unit: kWh
+            invert: true
+            data_generator: "return [['Produced', -6], ['Used', -4], ['Lost', -2], ['Sold', null]];"
+
+      - type: custom:apexcharts-card
         chart_type: funnel
         header: { show: true, title: 'funnel: the entries of a series, stage and value on each' }
         series:
