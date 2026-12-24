@@ -587,6 +587,23 @@ describe('a data_generator that names slots', () => {
     ]);
   });
 
+  it("leaves an entry its one slot, with the last value of its generator, whose text is a time", async () => {
+    const at = 'new Date(Date.now() - 3600000).toISOString()';
+    const temperature = {
+      name: 'T',
+      show: { in_header: true },
+      entities: [
+        { entity: 'sensor.kitchen', data_generator: `return [['2026-01-01T00:00:00Z', 3], [${at}, 5]];` },
+        { entity: 'sensor.bedroom' },
+      ],
+    };
+    const { card, slots } = await drawn({ series: [temperature] });
+    expect(slots).toEqual({ labels: ['Kitchen', 'Bedroom'], data: [[5, 19]], sources: [[1, 2]] });
+    expect(card._stateShown(card._config.series[1])).toBe(true);
+    const polar = await drawn({ chart_type: 'polarArea', series: [temperature] });
+    expect(polar.slots.data).toEqual([[5, 19]]);
+  });
+
   it('shows above the chart why it draws nothing', async () => {
     const { card } = await drawn({ series: [{ ...energy, group_by: { func: 'avg' } }] });
     expect(card._dataErrors()).toEqual(['series[0].group_by.func: needs times, and the data_generator gives slot names']);

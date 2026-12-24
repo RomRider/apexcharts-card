@@ -1446,7 +1446,8 @@ class ChartsCard extends LitElement {
       // A series with entities draws their values: it loads none of its own
       if (!serie.entity || serie.entities) return undefined;
       const graphEntry = new GraphEntry(index, this._graphSpan, caching, serie, config.span, this._codeScope(config));
-      graphEntry.namesSlots = isCategoryChart(config.chart_type);
+      // Not an entry, which is one slot
+      graphEntry.namesSlots = isCategoryChart(config.chart_type) && serie.entry_of === undefined;
       graphEntry.onNewStates = () => this._dataChanged();
       if (this._hass) graphEntry.hass = this._hass;
       return graphEntry;
