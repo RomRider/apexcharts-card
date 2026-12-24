@@ -55,6 +55,22 @@ const drawn = async (card: Record<string, unknown>, previous: Record<string, str
   return { card: c, ...c._categoryData() };
 };
 
+// What the card sends ApexCharts once the data is there
+const sent = async (config: Record<string, unknown>) => {
+  const { card } = await drawn(config);
+  const updateOptions = vi.fn();
+  card._apexChart = {
+    w: { globals: { collapsedSeriesIndices: [], ancillaryCollapsedSeriesIndices: [] } },
+    getState: () => ({}),
+    updateOptions,
+  };
+  Object.defineProperty(card, 'updateComplete', { value: Promise.resolve(true) });
+  card._redrawGradientFills = vi.fn();
+  await card._updateData('loaded');
+  expect(updateOptions).toHaveBeenCalledTimes(1);
+  return updateOptions.mock.calls[0][0];
+};
+
 describe('a bar chart', () => {
   it('draws a series with entities and a series of its own in their slots', async () => {
     const { slots, card } = await drawn({
@@ -559,6 +575,14 @@ describe('a data_generator that names slots', () => {
       { name: 'Energy', labels: ['Kitchen', 'Office'], values: [4, 2], sources: [1, 1] },
     ]);
     expect(card._inChart(card._config.series[1])).toBe(1);
+  });
+
+  it("shades its group in a treemap, as a series' with entities, beside a series of its own in its colour", async () => {
+    const { series } = await sent({
+      chart_type: 'treemap',
+      series: [energy, { name: 'T', entities: [{ entity: 'sensor.bedroom' }] }, { entity: 'sensor.kitchen', color: '#ff0000' }],
+    });
+    expect(series.map((group: any) => group.data.map((tile: any) => tile.fillColor))).toEqual([[undefined, undefined], [undefined], ['#ff0000']]);
   });
 
   it('draws the previous period beside its slots, from the generator run over that period', async () => {

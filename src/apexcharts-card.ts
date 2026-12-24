@@ -2691,9 +2691,10 @@ class ChartsCard extends LitElement {
         }
       } else if (this._config.chart_type === 'treemap') {
         const { groups = [] } = this._categoryData();
-        // A series of its own has its colour, an entry its series', which ApexCharts shades
+        // A series of its own has its colour, the tiles of a series of several slots its group's, which ApexCharts shades
         const series = this._config.series;
-        graphData.series = treemapSeries(groups, (source) => (series[source].entry_of === undefined ? this._headerColors[source] : undefined));
+        const grouped = (source: number) => series[source].entry_of !== undefined || this._namesSlots(series[source]);
+        graphData.series = treemapSeries(groups, (source) => (grouped(source) ? undefined : this._headerColors[source]));
       } else if (isOneRow(this._config.chart_type)) {
         const { slots } = this._categoryData();
         const [values] = slots.data;
