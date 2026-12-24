@@ -746,6 +746,10 @@ export const stylesApex: CSSResultGroup = css`
     padding-bottom: 2px;
     line-height: 1.4;
   }
+  /* The states' box only takes back the padding under them, or the header cuts the tails of their letters */
+  #header #header__states.mode-compact {
+    margin-bottom: -2px;
+  }
   #header__states.mode-compact #state__name {
     order: -1;
     font-size: var(--apexcharts-card-header-name-font-size, 1em);

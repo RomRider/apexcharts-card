@@ -1391,6 +1391,20 @@ test.describe('arrows of the range selector', () => {
   }
 });
 
+// The states' box takes back the margin around them, which compact ones don't have above and below
+for (const [name, header] of Object.entries({ normal: {}, small: { size: 'small' }, large: { size: 'large' }, 'with a title': { title: 'Power' } }))
+  test(`a compact header shows its names whole, down to the tail of a g: ${name}`, async ({ page }) => {
+    const series = [{ entity: 'sensor.temperature', name: 'Energy', data_generator: 'return [[Date.now(), 1]];' }];
+    await open(page, { header: { show: true, show_states: true, mode: 'compact', ...header }, series });
+    const cut = await page.evaluate(() => {
+      const root = document.querySelector('apexcharts-card')!.shadowRoot!;
+      const box = (selector: string) => root.querySelector(selector)!.getBoundingClientRect();
+      return { bottom: box('#state__name').bottom - box('#header').bottom, top: box('#header').top - box('#state__name').top };
+    });
+    expect(cut.bottom).toBeLessThanOrEqual(0.1);
+    expect(cut.top).toBeLessThanOrEqual(0.1);
+  });
+
 // In a section, the chart takes the height the states leave. They take more once their values and stats are loaded: a line
 // for the stats, another for a state that doesn't fit beside the others, or they move from the side to the top.
 test.describe('the chart is drawn once, at the height its states leave', () => {
