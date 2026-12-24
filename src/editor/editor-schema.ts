@@ -84,9 +84,10 @@ export function seriesSummary(series: Record<string, unknown>, card: Record<stri
     entries?.map((entry) => (typeof entry?.name === 'string' ? entry.name : entry?.entity ?? series.entity)).join(', '),
     series.type,
     groupBy?.func && groupBy.func !== 'raw' ? [groupBy.func, duration].filter(Boolean).join(' ') : undefined,
-    statistics ? ['statistics:', statistics.type ?? 'mean', statistics.period ?? (cycle ? undefined : 'hour')].filter(Boolean).join(' ') : undefined,
+    statistics ? ['statistics:', statistics.type ?? 'mean', statistics.period ?? (cycle || card.chart_type === 'xy' ? undefined : 'hour')].filter(Boolean).join(' ') : undefined,
     cycle ? `cycle: ${cycle}` : undefined,
     series.rows ? `rows: ${series.rows}` : undefined,
+    series.x ? `x: ${obj(series.x)?.entity ?? obj(series.x)?.attribute ?? obj(series.x)?.name ?? series.x}` : undefined,
     series.data_generator ? 'data_generator' : undefined,
   ]
     .filter((part) => typeof part === 'string' && part)
@@ -217,7 +218,7 @@ export const configForm = {
   schema: [
     {
       name: 'chart_type',
-      selector: select('line', 'scatter', 'pie', 'donut', 'radialBar', 'timeline', 'bar', 'radar', 'polarArea', 'treemap', 'funnel', 'heatmap'),
+      selector: select('line', 'scatter', 'pie', 'donut', 'radialBar', 'timeline', 'bar', 'radar', 'polarArea', 'treemap', 'funnel', 'heatmap', 'xy'),
     },
     { name: 'horizontal', selector: boolean },
     {
@@ -455,6 +456,10 @@ export const NOT_IN_FORM = [
   'all_series_config.cycle',
   'series.rows',
   'all_series_config.rows',
+  'series.x',
+  'all_series_config.x',
+  'series.trend',
+  'all_series_config.trend',
   // Deprecated: range_selector.layout
   'range_selector.position',
   'range_selector.align',

@@ -121,6 +121,8 @@ export function samplingOptions(periodMs: number): { id: StatisticsPeriod; tooMa
 
 /** What "Auto" samples by: the bucket of the first series that groups its data in that config */
 export function autoSampling(config: ChartCardExternalConfig): string | undefined {
+  // The points of an xy chart keep their length
+  if (config.chart_type === 'xy') return undefined;
   // A category chart's group_by covers the whole window: the sampling doesn't change it
   const groups = !isCategoryChart(config.chart_type);
   for (const serie of config.series) {

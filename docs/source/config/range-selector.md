@@ -124,7 +124,7 @@ With `adapt_period: true` (the default), the built-in presets also set the bucke
 
 A preset's own `config` can set another bucket size (see below). To keep the series' own bucket sizes on every preset, set `range_selector.adapt_period: false`.
 
-On a [category chart](../charts/category.md#over-a-period), a `group_by` keeps its own `duration`, by default the whole period: only the `statistics` `period` changes. A series with a [`cycle`](../charts/cycle.md) keeps both.
+On a [category chart](../charts/category.md#over-a-period), a `group_by` keeps its own `duration`, by default the whole period: only the `statistics` `period` changes. A series with a [`cycle`](../charts/cycle.md) keeps both, and so do those of an [xy chart](../charts/xy.md#what-a-point-is).
 
 Going back further than Home Assistant's history, the series show their hourly statistics, also where the table above says `5minute`, see [Older than the history](statistics.md#older-than-the-history).
 
@@ -147,7 +147,7 @@ A preset is the name of a built-in preset, or an object:
 
 `config` takes the card's display and data options (`graph_span`, `span`, `header`, `all_series_config`, `apex_config`, `yaxis`, `now`, `show`, `stacked`, `chart_type`, `layout`, `zoom`, `brush`...), and `series` to change the series (see below). It doesn't take `type`, `config_templates`, `variables`, `section_mode`, `experimental`, `range_selector`, `sync`, `energy_date_selection`, `chart_id`, nor card-level keys like `card_mod` or `grid_options`. Objects are merged into the card's options (eg. `header: { title: Year }` keeps the rest of the `header`), arrays and `span` replace them.
 
-A preset can change an option but not remove it. To switch between a line chart and a [heatmap](../charts/heatmap.md), or another chart with a [`cycle`](../charts/cycle.md), keep the line chart as the card and set `cycle` and `rows` in the preset only: `{name: Heatmap, config: {chart_type: heatmap, graph_span: 8w, all_series_config: {cycle: day, rows: weekday}}}`. In the same way, set `type: column` in the presets that draw columns, not on the series.
+A preset can change an option but not remove it. To switch between a line chart and a [heatmap](../charts/heatmap.md), or another chart with a [`cycle`](../charts/cycle.md), keep the line chart as the card and set `cycle` and `rows` in the preset only: `{name: Heatmap, config: {chart_type: heatmap, graph_span: 8w, all_series_config: {cycle: day, rows: weekday}}}`. The same for an [xy chart](../charts/xy.md), with its `x`: `{name: last_90d, label: By temperature, config: {chart_type: xy, all_series_config: {x: sensor.outside_temperature, group_by: {duration: 1d}}}}`. In the same way, set `type: column` in the presets that draw columns, not on the series.
 
 To change the series:
 
@@ -185,7 +185,7 @@ The `calendar` preset is a button (a line _Custom…_ in the dropdown) that open
 ![range_calendar_popup](../images/range_calendar_popup.png)
 
 * **From** and **To** dates, past or future, with optional hours: without hours, the period runs from the start of the first day to the end of the last one. They are shown and typed in the date and time format of your Home Assistant profile; `hours_12` wins over it for the hours.
-* **Sampling**: _Auto_, or a bucket size (_5 min_, _Hour_, _Day_, _Week_, _Month_) for the series that group their data. _Auto_ keeps what the config gives them, or the bucket size [`adapt_period`](#built-in-presets) picks for the length of the period. A bucket size that would draw more than 1,000 buckets can't be picked. The choice only shows when a series groups its data, and not on a [category chart](../charts/category.md#over-a-period).
+* **Sampling**: _Auto_, or a bucket size (_5 min_, _Hour_, _Day_, _Week_, _Month_) for the series that group their data. _Auto_ keeps what the config gives them, or the bucket size [`adapt_period`](#built-in-presets) picks for the length of the period. A bucket size that would draw more than 1,000 buckets can't be picked. The choice only shows when a series groups its data, and not on a [category chart](../charts/category.md#over-a-period) nor an [xy chart](../charts/xy.md).
 * **Ranges**: a list of presets. Clicking one shows its dates in the fields; **Apply** then shows that preset, which follows now like the presets of the bar. Editing a date afterwards gives those dates instead.
 
 **Apply** shows what the pop-up holds; **Cancel** (or <kbd>Esc</kbd>) changes nothing. Clicking the calendar again opens the pop-up on the period shown, and clicking the text between the arrows goes back to the `default` preset.

@@ -4,7 +4,7 @@ import { ChartCardSeriesConfig } from '../types/types';
 // the positions and lists of `apex_config` fit them as written. Here, the copies get what is set for their series, and
 // their columns are drawn beside its own.
 
-type Series = Pick<ChartCardSeriesConfig, 'index' | 'compare_of' | 'opacity' | 'stroke_width' | 'stroke_dash'>;
+type Series = Pick<ChartCardSeriesConfig, 'index' | 'compare_of' | 'trend_of' | 'opacity' | 'stroke_width' | 'stroke_dash'>;
 type Options = Record<string, unknown>;
 type ApexYAxis = ApexCharts.ApexYAxis;
 
@@ -116,11 +116,13 @@ export function apexForCompared<T extends object | undefined>(apexConfig: T, ser
 
 /**
  * Several `apex_config.yaxis`, one per series of the card's config: ApexCharts gives each series the axis at its
- * position, unless the axes name their series. `names` are those of the series in the chart.
+ * position, unless the axes name their series. `names` are those of the series in the chart. The trend line of an xy chart
+ * goes with its series.
  */
 export function comparedYAxes(yaxes: ApexYAxis[], series: Series[], names: string[]): ApexYAxis[] {
-  if (yaxes.length < 2 || !series.some((serie) => serie.compare_of !== undefined)) return yaxes;
-  const positions = ownPositions(series);
+  if (yaxes.length < 2 || !series.some((serie) => serie.compare_of !== undefined || serie.trend_of !== undefined)) return yaxes;
+  const all = ownPositions(series);
+  const positions = series.map(({ trend_of: of }, i) => all[of === undefined ? i : series.findIndex(({ index }) => index === of)]);
   return yaxes.map((yaxis, axis) => {
     const own = yaxis.seriesName ? [yaxis.seriesName].flat().map((name) => positions[names.indexOf(name)]) : [axis];
     const seriesName = names.filter((_, index) => own.includes(positions[index]));

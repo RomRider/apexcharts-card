@@ -19,6 +19,7 @@ import { entityEdge } from '../series/band-edges';
 import { timelineConfigError } from '../series/timeline';
 import { fillCycle } from '../data/cycle';
 import { categoryConfigError, isCategoryChart } from '../series/category';
+import { fillXY, xyConfigError } from '../series/xy';
 
 // The card's options a config leaves out. `layout: classic` (or any other name) keeps the look of the card before 3.0.0
 export function withCardDefaults(config: Partial<ChartCardExternalConfig>): ChartCardConfig {
@@ -48,6 +49,7 @@ export function configError(config: ChartCardExternalConfig): string | undefined
   return (
     timelineConfigError(config) ||
     categoryConfigError(config) ||
+    xyConfigError(config) ||
     rangeAreaConfigError(config) ||
     candlestickConfigError(config) ||
     statsConfigError(config) ||
@@ -78,6 +80,7 @@ export function fillSeries(
 ): void {
   serie.index = index;
   fillCycle(serie);
+  if (chartType === 'xy') fillXY(serie);
   serie.ignore_history =
     (['donut', 'pie', 'radialBar'].includes(chartType ?? '') || isCategoryChart(chartType)) &&
     (!serie.group_by || serie.group_by.func === 'raw') &&
@@ -88,8 +91,8 @@ export function fillSeries(
   serie.timeline = chartType === 'timeline';
   // A timeline shows the current state until now, like Home Assistant's history graph
   serie.extend_to = serie.extend_to !== undefined ? serie.extend_to : serie.timeline ? 'now' : 'end';
-  // A bar chart mixes columns (its default), lines, areas and points
-  serie.type = chartType === 'bar' ? serie.type || 'column' : chartType ? undefined : serie.type || DEFAULT_SERIE_TYPE;
+  // A bar chart mixes columns (its default), lines, areas and points, an xy chart all but columns
+  serie.type = chartType === 'bar' ? serie.type || 'column' : chartType === 'xy' ? serie.type || 'scatter' : chartType ? undefined : serie.type || DEFAULT_SERIE_TYPE;
   serie.group_by = {
     ...serie.group_by,
     // Category charts: one bucket over the span, the buckets counting back from its end

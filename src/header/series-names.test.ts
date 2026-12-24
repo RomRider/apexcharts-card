@@ -28,6 +28,15 @@ describe('namedInHeader', () => {
     expect(names([rooms, generated], {}, [undefined, {}] as Graphs)).toEqual(['Rooms']);
   });
 
+  it('is a series of an xy chart that gives its own points, not its trend line nor a sensor', () => {
+    const [days, curve] = [{ name: 'Days', only_name: true }, { name: 'Curve', only_name: true }];
+    const line = { trend_of: 0, show: { in_header: false } };
+    expect(names([days, curve, line], { chart_type: 'xy' })).toEqual(['Days', 'Curve']);
+    expect(names([{ name: 'Flow', entity: 'sensor.a' }, curve], { chart_type: 'xy' })).toEqual(['Curve']);
+    // Alone, with its trend line: the axis has its name
+    expect(names([days, line], { chart_type: 'xy' })).toEqual([]);
+  });
+
   it('is not the only series of the chart, with its compared periods or not', () => {
     expect(names([rooms])).toEqual([]);
     expect(names([rooms, { ...rooms, compare_of: 0 }])).toEqual([]);

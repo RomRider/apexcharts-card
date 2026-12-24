@@ -9,7 +9,7 @@ import { RADAR_OPACITY, RADAR_STROKE_WIDTH } from '../series/radar';
 // The opacity of a compared copy: its series', this much for the previous period, fading for each period further back
 const COMPARE_OPACITY = 0.5;
 // A line's, thinner than a fill: stronger
-const LINE_OPACITY = 0.8;
+export const LINE_OPACITY = 0.8;
 const COMPARE_FADE = 0.75;
 // The dash of each period back, then again: dashed, dotted, dash-dot
 const LINE_DASHES = [
@@ -110,7 +110,7 @@ export function compareConfigError(config: ChartCardExternalConfig): string | un
  * A copy has its series' colour, faded (a lighter fill, or a dashed
  * line) more for each period back, and stays out of the header; `compare_of` is its series' index. The series given back have no `compare` any
  * more: a second pass adds nothing. Not for series with an `offset` of their own,
- * those out of the chart, or charts without a time axis but bar and radar. In a stacked chart, the columns of each period have their own
+ * those out of the chart, or charts without a time axis but bar, radar and xy. In a stacked chart, the columns of each period have their own
  * stack; not the lines and areas, which ApexCharts always stacks together. A series with entities is copied with them
  * (entrySeries makes their copies), out of the header; those with an offset of their own aren't compared.
  */
@@ -129,8 +129,8 @@ export function compareSeries(
   };
   // A bar's columns by default
   const typeOf = (serie: ChartCardSeriesExternalConfig) =>
-    serie.type || (config.chart_type === 'bar' ? 'column' : DEFAULT_SERIE_TYPE);
-  const compared = !config.chart_type || COMPARE_TYPES.includes(config.chart_type);
+    serie.type || (config.chart_type === 'bar' ? 'column' : config.chart_type === 'xy' ? 'scatter' : DEFAULT_SERIE_TYPE);
+  const compared = !config.chart_type || config.chart_type === 'xy' || COMPARE_TYPES.includes(config.chart_type);
   if (!compared || !config.series.some((serie) => offsets(serie).length)) return config.series;
   const colors = config.color_list || DEFAULT_COLORS;
   const copies: ChartCardSeriesExternalConfig[] = [];

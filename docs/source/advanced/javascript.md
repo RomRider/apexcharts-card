@@ -76,7 +76,7 @@ These options call their code each time they need it, and give it the values the
 | [`color_threshold`](../config/color-threshold.md) `value` | `min`, `max`: the lowest and highest value of the series over the graph span, `undefined` without data | each draw | the threshold |
 | [`now`](../config/now.md) `label` / `color` | `now`: the current time (a `Date`) | each update | the text, or the color |
 | [`modern_tooltip`](../config/tooltip.md) `time_format` | `time`: the time under the pointer (a `Date`) | each hover | the text at the top of the tooltip |
-| [`modern_tooltip`](../config/tooltip.md#custom-tooltip) `custom` | `time`, `title`, `rows`, `points`, `w`: see [Custom tooltip](../config/tooltip.md#custom-tooltip) | each hover | the tooltip's HTML |
+| [`modern_tooltip`](../config/tooltip.md#custom-tooltip) `custom` | `time`, `title`, `rows`, `points`, `w`, `category` on a category chart and `x` on an xy chart: see [Custom tooltip](../config/tooltip.md#custom-tooltip) | each hover | the tooltip's HTML |
 | [`range_selector`](../config/range-selector.md#skipping-periods) `skip` | `start`, `end`: the period (two `Date`) | for each period the arrows reach | `true` to pass over the period |
 | [`range_selector`](../config/range-selector.md) `range_label` | `start`, `end`: the period shown (two `Date`) | each time the period changes | the text between the arrows |
 | [`data_action`](data-generator.md#data-from-a-home-assistant-action), any option | `start`, `end`: the period the series shows (two `Date`) | each time the action is performed | the value of the option |

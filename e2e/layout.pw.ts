@@ -44,7 +44,7 @@ else {
 add(combine({ chart: chart.filter((c) => c !== 'line'), container, title, header: ['states top stacked', 'states bottom compact', 'states right table'], range: ['no range', 'range bottom'] }));
 add(combine({ series: series.filter((s) => s !== 1), layout: ['modern', 'minimal'], container, title, header, range: ['no range', 'range bottom'] }));
 // The charts without a time axis, without axes nor margins
-const MINIMAL = ['donut', 'bar', 'radar', 'polarArea', 'funnel', 'treemap', 'heatmap'];
+const MINIMAL = ['donut', 'bar', 'radar', 'polarArea', 'funnel', 'treemap', 'heatmap', 'xy'];
 add(combine({ chart: chart.filter((c) => MINIMAL.includes(c)), layout: ['minimal'], container, title, header: ['states top stacked'], range: ['no range', 'range bottom'] }));
 // Several states between range_selector pieces
 add(combine({ series: series.filter((s) => s !== 1), container, title, header, range: ['range split', 'range header sides', 'range three zones'] }));

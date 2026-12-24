@@ -9,10 +9,10 @@
 | `floating` | boolean | `false` | Makes the header float above the graph. The states then stay in it, whatever `position` |
 | `show_states` | boolean | `true` | Show or hide the states in the header. `false` by default before 3.0.0 |
 | `colorize_states` | boolean | `true` | Colorize the states based on the color of the series. `false` by default before 3.0.0 |
-| `show_dots` | boolean | `true` | Show a dot of the series' color before each name. The dots only show in the `modern` [layout](layouts.md), when the header has the state of every series of the chart, and always on a [bar chart or a radar](../charts/category.md#header-and-tooltip). |
-| `states_align` | string | `spread` (`start` when the header [names series without a value](../charts/category.md#header-and-tooltip)) | Where the states sit in the header: `start`, `center`, `end`, `spread` or `axis`. See [states_align](#states_align) |
+| `show_dots` | boolean | `true` | Show a dot of the series' color before each name. The dots only show in the `modern` [layout](layouts.md), when the header has the state of every series of the chart, and always on a [bar chart or a radar](../charts/category.md#header-and-tooltip) and an [xy chart](../charts/xy.md). |
+| `states_align` | string | `spread` (`start` when the header names series without a value, on a [bar chart or a radar](../charts/category.md#header-and-tooltip) and an [xy chart](../charts/xy.md#good-to-know)) | Where the states sit in the header: `start`, `center`, `end`, `spread` or `axis`. See [states_align](#states_align) |
 | `position` | string | `top` | Where the states are: `top` (in the header), `bottom` (under the chart), `left` or `right` (beside the chart). The title stays on top. See [position](#position) |
-| `mode` | string | `stacked` (`compact` when the header [names series without a value](../charts/category.md#header-and-tooltip)) | How the states look: `stacked`, `compact` or `table`. See [mode](#mode) |
+| `mode` | string | `stacked` (`compact` when the header names series without a value, on a [bar chart or a radar](../charts/category.md#header-and-tooltip) and an [xy chart](../charts/xy.md#good-to-know)) | How the states look: `stacked`, `compact` or `table`. See [mode](#mode) |
 | `size` | string | `medium` | The size of the title and the states: `small`, `medium` or `large`. See [size](#size) |
 | `standard_format` | boolean | `false` | Show the title as Home Assistant's own card title, even with `show: false`. That title has no `icon` and no `title_actions` |
 | `disable_actions` | boolean | `false` | If `true`, disable all header actions |

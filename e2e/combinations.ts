@@ -42,8 +42,8 @@ export const LAYOUTS = { modern: 'modern', classic: 'classic', minimal: 'minimal
 export const SIZES: Record<string, string | undefined> = { 'default size': undefined, small: 'small', large: 'large' };
 
 // Their own layouts: a time axis (line, column), rows of states (timeline), no axis (donut, like pie and radialBar),
-// slots (bar, radar, polarArea, funnel, treemap), rows of slots and a scale of colours (heatmap)
-export const CHARTS = ['line', 'column', 'timeline', 'donut', 'bar', 'radar', 'polarArea', 'funnel', 'treemap', 'heatmap'] as const;
+// slots (bar, radar, polarArea, funnel, treemap), rows of slots and a scale of colours (heatmap), titles on both axes (xy)
+export const CHARTS = ['line', 'column', 'timeline', 'donut', 'bar', 'radar', 'polarArea', 'funnel', 'treemap', 'heatmap', 'xy'] as const;
 export type Chart = (typeof CHARTS)[number];
 
 export interface Case {
@@ -150,6 +150,10 @@ export function caseConfig(c: Case): Record<string, unknown> {
       config.graph_span = '7d';
       // Its cells are out of the header: one state beside them, as the line chart's
       series.splice(0, series.length, { ...SERIES[0], cycle: 'day', rows: 'weekday' }, { entity: 'sensor.humidity', show: { in_chart: false } });
+      break;
+    case 'xy':
+      config.chart_type = c.chart;
+      series.splice(0, series.length, { ...SERIES[0], x: 'sensor.humidity', trend: true });
       break;
   }
   if (c.brush === 'brush') {

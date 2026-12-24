@@ -10,10 +10,10 @@ import {
   TIMESERIES_TYPES,
   moment,
 } from '../card/const';
-import { ChartCardConfig, ChartCardSeriesConfig } from '../types/types';
+import { ChartCardConfig, ChartCardSeriesConfig, ChartCardYAxis } from '../types/types';
 import { haColor } from '../series/color';
 import { defaultOpacity, fadesOut } from '../series/color-threshold';
-import { autoDecimalsFormatter } from '../series/yaxis-decimals';
+import { autoDecimalsFormatter, tickDecimals } from '../series/yaxis-decimals';
 import {
   computeName,
   computeUom,
@@ -31,6 +31,7 @@ import {
   ComparedSeries,
   pointerTime,
   slotTooltip,
+  xyTooltip,
   spansDays,
   timeTooltip,
   TooltipContext,
@@ -42,7 +43,7 @@ import { RADAR_MARKER_SIZE, RADAR_OPACITY, RADAR_STROKE_WIDTH, radarFitOf } from
 import { ownPositions } from '../data/compare-apex';
 import { getLocales, getDefaultLocale, resolveLocaleName } from '../i18n/locales';
 import GraphEntry from '../data/graphEntry';
-import { legendClusterGroupedSeries } from '../series/yaxis';
+import { axisSeries, legendClusterGroupedSeries } from '../series/yaxis';
 import { CodeScope, evalString, isCode, liveHass, TrackedHass } from '../data/eval-hass';
 import { formatOffset, localize } from '../i18n/localize';
 import { TIMELINE_AXIS_HEIGHT, TIMELINE_ROW_HEIGHT, TimelinePoint, timelineTooltip } from '../series/timeline';
@@ -83,6 +84,8 @@ export function getLayoutConfig(
   // Category charts: the series whose value is drawn in slot `dataPointIndex` of the chart's series `seriesIndex`
   slotSerie?: SlotSerie,
   chartWidth?: () => number | undefined,
+  // An xy chart: the time point `dataPointIndex` of the chart's series `seriesIndex` is of
+  pointTime?: (seriesIndex: number, dataPointIndex: number) => number | undefined,
 ): ApexOptions {
   const hass = getHass();
   if (config.chart_type === 'timeline') {
@@ -124,7 +127,12 @@ export function getLayoutConfig(
       y: {
         formatter: getYTooltipFormatter(config, getHass, graphs, slotSerie),
       },
-      custom: getTimeTooltip(config, getPointerX, getHass, card) ?? getCategoryTooltip(config, getHass, card, graphs, slotSerie),
+      custom:
+        getTimeTooltip(config, getPointerX, getHass, card) ??
+        getCategoryTooltip(config, getHass, card, graphs, slotSerie) ??
+        getXYTooltip(config, getHass, card, pointTime),
+      // The point under the mouse, one of many
+      ...(config.chart_type === 'xy' ? { shared: false, intersect: true } : {}),
       // Category charts: the series of the slot under the pointer, anywhere in it
       // A radar's: on hovering a point
       ...(categoryTooltipOn(config) && config.chart_type === 'bar' ? { shared: true, intersect: false } : {}),
@@ -172,7 +180,11 @@ export function getLayoutConfig(
       position: 'bottom',
       // The modern header already names every series with its value: apex_config.legend.show brings the legend back.
       // Not the entries of a polar area or a funnel, which stay out of it unless asked. A treemap's tiles have their names
-      show: config.chart_type !== 'treemap' && (config.layout !== 'modern' || (isCategoryChart(config.chart_type) && !headerShowsDots(config))),
+      show:
+        config.chart_type !== 'treemap' &&
+        // ApexCharts would show it for a series and its trend line, not for a series alone
+        (config.chart_type !== 'xy' || config.series_in_graph.filter((serie) => serie.trend_of === undefined).length > 1) &&
+        (config.layout !== 'modern' || (isCategoryChart(config.chart_type) && !headerShowsDots(config))),
       formatter: getLegendFormatter(config, getHass, graphs, getLegendState, slotSerie),
       markers: getLegendMarkers(config),
       // The groups of a bar chart's columns are the card's own (see barGroup)
@@ -200,6 +212,7 @@ export function getLayoutConfig(
       ...(config.chart_type === 'radar' && !config.series_in_graph.every(radarPointed)
         ? { size: config.series_in_graph.map((serie) => (radarPointed(serie) ? RADAR_MARKER_SIZE : 0)) }
         : {}),
+      ...(config.chart_type === 'xy' ? xyMarkers(config) : {}),
     },
     noData: {
       text: localize(getLang(config, hass), 'loading'),
@@ -262,6 +275,12 @@ function withLayoutAndApexConfig(config: ChartCardConfig, def: ApexOptions): Ape
   if (config.layout === 'minimal' && NO_X_AXIS.includes(config.chart_type ?? 'line')) {
     const pie = ['pie', 'donut', 'polarArea'].includes(config.chart_type ?? 'line');
     merged = mergeDeep(merged, { grid: { padding: { bottom: pie ? 2 : 0 } } }) as ApexOptions;
+  }
+  // The points of an xy chart read along both axes
+  if (config.chart_type === 'xy') {
+    // Room for half a point where the minimal layout's plot ends at the card's edges, else for half the last number
+    const padding = config.layout === 'minimal' ? { left: 5, right: 5, bottom: -10 } : { right: 20 };
+    merged = mergeDeep(merged, { grid: { xaxis: { lines: { show: true } }, padding } }) as ApexOptions;
   }
   if (config.chart_type === 'heatmap') {
     // Without its strip, only the ranges of apex_config make a legend: the card has too many
@@ -417,6 +436,7 @@ function getFillOpacity(config: ChartCardConfig, brush: boolean): number[] | num
 
 // The type of the chart: a bar chart with lines, areas or points mixes types in a line chart, as time charts do
 function chartType(config: ChartCardConfig): string {
+  if (config.chart_type === 'xy') return 'line';
   if (config.chart_type !== 'bar') return config.chart_type || DEFAULT_SERIE_TYPE;
   return config.horizontal || config.series_in_graph.every((serie) => serie.type === 'column') ? 'bar' : 'line';
 }
@@ -439,7 +459,7 @@ function getSeries(config: ChartCardConfig, hass: HomeAssistant | undefined, bru
   if (config.chart_type === 'funnel') {
     return [{ name: oneRowName(series, seriesNames(series, hass)), data: [] }];
   }
-  if (TIMESERIES_TYPES.includes(config.chart_type)) {
+  if (TIMESERIES_TYPES.includes(config.chart_type) || config.chart_type === 'xy') {
     const names = seriesNames(series, hass);
     return series.map((serie, index) => {
       return {
@@ -457,7 +477,7 @@ function getSeries(config: ChartCardConfig, hass: HomeAssistant | undefined, bru
 }
 
 function getLabels(config: ChartCardConfig, hass: HomeAssistant | undefined) {
-  if (TIMESERIES_TYPES.includes(config.chart_type) || isCategoryChart(config.chart_type)) return [];
+  if (TIMESERIES_TYPES.includes(config.chart_type) || isCategoryChart(config.chart_type) || config.chart_type === 'xy') return [];
   return config.series_in_graph.map((serie, index) =>
     computeName(index, config.series_in_graph, hass, hass?.states[serie.entity]),
   );
@@ -529,6 +549,17 @@ function getXAxis(
   }
   // Its crosshair stays at the edge of the plot, it marks no stage
   if (config.chart_type === 'funnel') return { type: 'category', categories: [], crosshairs: { show: false } };
+  if (config.chart_type === 'xy') {
+    const formatter = (value: string | number, _time?: number, opts?: { w?: { config: { xaxis: ApexCharts.ApexXAxis } } }) => {
+      const { min, max, tickAmount } = opts?.w?.config.xaxis ?? {};
+      // The card gives them with the data: before, ApexCharts makes numbers up
+      if (typeof min !== 'number' || typeof max !== 'number' || typeof tickAmount !== 'number') return '';
+      const step = (max - min) / tickAmount;
+      // No decimals only where every number is whole: the bounds of apex_config may make others
+      return myFormatNumber(Number(value), hass?.locale, tickDecimals([min, min + step], Number.isInteger(min) && Number.isInteger(step) ? 0 : 1));
+    };
+    return { type: 'numeric', labels: { formatter }, title: axisTitle(xyTitles(config, hass)[0]) };
+  }
   if (!TIMESERIES_TYPES.includes(config.chart_type)) return {};
   return {
     type: 'datetime',
@@ -551,8 +582,12 @@ function getYAxis(config: ChartCardConfig, getHass: () => HomeAssistant | undefi
   const polar = (value: number) => myFormatNumber(value, getHass()?.locale, Number.isInteger(value) ? 0 : 1);
   return {
     ...show,
+    ...(config.chart_type === 'xy' ? { title: axisTitle(xyTitles(config, getHass())[1]) } : {}),
     decimalsInFloat: DEFAULT_FLOAT_PRECISION,
-    labels: { formatter: config.chart_type === 'polarArea' ? polar : autoDecimalsFormatter(0, () => getHass()?.locale) },
+    labels: {
+      ...(titled(config) ? BESIDE_TITLE : {}),
+      formatter: config.chart_type === 'polarArea' ? polar : autoDecimalsFormatter(0, () => getHass()?.locale),
+    },
   };
 }
 
@@ -570,8 +605,14 @@ function getXTooltipFormatter(
   config: ChartCardConfig,
   getHass: () => HomeAssistant | undefined,
   withDate = validateInterval(config.graph_span, 'graph_span') >= HOUR_24 || !!config.span?.offset,
-): ((val: number, opts?: { w: unknown; dataPointIndex: number }) => string) | undefined {
+): ((val: number, opts?: { w: unknown; dataPointIndex: number; seriesIndex?: number }) => string) | undefined {
   if (config.apex_config?.tooltip?.x?.format) return undefined;
+  if (config.chart_type === 'xy') {
+    return (value, opts) => {
+      const { name, text } = xValue(value, config, config.series_in_graph[opts?.seriesIndex ?? 0], getHass());
+      return `${name}: ${text.replace(/<\/?strong>/g, '')}`;
+    };
+  }
   if (isCategoryChart(config.chart_type)) {
     // ApexCharts' own tooltip has the names of the axis, which some slots of a cycle don't have (see cycleAxis)
     const cycle = (hasSlotAxis(config.chart_type) || config.chart_type === 'heatmap') && config.series.some((serie) => serie.cycle);
@@ -618,15 +659,20 @@ export function categoryTooltipOn(config: ChartCardConfig): boolean {
   return isCategoryChart(config.chart_type) && !config.apex_config?.tooltip?.custom && (config.modern_tooltip?.enabled ?? true);
 }
 
-// The card's own tooltip, of time or of category charts: the card styles it (see `time-tooltip` in styles.ts)
+// An xy chart: the modern tooltip has both values of the point under the mouse, and its time
+export function xyTooltipOn(config: ChartCardConfig): boolean {
+  return config.chart_type === 'xy' && !config.apex_config?.tooltip?.custom && (config.modern_tooltip?.enabled ?? true);
+}
+
+// The card's own tooltip, of time, category or xy charts: the card styles it (see `time-tooltip` in styles.ts)
 export function modernTooltipOn(config: ChartCardConfig): boolean {
-  return timeTooltipOn(config) || categoryTooltipOn(config);
+  return timeTooltipOn(config) || categoryTooltipOn(config) || xyTooltipOn(config);
 }
 
 // `show.in_tooltip: false` leaves a series out of the tooltip, ApexCharts' and the time tooltip. Time and bar charts
 // only: the other charts' tooltips list their series differently. undefined when every series is shown
 function getTooltipEnabledOnSeries(config: ChartCardConfig): number[] | undefined {
-  if (!TIMESERIES_TYPES.includes(config.chart_type) && !hasSlotAxis(config.chart_type)) return undefined;
+  if (!TIMESERIES_TYPES.includes(config.chart_type) && !hasSlotAxis(config.chart_type) && config.chart_type !== 'xy') return undefined;
   const shown = config.series_in_graph.flatMap((serie, index) => (serie.show.in_tooltip === false ? [] : [index]));
   return shown.length === config.series_in_graph.length ? undefined : shown;
 }
@@ -784,6 +830,100 @@ function getCategoryTooltip(
   };
 }
 
+// The series an xy chart draws the points of `serie` against, undefined for the pairs of a data_generator
+const xSerieOf = (config: ChartCardConfig, serie: ChartCardSeriesConfig | undefined) => config.series.find((x) => serie && x.x_of === serie.index);
+
+const axisTitle = (text: string | undefined) => ({ text, style: { color: 'var(--secondary-text-color)', fontSize: '11px', fontWeight: 400 } });
+
+// Beside labels shorter than that (On, Off), ApexCharts draws the title over the card's edge
+const BESIDE_TITLE = { minWidth: 24 };
+
+const titled = (config: ChartCardConfig) => config.chart_type === 'xy' && config.layout !== 'minimal';
+
+// The series of the card's config that an xy chart draws
+const ownXYSeries = (config: ChartCardConfig) => config.series_in_graph.filter((serie) => serie.compare_of === undefined && serie.trend_of === undefined);
+
+// The title of an axis of an xy chart, along which the values of `series` are: the name and the unit of its only one, or
+// the unit that several share
+function titleOf(series: ChartCardSeriesConfig[], hass: HomeAssistant | undefined): string | undefined {
+  const texts = series.map((serie) => {
+    const entity = hass?.states[serie.entity];
+    return { name: computeName(0, [serie], hass, entity), unit: serie.show.unit === false ? '' : computeUom(0, [serie], undefined, entity).trim() };
+  });
+  const [units, names] = [new Set(texts.map(({ unit }) => unit)), new Set(texts.map(({ name }) => name))];
+  if (!texts.length || units.size > 1) return undefined;
+  const [{ name, unit }] = texts;
+  if (names.size > 1) return unit || undefined;
+  return unit ? `${name} (${unit})` : name;
+}
+
+function xyTitles(config: ChartCardConfig, hass: HomeAssistant | undefined): (string | undefined)[] {
+  if (!titled(config)) return [undefined, undefined];
+  const own = ownXYSeries(config);
+  return [own.flatMap((serie) => xSerieOf(config, serie) ?? []), own].map((series) => titleOf(series, hass));
+}
+
+/** The card's `yaxis` of an xy chart, each with the title of its series, unless its apex_config has another */
+export function withXYTitles(yaxes: ApexCharts.ApexYAxis[], axes: ChartCardYAxis[], config: ChartCardConfig, hass: HomeAssistant | undefined): ApexCharts.ApexYAxis[] {
+  if (!titled(config)) return yaxes;
+  const own = ownXYSeries(config);
+  return yaxes.map((yaxis, index) => {
+    const title = axisTitle(titleOf(axisSeries(config, axes[index]).filter((serie) => own.includes(serie)), hass));
+    return { ...yaxis, title: mergeDeep(title, yaxis.title ?? {}), labels: { ...BESIDE_TITLE, ...yaxis.labels } } as ApexCharts.ApexYAxis;
+  });
+}
+
+// The x of a point as the tooltip shows it: named after its entity, with its unit. For pairs without one, that of the
+// series next to them if they share it, else the title of the axis in apex_config
+function xValue(value: number, config: ChartCardConfig, serie: ChartCardSeriesConfig | undefined, hass: HomeAssistant | undefined): { name: string; text: string } {
+  const xs = ownXYSeries(config).flatMap((other) => xSerieOf(config, other) ?? []);
+  const shared = new Set(xs.map((x) => titleOf([x], hass))).size === 1 ? xs[0] : undefined;
+  const x = xSerieOf(config, serie) ?? shared;
+  if (x) return { name: computeName(0, [x], hass, hass?.states[x.entity]), text: formatValue(value, x, hass) };
+  return { name: String(config.apex_config?.xaxis?.title?.text ?? 'x'), text: `<strong>${myFormatNumber(value, hass?.locale, serie?.float_precision)}</strong>` };
+}
+
+// The points of an xy chart. Those of its lines don't show: ApexCharts only shows its tooltip on a point
+function xyMarkers(config: ChartCardConfig): ApexCharts.ApexMarkers {
+  const series = config.series_in_graph;
+  const own = <T>(of: (serie: ChartCardSeriesConfig) => T) => series.map(of);
+  return {
+    size: own((serie) => (serie.trend_of !== undefined ? 0 : 4)),
+    fillOpacity: own((serie) => (serie.type === 'scatter' ? (serie.opacity ?? 1) : 0)),
+    strokeWidth: 0,
+  } as ApexCharts.ApexMarkers;
+}
+
+function getXYTooltip(
+  config: ChartCardConfig,
+  getHass: () => HomeAssistant | undefined,
+  card: unknown,
+  pointTime?: (seriesIndex: number, dataPointIndex: number) => number | undefined,
+) {
+  if (!xyTooltipOn(config)) return undefined;
+  const custom = tooltipCustom(config, getHass, card);
+  // ApexCharts' `w`, not typed by it
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return ({ w, seriesIndex, dataPointIndex }: { w: any; seriesIndex: number; dataPointIndex: number }) => {
+    const hass = getHass();
+    const serie = config.series_in_graph[seriesIndex];
+    const value = w.seriesData.seriesX[seriesIndex]?.[dataPointIndex];
+    const x = xValue(value, config, serie, hass);
+    const time = pointTime?.(seriesIndex, dataPointIndex);
+    const when = time === undefined ? undefined : new Date(time);
+    return xyTooltip(w, seriesIndex, dataPointIndex, { ...x, value }, tooltipFormatY(w), when, when && pointDate(when, serie, config, hass), custom);
+  };
+}
+
+// The hour, the day or the month a point of an xy chart is of
+function pointDate(time: Date, serie: ChartCardSeriesConfig, config: ChartCardConfig, hass: HomeAssistant | undefined): string {
+  const slot = serie.point_slot;
+  const hours: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: 'numeric', ...(is12Hour(config, hass) ? { hour12: true } : { hourCycle: 'h23' }) };
+  const { year, month, day } = DATE_OPTIONS;
+  const options = slot === 'month' ? { year, month } : slot === 'day' ? { year, month, day } : { year, month, day, ...hours };
+  return new Intl.DateTimeFormat(getLang(config, hass), options).format(time);
+}
+
 // `modern_tooltip.custom`: code (`[[[ ]]]` or `EVAL:`) giving a function of the series at the hovered time and hass, which returns
 // the tooltip's HTML. undefined without it
 function tooltipCustom(
@@ -794,7 +934,9 @@ function tooltipCustom(
   const code = config.modern_tooltip?.custom;
   if (!code) return undefined;
   const hass = liveHass(getHass, { card, variables: config.variables }).hass;
-  const fn = evalString(code, hass, '{ time, category, title, rows, points, w }') as (
+  // Named only on the charts that have them: code can have variables of its own with these names on the others
+  const more = isCategoryChart(config.chart_type) ? 'category, ' : config.chart_type === 'xy' ? 'x, ' : '';
+  const fn = evalString(code, hass, `{ time, ${more}title, rows, points, w }`) as (
     context: TooltipContext & { hass: HomeAssistant },
   ) => unknown;
   return (context) => fn({ ...context, hass });
@@ -899,7 +1041,7 @@ function candleTooltip(
 }
 
 function getDataLabelsEnabled(config: ChartCardConfig): boolean {
-  const ownLabels = TIMESERIES_TYPES.includes(config.chart_type) || hasSlotAxis(config.chart_type) || config.chart_type === 'heatmap';
+  const ownLabels = TIMESERIES_TYPES.includes(config.chart_type) || hasSlotAxis(config.chart_type) || ['heatmap', 'xy'].includes(config.chart_type ?? '');
   return !ownLabels || config.series_in_graph.some((serie) => serie.show.datalabels);
 }
 
@@ -1117,7 +1259,7 @@ function getStrokeWidth(config: ChartCardConfig, brush: boolean) {
   if (config.chart_type === 'funnel') return config.apex_config?.stroke?.width ?? 0;
   // The gaps between a heatmap's cells
   if (config.chart_type === 'heatmap') return config.apex_config?.stroke?.width ?? 2;
-  if (config.chart_type !== undefined && config.chart_type !== 'line' && config.chart_type !== 'bar')
+  if (config.chart_type !== undefined && !['line', 'bar', 'xy'].includes(config.chart_type))
     return config.apex_config?.stroke?.width === undefined ? 3 : config.apex_config?.stroke?.width;
   const series = brush ? config.series_in_brush : config.series_in_graph;
   return series.map((serie) =>

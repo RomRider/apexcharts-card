@@ -96,12 +96,13 @@ describe('categoryConfigError', () => {
     expect(categoryConfigError(config({ chart_type: undefined }, [{ entity: 'sensor.a', show: { extremas: true } }]))).toBeUndefined();
   });
 
-  it('keeps scatter series to bar charts: chart_type: scatter draws the time charts of points', () => {
+  it('keeps scatter series to bar and xy charts: chart_type: scatter draws the time charts of points', () => {
     for (const chart_type of [undefined, 'line', 'scatter']) {
       expect(categoryConfigError(config({ chart_type }, [{ entity: 'sensor.a', type: 'scatter' }]))).toBe(
-        'series[0].type: scatter is only supported with chart_type: bar',
+        'series[0].type: scatter is only supported with chart_type: bar or xy',
       );
     }
+    expect(categoryConfigError(config({ chart_type: 'xy' }, [{ entity: 'sensor.a', type: 'scatter' }]))).toBeUndefined();
   });
 
   it('keeps entities, horizontal and categories to category charts', () => {

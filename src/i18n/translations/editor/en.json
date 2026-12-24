@@ -1,5 +1,5 @@
 {
-  "chart_type": { "label": "Chart type", "helper": "line (the default), scatter or timeline over time; pie, donut or radialBar for the last values; bar, radar, polarArea, treemap or funnel side by side, one slot per series or per entry of its entities (entities in YAML); heatmap for a table of colored cells, eg. the hours of each day of the week (cycle and rows, or entities, in YAML)" },
+  "chart_type": { "label": "Chart type", "helper": "line (the default), scatter or timeline over time; pie, donut or radialBar for the last values; bar, radar, polarArea, treemap or funnel side by side, one slot per series or per entry of its entities (entities in YAML); heatmap for a table of colored cells, eg. the hours of each day of the week (cycle and rows, or entities, in YAML); xy for a sensor against another (x in YAML)" },
   "horizontal": { "label": "Horizontal bars", "helper": "bar charts: the bars go across, with columns only" },
   "categories": { "label": "Categories", "helper": "Bar, radar, polarArea, treemap, funnel and heatmap charts: the slots in this order (the columns of a heatmap), shown even when empty (not on a treemap). The other slots come after them" },
   "graph_span": { "label": "Time span", "helper": "How much time the chart shows, eg. 24h, 7d, 1month" },
@@ -28,7 +28,7 @@
   "series.entity": { "label": "Entity", "helper": "With statistics, also a statistic id that has no entity" },
   "series.attribute": { "label": "Attribute", "helper": "Charts this attribute of the entity instead of its state" },
   "series.name": { "label": "Name" },
-  "series.type": { "label": "Series type", "helper": "line (the default), column, area, rangeArea (a band) or candlestick; in a bar chart: column (its default), line, area or scatter" },
+  "series.type": { "label": "Series type", "helper": "line (the default), column, area, rangeArea (a band) or candlestick; in a bar chart: column (its default), line, area or scatter; in an xy chart: scatter (its default), line or area" },
   "series.color": { "label": "Colour", "helper": "A colour name, #aabbcc, rgb(…) or var(--a-css-variable)" },
   "series.opacity": { "label": "Opacity", "helper": "From 0 to 1. Default: 0.5 for a fading area (modern layout), 0.7 for other areas and rangeArea, else 1" },
   "series.fade": { "label": "Fade out", "helper": "Modern layout: the area fades out towards the bottom. Off: drawn flat at its opacity" },

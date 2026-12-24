@@ -1,0 +1,147 @@
+# `chart_type: xy`: a sensor against another, trend lines, previous periods, tracks and the pairs of a data_generator. The
+# temperatures and the energies are generated, the same at every load, but for the last cards. The config errors are in
+# src/series/xy.test.ts.
+title: XY
+path: xy
+panel: true
+cards:
+  - type: grid
+    columns: 3
+    square: false
+    cards:
+      - type: custom:apexcharts-card
+        chart_type: xy
+        graph_span: 90d
+        header: { show: true, title: 'a point per day, both from statistics' }
+        series:
+          - entity: sensor.energy_consumption
+            name: Energy
+            statistics: { type: change }
+            group_by: { duration: 1d }
+            x: { entity: sensor.heat_pump_energy, name: Heat pump, statistics: { type: change } }
+
+      - type: custom:apexcharts-card
+        chart_type: xy
+        header: { show: true, title: 'pairs: points and a curve, their names in the header' }
+        series:
+          - &days
+            entity: sensor.outside_temperature
+            name: Days
+            unit: kWh
+            data_generator: |
+              const seed = (n) => { const x = Math.sin(n * 12.9898) * 43758.5453; return x - Math.floor(x); };
+              return Array.from({ length: 90 }, (_, i) => {
+                const t = 6 + 9 * Math.sin(i / 14) + 5 * (seed(i) - 0.5);
+                return [t, Math.max(1.5, 26 - 1.35 * t + 5 * (seed(i + 200) - 0.5))];
+              });
+          - { entity: sensor.outside_temperature, name: Curve, unit: kWh, type: line, data_generator: 'return Array.from({ length: 23 }, (_, i) => [i - 5, 33 - 1.7 * i + 0.02 * i * i]);' }
+
+      - type: custom:apexcharts-card
+        chart_type: xy
+        header: { show: true, title: 'trend: true' }
+        series:
+          - { <<: *days, trend: true, x: { name: Outdoor temperature, unit: °C } }
+
+      - type: custom:apexcharts-card
+        chart_type: xy
+        graph_span: 60d
+        header: { show: true, title: 'compare: true and trend: true' }
+        series:
+          - &pump
+            entity: sensor.heat_pump_energy
+            name: Heat pump
+            statistics: { type: change }
+            group_by: { duration: 1d }
+            x: { entity: sensor.energy_consumption, name: Whole house, statistics: { type: change } }
+            compare: true
+            trend: true
+
+      - type: custom:apexcharts-card
+        chart_type: xy
+        header: { show: true, title: 'type: line, a track that goes back' }
+        series:
+          - { entity: sensor.outside_temperature, name: Track, unit: '%', type: line, data_generator: 'return Array.from({ length: 49 }, (_, i) => { const a = (i / 48) * 2 * Math.PI; return [20.5 + 2.2 * Math.sin(a - 2.1), 52 - 7 * Math.sin(a - 1.3) + Math.cos(2 * a)]; });' }
+
+      - type: custom:apexcharts-card
+        chart_type: xy
+        header: { show: true, title: 'type: area, curve: smooth, the legend of ApexCharts' }
+        apex_config: { legend: { show: true, showForSingleSeries: true } }
+        series:
+          - { entity: sensor.outside_temperature, name: Charge, unit: V, type: area, curve: smooth, float_precision: 2, data_generator: 'return Array.from({ length: 21 }, (_, i) => [i * 5, 2.95 + 1.2 * (1 - Math.exp(-i / 2.2))]);' }
+
+      - type: custom:apexcharts-card
+        chart_type: xy
+        graph_span: 7d
+        header: { show: true, title: 'a point per hour, its average: the history of two sensors' }
+        series:
+          - { entity: sensor.living_room_temperature, name: Living room, x: sensor.office_temperature }
+
+      - type: custom:apexcharts-card
+        chart_type: xy
+        graph_span: 60d
+        header: { show: true, title: 'two series, one x in all_series_config, a second y axis' }
+        yaxis: [{ id: left, min: 0 }, { id: right, opposite: true, min: 0 }]
+        all_series_config: { statistics: { type: change }, group_by: { duration: 1d }, x: { entity: sensor.energy_consumption, statistics: { type: change } } }
+        series:
+          - { entity: sensor.heat_pump_energy, name: Heat pump, yaxis_id: left }
+          - { entity: sensor.water_heater_energy, name: Water heater, yaxis_id: right, trend: true }
+
+      - type: custom:apexcharts-card
+        chart_type: xy
+        header: { show: true, title: 'range_selector: the points stay days' }
+        range_selector: { presets: [last_30d, last_month, { name: 60 days, config: { graph_span: 60d } }], default: last_30d, navigation: true, compare: true }
+        series:
+          - { <<: *pump, compare: false }
+
+      - type: custom:apexcharts-card
+        chart_type: xy
+        layout: classic
+        graph_span: 60d
+        header: { show: true, title: classic }
+        series:
+          - *pump
+
+      - type: custom:apexcharts-card
+        chart_type: xy
+        layout: minimal
+        graph_span: 60d
+        header: { show: true, title: minimal }
+        series:
+          - *pump
+
+      - type: custom:apexcharts-card
+        chart_type: xy
+        graph_span: 60d
+        header: { show: true, title: "ApexCharts' own tooltip, the values on the points" }
+        modern_tooltip: { enabled: false }
+        series:
+          - { <<: *pump, compare: false, show: { datalabels: true } }
+
+      - type: custom:apexcharts-card
+        chart_type: xy
+        graph_span: 3d
+        header: { show: true, title: 'type: line with gaps (over 19 °C only), own bounds' }
+        apex_config: { xaxis: { min: 16.5 } }
+        series:
+          - { entity: sensor.living_room_temperature, name: Living room, type: line, group_by: { duration: 30min }, transform: 'return x > 19 ? x : null;', x: sensor.office_temperature }
+
+      - type: custom:apexcharts-card
+        chart_type: xy
+        header: { show: true, title: 'many points: opacity 0.3, no titles' }
+        apex_config: { xaxis: { title: { text: '' } }, yaxis: { title: { text: '' } } }
+        series:
+          - entity: sensor.outside_temperature
+            name: Hours
+            type: scatter
+            opacity: 0.3
+            trend: true
+            data_generator: |
+              const seed = (n) => { const x = Math.sin(n * 12.9898) * 43758.5453; return x - Math.floor(x); };
+              return Array.from({ length: 1440 }, (_, i) => { const t = 25 * seed(i); return [t, 40 - t + 9 * (seed(i + 5000) - 0.5)]; });
+
+      - type: custom:apexcharts-card
+        chart_type: xy
+        graph_span: 7d
+        header: { show: true, title: 'an on/off entity by hours, long names' }
+        series:
+          - { entity: binary_sensor.living_room_window, name: Window of the living room on the garden side of the house, x: { entity: sensor.living_room_temperature, name: Average temperature of the living room by the hour } }

@@ -54,8 +54,8 @@ export function categoryConfigError(config: ChartCardExternalConfig): string | u
     if (withCycle >= 0) return `series[${withCycle}].cycle ${only}`;
     if (config.categories !== undefined) return `categories ${only}`;
     if (config.horizontal) return 'horizontal is only supported with chart_type: bar';
-    const scatter = series.findIndex((serie) => serie.type === 'scatter');
-    if (scatter >= 0) return `series[${scatter}].type: scatter is only supported with chart_type: bar`;
+    const scatter = type === 'xy' ? -1 : series.findIndex((serie) => serie.type === 'scatter');
+    if (scatter >= 0) return `series[${scatter}].type: scatter is only supported with chart_type: bar or xy`;
     return undefined;
   }
   const chart = type as ChartCardChartType;
@@ -336,12 +336,13 @@ export function categorySlots(
 // The fill of a polar area's slices without an `opacity`: ApexCharts' own
 export const POLAR_OPACITY = 0.7;
 
-// Whether a series has several slots: with entities, a cycle, or whose data_generator names them, known once it has run (`graphs`)
+// Whether a series has several slots, so no value of its own: with entities, a cycle, or whose data_generator names them,
+// known once it has run (`graphs`). The pairs of an xy chart have none either
 export function hasSlots(
-  serie: Pick<ChartCardSeriesExternalConfig, 'entities' | 'cycle'> & { index?: number },
+  serie: Pick<ChartCardSeriesExternalConfig, 'entities' | 'cycle'> & { index?: number; only_name?: true },
   graphs?: ({ slots?: GeneratedSlot[] } | undefined)[],
 ): boolean {
-  return !!serie.entities || !!serie.cycle || (serie.index !== undefined && !!graphs?.[serie.index]?.slots);
+  return !!serie.entities || !!serie.cycle || !!serie.only_name || (serie.index !== undefined && !!graphs?.[serie.index]?.slots);
 }
 
 // The name of a chart of one row of values: its series of several slots', none for series of their own, each a slot

@@ -102,3 +102,4 @@ views:
   - !include views/category.yaml
   - !include views/cycle.yaml
   - !include views/heatmap.yaml
+  - !include views/xy.yaml

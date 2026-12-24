@@ -636,6 +636,10 @@ export const stylesApex: CSSResultGroup = css`
   .card-tooltip-on .apexcharts-xcrosshairs {
     display: none;
   }
+  /* The points of an xy chart's line don't show, but its dot in the legend does */
+  .apexcharts-legend-marker [fill-opacity='0'] {
+    fill-opacity: 1;
+  }
   /* A heatmap's cell without a value, which ApexCharts colors as a 0 */
   .apexcharts-heatmap-rect:not([val]) {
     display: none;
