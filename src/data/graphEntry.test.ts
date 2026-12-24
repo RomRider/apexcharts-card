@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import GraphEntry from './graphEntry';
 import { moment } from '../card/const';
 import { fillSeries } from '../card/card-defaults';
+import { fillXY } from '../series/xy';
 import { EntityCachePoints, EntityEntryCache, HistoryBuckets } from '../types/types';
 
 const HOUR = 3600 * 1000;
@@ -884,6 +885,62 @@ describe('GraphEntry rows of a heatmap', () => {
     expect([named.slotsError, named.slots, named.grid]).toEqual([undefined, [['Door', 5]], undefined]);
     const { entry: both } = await heatmap({ data_generator: "return [['Hall', 'Door', 5], ['Door', 5]];" }, 1);
     expect(both.slotsError).toBe('series[0].data_generator: gives both [row, column, value] and other points');
+  });
+});
+
+describe('GraphEntry points of an xy chart', () => {
+  const DAY = 24 * HOUR;
+  const point = async (extra: Record<string, unknown>, days: number, hass: Record<string, unknown> = {}, from = T0) => {
+    const serie = { entity: 'sensor.test', x: 'sensor.other', ...extra } as any;
+    fillXY(serie);
+    fillSeries(serie, 0, 'xy', `${days}d`);
+    const entry = new GraphEntry(0, days * DAY, false, serie, undefined);
+    entry.givesPairs = !!extra.data_generator && extra.x === null;
+    entry.hass = {
+      states: { 'sensor.test': { entity_id: 'sensor.test', state: '1', attributes: {}, last_updated: '2024', last_changed: '2024' } },
+      config: { time_zone: 'UTC' },
+      locale: { time_zone: 'server', first_weekday: 'monday' },
+      ...hass,
+    } as any;
+    const hasData = await entry._updateHistory(new Date(from), new Date(from + days * DAY));
+    return { entry, hasData };
+  };
+
+  it('has a value for each whole day of its statistics, on the calendar', async () => {
+    const asked: string[] = [];
+    const callWS = async ({ period }: { period: string }) => {
+      asked.push(period);
+      return { 'sensor.test': [1, 2, 3, 4].map((change, i) => ({ start: T0 + i * DAY, end: T0 + (i + 1) * DAY, change })) };
+    };
+    // From the first day at 9:00: the second is the first whole one
+    const { entry, hasData } = await point({ statistics: { type: 'change' }, group_by: { duration: '1d' } }, 3, { callWS }, T0 + 9 * HOUR);
+    expect([asked, hasData]).toEqual([['day'], true]);
+    expect(entry.history).toEqual([[T0 + DAY, 2], [T0 + 2 * DAY, 3]]);
+    expect(entry.lastState).toBe(3);
+  });
+
+  it('leaves out the hour not over yet', async () => {
+    vi.useFakeTimers({ now: T0 + 2.5 * HOUR, toFake: ['Date'] });
+    try {
+      const at = new Date(T0 - HOUR).toISOString();
+      const callApi = async () => [[{ entity_id: 'sensor.test', state: '7', last_updated: at, last_changed: at }]];
+      const { entry } = await point({}, 1, { callApi });
+      expect(entry.history).toEqual([[T0, 7], [T0 + HOUR, 7]]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the pairs its data_generator gives as they are, no times', async () => {
+    const { entry, hasData } = await point({ x: null, data_generator: "return [[16.13, 1.2], ['18.75', '0.2'], { x: -3, y: 4 }, [5, null]];" }, 1);
+    expect(hasData).toBe(true);
+    expect(entry.history).toEqual([[16.13, 1.2], [18.75, 0.2], [-3, 4]]);
+    expect((await point({ x: null, data_generator: 'return [];' }, 1)).hasData).toBe(false);
+  });
+
+  it('reads the times of a data_generator of a series with an x', async () => {
+    const { entry } = await point({ data_generator: `return [[${T0}, 1], [${T0 + HOUR}, 5]];`, group_by: { func: 'avg', fill: 'null' } }, 1);
+    expect(entry.history).toEqual([[T0, 1], [T0 + HOUR, 5]]);
   });
 });
 
