@@ -658,6 +658,24 @@ describe('a data_generator that names slots', () => {
     expect(polar.slots.data).toEqual([[5, 19]]);
   });
 
+  it('has an axis of the states its state_map names, all of them, as with entries', async () => {
+    const state_map = { 0: { label: 'Low' }, 1: { label: 'Mid' }, 2: { label: 'High' } };
+    const load = { ...energy, state_map, data_generator: "return [['Kitchen', 0], ['Office', 1], ['Hall', null]];" };
+    const { card, series, rows } = await drawn({ yaxis: [{}], series: [load] });
+    const [yaxis] = card._categoryYAxis(series, rows, card._seriesNames());
+    expect([yaxis.min, yaxis.max]).toEqual([0, 2]);
+    expect([0, 0.5, 1].map((value) => card._axisStateLabel(0, value))).toEqual(['Low', '', 'Mid']);
+    const numbers = await drawn({ yaxis: [{}], series: [{ ...load, data_generator: "return [['Kitchen', 0], ['Office', 1.5]];" }] });
+    expect(numbers.card._graphs[0].onlyNamed).toBe(false);
+  });
+
+  // Its slots keep apart from the columns of the series of one slot, whose name one has
+  it("counts its columns apart from those of a series of their name in the y-axis' range", async () => {
+    const { card, series, rows } = await drawn({ yaxis: [{}], series: [energy, { entity: 'sensor.kitchen' }] });
+    const [yaxis] = card._categoryYAxis(series, rows, card._seriesNames());
+    expect([yaxis.min, yaxis.max]).toEqual([0, 21]);
+  });
+
   it('loads its slots again for a chart that comes from a pie, whose points are times', async () => {
     const polar = { type: 'custom:apexcharts-card', chart_type: 'polarArea' };
     const serie = { ...energy, group_by: { duration: '1d' } };

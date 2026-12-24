@@ -206,8 +206,8 @@ export default class GraphEntry {
   public loaded = false;
   // Whether the series met states that aren't numbers (on, off, a state_map's), whatever a transform makes of them
   public ofStates = false;
-  // `onlyNamed`, for the history it was read from
-  private _named?: { history: EntityCachePoints; only: boolean };
+  // `onlyNamed`, for the history or the slots it was read from
+  private _named?: { points: [unknown, number | null][]; only: boolean };
   // Why the last `data_action` failed, for the card to show
   public actionError?: string;
   // On a category chart, set by the card: the points of its data_generator named by text are slots (see `slots`)
@@ -295,10 +295,11 @@ export default class GraphEntry {
 
   /** Whether all its values are numbers the state_map names, of two or more: its y-axis shows the names, like states */
   get onlyNamed(): boolean {
-    if (this._named?.history !== this.history) {
+    const points: [unknown, number | null][] = this.slots ?? this.history;
+    if (this._named?.points !== points) {
       const names = stateTable(this._config.state_map, false).map(([, value]) => value);
-      const values = names.length > 1 ? this._filterNulls(this.history) : [];
-      this._named = { history: this.history, only: values.length > 0 && values.every(([, value]) => names.includes(value)) };
+      const values = names.length > 1 ? points.flatMap(([, value]) => (value === null ? [] : [value])) : [];
+      this._named = { points, only: values.length > 0 && values.every((value) => names.includes(value)) };
     }
     return this._named.only;
   }
