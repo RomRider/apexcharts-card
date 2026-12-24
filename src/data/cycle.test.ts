@@ -3,7 +3,7 @@ import { createCheckers } from 'ts-interface-checker';
 import exportedTypeSuite from '../types/types-config-ti';
 import { moment } from '../card/const';
 import { ChartCardSeriesConfig } from '../types/types';
-import { Cycle, cycleError, cycleLabels, cycleOf, cycleStarts, fillCycle, foldCycle } from './cycle';
+import { Cycle, cycleError, cycleLabels, cycleOf, cycleStarts, cycleTicks, fillCycle, fittingTicks, foldCycle } from './cycle';
 
 const TZ = 'Europe/Paris';
 const at = (date: string, tz = TZ) => moment.tz(date, tz).valueOf();
@@ -234,5 +234,54 @@ describe('cycleLabels', () => {
         }
       }
     }
+  });
+});
+
+describe('cycleTicks, the names under the axis, from all of them to the fewest', () => {
+  const format = { lang: 'en', hour12: false, weekStart: 1 };
+  const ticks = (length: string, duration?: string) => cycleTicks(cycle(length, duration), format).map((names) => names.filter((name) => name).join(' '));
+
+  it('keeps round hours', () => {
+    const hours = ticks('day');
+    expect(hours[0].split(' ')).toHaveLength(24);
+    expect(hours.slice(2)).toEqual([
+      '00:00 03:00 06:00 09:00 12:00 15:00 18:00 21:00',
+      '00:00 04:00 08:00 12:00 16:00 20:00',
+      '00:00 06:00 12:00 18:00',
+      '00:00 12:00',
+    ]);
+    // Not 1:15, 2:30: the quarters are named by their hours
+    expect(ticks('day', '15min').slice(0, 4).map((names) => names.split(' ')[1])).toEqual(['00:15', '00:30', '01:00', '02:00']);
+    expect(ticks('day', '3h').slice(0, 2)).toEqual(['00:00 03:00 06:00 09:00 12:00 15:00 18:00 21:00', '00:00 06:00 12:00 18:00']);
+  });
+
+  it('names a week of hours by its days, a year of days by its months, where they start', () => {
+    const week = cycleTicks(cycle('week', '1h'), format).slice(-1)[0];
+    expect([week.length, week[0], week[24], week[25]]).toEqual([168, 'Mon', 'Tue', '']);
+    const [year, quarters] = cycleTicks(cycle('year', '1d'), format);
+    expect([year.length, year[0], year[31], year[60], year[61]]).toEqual([366, 'Jan', 'Feb', 'Mar', '']);
+    expect(quarters.filter((name) => name)).toEqual(['Jan', 'Apr', 'Jul', 'Oct']);
+  });
+
+  it('keeps some days, dates and months', () => {
+    expect(ticks('week')).toEqual(['Mon Tue Wed Thu Fri Sat Sun', 'Mon Wed Fri Sun']);
+    expect(ticks('month').slice(1)).toEqual(['1 5 10 15 20 25 30', '1 10 20 30']);
+    expect(ticks('year').slice(1)).toEqual(['Jan Mar May Jul Sep Nov', 'Jan Apr Jul Oct']);
+  });
+});
+
+describe('fittingTicks', () => {
+  const candidates = [['00:00', '01:00', '02:00', '03:00'], ['00:00', '', '02:00', ''], ['00:00', '', '', '']];
+  const fitting = (width: number) => candidates.indexOf(fittingTicks(candidates, width));
+
+  it('is the most names that fit in the width of the slots, with a space between them', () => {
+    expect(fitting(400)).toBe(0);
+    expect(fitting(100)).toBe(1);
+    expect(fitting(40)).toBe(2);
+  });
+
+  it('is the fewest when none fits, all of them before the width is known', () => {
+    expect(fittingTicks([['00:00', '01:00'], ['00:00', '01:00']], 10)).toEqual(['00:00', '01:00']);
+    expect(fitting(0)).toBe(0);
   });
 });

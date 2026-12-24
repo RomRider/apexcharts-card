@@ -1092,6 +1092,26 @@ describe('bar charts', () => {
     expect(layout({ layout: 'classic' }, [{ entity: 'sensor.s0' }]).legend?.show).toBe(true);
   });
 
+  it('names the slots of a cycle that fit under the axis, never slanted', () => {
+    const slots = ['00:00', '01:00', '02:00', '03:00'].map((name): [string, number] => [name, 1]);
+    const ticks = [['00:00', '01:00', '02:00', '03:00'], ['00:00', '', '02:00', '']];
+    const labels = (width: number, extra: Record<string, unknown> = {}) => {
+      const config = bar(extra, [{ entity: 'sensor.s0', cycle: 'day' }]);
+      return getLayoutConfig(config, () => hass, [{ slots, ticks }] as any, undefined, undefined, undefined, undefined, undefined, () => width).xaxis?.labels;
+    };
+    const names = (width: number) => [...slots.map(([name]) => name), 'Garage'].map((name) => (labels(width)?.formatter as any)(name));
+    expect(labels(400)).toMatchObject({ rotate: 0, trim: false });
+    expect(names(400)).toEqual(['00:00', '01:00', '02:00', '03:00', 'Garage']);
+    // Another slot, not of the cycle, keeps its name
+    expect(names(140)).toEqual(['00:00', '', '02:00', '', 'Garage']);
+    // apex_config's own
+    const formatter = () => 'mine';
+    expect(labels(140, { apex_config: { xaxis: { labels: { formatter } } } })).toMatchObject({ formatter });
+    // Along the side of horizontal bars, around a radar: all of them
+    expect(labels(140, { chart_type: 'radar' })?.rotate).toBeUndefined();
+    expect(labels(140, { horizontal: true })?.rotate).toBeUndefined();
+  });
+
   it('joins the points of its lines straight by default: its slots have nothing between them', () => {
     expect(layout({}, [rooms, { ...rooms, type: 'line' }, { ...rooms, type: 'line', curve: 'smooth' }]).stroke?.curve).toEqual([
       'straight',

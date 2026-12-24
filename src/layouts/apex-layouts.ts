@@ -48,6 +48,7 @@ import { TIMELINE_AXIS_HEIGHT, TIMELINE_ROW_HEIGHT, TimelinePoint, timelineToolt
 import { changePct } from '../header/header-stats';
 import { tooltipChange, tooltipCompareFunc } from '../header/header-compare';
 import { zoomOn } from '../interaction/zoom';
+import { fittingTicks } from '../data/cycle';
 import { dataReducer } from '../data/downsample';
 import { rawLabel, valueLabel } from '../series/state-values';
 
@@ -80,6 +81,7 @@ export function getLayoutConfig(
   outsideChart?: (index: number, time: number) => boolean,
   // Category charts: the series whose value is drawn in slot `dataPointIndex` of the chart's series `seriesIndex`
   slotSerie?: SlotSerie,
+  chartWidth?: () => number | undefined,
 ): ApexOptions {
   const hass = getHass();
   if (config.chart_type === 'timeline') {
@@ -110,7 +112,7 @@ export function getLayoutConfig(
     },
     series: getSeries(config, hass, false),
     labels: getLabels(config, hass),
-    xaxis: getXAxis(config, hass),
+    xaxis: getXAxis(config, hass, graphs, chartWidth),
     yaxis: getYAxis(config, getHass),
     tooltip: {
       x: {
@@ -434,11 +436,44 @@ function getLabels(config: ChartCardConfig, hass: HomeAssistant | undefined) {
   );
 }
 
-function getXAxis(config: ChartCardConfig, hass: HomeAssistant | undefined) {
+// The y-axis' labels beside the plot, and the margin on its other side
+const BESIDE_PLOT = 50;
+
+/**
+ * The axis of a bar chart of a cycle, which names the slots that fit under it: known once its data came, for the width of
+ * each draw. undefined without a cycle, or when apex_config names them. In each update too: in a chart of lines only,
+ * ApexCharts takes the names from there, and some of them only unless told
+ */
+export function cycleAxis(
+  config: ChartCardConfig,
+  graphs: (GraphEntry | undefined)[] | undefined,
+  chartWidth: (() => number | undefined) | undefined,
+) {
+  const own = config.apex_config?.xaxis;
+  if (config.chart_type !== 'bar' || config.horizontal || own?.labels?.formatter || !config.series.some((serie) => serie.cycle)) return undefined;
+  let last: { ticks?: string[][]; width?: number; names: Map<string, string> } = { names: new Map() };
+  const formatter = (name: string) => {
+    const graph = graphs?.find((entry) => entry?.ticks);
+    const width = chartWidth?.() ?? 0;
+    if (graph?.ticks && graph.slots && (last.ticks !== graph.ticks || last.width !== width)) {
+      const shown = fittingTicks(graph.ticks, Math.max(0, width - BESIDE_PLOT));
+      last = { ticks: graph.ticks, width, names: new Map(graph.slots.map(([slot], index) => [slot, shown[index]])) };
+    }
+    return last.names.get(name) ?? name;
+  };
+  return { ...(own?.tickAmount === undefined ? { tickAmount: 'dataPoints' as const } : {}), labels: { rotate: 0, trim: false, formatter } };
+}
+
+function getXAxis(
+  config: ChartCardConfig,
+  hass: HomeAssistant | undefined,
+  graphs?: (GraphEntry | undefined)[],
+  chartWidth?: () => number | undefined,
+) {
   // The slots, set on each update of the data. Horizontal bars have their values along the bottom, which ApexCharts
   // formats with the x axis' formatter: the y axis' one there, the card's numbers and states
   if (hasSlotAxis(config.chart_type)) {
-    if (!config.horizontal) return { type: 'category', categories: [] };
+    if (!config.horizontal) return { type: 'category', categories: [], ...cycleAxis(config, graphs, chartWidth) };
     const formatter = (value: number, index: number, w?: { config?: { yaxis?: ApexCharts.ApexYAxis[] } }) => {
       const own = w?.config?.yaxis?.[0]?.labels?.formatter as ((...args: unknown[]) => string) | undefined;
       return own ? own(value, index, w) : value;

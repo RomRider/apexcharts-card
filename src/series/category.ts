@@ -284,12 +284,15 @@ export function categoryRows(
 /**
  * The slots of a category chart: `categories` in their order, then the other labels of the rows in order of
  * appearance; and the values of each row in these slots, null where a row has none, with the index of their series.
+ * `optional`: a slot left out without any value.
  */
 export function categorySlots(
   categories: string[] | undefined,
   rows: CategoryRow[],
+  optional?: string,
 ): { labels: string[]; data: (number | null)[][]; sources: (number | undefined)[][] } {
-  const labels = [...new Set([...(categories ?? []), ...rows.flatMap((row) => row.labels)])];
+  const empty = (label: string) => label === optional && rows.every((row) => (row.values[row.labels.indexOf(label)] ?? null) === null);
+  const labels = [...new Set([...(categories ?? []), ...rows.flatMap((row) => row.labels)])].filter((label) => !empty(label));
   const slotsOf = (row: CategoryRow) => new Map(row.labels.map((label, index) => [label, index]));
   const slots = rows.map(slotsOf);
   const cell = <T>(row: number, values: T[], label: string) => {

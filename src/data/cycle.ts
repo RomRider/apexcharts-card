@@ -138,9 +138,13 @@ function lengthStart(ts: number, length: CycleLength, timezone: string | undefin
   return time.startOf('day').subtract((time.day() - weekStart + 7) % 7, 'day');
 }
 
+const LEAP_YEAR = 366;
+// 29 February among the days of a year, in its slots
+const LEAP_DAY = 59;
+
 function slotCount({ length, slot }: Cycle): number {
   if (length === 'month') return 31;
-  if (length === 'year') return slot === 'month' ? 12 : 366;
+  if (length === 'year') return slot === 'month' ? 12 : LEAP_YEAR;
   return (length === 'week' ? 7 : 1) * (typeof slot === 'number' ? DAY_MINUTES / slot : 1);
 }
 
@@ -195,6 +199,11 @@ export function foldCycle(
   });
 }
 
+/** The name of 29 February in the slots of a year of days, undefined in others */
+export function leapDay(slots: [string, unknown][] | undefined): string | undefined {
+  return slots?.length === LEAP_YEAR ? slots[LEAP_DAY][0] : undefined;
+}
+
 /** How the card writes hours and days: its language, on 12 hours or 24, and the first day of the week, 0 for Sunday */
 export interface CycleFormat {
   lang: string;
@@ -227,4 +236,48 @@ export function cycleLabels(cycle: Cycle, { lang, hour12, weekStart }: CycleForm
     const at = time(0, 7, (index % perDay) * slot);
     return length === 'day' ? at : `${day(0, 7 + weekStart + Math.floor(index / perDay))} ${at}`;
   });
+}
+
+/**
+ * The names under the axis of a chart of a cycle, for each slot, '' where it has none: all of them, then fewer and
+ * fewer. ApexCharts draws them all, slanted or on top of each other. Round hours; for the hours of a week and the days
+ * of a year, their day and their month, where it starts.
+ */
+export function cycleTicks(cycle: Cycle, format: CycleFormat): string[][] {
+  const { length, slot } = cycle;
+  const names = (of: Cycle) => cycleLabels(of, format);
+  const all = () => names(cycle);
+  const every = (steps: number[]) => steps.map((step) => all().map((name, index) => (index % step ? '' : name)));
+  if (length === 'month') return [1, 5, 10].map((step) => all().map((name, index) => (index && (index + 1) % step ? '' : name)));
+  if (length === 'year') {
+    if (slot === 'month') return every([1, 2, 3]);
+    const months = names({ ...cycle, slot: 'month' });
+    const starts = months.map((_, month) => slotAt(Date.UTC(2024, month, 1), cycle, 'UTC', 0));
+    return [1, 3].map((step) => {
+      const year = Array.from({ length: slotCount(cycle) }, () => '');
+      months.forEach((name, month) => month % step || (year[starts[month]] = name));
+      return year;
+    });
+  }
+  if (typeof slot !== 'number') return every([1, 2]);
+  if (length === 'day') return every([1, ...[30, 60, 120, 180, 240, 360, 720].filter((minutes) => minutes > slot && minutes % slot === 0).map((minutes) => minutes / slot)]);
+  const perDay = DAY_MINUTES / slot;
+  const days = names({ ...cycle, slot: 'day' });
+  return [all(), all().map((_, index) => (index % perDay ? '' : days[index / perDay]))];
+}
+
+// shortcut: the width of a character of the axis' small text, not measured: a language of wide characters gets its names closer
+const CHARACTER = 6;
+const NAMES_GAP = 8;
+
+/** The most names of `ticks` (see cycleTicks) that fit in a plot this wide: all of them while it isn't known */
+export function fittingTicks(ticks: string[][], width: number): string[] {
+  if (!width) return ticks[0];
+  const fits = (names: string[]) => {
+    const shown = names.flatMap((name, index) => (name ? [index] : []));
+    const closest = Math.min(...shown.slice(1).map((index, i) => index - shown[i]));
+    const widest = Math.max(...names.map((name) => name.length));
+    return (closest * width) / names.length >= widest * CHARACTER + NAMES_GAP;
+  };
+  return ticks.find(fits) ?? ticks[ticks.length - 1];
 }

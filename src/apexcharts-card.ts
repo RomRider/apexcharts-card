@@ -43,7 +43,7 @@ import ApexCharts from 'apexcharts';
 import { stylesApex } from './card/styles';
 import { HassEntityState } from 'home-assistant-js-websocket';
 import { brushSelection, Span } from './interaction/brush-selection';
-import { barPoints, runApexConfig, getBrushLayoutConfig, getLayoutConfig, modernTooltipOn } from './layouts/apex-layouts';
+import { barPoints, cycleAxis, runApexConfig, getBrushLayoutConfig, getLayoutConfig, modernTooltipOn } from './layouts/apex-layouts';
 import { historyState, legendStates, rawState, timelineHeaderState } from './series/series-state';
 import { deepEqual } from './utils/deep-equal';
 import { missedUpdates, sameWindow } from './data/kept-data';
@@ -103,6 +103,7 @@ import { groupedAxis } from './data/bucket-align';
 import { bandPoints, ChartPoints, chartPoints } from './data/chart-points';
 import { addDuration, Duration, offsetPointTime, offsetWindow, parseDuration, parseOffset } from './data/duration';
 import { firstWeekday } from './data/first-weekday';
+import { leapDay } from './data/cycle';
 import { spanDates } from './data/span';
 import { NearScreen } from './card/near-screen';
 import { brushHeight, chartHeight } from './card/reserved-height';
@@ -2443,6 +2444,7 @@ class ChartsCard extends LitElement {
         this,
         (index, time) => this._outsideChart(index, time),
         (seriesIndex, dataPointIndex) => this._slotSerie(seriesIndex, dataPointIndex),
+        this._chartWidth,
       );
       // First: a scroll's moves don't reach the tooltip
       this._chartListeners?.abort();
@@ -2537,6 +2539,9 @@ class ChartsCard extends LitElement {
       if (this._apexChart === apexChart) this._firstDataLoad();
     }
   }
+
+  // As ApexCharts last measured it, before each draw
+  private _chartWidth = () => (this._apexChart as unknown as { w?: { globals: { svgWidth?: number } } } | undefined)?.w?.globals.svgWidth;
 
   // `z_index`: after each draw, the series in its order. Only when a series sets one: the chart is left as drawn
   private _applyZIndex(host: Element, series: ChartCardSeriesConfig[] | undefined) {
@@ -2696,7 +2701,8 @@ class ChartsCard extends LitElement {
       } else if (hasSlotAxis(this._config.chart_type)) {
         const { series, rows, slots } = this._categoryData();
         graphData.series = this._slotSeries(series, slots, names);
-        graphData.xaxis = { categories: slots.labels };
+        const { tickAmount, labels } = cycleAxis(this._config, this._graphs, this._chartWidth) ?? {};
+        graphData.xaxis = { categories: slots.labels, ...(labels ? { labels: { formatter: labels.formatter } } : {}), ...(tickAmount ? { tickAmount } : {}) };
         if (this._yAxisConfig) graphData.yaxis = this._categoryYAxis(series, rows, names);
         else {
           const stateYAxis = this._stateYAxis && this._defaultStateYAxis(this._stateYAxis);
@@ -3080,7 +3086,9 @@ class ChartsCard extends LitElement {
     // Those of a cycle that didn't load yet: none, rather than one of its own
     const slotsOf = (index: number) => graphs?.[index]?.slots ?? (config.series[index].cycle ? [] : undefined);
     const rows = categoryRows(config.series, (index) => graphs?.[index]?.lastState ?? null, label, slotsOf);
-    const all = categorySlots(config.categories, rows);
+    // 29 February only with a value: a line would stop at it
+    const leap = graphs?.map((graph) => leapDay(graph?.slots)).find((day) => day);
+    const all = categorySlots(config.categories, rows, leap);
     const slots = isOneRow(config.chart_type) ? oneRow(all) : all;
     // A treemap's series are groups of tiles, each a slot with a value
     const drawn = config.series_in_graph;

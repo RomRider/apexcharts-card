@@ -1,7 +1,7 @@
 import { CodeScope, liveHass, variablesOf } from './eval-hass';
 import { callDataAction, DataActionError } from './data-action';
 import { timeWeightedAverage } from './time-weighted';
-import { Cycle, CycleFormat, cycleLabels, cycleOf, cycleStarts, foldCycle } from './cycle';
+import { Cycle, CycleFormat, cycleLabels, cycleOf, cycleStarts, cycleTicks, foldCycle } from './cycle';
 import { firstWeekday } from './first-weekday';
 import { HomeAssistant } from 'custom-card-helpers';
 import {
@@ -223,6 +223,8 @@ export default class GraphEntry {
   // The slots of a category chart its data_generator names, its values those of no time (see generatedSlots), or those of
   // its `cycle`
   public slots?: GeneratedSlot[];
+  // The names of the slots of its `cycle` under the axis (see cycleTicks)
+  public ticks?: string[][];
   // `series[index]`, in its messages
   private _name: string;
   // The end of the window it came for
@@ -929,7 +931,9 @@ export default class GraphEntry {
     // The points of a data_generator are whole, those to come too
     const until = this._config.data_generator ? end.getTime() : Math.min(Date.now(), end.getTime());
     const values = foldCycle(buckets, cycle, until, this._cycleTimezone, weekStart);
-    this.slots = cycleLabels(cycle, { ...this.cycleFormat(), weekStart }).map((label, i): GeneratedSlot => [label, values[i]]);
+    const format = { ...this.cycleFormat(), weekStart };
+    this.slots = cycleLabels(cycle, format).map((label, i): GeneratedSlot => [label, values[i]]);
+    this.ticks = cycleTicks(cycle, format);
     this._computedHistory = undefined;
     return values.some((value) => value !== null);
   }

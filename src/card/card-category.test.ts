@@ -842,6 +842,16 @@ describe('a cycle', () => {
     expect(slots.data[1].slice(8, 11)).toEqual([20, 20, null]);
   });
 
+  it('has a 29 February among the days of a year only with a value there: a line would stop at it', async () => {
+    const days = { ...power, cycle: 'year', group_by: { duration: '1d' } };
+    const { slots, card: c } = await card({ series: [days] });
+    expect(slots.labels).toHaveLength(365);
+    expect(slots.labels.slice(58, 60)).toEqual(['Feb 28', 'Mar 1']);
+    expect([slots.data[0].length, slots.sources[0].length]).toEqual([365, 365]);
+    c._graphs[0].slots[59][1] = 4;
+    expect(c._categoryData().slots.labels.slice(58, 61)).toEqual(['Feb 28', 'Feb 29', 'Mar 1']);
+  });
+
   it('is a slice per slot of a polar area, a group of tiles in a treemap', async () => {
     const polar = await card({ chart_type: 'polarArea', series: [power] });
     expect(polar.slots.labels).toHaveLength(24);
