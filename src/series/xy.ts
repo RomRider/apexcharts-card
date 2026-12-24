@@ -4,6 +4,7 @@
 import { ChartCardExternalConfig, ChartCardSeriesExternalConfig, ChartCardXConfig } from '../types/types-config';
 import { EntityCachePoints } from '../types/types';
 import { DEFAULT_COLORS, DEFAULT_DURATION } from '../card/const';
+import { LINE_OPACITY } from '../data/compare';
 import { calendarSlot, Cycle, fillSlots, tooLong } from '../data/cycle';
 
 const TYPES = ['scatter', 'line', 'area'];
@@ -102,10 +103,12 @@ export function xySeries(config: ChartCardExternalConfig): ChartCardSeriesExtern
         entity: serie.entity,
         ...(offset === undefined ? {} : { offset }),
         type: 'line',
-        stroke_width: 2,
+        // As the lines of chart_stats
+        stroke_width: 1,
+        stroke_dash: 4,
         color: serie.color || colors[index % colors.length],
         ...(serie.yaxis_id === undefined ? {} : { yaxis_id: serie.yaxis_id }),
-        ...(serie.compare_of === undefined ? {} : { stroke_dash: 5, opacity: serie.opacity }),
+        ...(serie.compare_of === undefined ? {} : { opacity: LINE_OPACITY }),
         show: { ...hidden, in_chart: true, in_tooltip: false },
         trend_of: index,
       });

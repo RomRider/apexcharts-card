@@ -9,7 +9,7 @@ import { RADAR_OPACITY, RADAR_STROKE_WIDTH } from '../series/radar';
 // The opacity of a compared copy: its series', this much for the previous period, fading for each period further back
 const COMPARE_OPACITY = 0.5;
 // A line's, thinner than a fill: stronger
-const LINE_OPACITY = 0.8;
+export const LINE_OPACITY = 0.8;
 const COMPARE_FADE = 0.75;
 // The dash of each period back, then again: dashed, dotted, dash-dot
 const LINE_DASHES = [

@@ -88,7 +88,7 @@ describe('xySeries, the series a chart draws from', () => {
     }
   });
 
-  it('gives a previous period its own x and its own trend line, dashed', () => {
+  it('gives a previous period its own x and its own trend line, fainter', () => {
     const base = config([{ ...energy, compare: '-1y', trend: true }]);
     const all = xySeries({ ...base, series: compareSeries(base) }) as any[];
     expect(all.map((serie) => [serie.offset, serie.compare_of, serie.x_of, serie.trend_of])).toEqual([
@@ -99,12 +99,14 @@ describe('xySeries, the series a chart draws from', () => {
       ['-1y', undefined, 1, undefined],
       ['-1y', undefined, undefined, 1],
     ]);
-    expect([all[3].stroke_dash, all[5].stroke_dash > 0, all[5].opacity < 1]).toEqual([undefined, true, true]);
+    // Faded as a line, less than its points
+    expect([all[3].opacity, all[5].opacity]).toEqual([undefined, 0.8]);
     // Its points fainter
     expect(all[1].opacity).toBeLessThan(1);
-    // The tooltip says once which period it is, and trend lines are thin in every layout
+    // The tooltip says once which period it is
     expect(all[4].show.offset_in_name).toBe(false);
-    expect([all[3].stroke_width, all[5].stroke_width]).toEqual([2, 2]);
+    // Trend lines look like the average line of chart_stats, in every layout
+    for (const trend of [all[3], all[5]]) expect(trend).toMatchObject({ stroke_width: 1, stroke_dash: 4 });
   });
 
   it('leaves other charts alone', () => {
