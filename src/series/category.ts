@@ -216,7 +216,7 @@ export type GeneratedSlot = [string, number | null];
 export function generatedSlots(points: unknown[], name: string, grouped: boolean): { slots: GeneratedSlot[]; error?: string } | undefined {
   const named = points.filter((point): point is [string, number | null] => Array.isArray(point) && typeof point[0] === 'string');
   if (!named.length) return undefined;
-  if (named.length < points.length) {
+  if (named.length < points.filter((point) => point != null).length) {
     return { slots: [], error: `${name}.data_generator: gives both slot names and times. On a category chart, a time is a number or a Date, not text` };
   }
   if (grouped) return { slots: [], error: `${name}.group_by.func: needs times, and the data_generator gives slot names` };

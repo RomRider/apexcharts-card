@@ -513,6 +513,10 @@ describe('generatedSlots', () => {
     expect(generatedSlots([], 'series[0]', true)).toBeUndefined();
   });
 
+  it('leaves out the points that are nothing, as among times', () => {
+    expect(generatedSlots([['A', 1], null, undefined], 'series[0]', false)).toEqual({ slots: [['A', 1]] });
+  });
+
   it('refuses names among times, and names with a group_by func, which needs times', () => {
     expect(generatedSlots([['A', 1], [2, 3]], 'series[1]', false)).toEqual({
       slots: [],
