@@ -1,7 +1,7 @@
 import { CodeScope, liveHass, variablesOf } from './eval-hass';
 import { callDataAction, DataActionError } from './data-action';
 import { timeWeightedAverage } from './time-weighted';
-import { Cycle, CycleFormat, cycleLabels, cycleOf, cycleStarts, cycleTicks, foldCycle } from './cycle';
+import { Cycle, CycleFormat, cycleLabels, cycleOf, cycleStarts, cycleTicks, foldCycle, foldRows, rowLabels } from './cycle';
 import { firstWeekday } from './first-weekday';
 import { HomeAssistant } from 'custom-card-helpers';
 import {
@@ -35,6 +35,7 @@ import { edgeConfig, mergeEdges, rangePoints, splitGeneratedRange } from '../ser
 import { curveBetween, isChartEdge } from '../series/band-edges';
 import { candlePoints, splitGeneratedCandles } from '../series/candlestick';
 import { GeneratedSlot, generatedSlots } from '../series/category';
+import { generatedGrid, GridRow } from '../series/heatmap';
 import { windowPoints } from './window-points';
 import { stateTable, stateValue } from '../series/state-values';
 
@@ -218,11 +219,15 @@ export default class GraphEntry {
   public cycleFormat: () => Omit<CycleFormat, 'weekStart'> = () => ({ lang: 'en', hour12: false });
   // On a category chart, set by the card: the points of its data_generator named by text are slots (see `slots`)
   public namesSlots = false;
+  // On a heatmap, set by the card: its data_generator may give rows and columns
+  public givesRows = false;
   // Why the slots its data_generator names can't be drawn, for the card to show
   public slotsError?: string;
   // The slots of a category chart its data_generator names, its values those of no time (see generatedSlots), or those of
   // its `cycle`
   public slots?: GeneratedSlot[];
+  // The rows of a heatmap its `rows` splits its `cycle` into, or its data_generator gives: `slots` has the cells of all
+  public grid?: GridRow[];
   // The names of the slots of its `cycle` under the axis (see cycleTicks)
   public ticks?: string[][];
   // `series[index]`, in its messages
@@ -635,7 +640,7 @@ export default class GraphEntry {
     // The buckets of a cycle, on the calendar
     const starts = this._cycle?.slot && cycleStarts(start.getTime(), end.getTime(), this._cycle.slot, this._cycleTimezone);
     if (starts) {
-      if (starts.length < 3) return this._foldCycle([], end);
+      if (starts.length < 3) return this._foldCycle([], end, []);
       startHistory = new Date(starts[0]);
     } else if (this._config.group_by.func !== 'raw') {
       startHistory = new Date(historyStart(start.getTime(), end.getTime(), this._groupByDuration, this._timezone));
@@ -663,7 +668,10 @@ export default class GraphEntry {
       } else if (candle) {
         const candles = splitGeneratedCandles(history.data);
         [history.data, openData, highData, lowData] = [candles.history, candles.open, candles.high, candles.low];
-      } else {
+      }
+      const timed = this._cycle ? 'cycle' : this._config.group_by.func !== 'raw' ? 'group_by.func' : undefined;
+      let grid = this.givesRows ? generatedGrid(history.data, this._name, timed, (raw) => (typeof raw === 'number' ? raw : this._value(String(raw)))) : undefined;
+      if (!grid && this._config.type !== 'rangeArea' && !candle) {
         // Text values are states, numbers in text are numbers. What comes after the value stays (see pointFromObject)
         history.data = history.data.map((point) =>
           Array.isArray(point) && typeof point[1] === 'string'
@@ -671,12 +679,22 @@ export default class GraphEntry {
             : point,
         );
       }
-      const timed = this._cycle ? 'cycle' : this._config.group_by.func !== 'raw' ? 'group_by.func' : undefined;
-      let named = this.namesSlots ? generatedSlots(history.data, this._name, timed) : undefined;
+      let named: ReturnType<typeof generatedSlots> = grid
+        ? { slots: grid.rows.flatMap(({ slots }) => slots), error: grid.error }
+        : this.namesSlots
+          ? generatedSlots(history.data, this._name, timed)
+          : undefined;
       // Nothing after names: no slots, rather than one of its own
-      if (this.slots && !this._cycle && !history.data.length) named = { slots: [] };
+      if (this.slots && !this._cycle && !history.data.length) {
+        named = { slots: [] };
+        if (this.grid) grid = { rows: [] };
+      }
+      if (this.givesRows && !named && !this._cycle && history.data.length) {
+        named = { slots: [], error: `${this._name}.data_generator: on a heatmap, gives [column, value] or [row, column, value] with names as text, or the times of a cycle` };
+      }
       // Only now: a run that failed leaves the slots it had
       this.slots = named?.slots;
+      this.grid = grid?.rows;
       this.slotsError = named?.error;
       if (named) {
         this._computedHistory = undefined;
@@ -865,7 +883,7 @@ export default class GraphEntry {
     [this._bandLeadIn, this._bandLeadOut] = [leadIn, leadOut];
     if (!history || history.data.length === 0) {
       this._computedHistory = undefined;
-      return this._cycle ? this._foldCycle([], end) : false;
+      return this._cycle ? this._foldCycle([], end, starts || []) : false;
     }
     if (candle) {
       // A candle opens and closes on the value of the series; from a history, its high and low are its states too
@@ -889,7 +907,7 @@ export default class GraphEntry {
         const values = bucketed(history.data, (items, bucketEnd) =>
           items.every(([, value]) => value === null) ? null : this._func(items, bucketEnd),
         );
-        return this._foldCycle(values.map(([ts, value], i) => ({ start: ts, end: starts[i + 2], value })), end);
+        return this._foldCycle(values.map(([ts, value], i) => ({ start: ts, end: starts[i + 2], value })), end, starts);
       }
       const res = bucketed(history.data, (items, bucketEnd) => this._func(items, bucketEnd));
       this._ungrouped = { points: history.data, from: startHistory.getTime(), to: end.getTime() };
@@ -924,18 +942,28 @@ export default class GraphEntry {
     return days ? this._hass?.config.time_zone : this._timezone;
   }
 
-  // The slots of a `cycle`, all of them, from its buckets in a window up to `end`. Whether one has a value
-  private _foldCycle(buckets: Parameters<typeof foldCycle>[0], end: Date): boolean {
+  // The slots of a `cycle`, all of them, from its buckets in a window up to `end`, in the rows of its `rows`. Whether one
+  // has a value. `starts`: see cycleStarts
+  private _foldCycle(buckets: Parameters<typeof foldCycle>[0], end: Date, starts: number[]): boolean {
     const cycle = this._cycle as Cycle;
     const weekStart = firstWeekday(this._hass?.locale);
     // The points of a data_generator are whole, those to come too
     const until = this._config.data_generator ? end.getTime() : Math.min(Date.now(), end.getTime());
-    const values = foldCycle(buckets, cycle, until, this._cycleTimezone, weekStart);
     const format = { ...this.cycleFormat(), weekStart };
-    this.slots = cycleLabels(cycle, format).map((label, i): GeneratedSlot => [label, values[i]]);
+    const labels = cycleLabels(cycle, format);
+    const slotsOf = (cells: (number | null)[]) => labels.map((label, i): GeneratedSlot => [label, cells[i]]);
+    const { rows } = this._config;
+    if (rows) {
+      const folded = foldRows(buckets, starts.slice(1, -1), cycle, rows, until, this._cycleTimezone, weekStart);
+      const names = rowLabels(rows, folded.map(({ start }) => start), format, this._cycleTimezone);
+      this.grid = folded.map(({ values }, i) => ({ name: names[i], slots: slotsOf(values) }));
+      this.slots = this.grid.flatMap(({ slots }) => slots);
+    } else {
+      this.slots = slotsOf(foldCycle(buckets, cycle, until, this._cycleTimezone, weekStart));
+    }
     this.ticks = cycleTicks(cycle, format);
     this._computedHistory = undefined;
-    return values.some((value) => value !== null);
+    return this.slots.some(([, value]) => value !== null);
   }
 
   // Timeline series: the raw states as text, cached like the numeric history.
