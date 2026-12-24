@@ -10,7 +10,7 @@ import {
   TIMESERIES_TYPES,
   moment,
 } from '../card/const';
-import { ChartCardConfig, ChartCardSeriesConfig } from '../types/types';
+import { ChartCardConfig, ChartCardSeriesConfig, ChartCardYAxis } from '../types/types';
 import { haColor } from '../series/color';
 import { defaultOpacity, fadesOut } from '../series/color-threshold';
 import { autoDecimalsFormatter, tickDecimals } from '../series/yaxis-decimals';
@@ -43,7 +43,7 @@ import { RADAR_MARKER_SIZE, RADAR_OPACITY, RADAR_STROKE_WIDTH, radarFitOf } from
 import { ownPositions } from '../data/compare-apex';
 import { getLocales, getDefaultLocale, resolveLocaleName } from '../i18n/locales';
 import GraphEntry from '../data/graphEntry';
-import { legendClusterGroupedSeries } from '../series/yaxis';
+import { axisSeries, legendClusterGroupedSeries } from '../series/yaxis';
 import { CodeScope, evalString, isCode, liveHass, TrackedHass } from '../data/eval-hass';
 import { formatOffset, localize } from '../i18n/localize';
 import { TIMELINE_AXIS_HEIGHT, TIMELINE_ROW_HEIGHT, TimelinePoint, timelineTooltip } from '../series/timeline';
@@ -554,7 +554,9 @@ function getXAxis(
       const { min, max, tickAmount } = opts?.w?.config.xaxis ?? {};
       // The card gives them with the data: before, ApexCharts makes numbers up
       if (typeof min !== 'number' || typeof max !== 'number' || typeof tickAmount !== 'number') return '';
-      return myFormatNumber(Number(value), hass?.locale, tickDecimals([min, min + (max - min) / tickAmount], 0));
+      const step = (max - min) / tickAmount;
+      // No decimals only where every number is whole: the bounds of apex_config may make others
+      return myFormatNumber(Number(value), hass?.locale, tickDecimals([min, min + step], Number.isInteger(min) && Number.isInteger(step) ? 0 : 1));
     };
     return { type: 'numeric', labels: { formatter }, title: axisTitle(xyTitles(config, hass)[0]) };
   }
@@ -582,7 +584,10 @@ function getYAxis(config: ChartCardConfig, getHass: () => HomeAssistant | undefi
     ...show,
     ...(config.chart_type === 'xy' ? { title: axisTitle(xyTitles(config, getHass())[1]) } : {}),
     decimalsInFloat: DEFAULT_FLOAT_PRECISION,
-    labels: { formatter: config.chart_type === 'polarArea' ? polar : autoDecimalsFormatter(0, () => getHass()?.locale) },
+    labels: {
+      ...(titled(config) ? BESIDE_TITLE : {}),
+      formatter: config.chart_type === 'polarArea' ? polar : autoDecimalsFormatter(0, () => getHass()?.locale),
+    },
   };
 }
 
@@ -830,27 +835,50 @@ const xSerieOf = (config: ChartCardConfig, serie: ChartCardSeriesConfig | undefi
 
 const axisTitle = (text: string | undefined) => ({ text, style: { color: 'var(--secondary-text-color)', fontSize: '11px', fontWeight: 400 } });
 
-// The titles of the axes of an xy chart: the name and the unit of its only series, or the unit that several share
+// Beside labels shorter than that (On, Off), ApexCharts draws the title over the card's edge
+const BESIDE_TITLE = { minWidth: 24 };
+
+const titled = (config: ChartCardConfig) => config.chart_type === 'xy' && config.layout !== 'minimal';
+
+// The series of the card's config that an xy chart draws
+const ownXYSeries = (config: ChartCardConfig) => config.series_in_graph.filter((serie) => serie.compare_of === undefined && serie.trend_of === undefined);
+
+// The title of an axis of an xy chart, along which the values of `series` are: the name and the unit of its only one, or
+// the unit that several share
+function titleOf(series: ChartCardSeriesConfig[], hass: HomeAssistant | undefined): string | undefined {
+  const texts = series.map((serie) => {
+    const entity = hass?.states[serie.entity];
+    return { name: computeName(0, [serie], hass, entity), unit: serie.show.unit === false ? '' : computeUom(0, [serie], undefined, entity).trim() };
+  });
+  const [units, names] = [new Set(texts.map(({ unit }) => unit)), new Set(texts.map(({ name }) => name))];
+  if (!texts.length || units.size > 1) return undefined;
+  const [{ name, unit }] = texts;
+  if (names.size > 1) return unit || undefined;
+  return unit ? `${name} (${unit})` : name;
+}
+
 function xyTitles(config: ChartCardConfig, hass: HomeAssistant | undefined): (string | undefined)[] {
-  if (config.layout === 'minimal') return [undefined, undefined];
-  const own = config.series_in_graph.filter((serie) => serie.compare_of === undefined && serie.trend_of === undefined);
-  const xs = own.flatMap((serie) => xSerieOf(config, serie) ?? []);
-  return [xs, own].map((series) => {
-    const texts = series.map((serie) => {
-      const entity = hass?.states[serie.entity];
-      return { name: computeName(0, [serie], hass, entity), unit: serie.show.unit === false ? '' : computeUom(0, [serie], undefined, entity).trim() };
-    });
-    const [units, names] = [new Set(texts.map(({ unit }) => unit)), new Set(texts.map(({ name }) => name))];
-    if (!texts.length || units.size > 1) return undefined;
-    const [{ name, unit }] = texts;
-    if (names.size > 1) return unit || undefined;
-    return unit ? `${name} (${unit})` : name;
+  if (!titled(config)) return [undefined, undefined];
+  const own = ownXYSeries(config);
+  return [own.flatMap((serie) => xSerieOf(config, serie) ?? []), own].map((series) => titleOf(series, hass));
+}
+
+/** The card's `yaxis` of an xy chart, each with the title of its series, unless its apex_config has another */
+export function withXYTitles(yaxes: ApexCharts.ApexYAxis[], axes: ChartCardYAxis[], config: ChartCardConfig, hass: HomeAssistant | undefined): ApexCharts.ApexYAxis[] {
+  if (!titled(config)) return yaxes;
+  const own = ownXYSeries(config);
+  return yaxes.map((yaxis, index) => {
+    const title = axisTitle(titleOf(axisSeries(config, axes[index]).filter((serie) => own.includes(serie)), hass));
+    return { ...yaxis, title: mergeDeep(title, yaxis.title ?? {}), labels: { ...BESIDE_TITLE, ...yaxis.labels } } as ApexCharts.ApexYAxis;
   });
 }
 
-// The x of a point as the tooltip shows it: named after its entity, with its unit, or for pairs after the axis of apex_config
+// The x of a point as the tooltip shows it: named after its entity, with its unit. For pairs without one, that of the
+// series next to them if they share it, else the title of the axis in apex_config
 function xValue(value: number, config: ChartCardConfig, serie: ChartCardSeriesConfig | undefined, hass: HomeAssistant | undefined): { name: string; text: string } {
-  const x = xSerieOf(config, serie);
+  const xs = ownXYSeries(config).flatMap((other) => xSerieOf(config, other) ?? []);
+  const shared = new Set(xs.map((x) => titleOf([x], hass))).size === 1 ? xs[0] : undefined;
+  const x = xSerieOf(config, serie) ?? shared;
   if (x) return { name: computeName(0, [x], hass, hass?.states[x.entity]), text: formatValue(value, x, hass) };
   return { name: String(config.apex_config?.xaxis?.title?.text ?? 'x'), text: `<strong>${myFormatNumber(value, hass?.locale, serie?.float_precision)}</strong>` };
 }
@@ -906,7 +934,9 @@ function tooltipCustom(
   const code = config.modern_tooltip?.custom;
   if (!code) return undefined;
   const hass = liveHass(getHass, { card, variables: config.variables }).hass;
-  const fn = evalString(code, hass, '{ time, category, x, title, rows, points, w }') as (
+  // Named only on the charts that have them: code can have variables of its own with these names on the others
+  const more = isCategoryChart(config.chart_type) ? 'category, ' : config.chart_type === 'xy' ? 'x, ' : '';
+  const fn = evalString(code, hass, `{ time, ${more}title, rows, points, w }`) as (
     context: TooltipContext & { hass: HomeAssistant },
   ) => unknown;
   return (context) => fn({ ...context, hass });

@@ -142,6 +142,12 @@ describe('energyConfig, the config that shows the picked period', () => {
     expect(energyConfig({ ...card, chart_type: 'bar', series }, { period }, TZ).series[0].statistics?.period).toBeUndefined();
   });
 
+  it('leaves the length of the points of an xy chart alone', () => {
+    const series = [{ entity: 'sensor.a', x: 'sensor.b', statistics: { type: 'change' as const } }, { entity: 'sensor.a', x: 'sensor.b', group_by: { func: 'avg' as const } }];
+    const config = energyConfig({ ...card, chart_type: 'xy', series }, { period }, TZ);
+    expect(config.series.map((serie) => [serie.statistics?.period, serie.group_by?.duration])).toEqual([[undefined, undefined], [undefined, undefined]]);
+  });
+
   it('gives the statistics of the entries of a category chart without a period of their own the picker\'s', () => {
     const series = [{ name: 'Energy', entities: [{ entity: 'sensor.a', statistics: { type: 'change' as const } }, { entity: 'sensor.b', statistics: { period: 'hour' as const } }] }];
     const config = energyConfig({ ...card, chart_type: 'bar', series }, { period }, TZ);

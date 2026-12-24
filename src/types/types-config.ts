@@ -223,7 +223,7 @@ export interface ChartCardAllSeriesExternalConfig {
   entity?: string;
   attribute?: string;
   name?: EntityName;
-  // scatter: in a chart_type: bar only
+  // scatter: in a chart_type: bar or xy only
   type?: 'line' | 'column' | 'area' | 'rangeArea' | 'candlestick' | 'scatter';
   stack_group?: string;
   z_index?: number;

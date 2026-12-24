@@ -1632,6 +1632,66 @@ test.describe('category charts', () => {
     await expect(tooltip(page)).toHaveText(/Days\s*24 kWh\s*Outside\s*3 °C/);
   });
 
+  test('an xy chart keeps the trend lines of the series it shows, isolated or shown again', async ({ page }) => {
+    const pairs = { entity: 'sensor.temperature', data_generator: 'return [[0, 1], [5, 9], [10, 12]];', trend: true, show: { in_header: true } };
+    const isolate = { header_actions: { tap_action: { action: 'isolate-series' } } };
+    await open(page, { chart_type: 'xy', series: [{ ...pairs, ...isolate, name: 'A' }, { ...pairs, name: 'B' }] });
+    await expect.poll(() => drawnLines(page)).toBe(2);
+    await page.locator('#states__state').first().click();
+    await expect.poll(() => drawnLines(page)).toBe(1);
+    await page.locator('#states__state').last().click();
+    await expect.poll(() => drawnLines(page)).toBe(2);
+    // Under the mouse in the header, only the other series and its line fade
+    await page.locator('#states__state').first().hover();
+    await expect(page.locator('#graph .apexcharts-series.legend-mouseover-inactive')).toHaveCount(2);
+  });
+
+  test('an xy chart cuts the names of its axes that are longer than its plot, and has none with an empty one', async ({ page }) => {
+    const long = { name: 'Weather station in the garden, average temperature', unit: 'kWh' };
+    const serie = { entity: 'sensor.temperature', ...long, data_generator: 'return [[0, 1], [5, 9], [10, 12]];', x: { ...long, unit: '°C' } };
+    const small = { kind: 'section', rows: 4, columns: 6, width: 242 } as const;
+    await openHarness(page);
+    await mountCard(page, { ...FAST, chart_type: 'xy', series: [serie] }, small);
+    const title = (axis: string) => page.locator(`#graph .apexcharts-${axis}-title-text`);
+    await expect(title('xaxis')).toHaveText(/^Weather.*… \(°C\)$/);
+    await expect(title('yaxis')).toHaveText(/^Weather.*… \(kWh\)$/);
+    const inside = async () => {
+      const [card, x, y] = await Promise.all([page.locator('ha-card').boundingBox(), title('xaxis').boundingBox(), title('yaxis').boundingBox()]);
+      return x!.x >= card!.x && x!.x + x!.width <= card!.x + card!.width && y!.y >= card!.y && y!.y + y!.height <= card!.y + card!.height;
+    };
+    expect(await inside()).toBe(true);
+    // Wide enough again
+    await mountCard(page, { ...FAST, chart_type: 'xy', series: [serie] }, MASONRY);
+    await expect(title('xaxis')).toHaveText('Weather station in the garden, average temperature (°C)');
+    // Without them, more room for the plot
+    const plot = async () => (await page.locator('#graph .apexcharts-grid').first().boundingBox())!;
+    const before = await plot();
+    const none = { title: { text: '' } };
+    await mountCard(page, { ...FAST, chart_type: 'xy', apex_config: { xaxis: none, yaxis: none }, series: [serie] }, MASONRY);
+    await expect.poll(async () => (await plot()).width).toBeGreaterThan(before.width + 5);
+    await expect.poll(async () => (await plot()).height).toBeGreaterThan(before.height + 5);
+  });
+
+  test('an xy chart keeps its tooltip inside a narrow card', async ({ page }) => {
+    const names = { name: 'Living Room Sensor Temperature', unit: '°C' };
+    const serie = { entity: 'sensor.temperature', ...names, data_generator: 'return Array.from({ length: 9 }, (_, i) => [i, i * 3]);', x: { ...names, name: 'Outdoor Sensor Temperature' } };
+    await openHarness(page);
+    await mountCard(page, { ...FAST, chart_type: 'xy', series: [serie] }, { kind: 'masonry', width: 300 });
+    const points = page.locator('#graph .apexcharts-marker[index="0"]');
+    await expect(points).toHaveCount(9);
+    const card = (await page.locator('ha-card').boundingBox())!;
+    for (const point of [0, 4, 8]) {
+      await points.nth(point).hover({ force: true });
+      await expect(tooltip(page)).toHaveText(new RegExp(`Outdoor Sensor Temperature\\s*${point} °C`));
+      await expect
+        .poll(async () => {
+          const box = (await tooltip(page).boundingBox())!;
+          return box.x >= card.x - 1 && box.x + box.width <= card.x + card.width + 1;
+        })
+        .toBe(true);
+    }
+  });
+
   test('an xy chart does not send the value under the mouse to its sync group as a time', async ({ page }) => {
     const pairs = 'return Array.from({ length: 11 }, (_, i) => [i, 30 - 2 * i]);';
     await open(page, { chart_type: 'xy', sync: { group: 'xy' }, series: [{ entity: 'sensor.temperature', data_generator: pairs }] });
@@ -1643,6 +1703,11 @@ test.describe('category charts', () => {
     await page.locator('#graph .apexcharts-marker[index="0"]').nth(3).hover({ force: true });
     await expect(tooltip(page)).toHaveText(/24/);
     await page.waitForTimeout(200);
+    // Nor its zoom, turned on in apex_config
+    await page.evaluate(() => {
+      const chart = (document.querySelector('apexcharts-card') as any)._apexChart;
+      chart.w.config.chart.events.zoomed(chart, { xaxis: { min: 2, max: 5 } });
+    });
     expect(await page.evaluate(() => (window as any).sent.filter(([, value]: [string, unknown]) => value !== undefined))).toEqual([]);
   });
 

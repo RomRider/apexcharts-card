@@ -397,6 +397,15 @@ describe('presetConfig', () => {
     expect(one.series[1].group_by?.duration).toBe('1h');
   });
 
+  it('leaves the length of the points of an xy chart alone, also when it is the preset that makes the chart one', () => {
+    const statistics = { type: 'change' as const };
+    const series = [{ entity: 'sensor.a', x: 'sensor.b', statistics, group_by: { duration: '1d' } }, { entity: 'sensor.a', x: 'sensor.b', group_by: { func: 'avg' as const } }];
+    const kept = [[undefined, '1d'], [undefined, undefined]];
+    const buckets = (config: ReturnType<typeof presetConfig>) => config.series.map((serie) => [serie.statistics?.period, serie.group_by?.duration]);
+    expect(buckets(presetConfig(card({ chart_type: 'xy', series }), builtIn('this_year'), true))).toEqual(kept);
+    expect(buckets(presetConfig(card({ series }), builtIn('this_year', { config: { chart_type: 'xy' } }), true))).toEqual(kept);
+  });
+
   it('gives the statistics of the entries of a category chart the bucket size too', () => {
     const bar = card({
       chart_type: 'bar',

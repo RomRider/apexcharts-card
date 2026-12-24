@@ -949,9 +949,10 @@ export default class GraphEntry {
     return true;
   }
 
-  // The time zone of the slots of a cycle: the chart's, but the days and months of statistics are Home Assistant's
+  // The time zone of the slots of a cycle: the chart's, but the days and months of statistics are Home Assistant's. So
+  // are those of an xy chart, whatever they come from: its two sides pair by the start of the day
   private get _cycleTimezone(): string | undefined {
-    const days = ['day', 'month'].includes(this._config.statistics?.period ?? '');
+    const days = typeof this._config.point_slot === 'string' || ['day', 'month'].includes(this._config.statistics?.period ?? '');
     return days ? this._hass?.config.time_zone : this._timezone;
   }
 

@@ -54,8 +54,8 @@ export function categoryConfigError(config: ChartCardExternalConfig): string | u
     if (withCycle >= 0) return `series[${withCycle}].cycle ${only}`;
     if (config.categories !== undefined) return `categories ${only}`;
     if (config.horizontal) return 'horizontal is only supported with chart_type: bar';
-    const scatter = series.findIndex((serie) => serie.type === 'scatter');
-    if (scatter >= 0) return `series[${scatter}].type: scatter is only supported with chart_type: bar`;
+    const scatter = type === 'xy' ? -1 : series.findIndex((serie) => serie.type === 'scatter');
+    if (scatter >= 0) return `series[${scatter}].type: scatter is only supported with chart_type: bar or xy`;
     return undefined;
   }
   const chart = type as ChartCardChartType;

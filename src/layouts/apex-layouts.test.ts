@@ -897,6 +897,11 @@ describe('time tooltip', () => {
     expect(timeTooltipOn({ ...makeConfig(), modern_tooltip: { time_format: 'HH:mm' } })).toBe(true);
   });
 
+  it('modern_tooltip.custom can have an x or a category of its own on a chart over time', () => {
+    const custom = '[[[ const x = rows[0].text; const category = 1; return x + category; ]]]';
+    expect(() => getLayoutConfig({ ...makeConfig(), modern_tooltip: { custom } }, () => undefined, undefined, undefined, () => 0)).not.toThrow();
+  });
+
   it("modern_tooltip.enabled: true leaves apex_config's own tooltip.custom, and non-time charts, alone", () => {
     const own = () => 'mine';
     const on = { modern_tooltip: { enabled: true } };
@@ -1706,6 +1711,10 @@ describe('an xy chart', () => {
     const at = (min: number, max: number, tickAmount: number) => ({ w: { config: { xaxis: { min, max, tickAmount } } } });
     expect(format('5', undefined, at(-7.5, 17.5, 10))).toBe('5.0');
     expect(format(10, undefined, at(0, 100, 10))).toBe('10');
+    // Steps that aren't round, from the bounds of apex_config: where they are
+    expect(format(16.875, undefined, at(15, 30, 8))).toBe('16.9');
+    expect(format(38.3, undefined, at(33.3, 68.3, 7))).toBe('38.3');
+    expect(format(15, undefined, at(15, 33, 9))).toBe('15');
     // Without data
     expect(format(3, undefined, at(undefined as never, undefined as never, undefined as never))).toBe('');
   });
@@ -1737,6 +1746,28 @@ describe('an xy chart', () => {
     const { tooltip } = options([energy], { modern_tooltip: { enabled: false } });
     expect(tooltip?.custom).toBeUndefined();
     expect((tooltip?.x?.formatter as Fn)(7.32, { seriesIndex: 0 })).toBe('Outside: 7.3 °C');
+  });
+
+  it('names the x of the pairs of a curve as that of the points next to it, with its unit', () => {
+    const at = (series: Record<string, unknown>[], index: number) => {
+      const { tooltip } = options(series);
+      const w = {
+        globals: { seriesNames: ['Heat pump', 'Curve'], colors: ['red', 'blue'], collapsedSeriesIndices: [] },
+        seriesData: { series: [[24], [4]], seriesX: [[7], [80]] },
+        config: { series: [{ data: [[7, 24]] }, { data: [[80, 4]] }], tooltip },
+      };
+      return String((tooltip?.custom as Fn)({ w, seriesIndex: index, dataPointIndex: 0 }));
+    };
+    const curve = { entity: 'sensor.energy', name: 'Curve', data_generator: 'return [];' };
+    expect(at([energy, curve], 1)).toMatch(/Curve[\s\S]*Outside[\s\S]*80 °C/);
+    // Two of them: which one isn't known
+    expect(at([energy, curve, { ...energy, x: 'sensor.bedroom' }], 1)).toMatch(/>x<[\s\S]*80/);
+  });
+
+  it('gives short labels room, beside which the title of the side axis would be cut off', () => {
+    const width = (card = {}) => ((options([energy], card).yaxis as ApexYAxis).labels as { minWidth?: number }).minWidth;
+    expect(width()).toBe(24);
+    expect(width({ layout: 'minimal' })).toBeUndefined();
   });
 
   it('shows the pair of a data_generator without a time', () => {

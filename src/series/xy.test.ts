@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createCheckers } from 'ts-interface-checker';
 import exportedTypeSuite from '../types/types-config-ti';
 import { ChartCardExternalConfig } from '../types/types-config';
+import { configError } from '../card/card-defaults';
 import { compareSeries } from '../data/compare';
 import { fillXY, generatedPairs, niceAxis, trendLine, xyConfigError, xyPoints, xySeries } from './xy';
 
@@ -18,6 +19,12 @@ describe('an xy chart in the config', () => {
     for (const x of ['sensor.outside', long, { attribute: 'azimuth' }]) expect(() => check.strictCheck(config([{ ...energy, x, trend: true }]))).not.toThrow();
     for (const x of [5, { func: 'raw' }, { entities: [] }]) expect(() => check.strictCheck(config([{ ...energy, x }]))).toThrow();
     expect(error([energy, { entity: 'sensor.curve', type: 'line', data_generator: 'return [];' }])).toBeUndefined();
+  });
+
+  it('takes the types it documents through all the checks of a config', () => {
+    for (const type of ['scatter', 'line', 'area', undefined]) {
+      expect(configError(config([{ ...energy, type }, { entity: 'sensor.curve', type, data_generator: 'return [];' }]))).toBeUndefined();
+    }
   });
 
   it('keeps x and trend to xy charts, where each series needs an x', () => {
@@ -88,6 +95,10 @@ describe('xySeries, the series a chart draws from', () => {
     }
   });
 
+  it("draws a trend line on its series' y axis", () => {
+    expect((xySeries(config([{ ...energy, trend: true, yaxis_id: 'right' }])) as any[])[2]).toMatchObject({ trend_of: 0, yaxis_id: 'right' });
+  });
+
   it('gives a previous period its own x and its own trend line, fainter', () => {
     const base = config([{ ...energy, compare: '-1y', trend: true }]);
     const all = xySeries({ ...base, series: compareSeries(base) }) as any[];
@@ -141,6 +152,15 @@ describe('the points', () => {
     expect(xyPoints([[1, 10]], undefined)).toEqual([]);
   });
 
+  it('leaves a gap in a line where hours are missing between two points, not before the first nor after the last', () => {
+    const y: [number, number | null][] = [[1, null], [2, 20], [3, 30], [4, null], [5, null], [6, 60], [7, null]];
+    const x: [number, number | null][] = y.map(([ts]) => [ts, ts * 10]);
+    expect(xyPoints(y, x, true)).toEqual([[20, 20, 2], [30, 30, 3], [30, null, 4], [60, 60, 6]]);
+    expect(xyPoints(y, x)).toEqual([[20, 20, 2], [30, 30, 3], [60, 60, 6]]);
+    // Whatever side misses
+    expect(xyPoints([[1, 1], [2, 2], [3, 3]], [[1, 1], [3, 3]], true)).toEqual([[1, 1, 1], [1, null, 2], [3, 3, 3]]);
+  });
+
   it('reads the pairs of a data_generator: numbers, or in text, or objects', () => {
     const value = (raw: unknown) => (raw === null || raw === '' ? null : Number(raw));
     expect(generatedPairs([[16.13, 1.2], ['18.75', '0.2'], { x: 3, y: 4 }, [5, null], null, ['a', 1], [NaN, 2]] as unknown[], value)).toEqual([[16.13, 1.2], [18.75, 0.2], [3, 4]]);
@@ -157,6 +177,8 @@ describe('trendLine', () => {
   });
 
   it('has none without two different x', () => {
+    // Not the gaps of a line
+    expect(trendLine([[0, 1], [0, null], [2, 5]])).toEqual([[0, 1], [2, 5]]);
     for (const points of [[], [[1, 2]], [[1, 2], [1, 5]]] as [number, number][][]) expect(trendLine(points)).toEqual([]);
   });
 });

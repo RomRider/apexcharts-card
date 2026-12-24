@@ -132,16 +132,29 @@ export function fillXY(serie: Drawn): void {
   serie.point_slot = slot;
 }
 
-/** A point: its x, its y, and the start of the hour, the day... it is of */
-export type XYPoint = [number, number, number?];
+/** A point: its x, its y (null: a gap in a line), and the start of the hour, the day... it is of */
+export type XYPoint = [number, number | null, number?];
 
-/** The points of two series of the same buckets, `y` against `x`: one without either has none */
-export function xyPoints(y: EntityCachePoints, x: EntityCachePoints | undefined): XYPoint[] {
+/**
+ * The points of two series of the same buckets, `y` against `x`: one without either has none. With `gaps`, for a line,
+ * those missing between two points break it, as on a chart over time: a planet that sets, then rises elsewhere
+ */
+export function xyPoints(y: EntityCachePoints, x: EntityCachePoints | undefined, gaps = false): XYPoint[] {
   const against = new Map(x);
-  return y.flatMap(([ts, value]): XYPoint[] => {
+  const points: XYPoint[] = [];
+  let gap: XYPoint | undefined;
+  for (const [ts, value] of y) {
     const own = against.get(ts);
-    return value === null || own === null || own === undefined ? [] : [[own, value, ts]];
-  });
+    if (value === null || own === null || own === undefined) {
+      // At the point before: inside the axis
+      if (gaps && points.length) gap ??= [points[points.length - 1][0], null, ts];
+      continue;
+    }
+    if (gap) points.push(gap);
+    gap = undefined;
+    points.push([own, value, ts]);
+  }
+  return points;
 }
 
 /** The pairs a data_generator gives: `[x, y]`, or objects. Those without two numbers are left out. `value` reads a y */
@@ -155,7 +168,8 @@ export function generatedPairs(points: unknown[], value: (raw: unknown) => numbe
 }
 
 /** The line that fits points best (least squares), from their lowest x to their highest; none without two different x */
-export function trendLine(points: readonly (readonly [number, number, number?])[]): [number, number][] {
+export function trendLine(drawn: readonly XYPoint[]): [number, number][] {
+  const points = drawn.filter((point): point is [number, number, number?] => point[1] !== null);
   const count = points.length;
   const mean = (of: 0 | 1) => points.reduce((total, point) => total + point[of], 0) / count;
   const [mx, my] = [mean(0), mean(1)];

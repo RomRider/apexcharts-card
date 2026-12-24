@@ -123,6 +123,16 @@ describe('comparedYAxes, the axes of apex_config.yaxis, one per series', () => {
     ]);
   });
 
+  it("draws the trend lines of an xy chart on their series' axis", () => {
+    // a, b, a -1, then the trend lines of each
+    const trends = chart({}, {}, { compare_of: 0 }, { trend_of: 0 }, { trend_of: 1 }, { trend_of: 2 });
+    expect(comparedYAxes([{}, {}], trends, ['a', 'b', 'a -1', 'ta', 'tb', 'ta -1']).map((axis) => axis.seriesName)).toEqual([
+      ['a', 'a -1', 'ta', 'ta -1'],
+      ['b', 'tb'],
+    ]);
+    expect(comparedYAxes([{}, {}], chart({}, {}, { trend_of: 0 }), ['a', 'b', 'ta']).map((axis) => axis.seriesName)).toEqual([['a', 'ta'], ['b']]);
+  });
+
   it('leaves a single axis, and a chart without a copy, as they are', () => {
     const [one, two] = [[{}], [{}, {}]];
     expect(comparedYAxes(one, copied, names)).toBe(one);

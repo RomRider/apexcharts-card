@@ -303,6 +303,9 @@ describe('the summary of each series in the list of series', () => {
     expect(seriesSummary({ entity: 'sensor.a', cycle: 'week' }, { chart_type: 'bar' })).toBe('cycle: week');
     expect(seriesSummary({ entity: 'sensor.a', cycle: { length: 'day' }, statistics: { type: 'max' } }, { chart_type: 'bar' })).toBe('statistics: max · cycle: day');
     expect(seriesSummary({ entity: 'sensor.a', cycle: 'day', rows: 'weekday' }, { chart_type: 'heatmap' })).toBe('cycle: day · rows: weekday');
+    const day = { entity: 'sensor.a', statistics: { type: 'change' }, group_by: { duration: '1d' } };
+    expect(seriesSummary({ ...day, x: 'sensor.b' }, { chart_type: 'xy' })).toBe('statistics: change · x: sensor.b');
+    expect(seriesSummary({ ...day, x: { entity: 'sensor.b' } }, { chart_type: 'xy' })).toBe('statistics: change · x: sensor.b');
     // The summary of the form: with the card's chart type
     const form = configToForm({ type: 'custom:apexcharts-card', chart_type: 'treemap', series: [levels] });
     expect(form.series.map((s) => (s as { summary?: string }).summary)).toEqual(['Levels · Kitchen, sensor.b, sensor.c · avg']);

@@ -43,7 +43,8 @@ import ApexCharts from 'apexcharts';
 import { stylesApex } from './card/styles';
 import { HassEntityState } from 'home-assistant-js-websocket';
 import { brushSelection, Span } from './interaction/brush-selection';
-import { barPoints, besidePlot, CARD_BACKGROUND, cycleAxis, NO_ROW, scaleLabel, runApexConfig, getBrushLayoutConfig, getLayoutConfig, modernTooltipOn } from './layouts/apex-layouts';
+import { barPoints, besidePlot, CARD_BACKGROUND, cycleAxis, NO_ROW, scaleLabel, runApexConfig, getBrushLayoutConfig, getLayoutConfig, modernTooltipOn, withXYTitles } from './layouts/apex-layouts';
+import { fitTitles } from './layouts/fit-titles';
 import { historyState, legendStates, rawState, timelineHeaderState } from './series/series-state';
 import { deepEqual } from './utils/deep-equal';
 import { missedUpdates, sameWindow } from './data/kept-data';
@@ -878,7 +879,8 @@ class ChartsCard extends LitElement {
         this._entities[index] = entityState;
         newStates = true;
         // A new state gives no new statistics: see _followStatistics. The legend may still show it
-        if (!serie.statistics || serie.show.legend_value === 'raw' || !this._dataLoaded) updated = true;
+        // A trend line follows its series
+        if (serie.trend_of === undefined && (!serie.statistics || serie.show.legend_value === 'raw' || !this._dataLoaded)) updated = true;
         if (serie.show.in_header === 'raw') {
           this._headerState[index] = rawState(entityState, serie.attribute, serie.float_precision, serie.state_map);
           rawHeaderStatesUpdated = true;
@@ -1939,11 +1941,12 @@ class ChartsCard extends LitElement {
       <ha-card class="warning">
         <hui-warning>
           <div style="font-weight: bold;">apexcharts-card</div>
-          ${this._config?.series.map((_, index) =>
-            !this._entities[index]
-              ? html` <div>Entity not available: ${this._config?.series[index].entity}</div> `
-              : html``,
-          )}
+          ${
+            // Once each: the lines the card adds to a series have its entity
+            [...new Set(this._config?.series.filter((_, index) => !this._entities[index]).map((serie) => serie.entity))].map(
+              (entity) => html` <div>Entity not available: ${entity}</div> `,
+            )
+          }
         </hui-warning>
       </ha-card>
     `;
@@ -2495,7 +2498,7 @@ class ChartsCard extends LitElement {
       });
       this._stateYAxis = undefined;
       if (this._yAxisConfig && Array.isArray(layout.yaxis)) {
-        layout.yaxis = withSeriesNames(layout.yaxis, this._yAxisConfig, this._seriesNames());
+        layout.yaxis = withXYTitles(withSeriesNames(layout.yaxis, this._yAxisConfig, this._seriesNames()), this._yAxisConfig, this._config, this._hass);
       } else if (Array.isArray(layout.yaxis)) {
         layout.yaxis = comparedYAxes(layout.yaxis, this._config.series_in_graph, this._seriesNames());
       } else if (layout.yaxis && this._config.chart_type !== 'heatmap' && !ownAxisLabels(this._config.apex_config?.yaxis)) {
@@ -2517,7 +2520,8 @@ class ChartsCard extends LitElement {
             return;
           }
           this._zoom = { min: xaxis.min, max: xaxis.max };
-          this._syncSend('zoom', this._zoom);
+          // Turned on in apex_config, the zoom of an xy chart is no time
+          if (this._config?.chart_type !== 'xy') this._syncSend('zoom', this._zoom);
         };
         // The user's own handlers from apex_config come first
         layout.chart.events = {
@@ -2542,6 +2546,7 @@ class ChartsCard extends LitElement {
       apexChart.addEventListener('updated', () => {
         this._redrawn = true;
         this._applyZIndex(graph, this._config?.series_in_graph);
+        this._fitTitles(graph);
         this._onChartUpdated(apexChart);
       });
       const promises: Promise<unknown>[] = [];
@@ -2555,6 +2560,7 @@ class ChartsCard extends LitElement {
       }
       // apex_config code that fails on the empty chart costs a label, not the data (#1381)
       await Promise.all(promises).catch(log);
+      this._fitTitles(graph);
       card?.style.removeProperty('min-height');
       // Once drawn: the group may give it another range at once, which rebuilds it
       const sync = this._config?.sync;
@@ -2575,6 +2581,10 @@ class ChartsCard extends LitElement {
   private _applyZIndex(host: Element, series: ChartCardSeriesConfig[] | undefined) {
     if (!series?.some((serie) => serie.z_index !== undefined)) return;
     applyZIndex(host.querySelector('.apexcharts-graphical'), (index) => series[index]?.z_index ?? 0);
+  }
+
+  private _fitTitles(graph: Element) {
+    if (this._config?.chart_type === 'xy') fitTitles(graph, this._apexInternals()?.w.layout);
   }
 
   // ApexCharts fires `updated` after every redraw, also when a series is hidden or shown from the legend.
@@ -3211,7 +3221,7 @@ class ChartsCard extends LitElement {
     const pointsOf = (serie: ChartCardSeriesConfig): XYPoint[] => {
       const history = this._graphs?.[serie.index]?.history ?? [];
       const x = config.series.findIndex((other) => other.x_of === serie.index && !other.pairs);
-      return x < 0 ? (history as XYPoint[]) : xyPoints(history, this._graphs?.[x]?.history);
+      return x < 0 ? (history as XYPoint[]) : xyPoints(history, this._graphs?.[x]?.history, serie.type !== 'scatter');
     };
     const values = drawn.map((serie) => (serie.trend_of === undefined ? pointsOf(serie) : []));
     const compared: (number | null)[] = [];
@@ -3225,7 +3235,7 @@ class ChartsCard extends LitElement {
     });
     this._comparedValues = compared;
     const hidden = this._chartHiddenSeries(this._seriesNames());
-    const own = drawn.map((serie, i) => (serie.invert ? values[i].map(([x, y, ts]): XYPoint => [x, -y, ts]) : values[i]));
+    const own = drawn.map((serie, i) => (serie.invert ? values[i].map(([x, y, ts]): XYPoint => [x, y === null ? null : -y, ts]) : values[i]));
     const points = drawn.map((serie, i) => {
       if (serie.trend_of === undefined) return own[i];
       const of = drawn.findIndex(({ index }) => index === serie.trend_of);
@@ -3242,12 +3252,17 @@ class ChartsCard extends LitElement {
     const count = Math.min(10, Math.max(3, Math.floor((this._chartWidth() ?? 500) / 60)));
     const axis = xs.length ? niceAxis(number(bounds.min, low), number(bounds.max, high), count) : undefined;
     if (!axis) return { points };
+    // From one bound of apex_config, whole steps past the points
+    const past = (length: number) => Math.max(1, Math.ceil(length / axis.step - 1e-9)) * axis.step;
+    const round = (value: number) => Number(value.toPrecision(12));
+    const min = number(bounds.min, typeof bounds.max === 'number' ? round(bounds.max - past(bounds.max - low)) : axis.min);
+    const max = number(bounds.max, typeof bounds.min === 'number' ? round(bounds.min + past(high - bounds.min)) : axis.max);
     return {
       points,
       xaxis: {
-        ...(bounds.min === undefined ? { min: axis.min } : {}),
-        ...(bounds.max === undefined ? { max: axis.max } : {}),
-        ...(bounds.tickAmount === undefined ? { tickAmount: Math.round((axis.max - axis.min) / axis.step) } : {}),
+        ...(bounds.min === undefined ? { min } : {}),
+        ...(bounds.max === undefined ? { max } : {}),
+        ...(bounds.tickAmount === undefined ? { tickAmount: Math.max(1, Math.round((max - min) / axis.step)) } : {}),
       },
     };
   }
@@ -3255,7 +3270,10 @@ class ChartsCard extends LitElement {
   // The time in the chart point `dataPointIndex` of an xy chart's series is of, undefined for the pairs of a data_generator
   private _pointTime(seriesIndex: number, dataPointIndex: number): number | undefined {
     const time = this._xyPoints?.[seriesIndex]?.[dataPointIndex]?.[2];
-    return time === undefined ? undefined : this._chartTime(time);
+    if (time === undefined) return undefined;
+    // Days and months are Home Assistant's: the browser's date at their start may be the day before
+    const days = typeof this._config?.series_in_graph[seriesIndex].point_slot === 'string';
+    return (days && serverTimeToChartTime(this._hass?.config.time_zone)?.(time)) || this._chartTime(time);
   }
 
   // A series whose data_generator names slots, on a category chart (see GraphEntry.slots)
@@ -3334,7 +3352,7 @@ class ChartsCard extends LitElement {
       },
       stacked: (serie) => ({ group: barGroup(config, serie), data: points(serie.index) }),
     });
-    return withSeriesNames(apexYAxes, axes, names).map((apexYAxis, index) =>
+    return withXYTitles(withSeriesNames(apexYAxes, axes, names), axes, config, this._hass).map((apexYAxis, index) =>
       axisStateRange(this._valueSeries(axisSeries(config, axes[index])), this._drawnOf) ? withRepeatedLabels(apexYAxis) : apexYAxis,
     );
   }
@@ -3729,7 +3747,13 @@ class ChartsCard extends LitElement {
   private _chartSeriesCount(): number {
     const type = this._config?.chart_type;
     const slots = this._slotSources ?? [];
-    return type === 'polarArea' ? (slots[0]?.length ?? 0) : type === 'treemap' || type === 'heatmap' ? slots.length : (this._config?.series_in_graph.length ?? 0);
+    return type === 'polarArea' ? (slots[0]?.length ?? 0) : type === 'treemap' || type === 'heatmap' ? slots.length : this._userSeries(this._config).length;
+  }
+
+  // The series of the chart but its trend lines, the last ones: ApexCharts hides none of these, they have no points
+  // without their series (see _xyData)
+  private _userSeries(config: ChartCardConfig | undefined): ChartCardSeriesConfig[] {
+    return config?.series_in_graph.filter((serie) => serie.trend_of === undefined) ?? [];
   }
 
   /**
@@ -3788,7 +3812,11 @@ class ChartsCard extends LitElement {
   private _highlightSeries(inChart: number | undefined, index?: number) {
     const chart = this._apexInternals();
     if (!chart || this._config?.layout !== 'modern') return;
-    highlightSeriesAt(chart, inChart === undefined ? undefined : [inChart, ...this._comparedInChart(index)]);
+    const kept = inChart === undefined ? undefined : [inChart, ...this._comparedInChart(index)];
+    // With their trend lines
+    const { series_in_graph: drawn } = this._config;
+    const trends = drawn.flatMap((serie, i) => (kept?.some((at) => drawn[at]?.index === serie.trend_of) ? [i] : []));
+    highlightSeriesAt(chart, kept && [...kept, ...trends]);
   }
 
   // Where the compared periods of the series at `index` in the config are in the chart (see compareSeries)
@@ -3807,7 +3835,7 @@ class ChartsCard extends LitElement {
     const chart = this._apexInternals();
     const config = this._swap?.config ?? this._config;
     if (!chart || !config) return undefined;
-    if (this._swap || !isCategoryChart(config.chart_type)) return { chartId: config.chart_id, series: config.series_in_graph, chart };
+    if (this._swap || !isCategoryChart(config.chart_type)) return { chartId: config.chart_id, series: this._userSeries(config), chart };
     // A category chart's series reached as the header reaches them (see _inChart), an entry with its series, whose
     // `id` and `index` reach its slices
     const places = Array.from({ length: this._chartSeriesCount() }, (): ChartCardSeriesConfig[] => []);
@@ -3824,7 +3852,7 @@ class ChartsCard extends LitElement {
   public getGridOptions() {
     const config = withCardDefaults(this._rawConfig ?? {});
     // The entries of a series, in the header in its place, and the names of series
-    const all = this._rawConfig?.series ? entrySeries(this._rawConfig) : [];
+    const all = this._rawConfig?.series ? xySeries({ ...this._rawConfig, series: entrySeries(this._rawConfig) }) : [];
     const named = namedInHeader({ ...config, series: all as ChartCardSeriesConfig[] });
     const series = all.filter((serie) => serie.show?.in_header !== false && (!hasSlots(serie) || named.includes(serie as ChartCardSeriesConfig)));
     return sectionGridOptions(

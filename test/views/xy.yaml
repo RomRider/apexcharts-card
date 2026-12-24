@@ -116,3 +116,32 @@ cards:
         modern_tooltip: { enabled: false }
         series:
           - { <<: *pump, compare: false, show: { datalabels: true } }
+
+      - type: custom:apexcharts-card
+        chart_type: xy
+        graph_span: 3d
+        header: { show: true, title: 'type: line with gaps (over 19 °C only), own bounds' }
+        apex_config: { xaxis: { min: 16.5 } }
+        series:
+          - { entity: sensor.living_room_temperature, name: Living room, type: line, group_by: { duration: 30min }, transform: 'return x > 19 ? x : null;', x: sensor.office_temperature }
+
+      - type: custom:apexcharts-card
+        chart_type: xy
+        header: { show: true, title: 'many points: opacity 0.3, no titles' }
+        apex_config: { xaxis: { title: { text: '' } }, yaxis: { title: { text: '' } } }
+        series:
+          - entity: sensor.outside_temperature
+            name: Hours
+            type: scatter
+            opacity: 0.3
+            trend: true
+            data_generator: |
+              const seed = (n) => { const x = Math.sin(n * 12.9898) * 43758.5453; return x - Math.floor(x); };
+              return Array.from({ length: 1440 }, (_, i) => { const t = 25 * seed(i); return [t, 40 - t + 9 * (seed(i + 5000) - 0.5)]; });
+
+      - type: custom:apexcharts-card
+        chart_type: xy
+        graph_span: 7d
+        header: { show: true, title: 'an on/off entity by hours, long names' }
+        series:
+          - { entity: binary_sensor.living_room_window, name: Window of the living room on the garden side of the house, x: { entity: sensor.living_room_temperature, name: Average temperature of the living room by the hour } }

@@ -41,11 +41,11 @@ const hass = {
 };
 const energy = { entity: 'sensor.energy', statistics: { type: 'change' }, group_by: { duration: '1d' }, x: { entity: 'sensor.outside', statistics: { type: 'mean' } } };
 
-const drawn = async (config: Record<string, unknown>, apexConfig: Record<string, unknown> = {}) => {
+const drawn = async (config: Record<string, unknown>, own: unknown = hass) => {
   const card = new Card();
   card._initialLoad = vi.fn();
-  card.setConfig({ type: 'custom:apexcharts-card', chart_type: 'xy', cache: false, graph_span: '10d', ...config, ...apexConfig });
-  card.hass = hass;
+  card.setConfig({ type: 'custom:apexcharts-card', chart_type: 'xy', cache: false, graph_span: '10d', ...config });
+  card.hass = own;
   const { start, end } = card._getSpanDates();
   await card._loadSeries(start, end, Date.now());
   const updateOptions = vi.fn();
@@ -72,7 +72,7 @@ describe('an xy chart', () => {
     expect(options.annotations).toBeUndefined();
     // The header has the last point's
     expect(card._headerState[0]).toBe(12);
-    expect(card._pointTime(0, 0)).toBe(Date.UTC(2026, 5, 1));
+    expect(card._pointTime(0, 0)).toBe(new Date(2026, 5, 1).getTime());
   });
 
   it('draws a trend line through the points of its series, which goes with them when they are hidden', async () => {
@@ -81,6 +81,46 @@ describe('an xy chart', () => {
     expect(options.series[1].data.map((point: number[]) => point.map((value) => +value.toFixed(6)))).toEqual([[1, 28], [9, 12]]);
     collapsed.push(0);
     expect((await update()).series[1].data).toEqual([]);
+  });
+
+  it('draws the trend line of an inverted series through its opposite points', async () => {
+    const { options } = await drawn({ series: [{ ...energy, invert: true, trend: true }] });
+    expect(options.series[1].data.map((point: number[]) => point.map((value) => +value.toFixed(6)))).toEqual([[1, -28], [9, -12]]);
+  });
+
+  it('leaves a gap in a line for a day without a temperature, not for one after its last point', async () => {
+    const { card, options } = await drawn({ series: [{ ...energy, type: 'line', invert: true, trend: true }] });
+    expect(options.series[0].data).toEqual([[1, -28], [2, -26], [3, -24], [4, -22], [4, null], [6, -18], [7, -16], [8, -14], [9, -12]]);
+    // Each point keeps its time, for the tooltip
+    expect(card._pointTime(0, 5)).toBe(new Date(2026, 5, 6).getTime());
+    expect(options.series[1].data).toHaveLength(2);
+    expect(card._headerState[0]).toBe(12);
+  });
+
+  it("has the days of Home Assistant's time zone on both sides, whatever the browser's", async () => {
+    // Midnight in Kolkata is 18:30 the day before in UTC, the time zone of these tests
+    const away = 5.5 * 3600 * 1000;
+    const kolkata = {
+      ...hass,
+      locale: { time_zone: 'local', first_weekday: 'monday' },
+      config: { time_zone: 'Asia/Kolkata' },
+      callWS: async ({ statistic_ids: [id], start_time, end_time, period }: { statistic_ids: string[]; start_time: string; end_time: string; period: string }) => {
+        const step = period === 'day' ? DAY : 3600 * 1000;
+        const [from, to] = [start_time, end_time].map((time) => new Date(time).getTime());
+        const rows: Record<string, number>[] = [];
+        for (let at = Math.ceil((from + away) / step) * step - away; at < Math.min(to, now); at += step) {
+          const d = new Date(at + away).getUTCDate();
+          rows.push({ start: at, end: at + step, change: 30 - 2 * d, mean: d });
+        }
+        return { [id]: rows };
+      },
+    };
+    // Days on one side, hours on the other
+    const mixed = { ...energy, x: { entity: 'sensor.outside', statistics: { type: 'mean', period: 'hour' } } };
+    const { card, options } = await drawn({ series: [mixed] }, kolkata);
+    expect(options.series[0].data).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => [d, 30 - 2 * d]));
+    // The tooltip names the day of Home Assistant
+    expect(card._pointTime(0, 0)).toBe(new Date(2026, 5, 1).getTime());
   });
 
   it('compares the previous period at its own temperatures, each with its trend', async () => {
@@ -126,13 +166,61 @@ describe('an xy chart', () => {
     expect(JSON.stringify(await update())).toBe(JSON.stringify(options));
   });
 
+  it('counts round steps from the bound apex_config sets', async () => {
+    // Its points are from 1 to 9
+    const axis = async (xaxis: Record<string, number>) => {
+      const { options } = await drawn({ series: [energy], apex_config: { xaxis } });
+      const { min = xaxis.min, max = xaxis.max, tickAmount } = options.xaxis;
+      return [min, max, (max - min) / tickAmount];
+    };
+    expect(await axis({ min: -4 })).toEqual([-4, 10, 2]);
+    expect(await axis({ min: 0.5 })).toEqual([0.5, 9.5, 1]);
+    expect(await axis({ max: 20 })).toEqual([0, 20, 2.5]);
+    expect(await axis({ max: 9.5 })).toEqual([0.5, 9.5, 1]);
+    // Past the points
+    expect(await axis({ min: 12 })).toEqual([12, 12.5, 0.5]);
+  });
+
+  it("titles the side axis of the card's yaxis too, unless it has its own", async () => {
+    const texts = async (yaxis: Record<string, unknown>[], series: Record<string, unknown>[]) =>
+      (await drawn({ yaxis, series })).options.yaxis.map((axis: { title?: { text?: string } }) => axis.title?.text);
+    expect(await texts([{ min: 0 }], [{ ...energy, trend: true, compare: '-1month' }])).toEqual(['Heat pump (kWh)']);
+    const outside = { ...energy, entity: 'sensor.outside', name: 'Outside', statistics: { type: 'mean' }, yaxis_id: 'right' };
+    expect(await texts([{ id: 'left' }, { id: 'right', opposite: true }], [{ ...energy, yaxis_id: 'left' }, outside])).toEqual(['Heat pump (kWh)', 'Outside (°C)']);
+    expect(await texts([{ min: 0, apex_config: { title: { text: '' } } }], [energy])).toEqual(['']);
+    expect(await texts([{ min: 0, apex_config: { title: { style: { fontSize: '14px' } } } }], [energy])).toEqual(['Heat pump (kWh)']);
+  });
+
+  it("doesn't draw a chart from statistics again at each state of its entity", async () => {
+    const { card } = await drawn({ series: [{ ...energy, trend: true }] });
+    card._dataLoaded = true;
+    card._dataChanged = vi.fn();
+    const next = (id: string, value: string) => (card.hass = { ...hass, states: { ...hass.states, [id]: state(id, value, { unit_of_measurement: 'kWh' }) } });
+    next('sensor.energy', '501');
+    expect(card._dataChanged).not.toHaveBeenCalled();
+  });
+
   it('asks for room for the title of its axis in a section', () => {
     const rows = (config: Record<string, unknown>) => {
       const card = new Card();
       card.setConfig({ type: 'custom:apexcharts-card', chart_type: 'xy', header: { show: true, title: 'Energy', size: 'large' }, series: [energy], ...config });
       return card.getGridOptions().min_rows;
     };
-    expect(rows({})).toBeGreaterThanOrEqual(rows({ layout: 'minimal' }));
+    expect(rows({})).toBeGreaterThan(rows({ layout: 'minimal' }));
+    // The pairs of a data_generator aren't in the header: no room for them
+    const pairs = { entity: 'sensor.energy', data_generator: 'return [[1, 2]];' };
+    const own = (show: Record<string, unknown>) => rows({ header: { show: true }, series: [{ ...pairs, show }] });
+    expect(own({})).toBe(own({ in_header: false }));
+    expect(own({})).toBeLessThan(own({ in_header: true }));
+  });
+
+  it('names an entity that is missing once, not for its trend line and its previous period too', () => {
+    const card = new Card();
+    card._initialLoad = vi.fn();
+    card.setConfig({ type: 'custom:apexcharts-card', chart_type: 'xy', series: [{ ...energy, entity: 'sensor.nope', trend: true, compare: true }] });
+    card.hass = hass;
+    const { values } = card._renderWarnings();
+    expect(values.flat().map((line: { values: unknown[] }) => line.values)).toEqual([['sensor.nope']]);
   });
 
   it('fits a yaxis of the card to its points', async () => {
