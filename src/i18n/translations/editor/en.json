@@ -1,7 +1,7 @@
 {
-  "chart_type": { "label": "Chart type", "helper": "line (the default), scatter or timeline over time; pie, donut or radialBar for the last values; bar, radar, polarArea, treemap or funnel side by side, one slot per series or per entry of its entities (entities in YAML)" },
+  "chart_type": { "label": "Chart type", "helper": "line (the default), scatter or timeline over time; pie, donut or radialBar for the last values; bar, radar, polarArea, treemap or funnel side by side, one slot per series or per entry of its entities (entities in YAML); heatmap for a table of colored cells, eg. the hours of each day of the week (cycle and rows, or entities, in YAML)" },
   "horizontal": { "label": "Horizontal bars", "helper": "bar charts: the bars go across, with columns only" },
-  "categories": { "label": "Categories", "helper": "Bar, radar, polarArea, treemap and funnel charts: the slots in this order, shown even when empty (not on a treemap). The other slots come after them" },
+  "categories": { "label": "Categories", "helper": "Bar, radar, polarArea, treemap, funnel and heatmap charts: the slots in this order (the columns of a heatmap), shown even when empty (not on a treemap). The other slots come after them" },
   "graph_span": { "label": "Time span", "helper": "How much time the chart shows, eg. 24h, 7d, 1month" },
   "span": { "label": "Start and end of the period" },
   "span.start": { "label": "Start at the beginning of the", "helper": "The chart starts at the beginning of the current minute, hour, day, week, month or year" },
@@ -84,7 +84,7 @@
   "series.show.header_color_threshold": { "label": "Threshold colour in the header", "helper": "Colours the state in the header by the colour thresholds" },
   "series.show.unit": { "label": "Unit", "helper": "true (the default): after the value; before_value: before it; false: no unit" },
   "series.show.as_duration": { "label": "As a duration", "helper": "The unit of the state, to show it as a duration in the tooltip, the legend and the header" },
-  "series.show.datalabels": { "label": "Values on the chart", "helper": "true: the value of each point; total or percent: of stacked columns, of a pie or a polar area. Shown by default on polar areas, funnels and treemaps, false hides them" },
+  "series.show.datalabels": { "label": "Values on the chart", "helper": "true: the value of each point, or in each cell of a heatmap; total or percent: of stacked columns, of a pie or a polar area. Shown by default on polar areas, funnels and treemaps, false hides them" },
   "series.show.points": { "label": "Points", "helper": "The points of a radar or of a scatter series in a bar chart. False hides them, eg. for a reference line" },
   "series.show.extremas": { "label": "Min and max on the chart", "helper": "true, min or max; with +time, or time, their time too" },
   "series.show.hidden_by_default": { "label": "Hidden at first" },

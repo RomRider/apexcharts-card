@@ -61,6 +61,13 @@ cards:
 
       - type: custom:apexcharts-card
         chart_type: heatmap
+        graph_span: 3y
+        header: { show: true, title: 'cycle: year, rows: year: the months of the last years' }
+        series:
+          - { <<: *solar, cycle: year, rows: year }
+
+      - type: custom:apexcharts-card
+        chart_type: heatmap
         graph_span: 1y
         header: { show: true, title: 'cycle: month, rows: month: each day of a year, from statistics' }
         series:
@@ -211,6 +218,15 @@ cards:
         series:
           - *power
           - { entity: sensor.outside_temperature, name: Now, show: { in_chart: false, in_header: raw } }
+
+      - type: custom:apexcharts-card
+        graph_span: 24h
+        header: { show: true, title: 'range_selector: a line chart and a heatmap' }
+        range_selector:
+          presets: [last_24h, { name: Heatmap, config: { chart_type: heatmap, graph_span: 4w, all_series_config: { cycle: day, rows: weekday } } }]
+          default: Heatmap
+        series:
+          - { entity: sensor.energy_consumption, name: Energy, statistics: { type: change } }
 
       - type: custom:apexcharts-card
         chart_type: heatmap
