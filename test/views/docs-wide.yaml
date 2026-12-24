@@ -93,25 +93,26 @@ cards:
                   - { entity: sensor.temperature, name: Bedroom, data_generator: 'return [[Date.now(), 19]];' }
                   - { entity: sensor.temperature, name: Office, data_generator: 'return [[Date.now(), 20.5]];' }
           - type: custom:apexcharts-card
-            chart_type: bar
-            horizontal: true
-            header: { show: true, title: 'bar, horizontal' }
+            chart_type: heatmap
+            graph_span: 8w
+            header: { show: true, title: heatmap }
             # As tall as the others of its row, which have the names of their series in the header
             apex_config: { chart: { height: 225 } }
-            yaxis: [{ min: 0, max: 100 }]
             series:
-              - name: Battery
-                unit: '%'
-                show: { datalabels: true }
-                color_threshold:
-                  - { value: 0, color: red }
-                  - { value: 20, color: orange }
-                  - { value: 50, color: green }
-                entities:
-                  - { entity: sensor.humidity, name: Door lock, data_generator: 'return [[Date.now(), 86]];' }
-                  - { entity: sensor.humidity, name: Smoke detector, data_generator: 'return [[Date.now(), 64]];' }
-                  - { entity: sensor.humidity, name: Remote, data_generator: 'return [[Date.now(), 38]];' }
-                  - { entity: sensor.humidity, name: Garden sensor, data_generator: 'return [[Date.now(), 12]];' }
+              - entity: sensor.temperature
+                name: Power
+                unit: W
+                float_precision: 0
+                cycle: day
+                rows: weekday
+                data_generator: |
+                  const HOUR = 3600000, points = [];
+                  for (let t = Math.ceil(start.getTime() / HOUR) * HOUR; t < end.getTime(); t += HOUR) {
+                    const at = new Date(t), h = at.getHours() + 0.5, weekend = [0, 6].includes(at.getDay());
+                    const peak = (hour, width, high) => high * Math.exp(-(((h - hour) / width) ** 2));
+                    points.push([t, 210 + peak(weekend ? 9.5 : 7.3, 1.3, weekend ? 500 : 900) + peak(12.7, 1.3, weekend ? 1200 : 450) + peak(19, 1.9, 1700)]);
+                  }
+                  return points;
           - type: custom:apexcharts-card
             chart_type: radar
             header: { show: true, title: radar }

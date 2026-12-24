@@ -679,3 +679,49 @@ cards:
         cycle:
           length: week
           periods: 1
+  # heatmap-year.png
+  - type: custom:apexcharts-card
+    chart_type: heatmap
+    # The last 12 months. For this year, from January, add:
+    # span: {start: year}
+    graph_span: 1y
+    header:
+      title: Energy, day by day
+      icon: mdi:calendar-month
+    series:
+      - entity: sensor.energy_consumption
+        cycle: month
+        rows: month
+        # For a meter: what was used each day
+        statistics:
+          type: change
+  # heatmap-prices.png
+  - type: custom:apexcharts-card
+    chart_type: heatmap
+    # Today and tomorrow
+    graph_span: 2d
+    span:
+      start: day
+    header:
+      title: Electricity price
+      icon: mdi:flash
+    series:
+      - entity: sensor.nordpool
+        float_precision: 3
+        cycle: day
+        rows: day
+        # Tomorrow stays empty until its prices are known.
+        # Without these lines, it repeats the last price of today
+        group_by:
+          func: avg
+          fill: 'null'
+        data_generator: |
+          return [...entity.attributes.raw_today, ...entity.attributes.raw_tomorrow]
+            .map((price) => [new Date(price.start).getTime(), price.value]);
+        color_threshold:
+          - value: 0%
+            color: green
+          - value: 50%
+            color: orange
+          - value: 100%
+            color: red

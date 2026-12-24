@@ -147,6 +147,8 @@ A preset is the name of a built-in preset, or an object:
 
 `config` takes the card's display and data options (`graph_span`, `span`, `header`, `all_series_config`, `apex_config`, `yaxis`, `now`, `show`, `stacked`, `chart_type`, `layout`, `zoom`, `brush`...), and `series` to change the series (see below). It doesn't take `type`, `config_templates`, `variables`, `section_mode`, `experimental`, `range_selector`, `sync`, `energy_date_selection`, `chart_id`, nor card-level keys like `card_mod` or `grid_options`. Objects are merged into the card's options (eg. `header: { title: Year }` keeps the rest of the `header`), arrays and `span` replace them.
 
+A preset can change an option but not remove it. To switch between a line chart and a [heatmap](../charts/heatmap.md), or another chart with a [`cycle`](../charts/cycle.md), keep the line chart as the card and set `cycle` and `rows` in the preset only: `{name: Heatmap, config: {chart_type: heatmap, graph_span: 8w, all_series_config: {cycle: day, rows: weekday}}}`. In the same way, set `type: column` in the presets that draw columns, not on the series.
+
 To change the series:
 
 * `all_series_config` in a preset applies to every series, **over** the series' own options (unlike the card's `all_series_config`, which only gives defaults).
@@ -228,7 +230,7 @@ range_selector:
 
 ## Comparing
 
-With `compare`, the range_selector gets a control that draws the series again over other periods, the same way as the series option [`compare`](series.md#comparing-with-previous-periods): the previous ones, or the same period last year. Several can be ticked at once. A polar area, a funnel and a treemap [refuse it](../charts/category.md#comparing-with-previous-periods).
+With `compare`, the range_selector gets a control that draws the series again over other periods, the same way as the series option [`compare`](series.md#comparing-with-previous-periods): the previous ones, or the same period last year. Several can be ticked at once. A polar area, a funnel, a treemap and a heatmap [refuse it](../charts/category.md#comparing-with-previous-periods).
 
 ![range_compare](../images/range_compare.png)
 

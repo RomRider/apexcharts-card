@@ -10,6 +10,8 @@
 
 The period is the chart's [`graph_span`](../config/main.md), the last 24 hours by default. [`span`](../config/span.md) lines it up with the calendar or moves it back, eg. `graph_span: 1w` with `span: {start: week}` for this week. A [`range_selector`](../config/range-selector.md), the [energy date picker](../config/energy-date.md) or a [`sync`](../config/sync.md) group with `follow` change it, like on charts over time. They give `statistics` their period too, but `group_by` keeps its own: without `duration`, one value over the whole period. A series with a [`cycle`](cycle.md) keeps both. A slot that shows the current state doesn't change with the period.
 
+A [heatmap](heatmap.md) is a category chart too, with a page of its own: its columns are the slots, and each series is a row.
+
 ## Series with entities
 
 A series with `entities` draws one value per entry, each in its slot. An entry is named after its entity unless it has a `name`, and the entries of different series with the same name share a slot. A series without `entities` draws its own value, in a slot named after the series, unless it has a [`cycle`](cycle.md) or its `data_generator` [names the slots](#slots-from-a-data_generator).
@@ -417,7 +419,7 @@ series:
 
 On a bar chart and a radar, [`compare`](../config/series.md#comparing-with-previous-periods) draws the previous periods of a series beside it: lighter columns next to each of its own, or dashed shapes without points on a radar. The header and the tooltip show the change. An entry with its own `offset` isn't compared.
 
-A polar area, a funnel and a treemap have no room for a previous period: they refuse `compare` and `range_selector.compare`, and the energy date picker's comparison leaves them as they are.
+A polar area, a funnel, a treemap and a heatmap have no room for a previous period: they refuse `compare` and `range_selector.compare`, and the energy date picker's comparison leaves them as they are.
 
 ## Header and tooltip
 
@@ -431,11 +433,11 @@ On a bar chart or a radar in the `modern` layout, the header takes the place of 
 
 The legend names the series instead in the other layouts, or when the header shows no states or no dots (`show_states: false` or `show_dots: false`). It doesn't show for a single series: `legend: { show: true, showForSingleSeries: true }` in [`apex_config`](../advanced/apex-config.md) brings it back.
 
-A polar area and a funnel have a legend, which names the slices and the stages, unless each is a series of its own in the header. A treemap has none: its tiles carry their names.
+A polar area and a funnel have a legend, which names the slices and the stages, unless each is a series of its own in the header. A treemap has none: its tiles carry their names. Under a heatmap is its scale of colors.
 
-In the `modern` layout, tapping a state or a name in the header hides or shows what it draws: its series on a bar chart or a radar, its slice on a polar area, its group on a treemap. Tapping doesn't hide a funnel's stages, nor the tiles of a treemap's series of a single value. The [buttons of other cards](../config/actions.md#hide-or-show-series-from-another-card) reach the same: they pick a series with `entities` by its `id` or `index`, and an entry by its `entity`. They pick a series whose `data_generator` names the slots by its `id` or `index` too, but can't hide its slices on a polar area. `show.hidden_by_default` works on bar charts and radars only.
+In the `modern` layout, tapping a state or a name in the header hides or shows what it draws: its series on a bar chart or a radar, its slice on a polar area, its group on a treemap. Tapping doesn't hide a funnel's stages, nor the tiles of a treemap's series of a single value, nor the rows of a heatmap. The [buttons of other cards](../config/actions.md#hide-or-show-series-from-another-card) reach the same: they pick a series with `entities` by its `id` or `index`, and an entry by its `entity`. They pick a series whose `data_generator` names the slots by its `id` or `index` too, but can't hide its slices on a polar area. `show.hidden_by_default` works on bar charts and radars only.
 
-Hovering a slot shows the value of every series there, under the slot's name. In a [`modern_tooltip.custom`](../config/tooltip.md#custom-tooltip), `category` is the slot's name, and `time` is not set. On a polar area, a funnel and a treemap, `w` only has `globals.seriesNames` and `globals.colors`, and `seriesIndex` is `0`.
+Hovering a slot shows the value of every series there, under the slot's name. In a [`modern_tooltip.custom`](../config/tooltip.md#custom-tooltip), `category` is the slot's name, and `time` is not set. On a heatmap whose series has several rows, `category` has both names, eg. `Mon · 14:00`. On a polar area, a funnel, a treemap and a heatmap, `w` only has `globals.seriesNames` and `globals.colors`, and `seriesIndex` is `0`.
 
 ## What doesn't apply
 
@@ -445,6 +447,6 @@ These options need a time axis: a category chart refuses them, with an error tha
 * the series' `extend_to`, `time_delta`, `min`, `max`, `range`
 * `show.extremas` and `show.chart_stats`
 
-A series' `type`, `stacked` and `stack_group` only work on a bar chart, `color_threshold` only on its columns, and `compare` on a bar chart and a radar. `entities` and `cycle` only work on these chart types.
+A series' `type`, `stacked` and `stack_group` only work on a bar chart, `color_threshold` only on its columns and on a heatmap, `rows` only on a heatmap, and `compare` on a bar chart and a radar. `entities` and `cycle` only work on these chart types.
 
 In a [`sync`](../config/sync.md) group, a category chart takes the group's presets and arrows. Hovering or zooming another chart of the group doesn't change it.
