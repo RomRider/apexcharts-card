@@ -113,7 +113,7 @@ cards:
       - type: custom:apexcharts-card
         chart_type: bar
         graph_span: 1y
-        header: { show: true, title: 'year: a slot per month, December not over' }
+        header: { show: true, title: 'year: a slot per month, this one not over' }
         series:
           - { <<: *energy, cycle: year }
 
@@ -130,6 +130,14 @@ cards:
         header: { show: true, title: 'week: compare, the 4 weeks before' }
         series:
           - { <<: *energy, show: { datalabels: false }, compare: true }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        graph_span: 1y
+        span: { start: year }
+        header: { show: true, title: 'year: this year beside the last (span: start: year, compare: -1y)' }
+        series:
+          - { <<: *energy, name: This year, show: { datalabels: false }, cycle: year, compare: -1y }
 
       - type: custom:apexcharts-card
         chart_type: bar
@@ -173,6 +181,7 @@ cards:
       - type: custom:apexcharts-card
         chart_type: bar
         layout: classic
+        modern_tooltip: { enabled: false }
         graph_span: 30d
         header: { show: true, title: "classic: 24 hours, ApexCharts' tooltip and legend" }
         all_series_config: *power
@@ -215,14 +224,36 @@ cards:
 
       - type: custom:apexcharts-card
         chart_type: bar
+        graph_span: 7d
+        header: { show: true, title: 'an on/off entity: the minutes it is on in each hour' }
+        series:
+          - { entity: binary_sensor.front_door, name: Door open, cycle: day, unit: min, transform: "return x === 'on' ? 60 : 0;" }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
         graph_span: 4w
-        header: { show: true, title: 'a target next to the days, from a data_generator that names them' }
+        header: { show: true, title: 'the state of now in the header, from a series without a cycle' }
         series:
           - { <<: *energy, show: { datalabels: false } }
+          - { entity: sensor.energy_consumption, name: Meter, show: { in_chart: false, in_header: raw } }
+
+      - type: custom:apexcharts-card
+        header: { show: true, title: 'range_selector: a preset that sets the cycle (Usual week)' }
+        range_selector:
+          presets: [this_month, { name: last_year, label: Usual week, config: { chart_type: bar, all_series_config: { cycle: week } } }]
+        series:
+          - { entity: sensor.energy_consumption, name: Energy, type: column, statistics: { type: change } }
+
+      - type: custom:apexcharts-card
+        chart_type: bar
+        graph_span: 4w
+        header: { show: true, title: 'a target before the days, from a data_generator that names them: Mon to Sun stay in order' }
+        series:
           - entity: sensor.energy_consumption
             name: Target
             type: scatter
-            data_generator: "return ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((day) => [day, 12]);"
+            data_generator: "return ['Sat', 'Sun'].map((day) => [day, 12]);"
+          - { <<: *energy, show: { datalabels: false } }
 
       - type: custom:apexcharts-card
         chart_type: bar
