@@ -575,6 +575,17 @@ describe('legend value', () => {
     );
   });
 
+  it('has no value for a series whose data_generator names slots, as one with entities', () => {
+    const config = makeConfig({ in_legend: true, unit: true, legend_value: true });
+    const label = (graph: object) =>
+      (getLayoutConfig(config, () => legendHass, [graph] as any).legend?.formatter as any)('', {
+        seriesIndex: 0,
+        w: { globals: { series: [[4, 2]] } },
+      });
+    expect(label({})).toHaveLength(2);
+    expect(label({ slots: [['Kitchen', 4]] })).toEqual(['Energy']);
+  });
+
   it('has nothing for a series left out of the legend, not even a marker', () => {
     expect(legend({ in_legend: false, legend_value: true })).toBe('');
     const markers = (in_legend: boolean) =>

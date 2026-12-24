@@ -3104,9 +3104,10 @@ class ChartsCard extends LitElement {
     );
   }
 
-  // The modern header's dots stand for a legend: not when it leaves out a series whose data_generator names slots
+  // The modern header's dots stand for a legend: not when it leaves out a series of it, whose data_generator names slots
   private _headerDots(): boolean {
-    return !!this._config && headerShowsDots(this._config) && !this._config.series_in_graph.some((serie) => this._namesSlots(serie));
+    const config = this._config;
+    return !!config && headerShowsDots(config) && !config.series_in_graph.some((serie) => serie.show.in_legend && this._namesSlots(serie));
   }
 
   // Whether the legend of a category chart shows, when the header named every series once set up: then the legend

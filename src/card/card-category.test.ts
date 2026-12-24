@@ -63,6 +63,7 @@ const sent = async (config: Record<string, unknown>) => {
     w: { globals: { collapsedSeriesIndices: [], ancillaryCollapsedSeriesIndices: [] } },
     getState: () => ({}),
     updateOptions,
+    update: vi.fn(),
   };
   Object.defineProperty(card, 'updateComplete', { value: Promise.resolve(true) });
   card._redrawGradientFills = vi.fn();
@@ -554,6 +555,13 @@ describe('a data_generator that names slots', () => {
     // apex_config's legend wins
     const own = await drawn({ header, apex_config: { legend: { show: false } }, series: [energy] });
     expect(own.card._legendShown()).toBeUndefined();
+  });
+
+  it('keeps the dots of the header, and no legend, for a series left out of the legend', async () => {
+    const header = { show: true, show_states: true };
+    const { card } = await drawn({ header, series: [{ ...energy, show: { in_legend: false } }, { entity: 'sensor.kitchen' }] });
+    expect(card._headerDots()).toBe(true);
+    expect(card._legendShown()).toBe(false);
   });
 
   it('gives each name of a polar area or a funnel its colour, as entries have, and no slice to hide', async () => {
