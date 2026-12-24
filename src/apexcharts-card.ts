@@ -43,7 +43,7 @@ import ApexCharts from 'apexcharts';
 import { stylesApex } from './card/styles';
 import { HassEntityState } from 'home-assistant-js-websocket';
 import { brushSelection, Span } from './interaction/brush-selection';
-import { runApexConfig, getBrushLayoutConfig, getLayoutConfig, modernTooltipOn } from './layouts/apex-layouts';
+import { barPoints, runApexConfig, getBrushLayoutConfig, getLayoutConfig, modernTooltipOn } from './layouts/apex-layouts';
 import { historyState, legendStates, rawState, timelineHeaderState } from './series/series-state';
 import { deepEqual } from './utils/deep-equal';
 import { missedUpdates, sameWindow } from './data/kept-data';
@@ -2737,6 +2737,11 @@ class ChartsCard extends LitElement {
         graphData.tooltip = { marker: { fillColors: markerColors } };
         graphData.stroke = this._computeThresholdStroke(false, graphData.colors);
         if (this._apexBrush) brushData.stroke = this._computeThresholdStroke(true, brushData.colors);
+      }
+      // A line over the slots its data_generator names has no points, one of a single value does: known now
+      const generated = this._config.series_in_graph.some((serie) => serie.data_generator && serie.type !== 'column');
+      if (this._config.chart_type === 'bar' && generated && this._config.apex_config?.markers?.size === undefined) {
+        graphData.markers = { ...graphData.markers, size: barPoints(this._config, this._graphs) };
       }
       const legendShown = this._legendShown();
       if (legendShown !== undefined) graphData.legend = { ...graphData.legend, show: legendShown };

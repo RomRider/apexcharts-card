@@ -564,6 +564,17 @@ describe('a data_generator that names slots', () => {
     expect(card._legendShown()).toBe(false);
   });
 
+  it('draws a line over its slots without points, as over entries, and one of a single slot as its point', async () => {
+    const line = { ...energy, type: 'line' };
+    const one = { ...line, data_generator: "return [['Kitchen', 4]];" };
+    const time = { ...line, data_generator: 'return [[Date.now(), 4]];' };
+    const scatter = { ...energy, type: 'scatter' };
+    expect((await sent({ series: [line, one, time, scatter, { entity: 'sensor.kitchen' }] })).markers).toEqual({ size: [0, 6, 6, 6, 0] });
+    // Nothing to tell for columns, nor over apex_config's
+    expect((await sent({ series: [energy] })).markers).toBeUndefined();
+    expect((await sent({ apex_config: { markers: { size: 3 } }, series: [line] })).markers).toBeUndefined();
+  });
+
   it('gives each name of a polar area or a funnel its colour, as entries have, and no slice to hide', async () => {
     const { card, slots } = await drawn({ chart_type: 'polarArea', series: [energy] });
     expect(slots).toEqual({ labels: ['Kitchen', 'Office'], data: [[4, 2]], sources: [[0, 0]] });

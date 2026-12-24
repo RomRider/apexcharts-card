@@ -184,9 +184,7 @@ export function getLayoutConfig(
       // ApexCharts' hover marker sits on the point nearest the mouse, which the time tooltip's highlight replaces
       ...(getPointerX && timeTooltipOn(config) ? { hover: { size: 0 } } : {}),
       // A scatter series of a bar chart is only its points, a line or an area of one value (without entities) its point
-      ...(config.chart_type === 'bar' && config.series_in_graph.some(pointed)
-        ? { size: config.series_in_graph.map((serie) => (pointed(serie) && serie.show.points !== false ? 6 : 0)) }
-        : {}),
+      ...(config.chart_type === 'bar' && config.series_in_graph.some((serie) => pointed(serie)) ? { size: barPoints(config) } : {}),
       // A radar's previous periods without points, over the series' own, and the series with `show.points: false`
       ...(config.chart_type === 'radar' && !config.series_in_graph.every(radarPointed)
         ? { size: config.series_in_graph.map((serie) => (radarPointed(serie) ? RADAR_MARKER_SIZE : 0)) }
@@ -884,7 +882,13 @@ function getPlotOptions_radialBar(config: ChartCardConfig, getHass: () => HomeAs
 // A radar's series drawn with points: not its previous periods, nor one with `show.points: false`
 const radarPointed = (serie: ChartCardSeriesConfig) => serie.compare_of === undefined && serie.show.points !== false;
 // A series of a bar chart drawn as points: a scatter, a line or an area of a single slot, which has no line to draw
-const pointed = (serie: ChartCardSeriesConfig) => serie.type === 'scatter' || (serie.type !== 'column' && !serie.entities);
+const pointed = (serie: ChartCardSeriesConfig, graphs?: (GraphEntry | undefined)[]) =>
+  serie.type === 'scatter' || (serie.type !== 'column' && !serie.entities && (graphs?.[serie.index]?.slots?.length ?? 0) < 2);
+
+// The size of the points of each series of a bar chart, once its generators have run (`graphs`) by the slots they name
+export function barPoints(config: ChartCardConfig, graphs?: (GraphEntry | undefined)[]): number[] {
+  return config.series_in_graph.map((serie) => (pointed(serie, graphs) && serie.show.points !== false ? 6 : 0));
+}
 
 // A radar's or a polar area's lines, as the modern layout's grid
 const MODERN_LINES = 'var(--divider-color)';
