@@ -192,6 +192,7 @@ export type ChartCardChartType =
   | 'radar'
   | 'polarArea'
   | 'treemap'
+  | 'heatmap'
   | 'funnel';
 
 export interface ChartCardBrushExtConfig {
@@ -257,6 +258,8 @@ export interface ChartCardAllSeriesExternalConfig {
   // Category charts: folds the period on a day, a week, a month or a year, a slot per bucket of group_by.duration
   // The lengths written out: the config's check names them in its error
   cycle?: 'day' | 'week' | 'month' | 'year' | ChartCardCycleConfig;
+  // Heatmaps: a row for each day, week, month or year of the period, or for each day of the week, its weeks averaged
+  rows?: 'weekday' | 'day' | 'week' | 'month' | 'year';
   transform?: string;
   color_threshold?: ChartCardColorThreshold[];
   state_map?: ChartCardStateMap;

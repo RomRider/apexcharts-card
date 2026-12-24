@@ -25,7 +25,16 @@ export interface Cycle {
   slot: 'month' | 'day' | number | undefined;
 }
 
-type CycleSerie = Pick<ChartCardSeriesExternalConfig, 'cycle' | 'group_by' | 'statistics' | 'entities'>;
+export type CycleRows = NonNullable<ChartCardSeriesExternalConfig['rows']>;
+// The rows each cycle can be split into: as long as it, or longer. A day of the week is a day
+const ROWS: Record<CycleLength, CycleRows[]> = {
+  day: ['weekday', 'day', 'week', 'month', 'year'],
+  week: ['week', 'month', 'year'],
+  month: ['month', 'year'],
+  year: ['year'],
+};
+
+type CycleSerie = Pick<ChartCardSeriesExternalConfig, 'cycle' | 'rows' | 'group_by' | 'statistics' | 'entities'>;
 
 function slotOf(length: CycleLength, duration: string, name: string): Cycle['slot'] {
   const { ms, calendar } = parseDuration(duration, `${name}.group_by.duration`);
@@ -51,7 +60,7 @@ export function cycleOf(serie: CycleSerie, name = 'series'): Cycle | undefined {
 
 /** Why the cycle of a series can't be drawn, `name` its place in the config */
 export function cycleError(serie: CycleSerie, name: string): string | undefined {
-  if (!serie.cycle) return undefined;
+  if (!serie.cycle) return serie.rows && `${name}.rows needs a cycle, whose slots are the columns`;
   if (serie.entities) return `${name}.cycle is not supported with entities`;
   let cycle: Cycle;
   try {
@@ -64,6 +73,10 @@ export function cycleError(serie: CycleSerie, name: string): string | undefined 
   if (slot === undefined) {
     const fits = { day: 'a part of a day (1h, 15min...)', week: '1d or a part of a day (1h, 15min...)', month: '1d', year: '1month or 1d' };
     return `${name}.group_by.duration: ${serie.group_by?.duration} doesn't fit in cycle: ${length}, which takes ${fits[length]}`;
+  }
+  if (serie.rows && !ROWS[length].includes(serie.rows)) {
+    const fits = ROWS[length].join(', ').replace(/, (\w+)$/, ' or $1');
+    return `${name}.rows: ${serie.rows} doesn't fit cycle: ${length}, which takes ${fits}`;
   }
   const period = serie.statistics?.period;
   if (period && (period === 'week' || statisticsPeriodDuration(period).ms > slotMinutes(slot) * MINUTE)) {
@@ -186,9 +199,7 @@ export function foldCycle(
   weekStart: number,
 ): (number | null)[] {
   const slots = Array.from({ length: slotCount(cycle) }, (): { value: number; whole: boolean }[] => []);
-  // Right at the end of a cycle, the one that is over
-  const last = lengthStart(until - 1, cycle.length, timezone, weekStart);
-  const from = cycle.periods === undefined ? -Infinity : last.subtract(cycle.periods - 1, cycle.length).startOf('day').valueOf();
+  const from = countedFrom(cycle, until, timezone, weekStart);
   buckets.forEach(({ start, end, value }) => {
     if (value === null || start < from) return;
     slots[slotAt(start, cycle, timezone, weekStart)].push({ value, whole: end <= until });
@@ -198,6 +209,50 @@ export function foldCycle(
     const counted = cycle.current || !whole.length ? values : whole;
     return counted.length ? FUNCS[cycle.func](counted.map(({ value }) => value)) : null;
   });
+}
+
+// Where the last `periods` of a cycle start, back from `until`
+function countedFrom({ length, periods }: Cycle, until: number, timezone: string | undefined, weekStart: number): number {
+  if (periods === undefined) return -Infinity;
+  // Right at the end of a cycle, the one that is over
+  const last = lengthStart(until - 1, length, timezone, weekStart);
+  return last.subtract(periods - 1, length).startOf('day').valueOf();
+}
+
+/**
+ * The rows of a series with `rows`, in order: the day, week, month or year each starts, or for `weekday` the days from
+ * the first of the week, 0 to 6; and the values of its slots (see foldCycle). `starts`: of all the buckets of the window,
+ * each day, week, month or year of which has a row, also without data.
+ */
+export function foldRows(
+  buckets: Parameters<typeof foldCycle>[0],
+  starts: number[],
+  cycle: Cycle,
+  rows: CycleRows,
+  until: number,
+  timezone: string | undefined,
+  weekStart: number,
+): { start: number; values: (number | null)[] }[] {
+  const rowOf = (ts: number) =>
+    rows === 'weekday' ? (inZone(ts, timezone).day() - weekStart + 7) % 7 : lengthStart(ts, rows, timezone, weekStart).valueOf();
+  const from = countedFrom(cycle, until, timezone, weekStart);
+  const all = rows === 'weekday' ? [0, 1, 2, 3, 4, 5, 6] : starts.filter((ts) => ts >= from).map(rowOf);
+  const own = new Map(all.map((row): [number, typeof buckets] => [row, []]));
+  buckets.forEach((bucket) => own.get(rowOf(bucket.start))?.push(bucket));
+  return [...own].map(([start, group]) => ({ start, values: foldCycle(group, cycle, until, timezone, weekStart) }));
+}
+
+/** The names of the rows of foldRows: with their year when two would have the same */
+export function rowLabels(rows: CycleRows, starts: number[], format: CycleFormat, timezone: string | undefined): string[] {
+  if (rows === 'weekday') return cycleLabels({ length: 'week', func: 'avg', current: false, slot: 'day' }, format);
+  const names = (options: Intl.DateTimeFormatOptions) => {
+    const intl = new Intl.DateTimeFormat(format.lang, { ...options, calendar: 'gregory', timeZone: timezone });
+    return starts.map((start) => intl.format(start));
+  };
+  if (rows === 'year') return names({ year: 'numeric' });
+  const options: Intl.DateTimeFormatOptions = { month: 'short', ...(rows === 'month' ? {} : { day: 'numeric' }) };
+  const short = names(options);
+  return new Set(short).size < short.length ? names({ ...options, year: 'numeric' }) : short;
 }
 
 /** The name of 29 February in the slots of a year of days, undefined in others */
