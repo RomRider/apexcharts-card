@@ -640,7 +640,7 @@ export default class GraphEntry {
     // The buckets of a cycle, on the calendar
     const starts = this._cycle?.slot && cycleStarts(start.getTime(), end.getTime(), this._cycle.slot, this._cycleTimezone);
     if (starts) {
-      if (starts.length < 3) return this._foldCycle([], end, []);
+      if (starts.length < 3) return this._foldCycle([], start, end, []);
       startHistory = new Date(starts[0]);
     } else if (this._config.group_by.func !== 'raw') {
       startHistory = new Date(historyStart(start.getTime(), end.getTime(), this._groupByDuration, this._timezone));
@@ -883,7 +883,7 @@ export default class GraphEntry {
     [this._bandLeadIn, this._bandLeadOut] = [leadIn, leadOut];
     if (!history || history.data.length === 0) {
       this._computedHistory = undefined;
-      return this._cycle ? this._foldCycle([], end, starts || []) : false;
+      return this._cycle ? this._foldCycle([], start, end, starts || []) : false;
     }
     if (candle) {
       // A candle opens and closes on the value of the series; from a history, its high and low are its states too
@@ -907,7 +907,7 @@ export default class GraphEntry {
         const values = bucketed(history.data, (items, bucketEnd) =>
           items.every(([, value]) => value === null) ? null : this._func(items, bucketEnd),
         );
-        return this._foldCycle(values.map(([ts, value], i) => ({ start: ts, end: starts[i + 2], value })), end, starts);
+        return this._foldCycle(values.map(([ts, value], i) => ({ start: ts, end: starts[i + 2], value })), start, end, starts);
       }
       const res = bucketed(history.data, (items, bucketEnd) => this._func(items, bucketEnd));
       this._ungrouped = { points: history.data, from: startHistory.getTime(), to: end.getTime() };
@@ -942,9 +942,9 @@ export default class GraphEntry {
     return days ? this._hass?.config.time_zone : this._timezone;
   }
 
-  // The slots of a `cycle`, all of them, from its buckets in a window up to `end`, in the rows of its `rows`. Whether one
+  // The slots of a `cycle`, all of them, from its buckets in the window from `start` to `end`, in the rows of its `rows`. Whether one
   // has a value. `starts`: see cycleStarts
-  private _foldCycle(buckets: Parameters<typeof foldCycle>[0], end: Date, starts: number[]): boolean {
+  private _foldCycle(buckets: Parameters<typeof foldCycle>[0], start: Date, end: Date, starts: number[]): boolean {
     const cycle = this._cycle as Cycle;
     const weekStart = firstWeekday(this._hass?.locale);
     // The points of a data_generator are whole, those to come too
@@ -954,7 +954,7 @@ export default class GraphEntry {
     const slotsOf = (cells: (number | null)[]) => labels.map((label, i): GeneratedSlot => [label, cells[i]]);
     const { rows } = this._config;
     if (rows) {
-      const folded = foldRows(buckets, starts.slice(1, -1), cycle, rows, until, this._cycleTimezone, weekStart);
+      const folded = foldRows(buckets, starts.slice(1, -1), cycle, rows, start.getTime(), until, this._cycleTimezone, weekStart);
       const names = rowLabels(rows, folded.map(({ start }) => start), format, this._cycleTimezone);
       this.grid = folded.map(({ values }, i) => ({ name: names[i], slots: slotsOf(values) }));
       this.slots = this.grid.flatMap(({ slots }) => slots);

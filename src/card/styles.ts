@@ -636,6 +636,10 @@ export const stylesApex: CSSResultGroup = css`
   .card-tooltip-on .apexcharts-xcrosshairs {
     display: none;
   }
+  /* A heatmap's cell without a value, which ApexCharts colors as a 0 */
+  .apexcharts-heatmap-rect:not([val]) {
+    display: none;
+  }
   /* The time tooltip is placed by the card (_placeTooltip): ApexCharts' own position, which it writes on the element
      at each move, would show in the frames before the card's, and put it out of the card */
   ha-card.time-tooltip .apexcharts-tooltip[data-card-placed] {

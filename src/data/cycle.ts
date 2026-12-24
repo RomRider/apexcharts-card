@@ -222,13 +222,15 @@ function countedFrom({ length, periods }: Cycle, until: number, timezone: string
 /**
  * The rows of a series with `rows`, in order: the day, week, month or year each starts, or for `weekday` the days from
  * the first of the week, 0 to 6; and the values of its slots (see foldCycle). `starts`: of all the buckets of the window,
- * each day, week, month or year of which has a row, also without data.
+ * each day, week, month or year of which has a row, also without data. The first only if it is whole when the window
+ * starts (`windowStart`) during a day: one on the calendar, a month in rows of weeks, shows all its days.
  */
 export function foldRows(
   buckets: Parameters<typeof foldCycle>[0],
   starts: number[],
   cycle: Cycle,
   rows: CycleRows,
+  windowStart: number,
   until: number,
   timezone: string | undefined,
   weekStart: number,
@@ -238,6 +240,8 @@ export function foldRows(
   const from = countedFrom(cycle, until, timezone, weekStart);
   const all = rows === 'weekday' ? [0, 1, 2, 3, 4, 5, 6] : starts.filter((ts) => ts >= from).map(rowOf);
   const own = new Map(all.map((row): [number, typeof buckets] => [row, []]));
+  const rolling = inZone(windowStart, timezone).startOf('day').valueOf() !== windowStart;
+  if (rows !== 'weekday' && rolling && own.size > 1 && all[0] < windowStart) own.delete(all[0]);
   buckets.forEach((bucket) => own.get(rowOf(bucket.start))?.push(bucket));
   return [...own].map(([start, group]) => ({ start, values: foldCycle(group, cycle, until, timezone, weekStart) }));
 }

@@ -62,6 +62,16 @@ export function heatmapRows(
   });
 }
 
+/**
+ * The gap between the cells of a heatmap, as its corners: less between thin ones, which it would hide. `plot`: as last
+ * drawn. shortcut: as wide after the card is resized, until its next update
+ */
+export function cellGap(plot: { gridWidth: number; gridHeight: number } | undefined, rows: number, columns: number): number {
+  if (!plot || !rows || !columns) return 2;
+  const cell = Math.min(plot.gridWidth / columns, plot.gridHeight / rows);
+  return cell >= 8 ? 2 : cell >= 4 ? 1 : 0;
+}
+
 // How much of its colour the lowest value has, over the card: a cell, not a hole
 const FAINTEST = 0.08;
 

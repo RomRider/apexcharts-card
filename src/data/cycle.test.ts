@@ -313,7 +313,7 @@ describe('rows, a cycle split over a heatmap', () => {
   const folded = (of: Cycle, rows: CycleRows, from: string, to: string, value: (ts: number) => number | null, now = at(to), tz = TZ, weekStart = 1) => {
     const starts = cycleStarts(at(from, tz), at(to, tz), of.slot as NonNullable<Cycle['slot']>, tz);
     const buckets = starts.slice(1, -1).map((start, i) => ({ start, end: starts[i + 2], value: start < now ? value(start) : null }));
-    const grid = foldRows(buckets, starts.slice(1, -1), of, rows, now, tz, weekStart);
+    const grid = foldRows(buckets, starts.slice(1, -1), of, rows, at(from, tz), now, tz, weekStart);
     return grid.map(({ start, values }, i) => ({ name: rowLabels(rows, grid.map((row) => row.start), { ...EN, weekStart }, tz)[i], start, values }));
   };
   const hourOf = (ts: number) => moment.tz(ts, TZ).hour();
@@ -360,6 +360,17 @@ describe('rows, a cycle split over a heatmap', () => {
   it('adds the year where a name would come twice', () => {
     const months = folded(cycle('month'), 'month', '2025-11-01', '2027-01-01', dayOf);
     expect(months.map(({ name }) => name)).toEqual(['Nov 2025', 'Dec 2025', ...['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map((name) => `${name} 2026`)]);
+  });
+
+  it('starts at the first whole row of a window that starts during a day, not of one on the calendar', () => {
+    const names = (of: Cycle, rows: CycleRows, from: string, to: string) => folded(of, rows, from, to, dayOf).map(({ name }) => name);
+    expect(names(cycle('day'), 'day', '2026-06-01 09:20', '2026-06-04 09:20')).toEqual(['Jun 2', 'Jun 3', 'Jun 4']);
+    expect(names(cycle('month'), 'month', '2025-06-10 09:20', '2026-06-10 09:20')).toEqual(['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun']);
+    // A month of weeks has all its days, from the 1st
+    expect(names(cycle('week'), 'week', '2026-07-01', '2026-08-01')).toEqual(['Jun 29', 'Jul 6', 'Jul 13', 'Jul 20', 'Jul 27']);
+    // The only one, and the days of the week
+    expect(names(cycle('day'), 'day', '2026-06-01 09:20', '2026-06-01 18:00')).toEqual(['Jun 1']);
+    expect(names(cycle('day'), 'weekday', '2026-06-01 09:20', '2026-06-04 09:20')).toHaveLength(7);
   });
 
   it('has a row for the last periods only', () => {

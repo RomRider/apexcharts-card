@@ -86,6 +86,7 @@ export function seriesSummary(series: Record<string, unknown>, card: Record<stri
     groupBy?.func && groupBy.func !== 'raw' ? [groupBy.func, duration].filter(Boolean).join(' ') : undefined,
     statistics ? ['statistics:', statistics.type ?? 'mean', statistics.period ?? (cycle ? undefined : 'hour')].filter(Boolean).join(' ') : undefined,
     cycle ? `cycle: ${cycle}` : undefined,
+    series.rows ? `rows: ${series.rows}` : undefined,
     series.data_generator ? 'data_generator' : undefined,
   ]
     .filter((part) => typeof part === 'string' && part)
@@ -216,7 +217,7 @@ export const configForm = {
   schema: [
     {
       name: 'chart_type',
-      selector: select('line', 'scatter', 'pie', 'donut', 'radialBar', 'timeline', 'bar', 'radar', 'polarArea', 'treemap', 'funnel'),
+      selector: select('line', 'scatter', 'pie', 'donut', 'radialBar', 'timeline', 'bar', 'radar', 'polarArea', 'treemap', 'funnel', 'heatmap'),
     },
     { name: 'horizontal', selector: boolean },
     {
@@ -452,6 +453,8 @@ export const NOT_IN_FORM = [
   // A length or an object: in YAML
   'series.cycle',
   'all_series_config.cycle',
+  'series.rows',
+  'all_series_config.rows',
   // Deprecated: range_selector.layout
   'range_selector.position',
   'range_selector.align',

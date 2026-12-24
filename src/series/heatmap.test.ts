@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cellColor, colorRanges, generatedGrid, heatmapRows, scaleColors } from './heatmap';
+import { cellColor, cellGap, colorRanges, generatedGrid, heatmapRows, scaleColors } from './heatmap';
 import { ChartCardSeriesConfig } from '../types/types';
 
 describe('generatedGrid, the rows and columns a data_generator gives', () => {
@@ -48,6 +48,17 @@ describe('heatmapRows', () => {
       { name: 'Jan', labels: ['Mon'], values: [1], indexes: [1] },
       { name: 'Feb', labels: ['Mon', 'Tue'], values: [2, null], indexes: [1, 1] },
     ]);
+  });
+});
+
+describe('cellGap', () => {
+  it('leaves room for the colour of thin cells', () => {
+    expect(cellGap({ gridWidth: 480, gridHeight: 140 }, 7, 24)).toBe(2);
+    expect(cellGap({ gridWidth: 480, gridHeight: 140 }, 31, 24)).toBe(1);
+    expect(cellGap({ gridWidth: 300, gridHeight: 140 }, 7, 96)).toBe(0);
+    // Not drawn yet, or nothing in it
+    expect(cellGap(undefined, 7, 24)).toBe(2);
+    expect(cellGap({ gridWidth: 300, gridHeight: 140 }, 0, 0)).toBe(2);
   });
 });
 
