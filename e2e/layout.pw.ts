@@ -134,6 +134,33 @@ test.describe('range pieces in the column of the states', () => {
   }
 });
 
+// The slices the header lists take at most half of a section's card, and scroll: the chart had no room left
+test.describe('a long list of slices leaves room for the chart', () => {
+  for (const where of ['section half width', 'section 4 rows'])
+    for (const chart_type of ['polarArea', 'funnel'])
+      for (const position of ['top', 'bottom'])
+        test(`${where} · ${chart_type} · states ${position}`, async ({ cardPage }) => {
+          const card = (count: number) => {
+            const slots = Array.from({ length: count }, (_, i) => [`Device ${i + 1}`, 1000.5 + i * 100]);
+            const series = [{ entity: 'sensor.temperature', unit: 'kWh', data_generator: `return ${JSON.stringify(slots)};` }];
+            return { chart_type, header: { title: 'Devices', position }, series };
+          };
+          const scrolls = () =>
+            cardPage.evaluate(() => {
+              const root = document.querySelector('apexcharts-card')!.shadowRoot!;
+              return [...root.querySelectorAll('#header, #states-box')].some((box) => box.scrollHeight > box.clientHeight);
+            });
+          await mountCard(cardPage, card(24), CONTAINERS[where]);
+          const l = await measure(cardPage);
+          checkLayout(l);
+          expect.soft(l.plotHeight).toBeGreaterThan(where === 'section 4 rows' ? 40 : 100);
+          expect.soft(await scrolls(), 'the list scrolls').toBe(true);
+          await mountCard(cardPage, card(3), CONTAINERS[where]);
+          checkLayout(await measure(cardPage));
+          expect.soft(await scrolls(), 'a short list scrolls').toBe(false);
+        });
+});
+
 // States under the chart: at the same distance from it in every mode, for each header size
 test.describe('the same space above the states at the bottom in every mode', () => {
   for (const c of combine({ container, size: ALL.size, title: ['title'] })) {

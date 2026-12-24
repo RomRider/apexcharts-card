@@ -1900,6 +1900,7 @@ class ChartsCard extends LitElement {
       [`header-${config.header?.size}`]: !!config.header?.size,
       'header-table': statesHeader?.mode === 'table',
       'header-stacked': (statesHeader?.mode || 'stacked') === 'stacked',
+      'header-slices': isOneRow(config.chart_type) && this._legendHeader,
     };
 
     return html`
@@ -3910,9 +3911,11 @@ class ChartsCard extends LitElement {
     const shown = { ...config, series: all as ChartCardSeriesConfig[] };
     const named = namedInHeader(shown);
     const series = all.filter((serie) => serie.show?.in_header !== false && (!hasSlots(serie) || named.includes(serie as ChartCardSeriesConfig)));
-    // The slices of a cycle. shortcut: those a data_generator names, only known once it has run, count as one
-    const cycles = slicesInHeader(shown) ? all.flatMap((serie) => (serie.show?.in_header === false ? [] : cycleOf(serie) ?? [])) : [];
-    const states = cycles.reduce((count, cycle) => count + slotCount(cycle), series.length);
+    // With the slices of a cycle, at most 12, the 6 rows a card has by default: a longer list scrolls. shortcut: those a
+    // data_generator names, only known once it has run, count as one
+    const cycles = all.flatMap((serie) => (serie.show?.in_header === false ? [] : cycleOf(serie) ?? []));
+    const slices = () => Math.min(12, cycles.reduce((count, cycle) => count + slotCount(cycle), series.length));
+    const states = slicesInHeader(shown) ? slices() : series.length;
     return sectionGridOptions(
       this._rawConfig?.section_mode,
       !!this._rawConfig && isRangeBar(this._rawConfig),

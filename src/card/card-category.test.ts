@@ -953,6 +953,8 @@ describe('a cycle', () => {
     };
     expect(rows({ ...power, cycle: 'day' })).toBeGreaterThan(rows({ ...power, cycle: 'week' }));
     expect(rows({ ...power, cycle: 'day', show: { in_header: false } })).toBe(rows({ ...power, cycle: 'week', show: { in_header: false } }));
+    // At most the rows a card has by default: a longer list scrolls
+    for (const slots of [{ cycle: 'day' }, { cycle: 'year', group_by: { duration: '1d' } }]) expect(rows({ ...power, ...slots })).toBeLessThanOrEqual(6);
   });
 
   it('compares the previous period, slot by slot', async () => {
