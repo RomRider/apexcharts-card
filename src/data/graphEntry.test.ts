@@ -629,6 +629,15 @@ describe('GraphEntry slots named by a data_generator', () => {
     expect(entry.slotsError).toBeUndefined();
   });
 
+  it('has no slots, rather than one of its own, once its code returns nothing after names', async () => {
+    const entry = await named("return entity.state === 'names' ? [['A', 1]] : [];", 'raw', 'names');
+    entry.hass = { states: { 'sensor.test': { state: 'none', attributes: {}, last_updated: '2026' } } };
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    expect(entry.slots).toEqual([]);
+    // Never any name: not known to name slots
+    expect((await named('return [];')).slots).toBeUndefined();
+  });
+
   it('keeps its slots when a later run fails, as other series keep their points, not when it gives times', async () => {
     const code = `if (entity.state === 'fails') throw new Error('down');
       return entity.state === 'names' ? [['A', 1]] : [[start.getTime(), 2]];`;

@@ -3047,6 +3047,12 @@ class ChartsCard extends LitElement {
       return computeName(index, config.series, this._hass, this._hass?.states[config.series[index].entity]);
     };
     const graphs = this._graphs;
+    // A period its code returns nothing for, when it names slots for the compared one: no slots, rather than one of its own
+    const original = (serie: ChartCardSeriesConfig) => serie.compare_of ?? serie.index;
+    const naming = config.series.filter((serie) => graphs?.[serie.index]?.slots).map(original);
+    graphs?.forEach((graph, index) => {
+      if (graph && !graph.history.length && naming.includes(original(config.series[index]))) graph.slots ??= [];
+    });
     const rows = categoryRows(config.series, (index) => graphs?.[index]?.lastState ?? null, label, (index) => graphs?.[index]?.slots);
     const all = categorySlots(config.categories, rows);
     const slots = isOneRow(config.chart_type) ? oneRow(all) : all;

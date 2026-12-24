@@ -214,7 +214,8 @@ export default class GraphEntry {
   public namesSlots = false;
   // Why the slots its data_generator names can't be drawn, for the card to show
   public slotsError?: string;
-  private _slots?: GeneratedSlot[];
+  // The slots its data_generator names on a category chart, its values those of no time (see generatedSlots)
+  public slots?: GeneratedSlot[];
   // `series[index]`, in its messages
   private _name: string;
   // The end of the window it came for
@@ -382,11 +383,6 @@ export default class GraphEntry {
     const [points = []] = this._points(false);
     const [before, after] = this._computedLow ? [this._bandLeadIn, this._bandLeadOut] : [this._leadIn, this._leadOut];
     return [...points.slice(0, before), ...points.slice(points.length - after)].map(([ts]) => ts);
-  }
-
-  // The slots its data_generator names on a category chart, its values those of no time (see generatedSlots)
-  get slots(): GeneratedSlot[] | undefined {
-    return this._slots;
   }
 
   get lastState(): number | null {
@@ -658,9 +654,11 @@ export default class GraphEntry {
             : point,
         );
       }
-      const named = this.namesSlots ? generatedSlots(history.data, this._name, this._config.group_by.func !== 'raw') : undefined;
+      let named = this.namesSlots ? generatedSlots(history.data, this._name, this._config.group_by.func !== 'raw') : undefined;
+      // Nothing after names: no slots, rather than one of its own
+      if (this.slots && !history.data.length) named = { slots: [] };
       // Only now: a run that failed leaves the slots it had
-      this._slots = named?.slots;
+      this.slots = named?.slots;
       this.slotsError = named?.error;
       if (named) {
         this._computedHistory = undefined;

@@ -570,6 +570,17 @@ describe('a data_generator that names slots', () => {
     expect(slots.data).toEqual([[2], [1]]);
   });
 
+  it("has no slot of its own for the period its code returns nothing for, when it names slots for the other", async () => {
+    const header = { show: true, show_states: true };
+    for (const [period, data] of [['<', [[2], [null]]], ['>=', [[null], [2]]]]) {
+      const code = `return start.getTime() ${period} Date.now() - 36 * 3600 * 1000 ? [] : [['Kitchen', 2]];`;
+      const { card, slots } = await drawn({ header, series: [{ ...energy, compare: true, data_generator: code }] });
+      expect(slots.labels).toEqual(['Kitchen']);
+      expect(slots.data).toEqual(data);
+      expect(card._stateShown(card._config.series[0])).toBe(false);
+    }
+  });
+
   it("gives color_threshold's percentages the range of its slots", async () => {
     const color_threshold = [
       { value: '0%', color: '#00ff00' },
