@@ -521,8 +521,13 @@ function getXTooltipFormatter(
   config: ChartCardConfig,
   getHass: () => HomeAssistant | undefined,
   withDate = validateInterval(config.graph_span, 'graph_span') >= HOUR_24 || !!config.span?.offset,
-): ((val: number) => string) | undefined {
-  if (config.apex_config?.tooltip?.x?.format || isCategoryChart(config.chart_type)) return undefined;
+): ((val: number, opts?: { w: unknown; dataPointIndex: number }) => string) | undefined {
+  if (config.apex_config?.tooltip?.x?.format) return undefined;
+  if (isCategoryChart(config.chart_type)) {
+    // ApexCharts' own tooltip has the names of the axis, which some slots of a cycle don't have (see cycleAxis)
+    const cycle = hasSlotAxis(config.chart_type) && config.series.some((serie) => serie.cycle);
+    return cycle ? (val, opts) => (opts && slotName(opts.w, opts.dataPointIndex)) || String(val) : undefined;
+  }
   const dateOptions = withDate ? DATE_OPTIONS : {};
   return function (val) {
     const hass = getHass();
@@ -535,6 +540,15 @@ function getXTooltipFormatter(
       ...hours12,
     }).format(val);
   };
+}
+
+// The name of a slot on the axis of a chart, from ApexCharts' `w`. With a line, it is not in the axis' categories: with the
+// formatter of its labels, and in globals.categoryLabels, but as the axis shows it, where a cycle leaves names out
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function slotName(w: any, index: number): string {
+  const { labels, categories } = w.config.xaxis ?? {};
+  const names = [labels?.formatter?.categoryNames, w.globals.categoryLabels, categories, w.globals.labels];
+  return String(names.find((list) => list?.[index] !== undefined)?.[index] ?? '');
 }
 
 // Time charts: a tooltip with every series at the hovered time (see time-tooltip.ts), formatted by the tooltip's
@@ -702,14 +716,7 @@ function getCategoryTooltip(
   // ApexCharts' `w`, not typed by it
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return ({ w, dataPointIndex }: { w: any; dataPointIndex: number }) => {
-    // With a line, ApexCharts keeps the labels in globals.categoryLabels, not in the axis' categories
-    const label = String(
-      w.globals.categoryLabels?.[dataPointIndex] ??
-        w.config.xaxis?.categories?.[dataPointIndex] ??
-        w.globals.labels?.[dataPointIndex] ??
-        '',
-    );
-    return categoryTooltip(w, dataPointIndex, label, tooltipFormatY(w), custom, compared);
+    return categoryTooltip(w, dataPointIndex, slotName(w, dataPointIndex), tooltipFormatY(w), custom, compared);
   };
 }
 
