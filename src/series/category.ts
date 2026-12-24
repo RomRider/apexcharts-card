@@ -347,12 +347,6 @@ export function hasSlots(
   return !!serie.entities || !!serie.cycle || !!serie.only_name || (serie.index !== undefined && !!graphs?.[serie.index]?.slots);
 }
 
-// Whether only a legend can name the slices of a polar area or the stages of a funnel: those of a cycle, or that a
-// data_generator names, are no entries for the header to list
-export function slicesNeedLegend(config: ChartCardConfig, graphs?: Parameters<typeof hasSlots>[1]): boolean {
-  return isOneRow(config.chart_type) && config.series_in_graph.some((serie) => serie.show.in_legend && !serie.entities && hasSlots(serie, graphs));
-}
-
 // The name of a chart of one row of values: its series of several slots', none for series of their own, each a slot
 export function oneRowName(series: ChartCardSeriesConfig[], names: string[], graphs?: Parameters<typeof hasSlots>[1]): string {
   return series.length === 1 && hasSlots(series[0], graphs) ? names[0] : '';

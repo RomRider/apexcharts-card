@@ -59,8 +59,9 @@ export function headerShowsDots(config: ChartCardConfig): boolean {
           // The copies `compare` draws over the previous periods go with their series
           serie.compare_of !== undefined ||
           (serie.show.in_header && !hasSlots(serie)) ||
-          // A polar area's slices, a funnel's stages
-          (isOneRow(config.chart_type) && !!serie.entities && config.series.every((entry) => entry.entry_of !== serie.index || !!entry.show.in_header)),
+          // A polar area's slices, a funnel's stages: entries, or those of the series
+          (isOneRow(config.chart_type) &&
+            (serie.entities ? config.series.every((entry) => entry.entry_of !== serie.index || !!entry.show.in_header) : !!serie.show.in_header)),
       ))
   );
 }

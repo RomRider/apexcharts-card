@@ -38,7 +38,7 @@ import {
 } from '../interaction/time-tooltip';
 import { defaultLineWidth, layoutModern, MODERN_AREA_OPACITY, modernBar } from './modern';
 import { cellColor } from '../series/heatmap';
-import { barGroup, hasSlotAxis, hasSlots, isCategoryChart, isOneRow, oneRowName, POLAR_OPACITY, slicesNeedLegend, slotLane } from '../series/category';
+import { barGroup, hasSlotAxis, hasSlots, isCategoryChart, isOneRow, oneRowName, POLAR_OPACITY, slotLane } from '../series/category';
 import { RADAR_MARKER_SIZE, RADAR_OPACITY, RADAR_STROKE_WIDTH, radarFitOf } from '../series/radar';
 import { ownPositions } from '../data/compare-apex';
 import { getLocales, getDefaultLocale, resolveLocaleName } from '../i18n/locales';
@@ -179,12 +179,12 @@ export function getLayoutConfig(
     legend: {
       position: 'bottom',
       // In the modern layout, the header is the legend, and none shows without it: apex_config.legend.show brings it back.
-      // But it can't list all the slices (see slicesNeedLegend). A treemap's tiles have their names
+      // A treemap's tiles have their names
       show:
         config.chart_type !== 'treemap' &&
         // ApexCharts would show it for a series and its trend line, not for a series alone
         (config.chart_type !== 'xy' || config.series_in_graph.filter((serie) => serie.trend_of === undefined).length > 1) &&
-        (config.layout !== 'modern' || slicesNeedLegend(config, graphs)),
+        config.layout !== 'modern',
       formatter: getLegendFormatter(config, getHass, graphs, getLegendState, slotSerie),
       markers: getLegendMarkers(config),
       // The groups of a bar chart's columns are the card's own (see barGroup)

@@ -20,10 +20,18 @@ export function namedInHeader(config: ChartCardConfig, graphs?: Parameters<typeo
   });
 }
 
-/** Whether the header reads as a legend more than as values: it names series, or lists the slices of a polar area or a funnel */
-export function headerIsLegend(config: ChartCardConfig, graphs?: Parameters<typeof namedInHeader>[1]): boolean {
-  const slices = config.layout === 'modern' && isOneRow(config.chart_type) && config.series.some((serie) => serie.entry_of !== undefined && serie.show.in_header);
-  return slices || namedInHeader(config, graphs).length > 0;
+/** Whether the header lists the slices of a polar area or the stages of a funnel that a series has, or its entries */
+export function slicesInHeader(config: ChartCardConfig, graphs?: Parameters<typeof hasSlots>[1]): boolean {
+  if (config.layout !== 'modern' || !isOneRow(config.chart_type)) return false;
+  return config.series.some((serie, index) => {
+    if (serie.show?.in_header === false) return false;
+    return serie.entry_of !== undefined || (!serie.entities && serie.show?.in_chart !== false && hasSlots({ ...serie, index }, graphs));
+  });
+}
+
+/** Whether the header reads as a legend more than as values: it names series, or lists slices */
+export function headerIsLegend(config: ChartCardConfig, graphs?: Parameters<typeof hasSlots>[1]): boolean {
+  return slicesInHeader(config, graphs) || namedInHeader(config, graphs).length > 0;
 }
 
 /** The header the states are drawn with: one that reads as a legend is on a line from the left */

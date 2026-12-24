@@ -1527,6 +1527,17 @@ test.describe('category charts', () => {
     await expect(slice).toHaveAttribute('data:value', '21.4');
     await states.nth(1).click();
     await expect(slice).toHaveAttribute('data:value', '0');
+    // Those a data_generator names too
+    const named = { entity: 'sensor.temperature', unit: 'h', data_generator: "return [['TV', 2], ['Computer', 5], ['Oven', 1]];" };
+    await mountCard(page, { ...FAST, chart_type: 'polarArea', header, series: [named] }, MASONRY);
+    await expect(states).toHaveText([/2\s*h\s*TV/, /5\s*h\s*Computer/, /1\s*h\s*Oven/]);
+    await expect(page.locator('#graph .apexcharts-legend-series')).toHaveCount(0);
+    await expect(slice).toHaveAttribute('data:value', '5');
+    await states.nth(1).click();
+    await expect(slice).toHaveAttribute('data:value', '0');
+    await expect(states.nth(1)).toHaveClass(/hidden/);
+    await states.nth(1).click();
+    await expect(slice).toHaveAttribute('data:value', '5');
   });
 
   test("the header names the series of several slots in place of the legend, on a line with the others' values", async ({ page }) => {

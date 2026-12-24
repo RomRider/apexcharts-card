@@ -1095,6 +1095,7 @@ describe('bar charts', () => {
     const own = [{ entity: 'sensor.s0' }, { entity: 'sensor.s1' }];
     const charts: [string, Record<string, unknown>[]][] = [
       ['bar', [rooms, rooms]], ['bar', own], ['radar', [rooms, rooms]], ['polarArea', [rooms]], ['polarArea', own], ['funnel', [rooms]], ['funnel', own],
+      ['polarArea', [{ entity: 'sensor.s0', cycle: 'week' }]], ['funnel', [{ entity: 'sensor.s0', data_generator: "return [['A', 1]];" }]],
     ];
     for (const [chart_type, series] of charts) {
       for (const header of [undefined, { show: false }, { show: true, show_states: false }, { show: true, show_states: true, show_dots: false }]) {
@@ -1104,15 +1105,6 @@ describe('bar charts', () => {
       }
       expect(layout({ chart_type, layout: 'classic' }, series).legend?.show).toBe(true);
     }
-  });
-
-  it('has one for the slices of a cycle, which the header can’t list', () => {
-    const cycle = { entity: 'sensor.s0', cycle: 'week' };
-    for (const chart_type of ['polarArea', 'funnel']) {
-      for (const header of [{ show: false }, { show: true, show_states: true }]) expect(layout({ chart_type, header }, [cycle]).legend?.show).toBe(true);
-      expect(layout({ chart_type }, [{ ...cycle, show: { in_legend: false } }]).legend?.show).toBe(false);
-    }
-    expect(layout({ chart_type: 'bar' }, [cycle]).legend?.show).toBe(false);
   });
 
   it('names the slots of a cycle that fit under the axis, never slanted', () => {

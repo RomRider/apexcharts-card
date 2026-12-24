@@ -963,7 +963,7 @@ cards:
 
       - type: custom:apexcharts-card
         chart_type: polarArea
-        header: { show: true, title: 'polarArea: a colour per generated name, like entries; header taps none' }
+        header: { show: true, title: 'polarArea: a colour per generated name, each in the header, which a tap hides' }
         series:
           - entity: sensor.outside_temperature
             name: Running time

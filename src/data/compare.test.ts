@@ -355,6 +355,8 @@ describe('headerShowsDots with compared copies', () => {
       expect(shows(type, rooms, [entry(true), entry(false)])).toBe(false);
     }
     expect(shows('treemap', rooms, [entry(true)])).toBe(false);
+    const week = { index: 0, entity: 'sensor.a', cycle: 'week', show: { in_header: true } };
+    expect([shows('polarArea', week), shows('polarArea', { ...week, show: { in_header: false } }), shows('treemap', week)]).toEqual([true, false, false]);
   });
 
   it('is off with show_dots: false', () => {

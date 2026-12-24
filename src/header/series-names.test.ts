@@ -77,6 +77,10 @@ describe('headerIsLegend', () => {
     expect(legend([rooms, entry])).toBe(true);
     expect(legend([rooms, entry], { chart_type: 'funnel' })).toBe(true);
     expect(legend([rooms, { ...rooms, name: 'Target' }], { chart_type: 'bar' })).toBe(true);
+    // Those of a cycle, or that a data_generator names, once it has
+    expect(legend([{ entity: 'sensor.a', cycle: 'week' }])).toBe(true);
+    const generated = { entity: 'sensor.a', data_generator: 'return [];' };
+    expect([legend([generated]), headerIsLegend({ chart_type: 'polarArea', layout: 'modern', series: [generated] } as unknown as ChartCardConfig, [{ slots: [['A', 1]] }])]).toEqual([false, true]);
   });
 
   it('is not one with the values of the series, as on time charts', () => {
