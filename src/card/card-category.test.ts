@@ -566,7 +566,6 @@ describe('a data_generator that names slots', () => {
       ['Kitchen', true],
     ]);
     expect(card._headerDots()).toBe(true);
-    expect(card._legendShown()).toBe(false);
     // Alone, it needs no name
     expect(inHeader((await drawn({ header, series: [energy] })).card)).toEqual([]);
     // A generator of one value has its state
@@ -589,10 +588,39 @@ describe('a data_generator that names slots', () => {
     expect(card._legendShown()).toBe(true);
     const own = await drawn({ chart_type: 'polarArea', header, apex_config: { legend: { show: false } }, series: [energy] });
     expect(own.card._legendShown()).toBeUndefined();
+    // Whatever the header shows
+    for (const other of [{ show: false }, { ...header, show_dots: false }]) {
+      expect((await drawn({ chart_type: 'polarArea', header: other, series: [energy] })).card._legendShown()).toBe(true);
+    }
     // Left out of the legend, it has no legend, and the header keeps its dots
     const out = await drawn({ chart_type: 'polarArea', header, series: [{ ...energy, show: { in_legend: false } }] });
     expect(out.card._headerDots()).toBe(true);
     expect(out.card._legendShown()).toBe(false);
+  });
+
+  it('lists the slices of a polar area or a funnel in the header, with their own names, in place of the legend', async () => {
+    const header = { show: true, show_states: true };
+    const slices = { name: 'Rooms', entities: [{ entity: 'sensor.kitchen', name: 'Kitchen' }, { entity: 'sensor.panel', name: 'Panel' }] };
+    for (const chart_type of ['polarArea', 'funnel']) {
+      const { card } = await drawn({ chart_type, header, series: [slices] });
+      expect(inHeader(card)).toEqual([['Kitchen', true], ['Panel', true]]);
+      expect([card._headerDots(), card._legendShown()]).toEqual([true, false]);
+      expect(card._statesHeader()).toMatchObject({ mode: 'compact', states_align: 'start' });
+      // Its room in a section
+      const rows = (series: object[]) => {
+        const c = new Card();
+        c.setConfig({ type: 'custom:apexcharts-card', chart_type, header, series });
+        return c.getGridOptions().min_rows;
+      };
+      expect(rows([slices])).toBeGreaterThanOrEqual(rows([{ ...slices, show: { in_header: false } }]));
+    }
+    // Without dots, or with a mode of its own
+    const { card: plain } = await drawn({ chart_type: 'polarArea', header: { ...header, show_dots: false, mode: 'stacked' }, series: [slices] });
+    expect(inHeader(plain)).toHaveLength(2);
+    expect([plain._headerDots(), plain._legendShown(), plain._statesHeader().mode]).toEqual([false, false, 'stacked']);
+    // On a bar chart, with the name of their series
+    const { card: bar } = await drawn({ header, series: [{ ...slices, show: { in_header: true } }] });
+    expect(inHeader(bar)).toEqual([['Rooms · Kitchen', true], ['Rooms · Panel', true]]);
   });
 
   it('draws a line over its slots without points, as over entries, and one of a single slot as its point', async () => {

@@ -86,7 +86,7 @@ import { hoverAt, listenPointer, listenTouch } from './interaction/chart-listene
 import { joinCommands, SeriesChart } from './interaction/series-command';
 import { joinSync, syncSend, SyncMember, SyncWindow } from './interaction/sync';
 import { headerShowsDots } from './layouts/modern';
-import { namedInHeader, withNames } from './header/series-names';
+import { headerIsLegend, namedInHeader, withNames } from './header/series-names';
 import { applyAllSeriesConfig, configError, fillSeries, withCardDefaults } from './card/card-defaults';
 import { onlyHeaderChanged } from './card/header-change';
 import { holdHeight } from './card/hold-height';
@@ -145,6 +145,7 @@ import {
   oneRow,
   oneRowName,
   POLAR_OPACITY,
+  slicesNeedLegend,
   headerName,
   headerOrder,
   treemapGroups,
@@ -2413,7 +2414,8 @@ class ChartsCard extends LitElement {
   }
 
   private _headerName(serie: ChartCardSeriesConfig): string {
-    return headerName(serie, (index) => computeName(index, this._config?.series, this._hass, this._entities[index]));
+    const alone = isOneRow(this._config?.chart_type) && !!this._config?.series[serie.entry_of ?? serie.index].show.in_chart;
+    return headerName(serie, (index) => computeName(index, this._config?.series, this._hass, this._entities[index]), alone);
   }
 
   private _renderLastUpdated(): TemplateResult {
@@ -3314,16 +3316,15 @@ class ChartsCard extends LitElement {
 
   // The header the states are drawn with
   private _statesHeader(config = this._config) {
-    return headerForStates(withNames(config?.header, this._named(config).length > 0), this._statesOnTop);
+    return headerForStates(withNames(config?.header, !!config && headerIsLegend(config, this._graphs)), this._statesOnTop);
   }
 
-  // Whether the legend of a category chart shows, when the header named every series once set up: then the legend
-  // names those whose data_generator names slots. undefined: as set up, or as apex_config sets it
+  // Whether the legend of a polar area or a funnel shows in the modern layout: known once its data_generator has named its
+  // slices, or not. undefined: as set up, or as apex_config sets it
   private _legendShown(): boolean | undefined {
     const config = this._config;
-    if (!config || !isCategoryChart(config.chart_type) || config.chart_type === 'treemap' || config.chart_type === 'heatmap') return undefined;
-    if (config.apex_config?.legend?.show !== undefined || !headerShowsDots(config)) return undefined;
-    return !this._headerDots();
+    if (!config || config.layout !== 'modern' || !isOneRow(config.chart_type) || config.apex_config?.legend?.show !== undefined) return undefined;
+    return slicesNeedLegend(config, this._graphs);
   }
 
   // The series whose value is drawn in slot `dataPointIndex` of the chart's series `seriesIndex`: an entry, or the
@@ -3853,7 +3854,8 @@ class ChartsCard extends LitElement {
     const config = withCardDefaults(this._rawConfig ?? {});
     // The entries of a series, in the header in its place, and the names of series
     const all = this._rawConfig?.series ? xySeries({ ...this._rawConfig, series: entrySeries(this._rawConfig) }) : [];
-    const named = namedInHeader({ ...config, series: all as ChartCardSeriesConfig[] });
+    const shown = { ...config, series: all as ChartCardSeriesConfig[] };
+    const named = namedInHeader(shown);
     const series = all.filter((serie) => serie.show?.in_header !== false && (!hasSlots(serie) || named.includes(serie as ChartCardSeriesConfig)));
     return sectionGridOptions(
       this._rawConfig?.section_mode,
@@ -3862,7 +3864,7 @@ class ChartsCard extends LitElement {
       !!this._rawConfig?.series?.some((serie) => serie.show?.in_brush),
       this._rawConfig &&
         contentMinRows(
-          withNames(config.header, named.length > 0),
+          withNames(config.header, headerIsLegend(shown)),
           series.length,
           this._placedRange(config.header, isRangeBar(this._rawConfig), !!this._rawConfig.sync?.follow),
           {

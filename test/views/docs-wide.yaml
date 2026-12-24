@@ -148,7 +148,7 @@ cards:
           - type: custom:apexcharts-card
             chart_type: funnel
             header: { show: true, title: funnel }
-            apex_config: { chart: { height: 250 } }
+            apex_config: { chart: { height: 225 } }
             series:
               - name: Solar
                 unit: kWh
@@ -161,7 +161,7 @@ cards:
             chart_type: treemap
             # Like the other charts of the grid: no states, its tiles carry the values
             header: { show: true, title: treemap, show_states: false }
-            apex_config: { chart: { height: 250 } }
+            apex_config: { chart: { height: 297 } }
             all_series_config: { unit: kWh }
             series:
               - name: Kitchen

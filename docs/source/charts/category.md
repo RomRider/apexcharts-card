@@ -76,7 +76,7 @@ A series with `entities` needs a `name`. Each entry takes the options of its ser
 | `fill_raw` | string | the series' | See [series options](../config/series.md) |
 | `data_generator` | string | | Code that makes the entry's points, see [data_generator](../advanced/data-generator.md). The slot shows the last one. A series with `entities` can't have one: give it to the entries, or leave out `entities` to [name the slots in the code](#slots-from-a-data_generator) |
 | `data_action` | object | | A Home Assistant action whose answer the entry's `data_generator` gets, see [data_generator](../advanced/data-generator.md) |
-| `show.in_header` | boolean or string | `false`, or the series' if set | `true` or `raw`: shows the entry's value in the header, see [Header and tooltip](#header-and-tooltip) |
+| `show.in_header` | boolean or string | `false` (`true` on a polar area and a funnel in the `modern` layout), or the series' if set | `true` or `raw`: shows the entry's value in the header, see [Header and tooltip](#header-and-tooltip) |
 
 The card option `categories` sets the order of the slots, eg. `categories: [Living room, Kitchen]`. A slot in the list is always shown, even when no series has a value for it (not on a treemap, which has no tile without a value). Slots not in the list follow, in the order they first appear in `series`.
 
@@ -423,7 +423,7 @@ A polar area, a funnel, a treemap and a heatmap have no room for a previous peri
 
 ## Header and tooltip
 
-The entries of a series aren't in the header by default. `show.in_header: true` (or `raw`) on a series with `entities` shows each of them, named after both, eg. `Energy · Oven`, and on an entry only that one. A series without `entities` is in the header as on any chart, unless it has a [`cycle`](cycle.md) or its `data_generator` [names the slots](#slots-from-a-data_generator). `before_now` and `after_now` don't apply: there is no time axis.
+The entries of a series aren't in the header by default, except on a [polar area and a funnel](#polar-area-and-funnel) in the `modern` layout. `show.in_header: true` (or `raw`) on a series with `entities` shows each of them, named after both, eg. `Energy · Oven`, and on an entry only that one. A series without `entities` is in the header as on any chart, unless it has a [`cycle`](cycle.md) or its `data_generator` [names the slots](#slots-from-a-data_generator). `before_now` and `after_now` don't apply: there is no time axis.
 
 On a bar chart or a radar in the `modern` layout, the header takes the place of the legend. A series with several slots (with `entities` or a `cycle`, or whose `data_generator` names them) has no value of its own: the header shows its name, after a dot of its color (`show_dots: false` leaves out the dot). The header is then compact, with everything on the left, unless you set its [`mode`](../config/header.md#mode) or [`states_align`](../config/header.md#states_align). It leaves out:
 
@@ -433,7 +433,7 @@ On a bar chart or a radar in the `modern` layout, the header takes the place of 
 
 The `classic` and `minimal` layouts have the legend of the chart instead. In the `modern` layout, it only shows when you ask for it, also when the header is hidden or shows no states (`show_states: false`): set `legend: { show: true }` in [`apex_config`](../advanced/apex-config.md), with `showForSingleSeries: true` for a single series.
 
-A polar area and a funnel have a legend, which names the slices and the stages, unless each is a series of its own in the header. A treemap has none: its tiles carry their names. Under a heatmap is its scale of colors.
+On a polar area or a funnel, the header is the legend too: it lists the slices or the stages with their values, by their own name, on a line from the left. But not those of a `cycle`, or that a `data_generator` names: the chart then shows its legend by itself. `show: { in_header: false }` on the series takes them out of the header. A treemap has no legend: its tiles carry their names. Under a heatmap is its scale of colors.
 
 In the `modern` layout, tapping a state or a name in the header hides or shows what it draws: its series on a bar chart or a radar, its slice on a polar area, its group on a treemap. Tapping doesn't hide a funnel's stages, nor the tiles of a treemap's series of a single value, nor the rows of a heatmap. The [buttons of other cards](../config/actions.md#hide-or-show-series-from-another-card) reach the same: they pick a series with `entities` by its `id` or `index`, and an entry by its `entity`. They pick a series whose `data_generator` names the slots by its `id` or `index` too, but can't hide its slices on a polar area. `show.hidden_by_default` works on bar charts and radars only.
 

@@ -1091,22 +1091,28 @@ describe('bar charts', () => {
     expect(layout({}, [rooms, { entity: 'sensor.s0', type: 'line' }]).stroke?.width).toEqual([0, 2]);
   });
 
-  it('shows the legend in the modern layout when the header doesn’t name every series: a polar area’s slices, a funnel’s stages', () => {
-    expect(layout({}, [rooms, rooms]).legend?.show).toBe(false);
-    expect(layout({ chart_type: 'polarArea' }, [rooms]).legend?.show).toBe(true);
-    expect(layout({}, [{ entity: 'sensor.s0' }, { entity: 'sensor.s0' }]).legend?.show).toBe(false);
-    expect(layout({ layout: 'classic' }, [{ entity: 'sensor.s0' }]).legend?.show).toBe(true);
+  it('has no legend in the modern layout, whatever the header shows, unless apex_config asks for it', () => {
+    const own = [{ entity: 'sensor.s0' }, { entity: 'sensor.s1' }];
+    const charts: [string, Record<string, unknown>[]][] = [
+      ['bar', [rooms, rooms]], ['bar', own], ['radar', [rooms, rooms]], ['polarArea', [rooms]], ['polarArea', own], ['funnel', [rooms]], ['funnel', own],
+    ];
+    for (const [chart_type, series] of charts) {
+      for (const header of [undefined, { show: false }, { show: true, show_states: false }, { show: true, show_states: true, show_dots: false }]) {
+        const card = { chart_type, ...(header ? { header } : {}) };
+        expect(layout(card, series).legend?.show).toBe(false);
+        expect(layout({ ...card, apex_config: { legend: { show: true } } }, series).legend?.show).toBe(true);
+      }
+      expect(layout({ chart_type, layout: 'classic' }, series).legend?.show).toBe(true);
+    }
   });
 
-  it('has no legend on a bar chart or a radar in the modern layout, whatever the header shows, unless apex_config asks for it', () => {
-    for (const chart_type of ['bar', 'radar']) {
-      for (const header of [{ show: false }, { show: true, show_states: false }, { show: true, show_states: true, show_dots: false }]) {
-        expect(layout({ chart_type, header }, [rooms, rooms]).legend?.show).toBe(false);
-        expect(layout({ chart_type, header, apex_config: { legend: { show: true } } }, [rooms, rooms]).legend?.show).toBe(true);
-      }
+  it('has one for the slices of a cycle, which the header can’t list', () => {
+    const cycle = { entity: 'sensor.s0', cycle: 'week' };
+    for (const chart_type of ['polarArea', 'funnel']) {
+      for (const header of [{ show: false }, { show: true, show_states: true }]) expect(layout({ chart_type, header }, [cycle]).legend?.show).toBe(true);
+      expect(layout({ chart_type }, [{ ...cycle, show: { in_legend: false } }]).legend?.show).toBe(false);
     }
-    // Nothing else names the slices
-    expect(layout({ chart_type: 'polarArea', header: { show: false } }, [rooms]).legend?.show).toBe(true);
+    expect(layout({ chart_type: 'bar' }, [cycle]).legend?.show).toBe(false);
   });
 
   it('names the slots of a cycle that fit under the axis, never slanted', () => {

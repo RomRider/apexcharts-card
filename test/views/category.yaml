@@ -527,10 +527,9 @@ cards:
 
       - type: custom:apexcharts-card
         chart_type: polarArea
-        header: { show: true, title: 'polarArea: the entries of a series, each its colour, in the header too' }
+        header: { show: true, title: 'polarArea: the entries of a series, each its colour, in the header' }
         series:
           - name: Levels
-            show: { in_header: true }
             entities: &levels
               - { entity: sensor.outside_humidity, name: Humidity }
               - { entity: sensor.random0_100, name: Random }
@@ -555,6 +554,22 @@ cards:
         series:
           - name: Levels
             show: { datalabels: percent }
+            entities: *levels
+
+      - type: custom:apexcharts-card
+        chart_type: polarArea
+        header: { show: true, title: 'polarArea: show.in_header: false, the legend with apex_config' }
+        apex_config: { legend: { show: true } }
+        series:
+          - name: Levels
+            show: { in_header: false }
+            entities: *levels
+
+      - type: custom:apexcharts-card
+        chart_type: polarArea
+        header: { show: true, title: 'polarArea: show_dots: false, mode: stacked', show_dots: false, mode: stacked }
+        series:
+          - name: Levels
             entities: *levels
 
       - type: custom:apexcharts-card

@@ -382,6 +382,27 @@ describe('entrySeries', () => {
   });
 });
 
+describe('the entries of a polar area or a funnel in the header', () => {
+  const inHeader = (card: Record<string, unknown>, serie: object = {}) =>
+    entrySeries(config(card, [{ ...rooms, ...serie }] as never)).filter((own) => (own as { entry_of?: number }).entry_of !== undefined).map((own) => own.show?.in_header);
+
+  it('are there by default in the modern layout, whose header is the legend', () => {
+    for (const chart_type of ['polarArea', 'funnel']) {
+      expect(new Set(inHeader({ chart_type }))).toEqual(new Set([true]));
+      expect(new Set(inHeader({ chart_type, layout: 'modern' }))).toEqual(new Set([true]));
+      // The legend of the others names them
+      for (const layout of ['classic', 'minimal', 'default']) expect(new Set(inHeader({ chart_type, layout }))).toEqual(new Set([false]));
+    }
+    for (const chart_type of ['bar', 'radar', 'treemap']) expect(new Set(inHeader({ chart_type }))).toEqual(new Set([false]));
+  });
+
+  it('are not when the series says so, nor those of a series that is not drawn', () => {
+    expect(new Set(inHeader({ chart_type: 'polarArea' }, { show: { in_header: false } }))).toEqual(new Set([false]));
+    expect(new Set(inHeader({ chart_type: 'polarArea' }, { show: { in_header: 'raw' } }))).toEqual(new Set(['raw']));
+    expect(new Set(inHeader({ chart_type: 'polarArea' }, { show: { in_chart: false } }))).toEqual(new Set([false]));
+  });
+});
+
 describe('entrySeries of the compared copies', () => {
   // As compareSeries gives them: the series, then its copy over the previous period
   const compared = (entities: object[]) =>

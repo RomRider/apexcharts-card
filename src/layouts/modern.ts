@@ -1,5 +1,5 @@
 import { ChartCardConfig } from '../types/types';
-import { hasSlotAxis, hasSlots } from '../series/category';
+import { hasSlotAxis, hasSlots, isOneRow } from '../series/category';
 
 // `layout: modern`: the look of Home Assistant's own charts. Faint horizontal grid lines, axes without borders or
 // ticks, small grey labels. Its thin lines and faded areas are defaults of each series: see `apex-layouts.ts`.
@@ -54,7 +54,13 @@ export function headerShowsDots(config: ChartCardConfig): boolean {
     !!config.header.show_states &&
     config.header.show_dots !== false &&
     (hasSlotAxis(config.chart_type) || config.chart_type === 'xy' ||
-      // The copies `compare` draws over the previous periods go with their series
-      config.series_in_graph.every((serie) => (serie.show.in_header && !hasSlots(serie)) || serie.compare_of !== undefined))
+      config.series_in_graph.every(
+        (serie) =>
+          // The copies `compare` draws over the previous periods go with their series
+          serie.compare_of !== undefined ||
+          (serie.show.in_header && !hasSlots(serie)) ||
+          // A polar area's slices, a funnel's stages
+          (isOneRow(config.chart_type) && !!serie.entities && config.series.every((entry) => entry.entry_of !== serie.index || !!entry.show.in_header)),
+      ))
   );
 }

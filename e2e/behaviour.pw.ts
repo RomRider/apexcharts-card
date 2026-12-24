@@ -1516,7 +1516,13 @@ test.describe('category charts', () => {
     // Panel's column only
     await expect.poll(columns).toBe(1);
 
-    await mountCard(page, { ...FAST, chart_type: 'polarArea', header, series: [{ ...levels, show: { in_header: true } }] }, MASONRY);
+    // Its slices are in the header by default, with their dots, in place of the legend
+    await mountCard(page, { ...FAST, chart_type: 'polarArea', header, series: [levels] }, MASONRY);
+    await expect(states).toHaveCount(3);
+    await expect(states.nth(1)).toHaveText(/21\.4/);
+    await expect(states.nth(1)).not.toHaveText(/Levels/);
+    await expect(page.locator('.legend-dot')).toHaveCount(3);
+    await expect(page.locator('#graph .apexcharts-legend-series')).toHaveCount(0);
     const slice = page.locator(`#graph ${SHAPES.polarArea}[j="1"]`);
     await expect(slice).toHaveAttribute('data:value', '21.4');
     await states.nth(1).click();

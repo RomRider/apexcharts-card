@@ -174,7 +174,7 @@ function entitiesError(
 /**
  * The series, then a series for each entry of those with `entities`: the series' options with the entry's over them,
  * out of the chart (its series draws its value), in the header with `show.in_header`, of the entry or its series
- * (default: not). `entry_of` is its series' index, `slot` its index in `entities`. The series with entries have no value
+ * (default: not, but the slices of a polar area and the stages of a funnel in the modern layout, whose legend it is). `entry_of` is its series' index, `slot` its index in `entities`. The series with entries have no value
  * of their own: the header shows at most their name (see namedInHeader), the legend no value. The entries of a compared copy (see compareSeries)
  * are copies of its series' entries, their `compare_of`, out of the header; those with an offset of their own aren't.
  * A heatmap's series have cells, no value of their own: they are out of the header.
@@ -184,6 +184,7 @@ export function entrySeries(config: ChartCardExternalConfig): ChartCardSeriesExt
   // The index of each entry, by its series' index and its slot: a copy's entries are copies of its series' (compare_of)
   const entryIndex = new Map<string, number>();
   const cells = config.chart_type === 'heatmap';
+  const listed = isOneRow(config.chart_type) && (config.layout ?? 'modern') === 'modern';
   const series = config.series.map((serie, index) => {
     if (!serie.entities) return cells && serie.show?.in_chart !== false ? { ...serie, show: { ...serie.show, in_header: false } } : serie;
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -205,7 +206,7 @@ export function entrySeries(config: ChartCardExternalConfig): ChartCardSeriesExt
         in_legend: false,
         // A slot's label is the entry's name: the header shows the series' offset in its name
         offset_in_name: false,
-        in_header: compareOf !== undefined ? false : (entry.show?.in_header ?? (show?.in_header as boolean | 'raw' | undefined) ?? false),
+        in_header: compareOf !== undefined ? false : (entry.show?.in_header ?? (show?.in_header as boolean | 'raw' | undefined) ?? (listed && show?.in_chart !== false)),
       };
       copy.entry_of = index;
       copy.slot = slot;
@@ -220,9 +221,10 @@ export function entrySeries(config: ChartCardExternalConfig): ChartCardSeriesExt
   return entries.length || cells ? [...series, ...entries] : config.series;
 }
 
-// The name of a series' state in the header: an entry's names its series too, its own name being only its slot's
-export function headerName(serie: ChartCardSeriesConfig, name: (index: number) => string): string {
-  return serie.entry_of === undefined ? name(serie.index) : `${name(serie.entry_of)} · ${name(serie.index)}`;
+// The name of a series' state in the header: an entry's names its series too, its own name being only its slot's. Not
+// the only series of a chart (`alone`)
+export function headerName(serie: ChartCardSeriesConfig, name: (index: number) => string, alone = false): string {
+  return serie.entry_of === undefined || alone ? name(serie.index) : `${name(serie.entry_of)} · ${name(serie.index)}`;
 }
 
 // The series in the header's order, the config's: the entries of a series where it is
@@ -343,6 +345,12 @@ export function hasSlots(
   graphs?: ({ slots?: GeneratedSlot[] } | undefined)[],
 ): boolean {
   return !!serie.entities || !!serie.cycle || !!serie.only_name || (serie.index !== undefined && !!graphs?.[serie.index]?.slots);
+}
+
+// Whether only a legend can name the slices of a polar area or the stages of a funnel: those of a cycle, or that a
+// data_generator names, are no entries for the header to list
+export function slicesNeedLegend(config: ChartCardConfig, graphs?: Parameters<typeof hasSlots>[1]): boolean {
+  return isOneRow(config.chart_type) && config.series_in_graph.some((serie) => serie.show.in_legend && !serie.entities && hasSlots(serie, graphs));
 }
 
 // The name of a chart of one row of values: its series of several slots', none for series of their own, each a slot

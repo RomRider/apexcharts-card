@@ -1,10 +1,10 @@
 import { ChartCardConfig, ChartCardSeriesConfig } from '../types/types';
-import { hasSlotAxis, hasSlots } from '../series/category';
+import { hasSlotAxis, hasSlots, isOneRow } from '../series/category';
 
 /**
  * The series the header shows by their name only, on the bar charts, radars and xy charts whose legend it stands for:
- * those of several slots or of pairs, which have no value of their own. Not the chart's only series, which needs no legend, nor compared
- * periods, as on time charts, nor a series with an entry in the header, whose state names it too.
+ * those of several slots or of pairs, which have no value of their own. Not the chart's only series, which needs no
+ * legend, nor compared periods, as on time charts, nor a series with an entry in the header, whose state names it too.
  */
 export function namedInHeader(config: ChartCardConfig, graphs?: Parameters<typeof hasSlots>[1]): ChartCardSeriesConfig[] {
   if (!hasSlotAxis(config.chart_type) && config.chart_type !== 'xy') return [];
@@ -20,8 +20,14 @@ export function namedInHeader(config: ChartCardConfig, graphs?: Parameters<typeo
   });
 }
 
-/** The header the states are drawn with: one that names series (see namedInHeader) reads as a legend, on a line from the left */
-export function withNames(header: ChartCardConfig['header'], names: boolean): ChartCardConfig['header'] {
-  if (!names) return header;
+/** Whether the header reads as a legend more than as values: it names series, or lists the slices of a polar area or a funnel */
+export function headerIsLegend(config: ChartCardConfig, graphs?: Parameters<typeof namedInHeader>[1]): boolean {
+  const slices = config.layout === 'modern' && isOneRow(config.chart_type) && config.series.some((serie) => serie.entry_of !== undefined && serie.show.in_header);
+  return slices || namedInHeader(config, graphs).length > 0;
+}
+
+/** The header the states are drawn with: one that reads as a legend is on a line from the left */
+export function withNames(header: ChartCardConfig['header'], legend: boolean): ChartCardConfig['header'] {
+  if (!legend) return header;
   return { ...header, mode: header?.mode ?? 'compact', states_align: header?.states_align ?? 'start' };
 }
