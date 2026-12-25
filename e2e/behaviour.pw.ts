@@ -1446,3 +1446,14 @@ test('a series left out of the header keeps the dots of the others (#1423)', asy
   await expect(page.locator('#state__name')).toHaveCount(1);
   await expect(page.locator('.legend-dot')).toHaveCount(0);
 });
+
+test('show_dots: true shows the dots with the other layouts too', async ({ page }) => {
+  await openHarness(page);
+  await fakeHistory(page);
+  const config = { ...FAST, layout: 'classic', series: [SENSOR] };
+  await mountCard(page, config, MASONRY);
+  await expect(page.locator('#state__name')).toHaveCount(1);
+  await expect(page.locator('.legend-dot')).toHaveCount(0);
+  await mountCard(page, { ...config, header: { show_dots: true } }, MASONRY);
+  await expect(page.locator('#state__name .legend-dot')).toBeVisible();
+});

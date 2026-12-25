@@ -44,7 +44,8 @@ export function defaultLineWidth(layout: string | undefined): number {
   return layout === 'modern' ? MODERN_STROKE_WIDTH : 5;
 }
 
-// The header replaces the legend: each name in it has a dot of its series' color, unless show_dots is false
+// Whether each name in the header has a dot of its series' color: by default with the modern layout, whose header
+// replaces the legend
 export function headerShowsDots(config: ChartCardConfig): boolean {
-  return config.layout === 'modern' && config.header?.show_dots !== false;
+  return config.header?.show_dots ?? config.layout === 'modern';
 }

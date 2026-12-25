@@ -13,6 +13,7 @@ import {
   seriesSummary,
   subFields,
   withCode,
+  withLayoutDefaults,
 } from './editor-schema';
 import en from '../i18n/translations/editor/en.json';
 
@@ -476,5 +477,15 @@ describe('the color fields', () => {
     const now = configForm.schema.filter((field) => field.name === 'now');
     const [shown] = withCode(now, { now: { color: "[[[ return 'red'; ]]]" } });
     expect(shown.schema?.find((field) => field.name === 'color')?.selector).toEqual({ text: { multiline: true } });
+  });
+});
+
+describe('withLayoutDefaults', () => {
+  it('shows the dots of the header as on by default with the modern layout only', () => {
+    const dots = (layout?: string) =>
+      withLayoutDefaults(configForm.schema, layout)
+        .find((f) => f.name === 'header')
+        ?.schema?.find((f) => f.name === 'show_dots')?.default;
+    expect([dots(), dots('modern'), dots('classic'), dots('minimal')]).toEqual([true, true, false, false]);
   });
 });

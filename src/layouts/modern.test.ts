@@ -28,8 +28,10 @@ describe('headerShowsDots', () => {
     expect(headerShowsDots(config({}, { show_dots: false }))).toBe(false);
   });
 
-  it('is off with the other layouts', () => {
-    expect(headerShowsDots(config({ layout: 'minimal' }))).toBe(false);
-    expect(headerShowsDots(config({ layout: undefined }, { show_dots: true }))).toBe(false);
+  it('is off with the other layouts, unless show_dots is true', () => {
+    for (const layout of ['classic', 'minimal']) {
+      expect(headerShowsDots(config({ layout }))).toBe(false);
+      expect(headerShowsDots(config({ layout }, { show_dots: true }))).toBe(true);
+    }
   });
 });

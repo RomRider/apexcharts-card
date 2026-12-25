@@ -16,7 +16,7 @@
   "header.mode": { "label": "Look of the states", "helper": "stacked (value over name, the default), compact (name and value on one line) or table (a row per series, a column per header stat)" },
   "header.size": { "label": "Size of the header", "helper": "small, medium (the default) or large" },
   "header.colorize_states": { "label": "Colour the states", "helper": "In the colour of their series" },
-  "header.show_dots": { "label": "Dots before the names", "helper": "In the colour of their series. Only in the modern layout" },
+  "header.show_dots": { "label": "Dots before the names", "helper": "In the colour of their series. On by default in the modern layout only" },
   "header.floating": { "label": "Header above the chart", "helper": "The header floats over the chart instead of taking its own space" },
   "header.standard_format": { "label": "Standard title", "helper": "The title looks like the title of the other Home Assistant cards" },
   "header.disable_actions": { "label": "No actions", "helper": "Tapping the header does nothing" },

@@ -515,6 +515,16 @@ export function withCode(fields: FormField[], config: unknown): FormField[] {
   return fields.map((field) => fieldWithCode(field, isObject(config) ? config[field.name] : undefined));
 }
 
+// The fields of the form with the defaults that depend on the layout: the dots of the header (see headerShowsDots)
+export function withLayoutDefaults(fields: FormField[], layout: string | undefined): FormField[] {
+  const modern = (layout || 'modern') === 'modern';
+  return fields.map((field) =>
+    field.name === 'header' && field.schema
+      ? { ...field, schema: field.schema.map((f) => (f.name === 'show_dots' ? { ...f, default: modern } : f)) }
+      : field,
+  );
+}
+
 function convert<T>(config: T, fields: FormField[], toForm: boolean): T {
   if (!isObject(config)) return config;
   const result: Record<string, unknown> = { ...config };
