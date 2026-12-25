@@ -1289,6 +1289,114 @@
   
   
     <li class="md-nav__item">
+      <a href="../category/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bar, radar and more
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A usual day, week or year
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../heatmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Heatmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../xy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A sensor against another
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../candlestick/" class="md-nav__link">
         
   
@@ -1838,11 +1946,11 @@
 <tbody>
 <tr>
 <td><code>line</code></td>
-<td>This is the default and will show the values over time. It works with <code>series.type</code> = <code>line</code>, <code>area</code>, <code>column</code>, <a href="../range-area/"><code>rangeArea</code></a> and <a href="../candlestick/"><code>candlestick</code></a>. With any other <code>chart_type</code>, <code>series.type</code> is ignored, and <code>rangeArea</code> and <code>candlestick</code> are refused</td>
+<td>This is the default and will show the values over time. It works with <code>series.type</code> = <code>line</code>, <code>area</code>, <code>column</code>, <a href="../range-area/"><code>rangeArea</code></a> and <a href="../candlestick/"><code>candlestick</code></a>. A <code>bar</code> chart takes <code>column</code>, <code>line</code>, <code>area</code> and <code>scatter</code>, an <a href="../xy/"><code>xy</code></a> chart <code>scatter</code>, <code>line</code> and <code>area</code>, and the other <a href="../category/">category charts</a> refuse <code>series.type</code>. The other chart types ignore <code>line</code>, <code>area</code> and <code>column</code>, and refuse <code>rangeArea</code>, <code>candlestick</code> and <code>scatter</code></td>
 </tr>
 <tr>
 <td><code>scatter</code></td>
-<td>Displays a cloud of points without a line between the values</td>
+<td>Displays a cloud of points over time, without a line between the values. For a sensor against another, see <code>xy</code> below</td>
 </tr>
 <tr>
 <td><code>pie</code></td>
@@ -1857,12 +1965,42 @@
 <td>This will display a radial bar chart with the last value computed for each sensor. Each value is shown as a percentage of its series' <code>min</code> (default <code>0</code>) to <code>max</code> (default <code>100</code>): set them for sensors that aren't already in percent</td>
 </tr>
 <tr>
+<td><code>bar</code></td>
+<td>Values side by side in named slots (rooms, devices...) instead of over time, one value each, as columns, lines, areas or points. See <a href="../category/">category charts</a>, and <a href="../cycle/">A usual day, week or year</a> for the average of each hour of the day or day of the week. For columns over time, like the energy of each day, keep the default <code>line</code> chart with <code>type: column</code> on the series</td>
+</tr>
+<tr>
+<td><code>radar</code></td>
+<td>Each slot is an axis and each series a shape. See <a href="../category/#radar">radar</a></td>
+</tr>
+<tr>
+<td><code>polarArea</code></td>
+<td>One value per slice, each slice as long as its value. See <a href="../category/#polar-area-and-funnel">polar area</a></td>
+</tr>
+<tr>
+<td><code>funnel</code></td>
+<td>One value per stage, each stage as wide as its value. See <a href="../category/#polar-area-and-funnel">funnel</a></td>
+</tr>
+<tr>
+<td><code>treemap</code></td>
+<td>One tile per value, as large as its value, in a group per series. See <a href="../category/#treemap">treemap</a></td>
+</tr>
+<tr>
+<td><code>heatmap</code></td>
+<td>A table of cells colored by their value, eg. the hours of the day against the days of the week. See <a href="../heatmap/">heatmap</a></td>
+</tr>
+<tr>
+<td><code>xy</code></td>
+<td>A sensor against another instead of over time, eg. the energy of the heating against the outdoor temperature. The <code>type</code> of a series can be <code>scatter</code> (the default), <code>line</code> or <code>area</code>. See <a href="../xy/">A sensor against another</a></td>
+</tr>
+<tr>
 <td><code>timeline</code></td>
 <td>Shows the states of each entity over time, one row per entity, like Home Assistant's history graph does for <code>binary_sensor</code>s, <code>light</code>s, <code>cover</code>s, <code>climate</code> modes... It works with any entity, even when its states are not numbers. See <a href="../timeline/">timeline</a></td>
 </tr>
 </tbody>
 </table>
 <p><img alt="Charts Type" src="../../images/charts_type.png" /></p>
+<p><img alt="The category charts: bar, heatmap, radar, polarArea, funnel and treemap" src="../../images/charts_type_category.png" /></p>
+<p><img alt="An xy chart: energy against temperature, with its trend line" src="../../images/xy-heating.png" /></p>
 
 
 

@@ -1348,6 +1348,114 @@
   
   
     <li class="md-nav__item">
+      <a href="../../charts/category/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bar, radar and more
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../charts/cycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A usual day, week or year
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../charts/heatmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Heatmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../charts/xy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A sensor against another
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../charts/candlestick/" class="md-nav__link">
         
   
@@ -1991,6 +2099,18 @@
 <td>See <a href="../../charts/chart-type/">chart_type</a></td>
 </tr>
 <tr>
+<td><code>categories</code></td>
+<td style="text-align: center;">array</td>
+<td style="text-align: center;"></td>
+<td>Sets the order of the categories in a <a href="../../charts/category/">category chart</a>, eg. <code>[Living room, Kitchen]</code>. A category in the list is always shown, even when no series has a value for it (not on a <code>treemap</code>, which has no tile without a value). Categories not in the list follow, in the order they first appear in <code>series</code></td>
+</tr>
+<tr>
+<td><code>horizontal</code></td>
+<td style="text-align: center;">boolean</td>
+<td style="text-align: center;"><code>false</code></td>
+<td>With <code>chart_type: bar</code>, draws the bars sideways. Columns only: no <code>line</code>, <code>area</code> or <code>scatter</code> series. Only one <a href="../yaxis/"><code>yaxis</code></a>, whose <code>min</code>, <code>max</code> and <code>decimals</code> apply to the values, now along the bottom</td>
+</tr>
+<tr>
 <td><code>update_interval</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"></td>
@@ -2042,7 +2162,7 @@
 <td><code>stacked</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>false</code></td>
-<td>Enable if you want the data to be stacked on the graph. Each series type stacks on its own: columns with columns, areas with areas and lines with lines. Values only stack when they share the same timestamp, so use the same <a href="../group-by/"><code>group_by</code></a> on every series. When you mix types, the Y axis is sized for the sum of all the series: set the Y axis <code>max</code> (see <a href="../yaxis/">yaxis</a>) if it's too high. With <code>yaxis</code>, the series of the same Y axis stack together, and an automatic <code>min</code>/<code>max</code> makes room for the whole stack</td>
+<td>Enable if you want the data to be stacked on the graph. Each series type stacks on its own: columns with columns, areas with areas and lines with lines. In a <code>bar</code> <a href="../../charts/category/#bar-charts">category chart</a>, only the columns stack. Values only stack when they share the same timestamp, so use the same <a href="../group-by/"><code>group_by</code></a> on every series. When you mix types, the Y axis is sized for the sum of all the series: set the Y axis <code>max</code> (see <a href="../yaxis/">yaxis</a>) if it's too high. With <code>yaxis</code>, the series of the same Y axis stack together, and an automatic <code>min</code>/<code>max</code> makes room for the whole stack</td>
 </tr>
 <tr>
 <td><code>layout</code></td>
@@ -2102,7 +2222,7 @@
 <td><code>zoom</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>true</code> with the <code>modern</code> layout</td>
-<td>Drag over the chart to zoom into that time window. On a phone, a sweep shows the tooltip: hold your finger still for half a second first, then drag. The button at the top right of the chart (or <kbd>Esc</kbd>) zooms back out. Off by default with a <a href="../brush/">brush</a>, which already zooms the chart, and can't be <code>true</code> with it. Not for <code>chart_type: timeline</code></td>
+<td>Drag over the chart to zoom into that time window. On a phone, a sweep shows the tooltip: hold your finger still for half a second first, then drag. The button at the top right of the chart (or <kbd>Esc</kbd>) zooms back out. Off by default with a <a href="../brush/">brush</a>, which already zooms the chart, and can't be <code>true</code> with it. Not for <code>chart_type: timeline</code>, <a href="../../charts/category/">category charts</a> nor <a href="../../charts/xy/">xy charts</a></td>
 </tr>
 <tr>
 <td><code>downsample</code></td>

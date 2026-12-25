@@ -1354,6 +1354,114 @@
   
   
     <li class="md-nav__item">
+      <a href="../../charts/category/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bar, radar and more
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../charts/cycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A usual day, week or year
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../charts/heatmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Heatmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../charts/xy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A sensor against another
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../charts/candlestick/" class="md-nav__link">
         
   
@@ -1985,7 +2093,7 @@
 </span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="w">    </span><span class="nt">series</span><span class="p">:</span>
 </span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.temperature</span>
 </span></code></pre></div>
-<p>The cards are matched by time, not by position: they can have different widths, y-axes, chart types or spans. A card whose chart doesn't show the hovered time shows nothing.</p>
+<p>The cards are matched by time, not by position: they can have different widths, y-axes, chart types or spans. A card whose chart doesn't show the hovered time shows nothing, nor does an <a href="../../charts/xy/">xy chart</a>, which only follows the <code>range_selector</code>.</p>
 <p>A card that shows up later (another view, a pop-up, a conditional card) starts with the group's current preset, arrows and zoom. When the page loads, the group starts on the preset of the first card to load that has a <code>range_selector</code> and doesn't <code>follow</code> the group.</p>
 <h2 id="one-main-card">One main card<a class="headerlink" href="#one-main-card" title="Permanent link">&para;</a></h2>
 <p>To drive every chart from one card, give the <code>range_selector</code> to that card only, and <code>follow: true</code> to the others:</p>
@@ -2006,7 +2114,7 @@
 </span><span id="__span-1-15"><a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="w">    </span><span class="nt">series</span><span class="p">:</span>
 </span><span id="__span-1-16"><a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">entity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor.temperature</span>
 </span></code></pre></div>
-<p>A follower takes the time window of the main card's preset: its <code>graph_span</code> and <code>span</code>, and, for a built-in preset with <code>adapt_period</code>, the bucket size of the series that group their data. The dates and the sampling picked in a <a href="../range-selector/#calendar">calendar</a> pop-up go to the followers too. The rest of the preset's <code>config</code> (title, series...) stays on the main card. A follower with its own preset of the same <code>name</code> uses that one instead, so it can, for example, group its data differently for a period. A follower doesn't show its <code>range_selector</code>: only the main card's controls move the group. Its arrows move by the main card's steps.</p>
+<p>A follower takes the time window of the main card's preset: its <code>graph_span</code> and <code>span</code>, and, for a built-in preset with <code>adapt_period</code>, the bucket size of the series that group their data (on a <a href="../../charts/category/#over-a-period">category chart</a>, only of the <code>statistics</code>, and not of a series with a <a href="../../charts/cycle/"><code>cycle</code></a> nor of an <a href="../../charts/xy/">xy chart</a>). The dates and the sampling picked in a <a href="../range-selector/#calendar">calendar</a> pop-up go to the followers too. The rest of the preset's <code>config</code> (title, series...) stays on the main card. A follower with its own preset of the same <code>name</code> uses that one instead, so it can, for example, group its data differently for a period. A follower doesn't show its <code>range_selector</code>: only the main card's controls move the group. Its arrows move by the main card's steps.</p>
 <h3 id="a-range-bar">A range bar<a class="headerlink" href="#a-range-bar" title="Permanent link">&para;</a></h3>
 <p>The main card doesn't need a chart: a card with a <code>range_selector</code> and no <code>series</code> is only its bar of presets and arrows, to place anywhere in your dashboard. It drives the cards of its group, which <code>follow</code> it.</p>
 <p><img alt="range_bar" src="../../images/range_bar.png" /></p>

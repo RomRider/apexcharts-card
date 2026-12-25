@@ -1409,6 +1409,114 @@
   
   
     <li class="md-nav__item">
+      <a href="../../charts/category/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bar, radar and more
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../charts/cycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A usual day, week or year
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../charts/heatmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Heatmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../charts/xy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A sensor against another
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../charts/candlestick/" class="md-nav__link">
         
   
@@ -2058,13 +2166,43 @@
 <td><img alt="✅" aria-hidden="true" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/2705.svg" title=":white_check_mark:" /> <code>entity</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"></td>
-<td>The <code>entity_id</code> of the sensor to display. With <a href="../statistics/"><code>statistics</code></a>, it can also be the id of a statistic that has no entity. Optional for a <code>rangeArea</code> series whose <a href="../../charts/range-area/#the-range-option"><code>range</code></a> gives both edges an entity</td>
+<td>The <code>entity_id</code> of the sensor to display. With <a href="../statistics/"><code>statistics</code></a>, it can also be the id of a statistic that has no entity. Optional for a <code>rangeArea</code> series whose <a href="../../charts/range-area/#the-range-option"><code>range</code></a> gives both edges an entity, and for a series with <code>entities</code></td>
 </tr>
 <tr>
 <td><code>attribute</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"></td>
 <td>Instead of retrieving the state, it will retrieve an <code>attribute</code> of the entity.</td>
+</tr>
+<tr>
+<td><code>entities</code></td>
+<td style="text-align: center;">array</td>
+<td style="text-align: center;"></td>
+<td>With a <a href="../../charts/category/">category chart</a> (<code>bar</code>, <code>radar</code>...): one slot per entry, each with its own <code>entity</code>, <code>name</code> and data options. See <a href="../../charts/category/#series-with-entities">Series with entities</a></td>
+</tr>
+<tr>
+<td><code>cycle</code></td>
+<td style="text-align: center;">string or object</td>
+<td style="text-align: center;"></td>
+<td>With a <a href="../../charts/category/">category chart</a>: shows a typical <code>day</code>, <code>week</code>, <code>month</code> or <code>year</code>, eg. the average power at each hour of the day with <code>cycle: day</code>. A meter needs <code>statistics: {type: change}</code> too. See <a href="../../charts/cycle/">A usual day, week or year</a></td>
+</tr>
+<tr>
+<td><code>rows</code></td>
+<td style="text-align: center;">string</td>
+<td style="text-align: center;"></td>
+<td>With a <a href="../../charts/heatmap/#rows">heatmap</a> and a <code>cycle</code>: a row for each day of the week with <code>weekday</code>, averaged, or for each <code>day</code>, <code>week</code>, <code>month</code> or <code>year</code> of the chart</td>
+</tr>
+<tr>
+<td><code>x</code></td>
+<td style="text-align: center;">string or object</td>
+<td style="text-align: center;"></td>
+<td>With an <a href="../../charts/xy/">xy chart</a>: the entity its points are drawn against, eg. <code>x: sensor.outside_temperature</code>. See <a href="../../charts/xy/#the-x-option">The <code>x</code> option</a></td>
+</tr>
+<tr>
+<td><code>trend</code></td>
+<td style="text-align: center;">boolean</td>
+<td style="text-align: center;"><code>false</code></td>
+<td>With an <a href="../../charts/xy/#trend-line">xy chart</a>: draws the straight line closest to the points of the series</td>
 </tr>
 <tr>
 <td><code>name</code></td>
@@ -2093,7 +2231,7 @@
 <tr>
 <td><code>opacity</code></td>
 <td style="text-align: center;">number</td>
-<td style="text-align: center;"><code>0.5</code> for an <code>area</code> that fades (<code>modern</code> layout), <code>0.7</code> for other <code>area</code>s and <code>rangeArea</code>, else <code>1</code></td>
+<td style="text-align: center;"><code>0.5</code> for an <code>area</code> that fades (<code>modern</code> layout), <code>0.7</code> for other <code>area</code>s, <code>rangeArea</code> and a polar area's slices, <code>0.2</code> for a radar's fill, else <code>1</code></td>
 <td>The opacity of the line or filled area, between <code>0</code> and <code>1</code></td>
 </tr>
 <tr>
@@ -2105,8 +2243,8 @@
 <tr>
 <td><code>stroke_width</code></td>
 <td style="text-align: center;">number</td>
-<td style="text-align: center;"><code>2</code> for <code>line</code> and <code>area</code> (<code>5</code> with the <code>classic</code> and <code>minimal</code> layouts), <code>1</code> for <code>candlestick</code>, else <code>0</code></td>
-<td>Change the width of the line. Only works for <code>area</code>, <code>line</code>, <code>rangeArea</code> (the edges of the band) and <code>candlestick</code> (the wick)</td>
+<td style="text-align: center;"><code>2</code> for <code>line</code> and <code>area</code> (<code>5</code> with the <code>classic</code> and <code>minimal</code> layouts) and on a radar, <code>1</code> for <code>candlestick</code>, else <code>0</code></td>
+<td>Change the width of the line. Only works for <code>area</code>, <code>line</code>, <code>rangeArea</code> (the edges of the band), <code>candlestick</code> (the wick) and the outline of a radar's shape</td>
 </tr>
 <tr>
 <td><code>stroke_dash</code></td>
@@ -2117,13 +2255,13 @@
 <tr>
 <td><code>type</code></td>
 <td style="text-align: center;">string</td>
-<td style="text-align: center;"><code>line</code></td>
-<td><code>line</code>, <code>area</code> or <code>column</code>. <code>rangeArea</code> draws a band between a low and a high edge, see <a href="../../charts/range-area/">Range area</a>, and <code>candlestick</code> draws <a href="../../charts/candlestick/">candles</a></td>
+<td style="text-align: center;"><code>line</code> (<code>column</code> with <code>chart_type: bar</code>, <code>scatter</code> with <code>chart_type: xy</code>)</td>
+<td><code>line</code>, <code>area</code> or <code>column</code>. <code>rangeArea</code> draws a band between a low and a high edge, see <a href="../../charts/range-area/">Range area</a>, and <code>candlestick</code> draws <a href="../../charts/candlestick/">candles</a>. <code>scatter</code> draws points only, in a <a href="../../charts/category/#bar-charts"><code>bar</code> chart</a> or an <a href="../../charts/xy/">xy chart</a></td>
 </tr>
 <tr>
 <td><code>curve</code></td>
 <td style="text-align: center;">string</td>
-<td style="text-align: center;"><code>monotoneCubic</code></td>
+<td style="text-align: center;"><code>monotoneCubic</code> (<code>straight</code> in a <code>bar</code> chart)</td>
 <td><code>monotoneCubic</code> (a curve through the points that never goes above or below them), <code>smooth</code> (a curve that flattens at each point), <code>straight</code> (direct line between points) or <code>stepline</code> (flat line until next point then straight up or down)</td>
 </tr>
 <tr>
@@ -2382,7 +2520,7 @@
 <li>In the tooltip, the previous periods are listed under their series, with how far back they are, the change of the series' value against them, and a sample of their line or column: <code>-1w +12.4%  29.2 kWh</code>. <a href="#series-show-options"><code>show.tooltip_compare</code></a> shows the change in the series' unit instead (<code>diff</code>), or nothing (<code>false</code>). <a href="#series-show-options"><code>show.header_stats_color</code></a> colours the change too. When the series itself has no value at that time, they keep their full name.</li>
 <li>With a <a href="../range-selector/"><code>range_selector</code></a>, the periods follow the preset shown: the days before on <code>today</code>, the weeks before on <code>this_week</code>.</li>
 <li>With <code>stacked: true</code>, the columns of each previous period have their own stack, beside the current one. Lines and areas aren't compared in a stacked chart: their previous period would be stacked on the current one.</li>
-<li>A series with an <code>offset</code> of its own isn't compared, and series are only compared with the default <code>chart_type</code> (<code>line</code>): not in <code>scatter</code>, <code>timeline</code>, <code>pie</code>, <code>donut</code> or <code>radialBar</code> charts.</li>
+<li>A series with an <code>offset</code> of its own isn't compared, and series are only compared with the default <code>chart_type</code> (<code>line</code>), on <code>bar</code> and <code>radar</code> <a href="../../charts/category/#comparing-with-previous-periods">category charts</a>, and on <a href="../../charts/xy/#this-winter-against-the-last">xy charts</a>, where the header compares the last points and the tooltip shows no change: not in <code>scatter</code>, <code>timeline</code>, <code>pie</code>, <code>donut</code>, <code>radialBar</code>, <code>polarArea</code>, <code>funnel</code>, <code>treemap</code> or <code>heatmap</code> charts.</li>
 </ul>
 <p><img alt="compare_tooltip" src="../../images/compare_tooltip.png" /></p>
 <h3 id="same-period-last-year">Same period last year<a class="headerlink" href="#same-period-last-year" title="Permanent link">&para;</a></h3>
@@ -2543,8 +2681,8 @@
 <tr>
 <td><code>in_header</code></td>
 <td style="text-align: center;">boolean or string</td>
-<td style="text-align: center;"><code>true</code></td>
-<td>If <code>show_states</code> is enabled, this would show/hide this specific series in the header. If set to <code>raw</code>, it would display the latest raw state of the entity in the header bypassing any grouping/transformation done by the card. If the graph spans into the future (using <code>data_generator</code>): <code>before_now</code> would display the value just before the current time and <code>after_now</code> would display the value just after the current time</td>
+<td style="text-align: center;"><code>true</code> (<code>false</code> for the <a href="../../charts/category/#series-with-entities">entries</a> of <code>entities</code>, except on a <code>polarArea</code> and a <code>funnel</code> in the <code>modern</code> layout)</td>
+<td>If <code>show_states</code> is enabled, this would show/hide this specific series in the header. If set to <code>raw</code>, it would display the latest raw state of the entity in the header bypassing any grouping/transformation done by the card. If the graph spans into the future (using <code>data_generator</code>): <code>before_now</code> would display the value just before the current time and <code>after_now</code> would display the value just after the current time. On a bar chart or a radar, <code>false</code> also hides the name of a <a href="../../charts/category/#header-and-legend">series with several slots</a>, and on a <code>polarArea</code> or a <code>funnel</code> its slices or stages</td>
 </tr>
 <tr>
 <td><code>name_in_header</code></td>
@@ -2616,19 +2754,25 @@
 <td><code>in_tooltip</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>true</code></td>
-<td>If <code>false</code>, leaves the series out of the tooltip: it gets no row and no highlight there. Only on time charts (<code>line</code>, <code>scatter</code>), not with <code>chart_type: timeline</code>. With ApexCharts' own tooltip (<code>modern_tooltip.enabled: false</code>) and <code>shared: false</code>, hovering a point of that series shows no tooltip</td>
+<td>If <code>false</code>, leaves the series out of the tooltip: it gets no row and no highlight there. Only on time charts (<code>line</code>, <code>scatter</code>) and on <code>bar</code>, <code>radar</code> and <a href="../../charts/xy/"><code>xy</code></a> charts, not with <code>chart_type: timeline</code>. With ApexCharts' own tooltip (<code>modern_tooltip.enabled: false</code>) and <code>shared: false</code>, hovering a point of that series shows no tooltip</td>
 </tr>
 <tr>
 <td><code>datalabels</code></td>
 <td style="text-align: center;">boolean or string</td>
-<td style="text-align: center;"><code>false</code></td>
-<td>If <code>true</code> will show the value of each point for this series directly in the chart. Don't use it if you have a lot of points displayed, it will be a mess. If you set it to <code>total</code>, it will display the stacked total value (only works when <code>stacked: true</code>). If you set it to <code>percent</code>, it will display the percentage of the series instead of the value in the case of a <code>pie</code> or <code>donut</code> chart. With <code>chart_type: timeline</code>, it writes the state on each bar that is wide enough (see <a href="../../charts/timeline/">timeline</a>).</td>
+<td style="text-align: center;"><code>false</code>, <code>true</code> on a <code>polarArea</code>, <code>funnel</code> and <code>treemap</code></td>
+<td>If <code>true</code> will show the value of each point for this series directly in the chart. Don't use it if you have a lot of points displayed, it will be a mess. If you set it to <code>total</code>, it will display the stacked total value (only works when <code>stacked: true</code>). If you set it to <code>percent</code>, it will display the percentage of the series instead of the value in the case of a <code>pie</code> or <code>donut</code> chart. With <code>chart_type: timeline</code>, it writes the state on each bar that is wide enough (see <a href="../../charts/timeline/">timeline</a>). On a <code>polarArea</code>, a <code>funnel</code> and a <code>treemap</code>, <code>false</code> hides the values written on the slices or tiles, and the names and the values on the stages. On a <a href="../../charts/heatmap/"><code>heatmap</code></a>, <code>true</code> writes them in the cells</td>
+</tr>
+<tr>
+<td><code>points</code></td>
+<td style="text-align: center;">boolean</td>
+<td style="text-align: center;"><code>true</code></td>
+<td>In <a href="../../charts/category/">category charts</a>: the points at each corner of a radar's shape, the points of a <code>scatter</code> series in a <code>bar</code> chart, and the single point a <code>line</code> or <code>area</code> series with one value is drawn as. If <code>false</code>, hides them, eg. for a reference line on a radar</td>
 </tr>
 <tr>
 <td><code>hidden_by_default</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>false</code></td>
-<td>If <code>true</code>, the series starts hidden, as if you had clicked its name in the legend. Click it, or tap it in the header, to show it. See <a href="../../examples/features/#show-and-hide-series-from-the-header">the example</a></td>
+<td>If <code>true</code>, the series starts hidden, as if you had clicked its name in the legend. Click it, or tap it in the header, to show it. Not on <code>polarArea</code>, <code>funnel</code>, <code>treemap</code> or <code>heatmap</code> charts. See <a href="../../examples/features/#show-and-hide-series-from-the-header">the example</a></td>
 </tr>
 <tr>
 <td><code>extremas</code></td>

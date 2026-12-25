@@ -1337,6 +1337,114 @@
   
   
     <li class="md-nav__item">
+      <a href="../../charts/category/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bar, radar and more
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../charts/cycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A usual day, week or year
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../charts/heatmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Heatmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../charts/xy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A sensor against another
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../charts/candlestick/" class="md-nav__link">
         
   
@@ -1909,7 +2017,7 @@
 <li><code>show-series</code> always shows the series, however often you tap.</li>
 <li><code>hide-series</code> always hides the series, however often you tap.</li>
 </ul>
-<p>Without <code>header_actions</code>, with the <a href="../layouts/"><code>modern</code> layout</a>, a tap on a series in the header does <code>toggle-series</code> and a hold opens its more-info dialog. With the other layouts, a tap opens the more-info dialog. A <a href="../statistics/#statistics-without-an-entity">statistic without an entity</a> has no more-info dialog. Setting <code>header_actions</code> replaces these defaults: with the <code>modern</code> layout, to only add a hold action, set <code>tap_action: { action: toggle-series }</code> again.</p>
+<p>Without <code>header_actions</code>, with the <a href="../layouts/"><code>modern</code> layout</a>, a tap on a series in the header does <code>toggle-series</code> and a hold opens its more-info dialog. With the other layouts, and on a <a href="../../charts/category/#polar-area-and-funnel">funnel</a>, whose stages can't be hidden, a tap opens the more-info dialog. A <a href="../statistics/#statistics-without-an-entity">statistic without an entity</a> has no more-info dialog. Setting <code>header_actions</code> replaces these defaults: with the <code>modern</code> layout, to only add a hold action, set <code>tap_action: { action: toggle-series }</code> again.</p>
 <p>The header shows the hidden series dimmed. Buttons of other cards can run them too, see <a href="#hide-or-show-series-from-another-card">below</a>.</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:apexcharts-card</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nt">series</span><span class="p">:</span>
@@ -1994,6 +2102,7 @@
 <li><code>isolate-series</code> shows only the series picked in every chart. When every chart already does, it shows every series again.</li>
 <li><code>show-series</code> and <code>hide-series</code> always show or always hide them.</li>
 </ul>
+<p>On a <a href="../../charts/category/#header-and-legend">category chart</a>, a series with <code>entities</code> is picked by its <code>id</code> or <code>index</code>, an entry by its <code>entity</code>. On a bar chart or a radar, picking an entry hides or shows its whole series. A series whose <code>data_generator</code> <a href="../../charts/category/#slots-from-a-data_generator">names the slots</a> is picked by its <code>id</code> or <code>index</code> too. A button can't hide a funnel's stages, the tiles of a treemap's series of a single value, the rows of a heatmap, nor the slices of a polar area that come from a <a href="../../charts/cycle/"><code>cycle</code></a> or that a <code>data_generator</code> names: tap those slices in the header.</p>
 <p>A mistake in the <code>apexcharts_card</code> part (an unknown action, a series picked with both <code>id</code> and <code>entity</code>, ...) is logged in the browser console, and the button does nothing.</p>
 <p>The charts remember what is hidden until the page is reloaded. To keep it, or to show it on the button, use a helper instead: this <code>hidden_by_default</code> hides the series while the helper is off, see <a href="../../advanced/javascript/">JavaScript code</a>.</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nt">series</span><span class="p">:</span>

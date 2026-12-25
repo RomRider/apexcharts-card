@@ -1289,6 +1289,114 @@
   
   
     <li class="md-nav__item">
+      <a href="../../charts/category/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bar, radar and more
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../charts/cycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A usual day, week or year
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../charts/heatmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Heatmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../charts/xy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A sensor against another
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../charts/candlestick/" class="md-nav__link">
         
   
@@ -1828,7 +1936,7 @@
 
 
 <h1 id="color_threshold-options"><code>color_threshold</code> Options<a class="headerlink" href="#color_threshold-options" title="Permanent link">&para;</a></h1>
-<p><code>color_threshold</code> colors a series by its values: a list of thresholds, each with a <code>value</code> and a <code>color</code>. A line or an area blends from the color of one threshold to the next; a column takes the color of the threshold below its value. For a hard break instead of a blend, give two thresholds the same <code>value</code>, see <a href="../../examples/features/#hard-color-breaks">Hard color breaks</a>.</p>
+<p><code>color_threshold</code> colors a series by its values: a list of thresholds, each with a <code>value</code> and a <code>color</code>. A line or an area blends from the color of one threshold to the next; a column takes the color of the threshold below its value. The cells of a <a href="../../charts/heatmap/#colors">heatmap</a> blend like a line. For a hard break instead of a blend, give two thresholds the same <code>value</code>, see <a href="../../examples/features/#hard-color-breaks">Hard color breaks</a>.</p>
 <table>
 <thead>
 <tr>
@@ -1866,7 +1974,7 @@
 </ul>
 <p>It works with:</p>
 <ul>
-<li><code>chart_type</code>: <code>radialBar</code>, <code>line</code>, <code>scatter</code>, <code>pie</code>, <code>donut</code></li>
+<li><code>chart_type</code>: <code>radialBar</code>, <code>line</code>, <code>scatter</code>, <code>pie</code>, <code>donut</code>, <code>bar</code> for its columns only, and <a href="../../charts/heatmap/#colors"><code>heatmap</code></a>: the other <a href="../../charts/category/">category charts</a> refuse it</li>
 <li><code>series</code>'s <code>type</code>: <code>column</code>, <code>area</code>, <code>line</code>, <code>rangeArea</code></li>
 </ul>
 <p>Some notes:</p>
@@ -1877,6 +1985,7 @@
 <li>It works better with <code>stroke_width: 1</code> or <code>stroke_width: 0</code></li>
 </ul>
 </li>
+<li>In a <code>bar</code> chart, the percentages and <code>min</code>/<code>max</code> are of the values in the series' slots: those of its <a href="../../charts/category/#series-with-entities">entries</a>, those its <code>data_generator</code> <a href="../../charts/category/#slots-from-a-data_generator">names</a>, or those of its <a href="../../charts/cycle/"><code>cycle</code></a>. In a heatmap, they are of all the values of the chart</li>
 <li>For <code>chart_type: radialBar</code>, the values are compared with the state of the entity, not with the percentage that its <code>min</code> and <code>max</code> give</li>
 <li>If using <code>invert: true</code>, the values in <code>color_threshold</code> should stay the same as with <code>invert: false</code>.</li>
 </ul>

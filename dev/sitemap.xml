@@ -28,13 +28,25 @@
         <loc>https://romrider.github.io/apexcharts-card/dev/charts/candlestick/</loc>
       </url>
       <url>
+        <loc>https://romrider.github.io/apexcharts-card/dev/charts/category/</loc>
+      </url>
+      <url>
         <loc>https://romrider.github.io/apexcharts-card/dev/charts/chart-type/</loc>
+      </url>
+      <url>
+        <loc>https://romrider.github.io/apexcharts-card/dev/charts/cycle/</loc>
+      </url>
+      <url>
+        <loc>https://romrider.github.io/apexcharts-card/dev/charts/heatmap/</loc>
       </url>
       <url>
         <loc>https://romrider.github.io/apexcharts-card/dev/charts/range-area/</loc>
       </url>
       <url>
         <loc>https://romrider.github.io/apexcharts-card/dev/charts/timeline/</loc>
+      </url>
+      <url>
+        <loc>https://romrider.github.io/apexcharts-card/dev/charts/xy/</loc>
       </url>
       <url>
         <loc>https://romrider.github.io/apexcharts-card/dev/config/actions/</loc>

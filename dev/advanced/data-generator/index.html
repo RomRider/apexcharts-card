@@ -1276,6 +1276,114 @@
   
   
     <li class="md-nav__item">
+      <a href="../../charts/category/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bar, radar and more
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../charts/cycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A usual day, week or year
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../charts/heatmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Heatmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../charts/xy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A sensor against another
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../charts/candlestick/" class="md-nav__link">
         
   
@@ -1971,13 +2079,28 @@
 <td><code>[timestamp, value][]</code></td>
 <td>Only the last point counts: <code>return [[Date.now(), 42]];</code></td>
 </tr>
+<tr>
+<td><a href="../../charts/category/">Category charts</a> (<code>bar</code>, <code>radar</code>...)</td>
+<td><code>[timestamp, value][]</code> or <code>[name, value][]</code></td>
+<td>Only the last point counts, the value of the slot, unless the series has a <a href="../../charts/cycle/"><code>cycle</code></a>. With text first, a slot per name, see <a href="../../charts/category/#slots-from-a-data_generator">Slots from a data_generator</a>. A series with <code>entities</code> can't have one: give it to its entries</td>
+</tr>
+<tr>
+<td><a href="../../charts/heatmap/#your-own-rows-and-columns"><code>heatmap</code></a> charts</td>
+<td><code>[row, column, value][]</code>, <code>[column, value][]</code>, or <code>[timestamp, value][]</code> with a <a href="../../charts/cycle/"><code>cycle</code></a></td>
+<td><code>row</code> and <code>column</code> are names, as text: each point is a cell. A <code>timestamp</code> can't be text here: write <code>new Date(item.start)</code></td>
+</tr>
+<tr>
+<td><a href="../../charts/xy/#your-own-points"><code>xy</code></a> charts</td>
+<td><code>[x, y][]</code>, or <code>[timestamp, value][]</code> for a series with an <a href="../../charts/xy/#the-x-option"><code>x</code></a> entity</td>
+<td><code>x</code> and <code>y</code> are numbers. A point without one of them is left out</td>
+</tr>
 </tbody>
 </table>
 <ul>
-<li><code>timestamp</code> is the time of the point: a number of ms, a <code>Date</code>, or a date string like <code>'2021-01-27T03:43:00'</code></li>
+<li><code>timestamp</code> is the time of the point: a number of ms, a <code>Date</code>, or a date string like <code>'2021-01-27T03:43:00'</code> (on a category chart, only in the entries of a series: in a series without <code>entities</code>, text <a href="../../charts/category/#slots-from-a-data_generator">names a slot</a>)</li>
 <li><code>value</code> is the value of the data as a number or a float. A number written as text is read as a number. Other text is a state, drawn like those of an entity: <code>on</code> at <code>1</code>, <code>off</code> at <code>0</code>, the others at their <code>state_map</code> value, see <a href="../../config/series/#on-off-and-other-states">On, off and other states</a></li>
 </ul>
-<p>The points of <code>line</code>, <code>area</code>, <code>column</code> and <code>scatter</code> can also carry options of their own, unless a <code>group_by</code> function merges the points:</p>
+<p>On charts over time, the points of <code>line</code>, <code>area</code>, <code>column</code> and <code>scatter</code> can also carry options of their own, unless a <code>group_by</code> function merges the points:</p>
 <ul>
 <li>anything you add after the value, like <code>[timestamp, value, { label: 'Peak' }]</code>, reaches ApexCharts as part of the point. A custom tooltip or formatter in <code>apex_config</code> can read it from <code>w.config.series[seriesIndex].data[dataPointIndex]</code></li>
 <li>a point can be an object, ApexCharts' format for options like the colour of a single column: <code>{ x: timestamp, y: value, fillColor: '#2ecc71' }</code>. The card reads <code>x</code> and <code>y</code> like <code>timestamp</code> and <code>value</code>, and passes the other options on to ApexCharts</li>

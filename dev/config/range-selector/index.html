@@ -1409,6 +1409,114 @@
   
   
     <li class="md-nav__item">
+      <a href="../../charts/category/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bar, radar and more
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../charts/cycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A usual day, week or year
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../charts/heatmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Heatmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../charts/xy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A sensor against another
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../charts/candlestick/" class="md-nav__link">
         
   
@@ -2317,6 +2425,7 @@
 </tbody>
 </table>
 <p>A preset's own <code>config</code> can set another bucket size (see below). To keep the series' own bucket sizes on every preset, set <code>range_selector.adapt_period: false</code>.</p>
+<p>On a <a href="../../charts/category/#over-a-period">category chart</a>, a <code>group_by</code> keeps its own <code>duration</code>, by default the whole period: only the <code>statistics</code> <code>period</code> changes. A series with a <a href="../../charts/cycle/"><code>cycle</code></a> keeps both, and so do those of an <a href="../../charts/xy/#what-a-point-is">xy chart</a>.</p>
 <p>Going back further than Home Assistant's history, the series show their hourly statistics, also where the table above says <code>5minute</code>, see <a href="../statistics/#older-than-the-history">Older than the history</a>.</p>
 <h2 id="presets">Presets<a class="headerlink" href="#presets" title="Permanent link">&para;</a></h2>
 <p>A preset is the name of a built-in preset, or an object:</p>
@@ -2393,10 +2502,11 @@
 </tbody>
 </table>
 <p><code>config</code> takes the card's display and data options (<code>graph_span</code>, <code>span</code>, <code>header</code>, <code>all_series_config</code>, <code>apex_config</code>, <code>yaxis</code>, <code>now</code>, <code>show</code>, <code>stacked</code>, <code>chart_type</code>, <code>layout</code>, <code>zoom</code>, <code>brush</code>...), and <code>series</code> to change the series (see below). It doesn't take <code>type</code>, <code>config_templates</code>, <code>variables</code>, <code>section_mode</code>, <code>experimental</code>, <code>range_selector</code>, <code>sync</code>, <code>energy_date_selection</code>, <code>chart_id</code>, nor card-level keys like <code>card_mod</code> or <code>grid_options</code>. Objects are merged into the card's options (eg. <code>header: { title: Year }</code> keeps the rest of the <code>header</code>), arrays and <code>span</code> replace them.</p>
+<p>A preset can change an option but not remove it. To switch between a line chart and a <a href="../../charts/heatmap/">heatmap</a>, or another chart with a <a href="../../charts/cycle/"><code>cycle</code></a>, keep the line chart as the card and set <code>cycle</code> and <code>rows</code> in the preset only: <code>{name: Heatmap, config: {chart_type: heatmap, graph_span: 8w, all_series_config: {cycle: day, rows: weekday}}}</code>. The same for an <a href="../../charts/xy/">xy chart</a>, with its <code>x</code>: <code>{name: last_90d, label: By temperature, config: {chart_type: xy, all_series_config: {x: sensor.outside_temperature, group_by: {duration: 1d}}}}</code>. In the same way, set <code>type: column</code> in the presets that draw columns, not on the series.</p>
 <p>To change the series:</p>
 <ul>
 <li><code>all_series_config</code> in a preset applies to every series, <strong>over</strong> the series' own options (unlike the card's <code>all_series_config</code>, which only gives defaults).</li>
-<li><code>series</code> changes one series: each item picks a series with its <a href="../series/"><code>id</code></a>, with <code>entity</code> (and <code>attribute</code> if two series have the same entity) or with <code>index</code> (<code>0</code> is the first series), and takes the <a href="../series/">series options</a> to change. Unlike <code>index</code>, <code>id</code> keeps working when you reorder the series. A preset can't add or remove series: hide one with <code>show: { in_chart: false }</code>.</li>
+<li><code>series</code> changes one series: each item picks a series with its <a href="../series/"><code>id</code></a>, with <code>entity</code> (and <code>attribute</code> if two series have the same entity) or with <code>index</code> (<code>0</code> is the first series), and takes the <a href="../series/">series options</a> to change. Unlike <code>index</code>, <code>id</code> keeps working when you reorder the series. A series with <a href="../../charts/category/#series-with-entities"><code>entities</code></a> is picked by its <code>id</code> or <code>index</code>, and <code>entities</code> in a preset replaces its whole list. A preset can't add or remove series: hide one with <code>show: { in_chart: false }</code>.</li>
 </ul>
 <p>The series' options apply in this order, each over the one before: the series' own options, the card's <code>all_series_config</code>, the bucket size of a built-in preset (<code>adapt_period</code>), the preset's <code>all_series_config</code>, the preset's <code>series</code>.</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">range_selector</span><span class="p">:</span>
@@ -2424,7 +2534,7 @@
 <p><img alt="range_calendar_popup" src="../../images/range_calendar_popup.png" /></p>
 <ul>
 <li><strong>From</strong> and <strong>To</strong> dates, past or future, with optional hours: without hours, the period runs from the start of the first day to the end of the last one. They are shown and typed in the date and time format of your Home Assistant profile; <code>hours_12</code> wins over it for the hours.</li>
-<li><strong>Sampling</strong>: <em>Auto</em>, or a bucket size (<em>5 min</em>, <em>Hour</em>, <em>Day</em>, <em>Week</em>, <em>Month</em>) for the series that group their data. <em>Auto</em> keeps what the config gives them, or the bucket size <a href="#built-in-presets"><code>adapt_period</code></a> picks for the length of the period. A bucket size that would draw more than 1,000 buckets can't be picked. The choice only shows when a series groups its data.</li>
+<li><strong>Sampling</strong>: <em>Auto</em>, or a bucket size (<em>5 min</em>, <em>Hour</em>, <em>Day</em>, <em>Week</em>, <em>Month</em>) for the series that group their data. <em>Auto</em> keeps what the config gives them, or the bucket size <a href="#built-in-presets"><code>adapt_period</code></a> picks for the length of the period. A bucket size that would draw more than 1,000 buckets can't be picked. The choice only shows when a series groups its data, and not on a <a href="../../charts/category/#over-a-period">category chart</a> nor an <a href="../../charts/xy/">xy chart</a>.</li>
 <li><strong>Ranges</strong>: a list of presets. Clicking one shows its dates in the fields; <strong>Apply</strong> then shows that preset, which follows now like the presets of the bar. Editing a date afterwards gives those dates instead.</li>
 </ul>
 <p><strong>Apply</strong> shows what the pop-up holds; <strong>Cancel</strong> (or <kbd>Esc</kbd>) changes nothing. Clicking the calendar again opens the pop-up on the period shown, and clicking the text between the arrows goes back to the <code>default</code> preset.</p>
@@ -2465,7 +2575,7 @@
 <li>The pop-up's sampling applies to what it shows (dates or a range) only, over the bucket size of every series that groups its data, wherever it was set. The other presets always use their own.</li>
 </ul>
 <h2 id="comparing">Comparing<a class="headerlink" href="#comparing" title="Permanent link">&para;</a></h2>
-<p>With <code>compare</code>, the range_selector gets a control that draws the series again over other periods, the same way as the series option <a href="../series/#comparing-with-previous-periods"><code>compare</code></a>: the previous ones, or the same period last year. Several can be ticked at once.</p>
+<p>With <code>compare</code>, the range_selector gets a control that draws the series again over other periods, the same way as the series option <a href="../series/#comparing-with-previous-periods"><code>compare</code></a>: the previous ones, or the same period last year. Several can be ticked at once. A polar area, a funnel, a treemap and a heatmap <a href="../../charts/category/#comparing-with-previous-periods">refuse it</a>.</p>
 <p><img alt="range_compare" src="../../images/range_compare.png" /></p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:apexcharts-card</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="nt">header</span><span class="p">:</span>

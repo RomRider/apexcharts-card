@@ -1348,6 +1348,114 @@
   
   
     <li class="md-nav__item">
+      <a href="../../charts/category/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bar, radar and more
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../charts/cycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A usual day, week or year
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../charts/heatmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Heatmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../charts/xy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A sensor against another
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../charts/candlestick/" class="md-nav__link">
         
   
@@ -1922,7 +2030,7 @@
 
 
 <h1 id="modern_tooltip-options"><code>modern_tooltip</code> Options<a class="headerlink" href="#modern_tooltip-options" title="Permanent link">&para;</a></h1>
-<p>The tooltip of a chart over time shows every series at the time under the mouse (see <a href="#which-series-show">below</a>), and highlights the points it lists: the column or the candle, a dot on each line or area, and a line at that time. Charts over time are line and scatter charts: no <code>chart_type</code>, or <code>chart_type: line</code> or <code>scatter</code> (not <code>timeline</code>). It is on with every <code>layout</code>, <code>classic</code> and <code>minimal</code> too: set <code>enabled: false</code> for ApexCharts' own tooltip.</p>
+<p>The tooltip of a chart over time shows every series at the time under the mouse (see <a href="#which-series-show">below</a>), and highlights the points it lists: the column or the candle, a dot on each line or area, and a line at that time. Charts over time are line and scatter charts: no <code>chart_type</code>, or <code>chart_type: line</code> or <code>scatter</code> (not <code>timeline</code>). On an <a href="../../charts/xy/">xy chart</a>, it shows the two values of the point under the mouse, and its hour, day or month. It is on with every <code>layout</code>, <code>classic</code> and <code>minimal</code> too: set <code>enabled: false</code> for ApexCharts' own tooltip.</p>
 <table>
 <thead>
 <tr>
@@ -1937,13 +2045,13 @@
 <td><code>enabled</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"></td>
-<td>If undefined, charts over time show it unless <code>apex_config</code> sets <code>tooltip.custom</code> or <code>tooltip.x.format</code>. <code>false</code> keeps ApexCharts' own tooltip. <code>true</code> shows it even with <code>tooltip.x.format</code> in <code>apex_config</code>, which it then doesn't follow: use <code>time_format</code> instead. <code>tooltip.custom</code> in <code>apex_config</code> always wins, even with <code>true</code></td>
+<td>If undefined, charts over time show it unless <code>apex_config</code> sets <code>tooltip.custom</code> or <code>tooltip.x.format</code>, and <a href="../../charts/category/">category charts</a> and <a href="../../charts/xy/">xy charts</a> unless it sets <code>tooltip.custom</code>. <code>false</code> keeps ApexCharts' own tooltip. <code>true</code> shows it even with <code>tooltip.x.format</code> in <code>apex_config</code>, which it then doesn't follow: use <code>time_format</code> instead. <code>tooltip.custom</code> in <code>apex_config</code> always wins, even with <code>true</code></td>
 </tr>
 <tr>
 <td><code>time_format</code></td>
 <td style="text-align: center;">string</td>
 <td style="text-align: center;"></td>
-<td>The time at the top of the tooltip. Either a <a href="https://momentjs.com/docs/#/displaying/format/">moment.js format</a>, eg. <code>ddd D MMM, HH:mm</code>, or <a href="../../advanced/javascript/"><code>[[[ ]]]</code> code</a> that returns the text, with <code>time</code> (a <code>Date</code>) and <code>hass</code>, eg. <code>[[[ return time.toLocaleTimeString(); ]]]</code>. Without it, the time is shown like on the rest of the card, following <code>locale</code> and <code>hours_12</code></td>
+<td>The time at the top of the tooltip. Either a <a href="https://momentjs.com/docs/#/displaying/format/">moment.js format</a>, eg. <code>ddd D MMM, HH:mm</code>, or <a href="../../advanced/javascript/"><code>[[[ ]]]</code> code</a> that returns the text, with <code>time</code> (a <code>Date</code>) and <code>hass</code>, eg. <code>[[[ return time.toLocaleTimeString(); ]]]</code>. Without it, the time is shown like on the rest of the card, following <code>locale</code> and <code>hours_12</code>. Not used on category charts, whose tooltip shows the slot's name, nor on xy charts</td>
 </tr>
 <tr>
 <td><code>custom</code></td>
@@ -1974,19 +2082,27 @@
 <tbody>
 <tr>
 <td><code>title</code></td>
-<td>The time at the top of the tooltip, formatted (see <code>time_format</code>)</td>
+<td>The time at the top of the tooltip, formatted (see <code>time_format</code>). On a <a href="../../charts/category/">category chart</a>, the same as <code>category</code>. On an <a href="../../charts/xy/">xy chart</a>, the hour, the day or the month of the point</td>
 </tr>
 <tr>
 <td><code>time</code></td>
-<td>That time, a <code>Date</code>: the time of the point nearest the mouse</td>
+<td>That time, a <code>Date</code>: the time of the point nearest the mouse. Not set on a category chart, nor for a point of an xy chart that its <code>data_generator</code> returned as <code>[x, y]</code></td>
+</tr>
+<tr>
+<td><code>category</code></td>
+<td>On a category chart, the name of the slot under the mouse. On a <a href="../../charts/heatmap/">heatmap</a> with several rows for a series, the row and the column: <code>Mon · 14:00</code></td>
+</tr>
+<tr>
+<td><code>x</code></td>
+<td>On an <a href="../../charts/xy/">xy chart</a>, what the point is drawn against: its <code>name</code>, its <code>value</code> (a number), its <code>text</code> (with the unit) and its <code>html</code> (its row in the default tooltip)</td>
 </tr>
 <tr>
 <td><code>rows</code></td>
-<td>The series the tooltip lists, in their order</td>
+<td>The series the tooltip lists, in their order. On an xy chart, only that of the point under the mouse</td>
 </tr>
 <tr>
 <td><code>points</code></td>
-<td>Every visible series at that time, those with <code>show.in_tooltip: false</code> too: use it to show a series inside another one's row, or to compute something from several series</td>
+<td>Every visible series at that time, those with <code>show.in_tooltip: false</code> too: use it to show a series inside another one's row, or to compute something from several series. On an xy chart, the same as <code>rows</code></td>
 </tr>
 <tr>
 <td><code>hass</code></td>
@@ -1994,7 +2110,7 @@
 </tr>
 <tr>
 <td><code>w</code></td>
-<td>ApexCharts' chart object</td>
+<td>ApexCharts' chart object. On a polar area, a funnel, a treemap and a heatmap, it only has <code>globals.seriesNames</code> and <code>globals.colors</code></td>
 </tr>
 </tbody>
 </table>
@@ -2009,7 +2125,7 @@
 <tbody>
 <tr>
 <td><code>seriesIndex</code></td>
-<td>The series' index in the chart (series with <code>show.in_chart: false</code> don't count)</td>
+<td>The series' index in the chart (series with <code>show.in_chart: false</code> don't count). <code>0</code> on a polar area, a funnel, a treemap and a heatmap</td>
 </tr>
 <tr>
 <td><code>dataPointIndex</code></td>
@@ -2017,7 +2133,7 @@
 </tr>
 <tr>
 <td><code>name</code>, <code>color</code></td>
-<td>The series' name and color</td>
+<td>The series' name and color. On a <a href="../../charts/heatmap/">heatmap</a>, the color of the cell</td>
 </tr>
 <tr>
 <td><code>value</code></td>
@@ -2037,7 +2153,7 @@
 </tr>
 </tbody>
 </table>
-<p>The default tooltip is <code>`&lt;div class="apexcharts-tooltip-title"&gt;${title}&lt;/div&gt;` + rows.map((r) =&gt; r.html).join('')</code>: start from it to change only a part. With <a href="../series/#comparing-with-previous-periods"><code>compare</code></a>, the default tooltip draws each previous period under its series, with its offset and the change (see <a href="../series/#series-show-options"><code>show.tooltip_compare</code></a>). <code>r.html</code> is the plain row: a custom tooltip shows those periods like other series, named <code>Name (-1d)</code>. A line with the class <code>tooltip-sub</code> shows under a row, smaller and lined up with the names. To style the rest, add inline styles, a <code>&lt;style&gt;</code> element in the HTML (it only applies to this card), or use card-mod. The card places the tooltip itself: CSS changing its <code>position</code>, <code>top</code>, <code>left</code> or <code>transform</code> has no effect.</p>
+<p>The default tooltip is <code>`&lt;div class="apexcharts-tooltip-title"&gt;${title}&lt;/div&gt;` + rows.map((r) =&gt; r.html).join('')</code>: start from it to change only a part. On an xy chart, add <code>x.html</code> after the rows. With <a href="../series/#comparing-with-previous-periods"><code>compare</code></a>, the default tooltip draws each previous period under its series, with its offset and the change (see <a href="../series/#series-show-options"><code>show.tooltip_compare</code></a>). <code>r.html</code> is the plain row: a custom tooltip shows those periods like other series, named <code>Name (-1d)</code>. A line with the class <code>tooltip-sub</code> shows under a row, smaller and lined up with the names. To style the rest, add inline styles, a <code>&lt;style&gt;</code> element in the HTML (it only applies to this card), or use card-mod. The card places the tooltip itself: CSS changing its <code>position</code>, <code>top</code>, <code>left</code> or <code>transform</code> has no effect.</p>
 <p>A line under a series' row, from a series left out of the tooltip:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom:apexcharts-card</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nt">graph_span</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">12h</span>

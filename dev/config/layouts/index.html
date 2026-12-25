@@ -1289,6 +1289,114 @@
   
   
     <li class="md-nav__item">
+      <a href="../../charts/category/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bar, radar and more
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../charts/cycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A usual day, week or year
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../charts/heatmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Heatmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../charts/xy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A sensor against another
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../charts/candlestick/" class="md-nav__link">
         
   
@@ -1831,7 +1939,9 @@
 <p>A layout changes the look of the chart. You can still change anything with <code>apex_config</code>.</p>
 <ul>
 <li>
-<p><code>modern</code> (the default): the look of Home Assistant's own charts. Thin lines, areas that fade out towards zero, rounded columns, faint horizontal grid lines and axes without borders or ticks, and no legend: the header names the series. To get the legend back, at the top, set <code>apex_config: {legend: {show: true}}</code>. When the header shows the state of every series of the chart, the header is the legend: each name gets a dot of the series' color (<code>show_dots: false</code> in the <a href="../header/"><code>header</code></a> hides the dots), and a tap on a series hides or shows it in the chart (see <a href="../actions/"><code>toggle-series</code></a>), and hovering it fades the other series (see <a href="../series/#series-show-options"><code>highlight_on_hover</code></a>). A series' own <code>stroke_width</code> and <code>opacity</code> still apply: with <code>opacity</code>, an area fades out from it. An area is strongest at its value furthest from zero and as strong at the same distance on both sides, so one below zero fades upwards. To draw an area flat instead, without leaving the modern layout, set <code>fade: false</code> on the series.</p>
+<p><code>modern</code> (the default): the look of Home Assistant's own charts. Thin lines, areas that fade out towards zero, rounded columns, faint horizontal grid lines and axes without borders or ticks.</p>
+<p>The header is the legend, and ApexCharts' own doesn't show: <code>apex_config: {legend: {show: true}}</code> brings it back, at the top. When the header shows every series of the chart, each name has a dot of its color (<code>show_dots: false</code> in the <a href="../header/"><code>header</code></a> hides the dots). A tap on a series there hides it in the chart or shows it again (see <a href="../actions/"><code>toggle-series</code></a>), and hovering it fades the others (see <a href="../series/#series-show-options"><code>highlight_on_hover</code></a>). <a href="../../charts/category/#header-and-legend">Bar charts, radars, polar areas and the other category charts</a> and <a href="../../charts/xy/#good-to-know">xy charts</a> have their own rules.</p>
+<p>A series' own <code>stroke_width</code> and <code>opacity</code> still apply: with <code>opacity</code>, an area fades out from it. An area is strongest at its value furthest from zero and as strong at the same distance on both sides, so one below zero fades upwards. To draw an area flat instead, without leaving the modern layout, set <code>fade: false</code> on the series.</p>
 <p><img alt="modern" src="../../images/modern.png" /></p>
 <p><img alt="An area that fades towards zero on both sides" src="../../images/area_fade_zero.png" /></p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">series</span><span class="p">:</span>

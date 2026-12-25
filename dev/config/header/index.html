@@ -791,6 +791,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#when-the-header-is-a-legend" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        When the header is a legend
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#states_align" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1381,6 +1392,114 @@
   
   
     <li class="md-nav__item">
+      <a href="../../charts/category/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bar, radar and more
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../charts/cycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A usual day, week or year
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../charts/heatmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Heatmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../charts/xy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A sensor against another
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../charts/candlestick/" class="md-nav__link">
         
   
@@ -1894,6 +2013,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#when-the-header-is-a-legend" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        When the header is a legend
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#states_align" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2044,12 +2174,12 @@
 <td><code>show_dots</code></td>
 <td style="text-align: center;">boolean</td>
 <td style="text-align: center;"><code>true</code></td>
-<td>Show a dot of the series' color before each name. The dots only show in the <code>modern</code> <a href="../layouts/">layout</a>, when the header has the state of every series of the chart.</td>
+<td>Show a dot of the series' color before each name. The dots only show in the <code>modern</code> <a href="../layouts/">layout</a>, when the header has the state of every series of the chart, and always on a <a href="../../charts/category/#header-and-legend">bar chart, a radar, a polar area or a funnel</a> and an <a href="../../charts/xy/">xy chart</a></td>
 </tr>
 <tr>
 <td><code>states_align</code></td>
 <td style="text-align: center;">string</td>
-<td style="text-align: center;"><code>spread</code></td>
+<td style="text-align: center;"><code>spread</code>, or <code>start</code> when the header is a <a href="#when-the-header-is-a-legend">legend</a></td>
 <td>Where the states sit in the header: <code>start</code>, <code>center</code>, <code>end</code>, <code>spread</code> or <code>axis</code>. See <a href="#states_align">states_align</a></td>
 </tr>
 <tr>
@@ -2061,7 +2191,7 @@
 <tr>
 <td><code>mode</code></td>
 <td style="text-align: center;">string</td>
-<td style="text-align: center;"><code>stacked</code></td>
+<td style="text-align: center;"><code>stacked</code>, or <code>compact</code> when the header is a <a href="#when-the-header-is-a-legend">legend</a></td>
 <td>How the states look: <code>stacked</code>, <code>compact</code> or <code>table</code>. See <a href="#mode">mode</a></td>
 </tr>
 <tr>
@@ -2084,6 +2214,12 @@
 </tr>
 </tbody>
 </table>
+<h2 id="when-the-header-is-a-legend">When the header is a legend<a class="headerlink" href="#when-the-header-is-a-legend" title="Permanent link">&para;</a></h2>
+<p>In the <code>modern</code> layout, the header of these charts lists names, small and side by side from the left (<code>mode: compact</code> and <code>states_align: start</code>), unless you set these options:</p>
+<ul>
+<li>a <a href="../../charts/category/#header-and-legend">bar chart, a radar</a> or an <a href="../../charts/xy/#good-to-know">xy chart</a> with the name of a series that has no value of its own</li>
+<li>a <a href="../../charts/category/#header-and-legend">polar area or a funnel</a> whose slices or stages come from one series</li>
+</ul>
 <h2 id="states_align"><code>states_align</code><a class="headerlink" href="#states_align" title="Permanent link">&para;</a></h2>
 <p>How the states of the series are placed in the header, with <code>show_states: true</code>.</p>
 <table>
@@ -2096,7 +2232,7 @@
 <tbody>
 <tr>
 <td><code>spread</code></td>
-<td>The default. The states are spread over the whole width: the first one on the left, the last one on the right</td>
+<td>The default, <a href="#when-the-header-is-a-legend">except for a legend</a>. The states are spread over the whole width: the first one on the left, the last one on the right</td>
 </tr>
 <tr>
 <td><code>start</code></td>
@@ -2214,7 +2350,7 @@
 <tbody>
 <tr>
 <td><code>stacked</code></td>
-<td>The default. The value in large, the name under it, then the <a href="../series/#series-show-options"><code>header_stats</code></a></td>
+<td>The default, <a href="#when-the-header-is-a-legend">except for a legend</a>. The value in large, the name under it, then the <a href="../series/#series-show-options"><code>header_stats</code></a></td>
 </tr>
 <tr>
 <td><code>compact</code></td>

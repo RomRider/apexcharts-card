@@ -1289,6 +1289,114 @@
   
   
     <li class="md-nav__item">
+      <a href="../../charts/category/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bar, radar and more
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../charts/cycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A usual day, week or year
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../charts/heatmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Heatmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../charts/xy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A sensor against another
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../charts/candlestick/" class="md-nav__link">
         
   
@@ -1876,9 +1984,9 @@
 </span></code></pre></div>
 </li>
 <li>
-<p>The series that group their data and don't set their bucket themselves (<code>statistics</code> without <code>period</code>, <code>group_by</code> without <code>duration</code>) take the buckets of Home Assistant's energy cards: hours up to 3 days, days beyond, months for whole months over 35 days. Those that set it keep theirs.</p>
+<p>The series that group their data and don't set their bucket themselves (<code>statistics</code> without <code>period</code>, <code>group_by</code> without <code>duration</code>) take the buckets of Home Assistant's energy cards: hours up to 3 days, days beyond, months for whole months over 35 days. Those that set it keep theirs. On a <a href="../../charts/category/#over-a-period">category chart</a>, a <code>group_by</code> keeps its own <code>duration</code>, by default the whole period: only the <code>statistics</code> <code>period</code> changes. A series with a <a href="../../charts/cycle/"><code>cycle</code></a> keeps both, and so do those of an <a href="../../charts/xy/#what-a-point-is">xy chart</a>.</p>
 </li>
-<li>When the picker <strong>compares</strong>, with the previous period or with the same period a year before, the series are drawn again over it, as with <a href="../series/#comparing-with-previous-periods"><code>compare: true</code></a> on each of them, but as far back as the picker's compared period: <code>Consumption (-1y)</code>. A series with a bigger <code>compare</code> keeps its own number of periods, each that far back.</li>
+<li>When the picker <strong>compares</strong>, with the previous period or with the same period a year before, the series are drawn again over it, as with <a href="../series/#comparing-with-previous-periods"><code>compare: true</code></a> on each of them, but as far back as the picker's compared period: <code>Consumption (-1y)</code>. A polar area, a funnel, a treemap and a heatmap aren't compared. A series with a bigger <code>compare</code> keeps its own number of periods, each that far back.</li>
 <li>A period that ends later than now: the last value is drawn up to its end, as with any span that ends in the future. <code>extend_to: now</code> on the series stops it at now.</li>
 <li>Until the dashboard has a picker, the chart shows its own <code>graph_span</code>.</li>
 <li>The picker sets the period: a <code>range_selector</code>, or <code>sync</code> with <code>follow</code>, can't be used with it. Other cards can still share the hover and the zoom with <code>sync</code>.</li>

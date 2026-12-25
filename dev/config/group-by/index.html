@@ -1337,6 +1337,114 @@
   
   
     <li class="md-nav__item">
+      <a href="../../charts/category/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bar, radar and more
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../charts/cycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A usual day, week or year
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../charts/heatmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Heatmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../charts/xy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A sensor against another
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../charts/candlestick/" class="md-nav__link">
         
   
@@ -1922,7 +2030,7 @@
 </span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">      </span><span class="nt">duration</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1d</span>
 </span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">      </span><span class="nt">start_with_last</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
 </span></code></pre></div>
-<p>With a <a href="../range-selector/">range selector</a>, the built-in presets change the <code>duration</code> to suit the period shown, see <a href="../range-selector/#built-in-presets"><code>adapt_period</code></a>.</p>
+<p>With a <a href="../range-selector/">range selector</a>, the built-in presets change the <code>duration</code> to suit the period shown, see <a href="../range-selector/#built-in-presets"><code>adapt_period</code></a>. Not on a <a href="../../charts/category/#over-a-period">category chart</a>, where the <code>duration</code> stays the whole period unless you set one, or a slot with a <a href="../../charts/cycle/#options"><code>cycle</code></a>.</p>
 <table>
 <thead>
 <tr>
@@ -1936,13 +2044,13 @@
 <tr>
 <td><code>func</code></td>
 <td style="text-align: center;">string</td>
-<td style="text-align: center;"><code>raw</code></td>
+<td style="text-align: center;"><code>raw</code>, set for you with a <a href="../../charts/cycle/#power-temperature-or-energy-meter"><code>cycle</code></a> and on an <a href="../../charts/xy/#what-a-point-is">xy chart</a></td>
 <td>See <a href="#func-options">func</a></td>
 </tr>
 <tr>
 <td><code>duration</code></td>
 <td style="text-align: center;">string</td>
-<td style="text-align: center;"><code>1h</code></td>
+<td style="text-align: center;"><code>1h</code>, the whole period on a <a href="../../charts/category/#over-a-period">category chart</a>, <code>1h</code>, <code>1d</code> or <code>1month</code> with a <a href="../../charts/cycle/#options"><code>cycle</code></a></td>
 <td>If <code>func</code> is <strong>not</strong> <code>raw</code> only. It builds buckets of states over a <code>duration</code>. Eg of valid values: <code>2h</code>, <code>1d</code>, <code>10s</code>, <code>25min</code>, <code>1h30</code>, <code>1month</code>, <code>1y</code>, ...<br/>A whole number of days, weeks, months or years (eg. <code>1d</code>, <code>2w</code>, <code>1month</code>, <code>3mo</code>, <code>1y</code>) follows the calendar: each month bucket is as long as its month, and day buckets stay aligned when daylight saving time changes. Buckets are counted back from the end of the graph, so use <a href="../span/"><code>span</code></a> to start them on the first of the month, eg. <code>span: { end: month }</code> with <code>graph_span: 1y</code> gives one bucket per month of the year.<br/>To shift the buckets (eg. 30min buckets from hh:15 to hh:45 instead of hh:00 to hh:30), move the end of the graph with <code>span: { end: hour, offset: +15min }</code>. For a single series, set its own <code>offset: +15min</code> with the same <code>time_delta: +15min</code>, so that its points are drawn at their real time.</td>
 </tr>
 <tr>
