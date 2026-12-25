@@ -44,14 +44,7 @@ export function defaultLineWidth(layout: string | undefined): number {
   return layout === 'modern' ? MODERN_STROKE_WIDTH : 5;
 }
 
-// The header shows the value of every series of the chart, each with a dot of its color: the legend would repeat it
+// The header replaces the legend: each name in it has a dot of its series' color, unless show_dots is false
 export function headerShowsDots(config: ChartCardConfig): boolean {
-  return (
-    config.layout === 'modern' &&
-    !!config.header?.show &&
-    !!config.header.show_states &&
-    config.header.show_dots !== false &&
-    // The copies `compare` draws over the previous periods go with their series
-    config.series_in_graph.every((serie) => serie.show.in_header || serie.compare_of !== undefined)
-  );
+  return config.layout === 'modern' && config.header?.show_dots !== false;
 }

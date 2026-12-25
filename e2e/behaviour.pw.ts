@@ -1434,3 +1434,15 @@ test.describe('the chart is drawn once, at the height its states leave', () => {
       expect(heights).toEqual([`${room} of ${room}`]);
     });
 });
+
+test('a series left out of the header keeps the dots of the others (#1423)', async ({ page }) => {
+  await openHarness(page);
+  await fakeHistory(page);
+  const series = [SENSOR, { ...SENSOR, name: 'Hidden', show: { in_header: false } }];
+  await mountCard(page, { ...FAST, series }, MASONRY);
+  await expect(page.locator('#state__name')).toHaveCount(1);
+  await expect(page.locator('#state__name .legend-dot')).toBeVisible();
+  await mountCard(page, { ...FAST, series, header: { show_dots: false } }, MASONRY);
+  await expect(page.locator('#state__name')).toHaveCount(1);
+  await expect(page.locator('.legend-dot')).toHaveCount(0);
+});
