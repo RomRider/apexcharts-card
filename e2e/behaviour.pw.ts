@@ -1891,3 +1891,45 @@ test.describe('category charts', () => {
     expect(await drawn()).toEqual([{ scaled: false, series: ['1', '0'] }]);
   });
 });
+
+test('a series left out of the header keeps the dots of the others (#1423)', async ({ page }) => {
+  await openHarness(page);
+  await fakeHistory(page);
+  const series = [SENSOR, { ...SENSOR, name: 'Hidden', show: { in_header: false } }];
+  await mountCard(page, { ...FAST, series }, MASONRY);
+  await expect(page.locator('#state__name')).toHaveCount(1);
+  await expect(page.locator('#state__name .legend-dot')).toBeVisible();
+  await mountCard(page, { ...FAST, series, header: { show_dots: false } }, MASONRY);
+  await expect(page.locator('#state__name')).toHaveCount(1);
+  await expect(page.locator('.legend-dot')).toHaveCount(0);
+});
+
+test('show_dots: true shows the dots with the other layouts too', async ({ page }) => {
+  await openHarness(page);
+  await fakeHistory(page);
+  const config = { ...FAST, layout: 'classic', series: [SENSOR] };
+  await mountCard(page, config, MASONRY);
+  await expect(page.locator('#state__name')).toHaveCount(1);
+  await expect(page.locator('.legend-dot')).toHaveCount(0);
+  await mountCard(page, { ...config, header: { show_dots: true } }, MASONRY);
+  await expect(page.locator('#state__name .legend-dot')).toBeVisible();
+});
+
+test('highlight_on_hover: true fades the other series with the other layouts too', async ({ page }) => {
+  await openHarness(page);
+  await fakeHistory(page);
+  const card = (show = {}) => ({ ...FAST, layout: 'classic', series: [{ ...SENSOR, show }, { ...SENSOR, name: 'Other' }] });
+  const faded = page.locator('.apexcharts-series.legend-mouseover-inactive');
+  await mountCard(page, card(), MASONRY);
+  await expect(page.locator('.apexcharts-series')).toHaveCount(2);
+  await page.locator('#states__state').first().hover();
+  await page.waitForTimeout(200);
+  await expect(faded).toHaveCount(0);
+  await page.mouse.move(0, 0);
+  await mountCard(page, card({ highlight_on_hover: true }), MASONRY);
+  await expect(page.locator('.apexcharts-series')).toHaveCount(2);
+  await page.locator('#states__state').first().hover();
+  await expect(faded).toHaveCount(1);
+  await page.mouse.move(0, 0);
+  await expect(faded).toHaveCount(0);
+});

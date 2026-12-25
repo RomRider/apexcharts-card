@@ -9,7 +9,7 @@
 | `floating` | boolean | `false` | Makes the header float above the graph. The states then stay in it, whatever `position` |
 | `show_states` | boolean | `true` | Show or hide the states in the header. `false` by default before 3.0.0 |
 | `colorize_states` | boolean | `true` | Colorize the states based on the color of the series. `false` by default before 3.0.0 |
-| `show_dots` | boolean | `true` | Show a dot of the series' color before each name. The dots only show in the `modern` [layout](layouts.md), when the header has the state of every series of the chart, and always on a [bar chart, a radar, a polar area or a funnel](../charts/category.md#header-and-legend) and an [xy chart](../charts/xy.md) |
+| `show_dots` | boolean | `true` with the `modern` layout | Show a dot of the series' color before each name. `false` by default with the other [layouts](layouts.md) |
 | `states_align` | string | `spread`, or `start` when the header is a [legend](#when-the-header-is-a-legend) | Where the states sit in the header: `start`, `center`, `end`, `spread` or `axis`. See [states_align](#states_align) |
 | `position` | string | `top` | Where the states are: `top` (in the header), `bottom` (under the chart), `left` or `right` (beside the chart). The title stays on top. See [position](#position) |
 | `mode` | string | `stacked`, or `compact` when the header is a [legend](#when-the-header-is-a-legend) | How the states look: `stacked`, `compact` or `table`. See [mode](#mode) |

@@ -854,7 +854,7 @@ export const stylesApex: CSSResultGroup = css`
     background: rgba(127, 127, 127, 0.1);
   }
 
-  /* layout: modern, when the header is the legend: a dot of the series' color before its name */
+  /* header.show_dots, on by default with layout: modern: a dot of the series' color before its name */
   .legend-dot {
     display: inline-block;
     width: 8px;

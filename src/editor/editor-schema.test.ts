@@ -13,6 +13,7 @@ import {
   seriesSummary,
   subFields,
   withCode,
+  withLayoutDefaults,
 } from './editor-schema';
 import en from '../i18n/translations/editor/en.json';
 
@@ -501,5 +502,23 @@ describe('the color fields', () => {
     const now = configForm.schema.filter((field) => field.name === 'now');
     const [shown] = withCode(now, { now: { color: "[[[ return 'red'; ]]]" } });
     expect(shown.schema?.find((field) => field.name === 'color')?.selector).toEqual({ text: { multiline: true } });
+  });
+});
+
+describe('withLayoutDefaults', () => {
+  const at = (path: string[], layout?: string) =>
+    path.reduce<FormField | undefined>(
+      (field, name) => (field ? subFields(field) : withLayoutDefaults(configForm.schema, layout))?.find((f) => f.name === name),
+      undefined,
+    )?.default;
+
+  it('shows the dots and the highlight of the header as on by default with the modern layout only', () => {
+    for (const path of [['header', 'show_dots'], ['series', 'show', 'highlight_on_hover'], ['all_series_config', 'show', 'highlight_on_hover']]) {
+      expect([at(path), at(path, 'modern'), at(path, 'classic'), at(path, 'minimal')]).toEqual([true, true, undefined, undefined]);
+    }
+  });
+
+  it('leaves the other defaults', () => {
+    expect([at(['header', 'show_states'], 'classic'), at(['series', 'show', 'in_chart'], 'classic')]).toEqual([true, true]);
   });
 });

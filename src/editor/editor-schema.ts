@@ -560,6 +560,23 @@ export function withCode(fields: FormField[], config: unknown): FormField[] {
   return fields.map((field) => fieldWithCode(field, isObject(config) ? config[field.name] : undefined));
 }
 
+// The options that are on by default with the modern layout only (see headerShowsDots and headerHighlights)
+const MODERN_DEFAULTS = ['show_dots', 'highlight_on_hover'];
+
+// The fields of the form with the defaults of this layout. None rather than `false` with the others: a list writes the
+// defaults into the entries it adds
+export function withLayoutDefaults(fields: FormField[], layout: string | undefined): FormField[] {
+  if ((layout || 'modern') === 'modern') return fields;
+  return fields.map((field) => {
+    if (MODERN_DEFAULTS.includes(field.name)) return { ...field, default: undefined };
+    if (field.schema) return { ...field, schema: withLayoutDefaults(field.schema, layout) };
+    const object = field.selector?.object;
+    if (!object?.fields) return field;
+    const sub = withLayoutDefaults(subFields(field) as FormField[], layout);
+    return { ...field, selector: { ...field.selector, object: { ...object, fields: byName(sub) } } };
+  });
+}
+
 function convert<T>(config: T, fields: FormField[], toForm: boolean, card: unknown = config): T {
   if (!isObject(config)) return config;
   const result: Record<string, unknown> = { ...config };

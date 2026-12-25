@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { compareChange, compareConfigError, compareOffsets, compareSeries, periodSpan, spanOffsets } from './compare';
 import { DEFAULT_COLORS, moment } from '../card/const';
-import { ChartCardConfig } from '../types/types';
 import { ChartCardExternalConfig } from '../types/types-config';
-import { headerShowsDots } from '../layouts/modern';
 
 const TZ = 'Europe/Paris';
 // Set on the copies only, see ChartCardSeriesConfig
@@ -327,44 +325,5 @@ describe('compareChange, the change shown in the header against the previous per
     expect(compareChange(10, null)).toBeNull();
     expect(compareChange(10, undefined)).toBeNull();
     expect(compareChange(10, 0)).toBeNull();
-  });
-});
-
-describe('headerShowsDots with compared copies', () => {
-  it('leaves the copies out: they go with their series', () => {
-    const serie = (index: number, extra = {}) => ({ index, entity: 'sensor.a', show: { in_header: true }, ...extra });
-    const config = {
-      layout: 'modern',
-      header: { show: true, show_states: true },
-      series_in_graph: [serie(0), serie(1, { compare_of: 0, show: { in_header: false } })],
-    } as unknown as ChartCardConfig;
-    expect(headerShowsDots(config)).toBe(true);
-  });
-
-  it('is on for the charts whose header names what they draw, whatever their series', () => {
-    const shows = (chart_type: string, serie: object, entries: object[] = []) =>
-      headerShowsDots({ layout: 'modern', chart_type, header: { show: true, show_states: true }, series_in_graph: [serie], series: [serie, ...entries] } as unknown as ChartCardConfig);
-    const rooms = { index: 0, entities: [{}], show: { in_header: true } };
-    expect(shows('bar', rooms)).toBe(true);
-    expect(shows('radar', rooms)).toBe(true);
-    expect(shows('bar', { index: 0, entity: 'sensor.a', show: { in_header: false } })).toBe(true);
-    // On a polar area or a funnel too, whose slices and stages it names, also with some left out
-    const entry = (in_header: unknown) => ({ index: 1, entry_of: 0, show: { in_chart: false, in_header } });
-    const week = { index: 0, entity: 'sensor.a', cycle: 'week', show: { in_header: true } };
-    for (const type of ['polarArea', 'funnel']) {
-      expect(shows(type, rooms, [entry(true), entry(false)])).toBe(true);
-      expect(shows(type, week)).toBe(true);
-    }
-    expect(shows('treemap', rooms, [entry(true)])).toBe(false);
-    expect(shows('treemap', week)).toBe(false);
-  });
-
-  it('is off with show_dots: false', () => {
-    const config = {
-      layout: 'modern',
-      header: { show: true, show_states: true, show_dots: false },
-      series_in_graph: [{ index: 0, entity: 'sensor.a', show: { in_header: true } }],
-    } as unknown as ChartCardConfig;
-    expect(headerShowsDots(config)).toBe(false);
   });
 });
