@@ -51,6 +51,7 @@ describe('resolveCode', () => {
         {
           transform: 'return x;',
           data_generator: '[[[ return []; ]]]',
+          data_action: { action: '[[[ return 1; ]]]', data: { start_date_time: '[[[ return start; ]]]' } },
           color_threshold: [{ value: '[[[ return min; ]]]', color: 'red' }],
         },
       ],

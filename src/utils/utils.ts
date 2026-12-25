@@ -35,6 +35,12 @@ export function log(message: unknown): void {
   console.warn('apexcharts-card: ', message);
 }
 
+// What an error says. Home Assistant rejects with `{ code, message }`, or with `{ error: { code, message } }` when the connection is lost
+export function errorText(e: unknown): string {
+  const { message, error } = (e ?? {}) as { message?: string; error?: { message?: string } };
+  return message ?? error?.message ?? String(e);
+}
+
 /**
  * Performs a deep merge of `source` into `target`.
  * Mutates `target` only but not its objects and arrays.
@@ -152,9 +158,11 @@ export function computeUom(
   return '';
 }
 
-export function computeTextColor(backgroundColor: string): string {
+// `haContrast`: the rule of Home Assistant's history graph (state-history-chart-timeline-data.ts)
+export function computeTextColor(backgroundColor: string, haContrast = false): string {
   const colorObj = new TinyColor(backgroundColor);
-  if (colorObj.isValid && colorObj.isLight()) {
+  const isLight = haContrast ? colorObj.getLuminance() > 0.5 : colorObj.isLight();
+  if (colorObj.isValid && isLight) {
     return '#000'; // bright colors - black font
   } else {
     return '#fff'; // dark colors - white font
@@ -390,7 +398,8 @@ export function formatApexDate(
 }
 
 export function getLang(config: ChartCardConfig | undefined, hass: HomeAssistant | undefined): string {
-  return config?.locale || hass?.language || 'en';
+  // `pt_BR`: Intl only knows `pt-BR`, and throws
+  return (config?.locale || hass?.language || 'en').replace(/_/g, '-');
 }
 
 export function truncateFloat(

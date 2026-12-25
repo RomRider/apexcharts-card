@@ -93,32 +93,7 @@ series:
 
 The low and high temperatures of the next 7 days as a band, with the rain on a second axis. `z_index` draws the rain in front of the band.
 
-Weather entities don't keep their forecast in their attributes any more: a template sensor stores it, every hour. Add it to your `configuration.yaml`, and change `weather.home` to your weather entity:
-
-<!-- example: forecast-template -->
-```yaml
-template:
-  - trigger:
-      - trigger: time_pattern
-        hours: /1
-      - trigger: homeassistant
-        event: start
-    action:
-      - action: weather.get_forecasts
-        target:
-          entity_id: weather.home
-        data:
-          type: daily
-        response_variable: daily
-    sensor:
-      - name: Weather forecast daily
-        unique_id: weather_forecast_daily
-        state: "{{ daily['weather.home'].forecast[0].condition }}"
-        attributes:
-          forecast: "{{ daily['weather.home'].forecast }}"
-```
-
-Then the card:
+The card asks Home Assistant for the forecast with a [`data_action`](../advanced/data-generator.md#data-from-a-home-assistant-action), once for both series. Change `weather.home` to your weather entity.
 
 ![Weather forecast](../images/examples/forecast.png)
 
@@ -148,9 +123,14 @@ apex_config:
     bar:
       # Thinner columns: ApexCharts leaves a column's width empty at each end of the chart
       columnWidth: 50%
+all_series_config:
+  entity: weather.home
+  data_action:
+    action: weather.get_forecasts
+    data:
+      type: daily
 series:
-  - entity: sensor.weather_forecast_daily
-    name: Temperature
+  - name: Temperature
     type: rangeArea
     unit: °C
     yaxis_id: temperature
@@ -159,13 +139,12 @@ series:
     stroke_width: 2
     # Each day at noon, and the first and last days stretched to the edges of the chart
     data_generator: |
-      const days = entity.attributes.forecast.map((day) => [
-        new Date(day.datetime).getTime() + 12 * 3600 * 1000,
+      const days = response[entity.entity_id].forecast.map((day) => [
+        new Date(day.datetime).setHours(12, 0, 0, 0),
         [day.templow, day.temperature],
       ]);
       return [[start.getTime(), days[0][1]], ...days, [end.getTime(), days.at(-1)[1]]];
-  - entity: sensor.weather_forecast_daily
-    name: Rain
+  - name: Rain
     type: column
     unit: mm
     yaxis_id: rain
@@ -173,11 +152,9 @@ series:
     opacity: 0.8
     # In front of the band, which is drawn over the columns by default
     z_index: 1
-    # Each day in the middle of its column
-    time_delta: +12h
     data_generator: |
-      return entity.attributes.forecast.map((day) => [
-        new Date(day.datetime).getTime(),
+      return response[entity.entity_id].forecast.map((day) => [
+        new Date(day.datetime).setHours(12, 0, 0, 0),
         day.precipitation,
       ]);
 ```
@@ -227,7 +204,7 @@ cards:
 
 ## Energy consumption
 
-The energy used per hour, day or month, from Home Assistant's long-term statistics: any energy sensor of the Energy dashboard has them. The buttons switch between today, this week, this month and this year, and the bars follow: hourly for a day, daily for a week or a month, monthly for a year. The arrows go back in time, and `header_stats: [sum]` shows the total of the period shown.
+The energy used per hour, day or month, from Home Assistant's long-term statistics: any energy sensor of the Energy dashboard has them. The buttons switch between today, this week, this month and this year, and the bars follow: hourly for a day, daily for a week or a month, monthly for a year. The arrows go back in time, and `header_stats: [sum]` shows the total of the period shown. For the average of each hour of the day or of each weekday, see [A usual day, week or year](../charts/cycle.md). For every day of the year in one picture, see [Heatmap](../charts/heatmap.md).
 
 ![Energy](../images/examples/energy.png)
 

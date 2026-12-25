@@ -4,7 +4,7 @@ import { ChartCardSeriesConfig } from '../types/types';
 // the positions and lists of `apex_config` fit them as written. Here, the copies get what is set for their series, and
 // their columns are drawn beside its own.
 
-type Series = Pick<ChartCardSeriesConfig, 'index' | 'compare_of' | 'opacity' | 'stroke_width' | 'stroke_dash'>;
+type Series = Pick<ChartCardSeriesConfig, 'index' | 'compare_of' | 'trend_of' | 'opacity' | 'stroke_width' | 'stroke_dash'>;
 type Options = Record<string, unknown>;
 type ApexYAxis = ApexCharts.ApexYAxis;
 
@@ -50,6 +50,8 @@ const PER_SERIES = [
 // Those of them where the first value stands for the missing ones of a list too short: ApexCharts' rule, or a width it
 // needs as a number
 const FIRST_REPEATED = ['fill.image.src', 'markers.size', 'stroke.width'];
+// Those where one number stands for every series: made a list, for the copies to fade from it
+const FADED = ['fill.opacity', 'fill.gradient.opacityFrom', 'fill.gradient.opacityTo'];
 // Those that list positions of series
 const POSITIONS = ['chart.dropShadow.enabledOnSeries', 'dataLabels.enabledOnSeries', 'tooltip.enabledOnSeries'];
 
@@ -59,12 +61,12 @@ export function ownPositions(series: Series[]): number[] {
   return series.map((serie) => own.indexOf(serie.compare_of ?? serie.index));
 }
 
-// A copy of the options with the list at `path` changed, if there is one
-function mapList(options: Options, [key, ...rest]: string[], change: (list: unknown[]) => unknown[]): Options {
-  const value = options[key];
+// A copy of the options with the list at `path` changed, if there is one. `repeat`: a number there is a list of as many
+function mapList(options: Options, [key, ...rest]: string[], change: (list: unknown[]) => unknown[], repeat = 0): Options {
+  const value = repeat && typeof options[key] === 'number' ? Array(repeat).fill(options[key]) : options[key];
   if (!rest.length) return Array.isArray(value) ? { ...options, [key]: change(value) } : options;
   if (!value || typeof value !== 'object' || Array.isArray(value)) return options;
-  return { ...options, [key]: mapList(value as Options, rest, change) };
+  return { ...options, [key]: mapList(value as Options, rest, change, repeat) };
 }
 
 // The value of a copy, from its series': as thin, dashed or faint as compareSeries made the copy
@@ -73,7 +75,7 @@ function copyValue(path: string, value: unknown, copy: Series, of: Series | unde
   if (path === 'stroke.dashArray') return copy.stroke_dash ?? value;
   if (copy.opacity === undefined) return value;
   const fade = copy.opacity / (of?.opacity || 1);
-  if (['fill.opacity', 'fill.gradient.opacityFrom', 'fill.gradient.opacityTo'].includes(path)) {
+  if (FADED.includes(path)) {
     return typeof value === 'number' ? value * fade : value;
   }
   if (path === 'fill.gradient.colorStops' && Array.isArray(value)) {
@@ -102,7 +104,7 @@ export function apexForCompared<T extends object | undefined>(apexConfig: T, ser
         if (serie.compare_of === undefined) return value;
         return copyValue(path, value, serie, series[positions[index]]);
       });
-    });
+    }, FADED.includes(path) ? series.length : 0);
   });
   POSITIONS.forEach((path) => {
     result = mapList(result, path.split('.'), (list) =>
@@ -114,11 +116,13 @@ export function apexForCompared<T extends object | undefined>(apexConfig: T, ser
 
 /**
  * Several `apex_config.yaxis`, one per series of the card's config: ApexCharts gives each series the axis at its
- * position, unless the axes name their series. `names` are those of the series in the chart.
+ * position, unless the axes name their series. `names` are those of the series in the chart. The trend line of an xy chart
+ * goes with its series.
  */
 export function comparedYAxes(yaxes: ApexYAxis[], series: Series[], names: string[]): ApexYAxis[] {
-  if (yaxes.length < 2 || !series.some((serie) => serie.compare_of !== undefined)) return yaxes;
-  const positions = ownPositions(series);
+  if (yaxes.length < 2 || !series.some((serie) => serie.compare_of !== undefined || serie.trend_of !== undefined)) return yaxes;
+  const all = ownPositions(series);
+  const positions = series.map(({ trend_of: of }, i) => all[of === undefined ? i : series.findIndex(({ index }) => index === of)]);
   return yaxes.map((yaxis, axis) => {
     const own = yaxis.seriesName ? [yaxis.seriesName].flat().map((name) => positions[names.indexOf(name)]) : [axis];
     const seriesName = names.filter((_, index) => own.includes(positions[index]));

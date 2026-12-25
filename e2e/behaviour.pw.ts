@@ -1391,6 +1391,33 @@ test.describe('arrows of the range selector', () => {
   }
 });
 
+// The states' box takes back the margin around them: without states, there is none to take back
+for (const mode of ['stacked', 'compact', 'table'])
+  test(`the title is whole above no state: ${mode}`, async ({ page }) => {
+    const series = [{ entity: 'sensor.temperature', show: { in_header: false } }];
+    await open(page, { header: { show: true, show_states: true, title: 'Energy', mode }, series });
+    const cut = await page.evaluate(() => {
+      const root = document.querySelector('apexcharts-card')!.shadowRoot!;
+      const bottom = (selector: string) => root.querySelector(selector)!.getBoundingClientRect().bottom;
+      return bottom('#header__title') - bottom('#header');
+    });
+    expect(cut).toBeLessThanOrEqual(0.1);
+  });
+
+// The states' box takes back the margin around them, which compact ones don't have above and below
+for (const [name, header] of Object.entries({ normal: {}, small: { size: 'small' }, large: { size: 'large' }, 'with a title': { title: 'Power' } }))
+  test(`a compact header shows its names whole, down to the tail of a g: ${name}`, async ({ page }) => {
+    const series = [{ entity: 'sensor.temperature', name: 'Energy', data_generator: 'return [[Date.now(), 1]];' }];
+    await open(page, { header: { show: true, show_states: true, mode: 'compact', ...header }, series });
+    const cut = await page.evaluate(() => {
+      const root = document.querySelector('apexcharts-card')!.shadowRoot!;
+      const box = (selector: string) => root.querySelector(selector)!.getBoundingClientRect();
+      return { bottom: box('#state__name').bottom - box('#header').bottom, top: box('#header').top - box('#state__name').top };
+    });
+    expect(cut.bottom).toBeLessThanOrEqual(0.1);
+    expect(cut.top).toBeLessThanOrEqual(0.1);
+  });
+
 // In a section, the chart takes the height the states leave. They take more once their values and stats are loaded: a line
 // for the stats, another for a state that doesn't fit beside the others, or they move from the side to the top.
 test.describe('the chart is drawn once, at the height its states leave', () => {
@@ -1433,6 +1460,436 @@ test.describe('the chart is drawn once, at the height its states leave', () => {
       const room = heights[0].split(' of ')[1];
       expect(heights).toEqual([`${room} of ${room}`]);
     });
+});
+
+test.describe('category charts', () => {
+  const ROOMS = [
+    { entity: 'sensor.humidity', name: 'Kitchen' },
+    { entity: 'sensor.temperature', name: 'Bedroom' },
+    { entity: 'sensor.humidity', name: 'Office', transform: 'return x / 2;' },
+  ];
+  const levels = { name: 'Levels', entities: ROOMS };
+  const tooltip = (page: Page) => page.locator('#graph .apexcharts-tooltip');
+  /** The center of a shape on the page */
+  const middle = async (page: Page, selector: string, n: number) => {
+    const box = (await page.locator(`#graph ${selector}`).nth(n).boundingBox())!;
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+  const hover = async (page: Page, selector: string, n: number) => {
+    const { x, y } = await middle(page, selector, n);
+    await page.mouse.move(x, y);
+  };
+
+  // What the mouse can be over: a slot of a bar chart, a point of a radar, a slice, a stage, a tile
+  const SHAPES = {
+    bar: '.apexcharts-bar-area',
+    radar: '.apexcharts-marker',
+    polarArea: '.apexcharts-pie-area',
+    funnel: '.apexcharts-bar-area',
+    treemap: '.apexcharts-treemap-rect',
+  };
+  for (const [chart_type, shape] of Object.entries(SHAPES))
+    test(`a ${chart_type}'s tooltip shows the slot under the mouse, its name and its value`, async ({ page }) => {
+      await open(page, { chart_type, series: [levels] });
+      await hover(page, shape, ROOMS.findIndex((room) => room.name === 'Bedroom'));
+      await expect(tooltip(page)).toHaveText(/^Bedroom\s*Levels\s*21\.4 °C$/);
+    });
+
+  test("a bar chart's tooltip lists the series that have a value in the slot", async ({ page }) => {
+    const target = { name: 'Target', type: 'scatter', entities: [{ entity: 'sensor.temperature', name: 'Bedroom', transform: 'return 20;' }] };
+    await open(page, { chart_type: 'bar', series: [levels, target] });
+    await hover(page, SHAPES.bar, 1);
+    await expect(tooltip(page)).toHaveText(/^Bedroom\s*Levels\s*21\.4 °C\s*Target\s*20 °C$/);
+    await hover(page, SHAPES.bar, 0);
+    await expect(tooltip(page)).toHaveText(/^Kitchen\s*Levels\s*58 %$/);
+  });
+
+  test('a tap on the state of an entry hides its series in a bar chart, its slice in a polar area', async ({ page }) => {
+    const header = { show: true, show_states: true };
+    await open(page, { chart_type: 'bar', header, series: [{ ...levels, show: { in_header: true } }, { entity: 'sensor.humidity', name: 'Panel' }] });
+    const states = page.locator('#states__state');
+    await expect(states).toHaveCount(4);
+    const columns = () => page.locator(`#graph ${SHAPES.bar}`).evaluateAll((all) => all.filter((p) => p.getBoundingClientRect().height > 1).length);
+    await expect.poll(columns).toBe(4);
+    await states.first().click();
+    await expect(states.first()).toHaveClass(/hidden/);
+    // Panel's column only
+    await expect.poll(columns).toBe(1);
+
+    // Its slices are in the header by default, with their dots, in place of the legend
+    await mountCard(page, { ...FAST, chart_type: 'polarArea', header, series: [levels] }, MASONRY);
+    await expect(states).toHaveCount(3);
+    await expect(states.nth(1)).toHaveText(/21\.4/);
+    await expect(states.nth(1)).not.toHaveText(/Levels/);
+    await expect(page.locator('.legend-dot')).toHaveCount(3);
+    await expect(page.locator('#graph .apexcharts-legend-series')).toHaveCount(0);
+    const slice = page.locator(`#graph ${SHAPES.polarArea}[j="1"]`);
+    await expect(slice).toHaveAttribute('data:value', '21.4');
+    await states.nth(1).click();
+    await expect(slice).toHaveAttribute('data:value', '0');
+    // Those a data_generator names too
+    const named = { entity: 'sensor.temperature', unit: 'h', data_generator: "return [['TV', 2], ['Computer', 5], ['Oven', 1]];" };
+    await mountCard(page, { ...FAST, chart_type: 'polarArea', header, series: [named] }, MASONRY);
+    await expect(states).toHaveText([/2\s*h\s*TV/, /5\s*h\s*Computer/, /1\s*h\s*Oven/]);
+    // Each in the colour of its slice
+    const dots = await page.locator('.legend-dot').evaluateAll((all) => all.map((dot) => getComputedStyle(dot).backgroundColor));
+    expect(new Set(dots).size).toBe(3);
+    await expect(page.locator('#graph .apexcharts-legend-series')).toHaveCount(0);
+    await expect(slice).toHaveAttribute('data:value', '5');
+    await states.nth(1).click();
+    await expect(slice).toHaveAttribute('data:value', '0');
+    await expect(states.nth(1)).toHaveClass(/hidden/);
+    await states.nth(1).click();
+    await expect(slice).toHaveAttribute('data:value', '5');
+    // Hovering one fades the others
+    await states.nth(1).hover();
+    const faded = () => page.locator('#graph .apexcharts-pie-series').evaluateAll((all) => all.map((s) => s.classList.contains('legend-mouseover-inactive')));
+    await expect.poll(faded).toEqual([true, false, true]);
+    await page.mouse.move(0, 0);
+    await expect.poll(faded).toEqual([false, false, false]);
+    // An empty slot of `categories`: its name, no unit
+    await mountCard(page, { ...FAST, chart_type: 'polarArea', header, categories: ['TV', 'Fridge'], series: [named] }, MASONRY);
+    await expect(states).toHaveText([/2\s*h\s*TV/, /^\s*N\/A\s*Fridge\s*$/, /5\s*h\s*Computer/, /1\s*h\s*Oven/]);
+    await mountCard(page, { ...FAST, chart_type: 'polarArea', header, series: [named] }, MASONRY);
+    // With the keyboard, as ApexCharts' legend
+    await expect(states.nth(1)).toHaveAttribute('aria-pressed', 'true');
+    await states.nth(1).focus();
+    for (const [key, value, pressed] of [['Enter', '0', 'false'], ['Space', '5', 'true']]) {
+      await page.keyboard.press(key);
+      await expect(slice).toHaveAttribute('data:value', value);
+      await expect(states.nth(1)).toHaveAttribute('aria-pressed', pressed);
+    }
+  });
+
+  test('the slices stay in the header when the card comes back to the page, and when a picked period loads', async ({ page }) => {
+    const data_generator = "if (window.slow) await new Promise((done) => setTimeout(done, 700)); return [['TV', 2], ['Computer', 5], ['Oven', 1]];";
+    const header = { show: true, show_states: true, position: 'bottom' };
+    const range_selector = { presets: ['last_24h', 'last_7d'], default: 'last_24h' };
+    await open(page, { chart_type: 'polarArea', header, range_selector, series: [{ entity: 'sensor.temperature', unit: 'h', data_generator }] });
+    await expect(page.locator('#states__state')).toHaveCount(3);
+    // What the header lists and where, on every frame until the data is there
+    const seen = (action: 'back' | 'pick') =>
+      page.evaluate(async (action) => {
+        const w = window as any;
+        const card = document.querySelector('apexcharts-card') as any;
+        const count = () => card.shadowRoot.querySelectorAll('#states__state').length;
+        const top = () => card.shadowRoot.querySelector('#states-box').getBoundingClientRect().top;
+        const before = top();
+        w.slow = true;
+        if (action === 'pick') card.shadowRoot.querySelectorAll('.range-preset')[1].click();
+        else {
+          const cell = card.parentElement;
+          card.remove();
+          await new Promise((done) => setTimeout(done, 400));
+          cell.append(card);
+        }
+        const counts = new Set<number>();
+        let moved = 0;
+        const until = performance.now() + 1500;
+        while (performance.now() < until) {
+          await new Promise(requestAnimationFrame);
+          counts.add(count());
+          moved = Math.max(moved, Math.abs(top() - before));
+        }
+        w.slow = false;
+        return { counts: [...counts], moved };
+      }, action);
+    for (const action of ['pick', 'back'] as const) {
+      const { counts, moved } = await seen(action);
+      expect(counts, action).toEqual([3]);
+      // A redraw of the chart may take a pixel for a frame
+      expect(moved, action).toBeLessThan(2);
+    }
+  });
+
+  test("the header names the series of several slots in place of the legend, on a line with the others' values", async ({ page }) => {
+    const header = { show: true, show_states: true };
+    const target = { name: 'Target', type: 'scatter', entities: [{ entity: 'sensor.temperature', name: 'Bedroom' }] };
+    await open(page, { chart_type: 'bar', header, series: [levels, target, { entity: 'sensor.humidity', name: 'Panel' }] });
+    const states = page.locator('#states__state');
+    await expect(states).toHaveText([/^\s*Levels\s*$/, /^\s*Target\s*$/, /Panel/]);
+    await expect(states.nth(2)).toHaveText(/58/);
+    await expect(page.locator('#graph .apexcharts-legend-series')).toHaveCount(0);
+    const lines = await page.locator('#state__name').evaluateAll((all) => all.map((name) => Math.round(name.getBoundingClientRect().bottom)));
+    expect(new Set(lines).size, 'one line').toBe(1);
+    // As a tap on the legend: its columns are hidden
+    const columns = () => page.locator(`#graph ${SHAPES.bar}`).evaluateAll((all) => all.filter((p) => p.getBoundingClientRect().height > 1).length);
+    await expect.poll(columns).toBe(4);
+    await states.first().click();
+    await expect(states.first()).toHaveClass(/hidden/);
+    await expect.poll(columns).toBe(1);
+    // Without dots, the names stay
+    await mountCard(page, { ...FAST, chart_type: 'bar', header: { ...header, show_dots: false }, series: [levels, target] }, MASONRY);
+    await expect(states).toHaveText([/^\s*Levels\s*$/, /^\s*Target\s*$/]);
+    await expect(page.locator('.legend-dot')).toHaveCount(0);
+    // No legend without a header either, unless apex_config asks for it
+    const bare = { ...FAST, chart_type: 'bar', header: { show: false }, series: [levels, target] };
+    await mountCard(page, bare, MASONRY);
+    await expect.poll(columns).toBe(3);
+    await expect(page.locator('#graph .apexcharts-legend-series')).toHaveCount(0);
+    await mountCard(page, { ...bare, apex_config: { legend: { show: true } } }, MASONRY);
+    await expect(page.locator('#graph .apexcharts-legend-text')).toHaveText(['Levels', 'Target']);
+  });
+
+  // Every hour of the last two days, its value the hour it is
+  const hourly = 'return Array.from({ length: 48 }, (_, i) => new Date(end.getTime() - i * 3600000)).map((at) => [at.setMinutes(0, 0, 0), at.getHours()]);';
+  const day = { entity: 'sensor.temperature', name: 'Hour', cycle: 'day', data_generator: hourly, group_by: { func: 'last' }, unit: 'h' };
+  const names = (page: Page) => page.locator('#graph .apexcharts-xaxis-texts-g text tspan').evaluateAll((all) => all.map((t) => t.textContent).filter((name) => name));
+  for (const [name, config] of Object.entries({
+    columns: { series: [day] },
+    'columns and a line': { series: [day, { ...day, name: 'Line', type: 'line' }] },
+    'a line': { series: [{ ...day, type: 'line' }] },
+    'the classic layout': { layout: 'classic', series: [day] },
+    'the classic layout, a line': { layout: 'classic', series: [{ ...day, type: 'line' }] },
+  }))
+    test(`a cycle names the slots that fit under the axis, and the one under the mouse: ${name}`, async ({ page }) => {
+      await open(page, { chart_type: 'bar', graph_span: '2d', hours_12: false, ...config });
+      await expect.poll(() => names(page)).toEqual(['00:00', '03:00', '06:00', '09:00', '12:00', '15:00', '18:00', '21:00']);
+      // 13:00, which has no name under the axis
+      const box = (await page.locator('#graph .apexcharts-grid').first().boundingBox())!;
+      const line = name.includes('a line') && name !== 'columns and a line';
+      const x = box.x + box.width * (line ? 13 / 23 : 13.5 / 24);
+      await page.mouse.move(x - 4, box.y + box.height / 2);
+      await page.mouse.move(x, box.y + box.height / 2);
+      await expect(tooltip(page)).toHaveText(/^13:00\s*Hour:?\s*13 h/);
+    });
+
+  // The cells of a heatmap that show, row by row from the top: their value and their colour
+  const cells = (page: Page) =>
+    page.locator('#graph .apexcharts-heatmap-rect').evaluateAll((all) => {
+      const shown = all.map((cell) => ({ box: cell.getBoundingClientRect(), value: cell.getAttribute('val'), color: cell.getAttribute('fill') })).filter(({ box }) => box.width > 0);
+      const rows = [...new Set(shown.map(({ box }) => Math.round(box.top)))].sort((x, y) => x - y);
+      return rows.map((top) => shown.filter(({ box }) => Math.round(box.top) === top).map(({ value, color }) => ({ value: Number(value), color })));
+    });
+
+  test('a heatmap has its first row at the top, its highest value in the full color, and no cell without a value', async ({ page }) => {
+    const data_generator = "return [['Kitchen', 'Door', 0], ['Kitchen', 'Light', 50], ['Hall', 'Light', 100]];";
+    await open(page, { chart_type: 'heatmap', series: [{ entity: 'sensor.temperature', name: 'Battery', unit: '%', color: '#ff0000', data_generator }] });
+    await expect.poll(async () => (await cells(page)).map((row) => row.map(({ value }) => value))).toEqual([[0, 50], [100]]);
+    // From a tint to the color itself, once the cells stop moving
+    await expect.poll(async () => (await cells(page)).flat().map(({ color }) => color)).toEqual(['#ffe8e8', '#ff7373', '#ff0000']);
+    const texts = (selector: string) => page.locator(`#graph ${selector}`).evaluateAll((all) => all.map((text) => text.textContent).filter((text) => text));
+    expect(await texts('.apexcharts-yaxis-label tspan')).toEqual(['Kitchen', 'Hall']);
+    expect(await texts('.apexcharts-xaxis-label tspan')).toEqual(['Door', 'Light']);
+    expect(await texts('.apexcharts-gradient-legend text')).toEqual(['0 %', '100 %']);
+    await page.locator('#graph .apexcharts-heatmap-rect[val="50"]').hover();
+    await expect(tooltip(page)).toHaveText(/^Kitchen · Light\s*Battery\s*50 %/);
+  });
+
+  test('the tooltip of a heatmap follows the mouse while another period loads', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    // Its values: the day of the month
+    const data_generator = `if (window.slow) await new Promise((done) => setTimeout(done, 4000));
+      const points = []; for (let t = start.getTime(); t < end.getTime(); t += 3600000) points.push([t, new Date(t).getDate()]); return points;`;
+    const range_selector = { presets: ['last_7d', 'last_30d'], default: 'last_7d' };
+    await open(page, { chart_type: 'heatmap', range_selector, series: [{ entity: 'sensor.temperature', name: 'Day', cycle: 'day', rows: 'day', data_generator }] });
+    await expect.poll(async () => (await cells(page)).length).toBe(7);
+    await page.evaluate(() => ((window as any).slow = true));
+    await page.locator('.range-preset').nth(1).click();
+    for (const row of [4, 2]) {
+      const cell = page.locator(`#graph .apexcharts-heatmap-rect[i="${row}"][j="5"]`);
+      await cell.hover();
+      await expect(tooltip(page)).toHaveText(new RegExp(`Day\\s*${await cell.getAttribute('val')} `));
+    }
+    expect(errors).toEqual([]);
+    expect((await cells(page)).length, 'the period before still shows').toBe(7);
+  });
+
+  test('an xy chart draws its pairs, their trend line and a curve, and names both values of a point', async ({ page }) => {
+    // y = 30 - 2x from 0 to 10
+    const pairs = 'return Array.from({ length: 11 }, (_, i) => [i, 30 - 2 * i]);';
+    const days = { entity: 'sensor.temperature', name: 'Days', unit: 'kWh', data_generator: pairs, x: { name: 'Outside', unit: '°C' }, trend: true };
+    await open(page, { chart_type: 'xy', series: [days, { ...days, name: 'Curve', type: 'line', trend: false }] });
+    const points = page.locator('#graph .apexcharts-marker[index="0"]');
+    await expect(points).toHaveCount(11);
+    const texts = (selector: string) => page.locator(`#graph ${selector}`).evaluateAll((all) => all.map((text) => text.textContent).filter((text) => text));
+    expect(await texts('.apexcharts-xaxis-label tspan')).toEqual(['0', '2', '4', '6', '8', '10']);
+    expect(await texts('.apexcharts-xaxis-title-text')).toEqual(['Outside (°C)']);
+    // The trend line goes through its points, from the first to the last
+    const ends = await page.evaluate(() => {
+      const root = document.querySelector('apexcharts-card')!.shadowRoot!;
+      const lines = [...root.querySelectorAll<SVGPathElement>('#graph .apexcharts-line')];
+      const line = lines[lines.length - 1];
+      const at = (length: number) => line.getPointAtLength(length).matrixTransform(line.getScreenCTM()!);
+      const marks = [...root.querySelectorAll('#graph .apexcharts-marker[index="0"]')].map((mark) => mark.getBoundingClientRect());
+      const [first, last] = [marks[0], marks[10]].map((mark) => ({ x: mark.left + mark.width / 2, y: mark.top + mark.height / 2 }));
+      const [start, end] = [at(0), at(line.getTotalLength())];
+      return [start.x - first.x, start.y - first.y, end.x - last.x, end.y - last.y].map(Math.abs);
+    });
+    for (const distance of ends) expect(distance).toBeLessThan(2);
+    await points.nth(3).hover({ force: true });
+    await expect(tooltip(page)).toHaveText(/Days\s*24 kWh\s*Outside\s*3 °C/);
+  });
+
+  test('the header of an xy chart is its legend: the names of its own points, which a tap hides', async ({ page }) => {
+    const pairs = { entity: 'sensor.temperature', data_generator: 'return [[0, 1], [5, 9], [10, 12]];' };
+    const config = { chart_type: 'xy', series: [{ ...pairs, name: 'Days', trend: true }, { ...pairs, name: 'Curve', type: 'line' }] };
+    await open(page, config);
+    const states = page.locator('#states__state');
+    await expect(states).toHaveText([/^\s*Days\s*$/, /^\s*Curve\s*$/]);
+    // Without the empty one of the trend line, hidden
+    const legend = page.locator('#graph .apexcharts-legend-text').filter({ hasText: /./ });
+    await expect(legend).toHaveCount(0);
+    await expect.poll(() => drawnLines(page)).toBe(2);
+    await states.first().click();
+    await expect.poll(() => drawnLines(page)).toBe(1);
+    // Nor without a header
+    await mountCard(page, { ...FAST, ...config, header: { show: false } }, MASONRY);
+    await expect.poll(() => drawnLines(page)).toBe(2);
+    await expect(legend).toHaveCount(0);
+    await mountCard(page, { ...FAST, ...config, apex_config: { legend: { show: true } } }, MASONRY);
+    await expect(legend).toHaveText(['Days', 'Curve']);
+  });
+
+  test('an xy chart keeps the trend lines of the series it shows, isolated or shown again', async ({ page }) => {
+    const pairs = { entity: 'sensor.temperature', data_generator: 'return [[0, 1], [5, 9], [10, 12]];', trend: true, show: { in_header: true } };
+    const isolate = { header_actions: { tap_action: { action: 'isolate-series' } } };
+    await open(page, { chart_type: 'xy', series: [{ ...pairs, ...isolate, name: 'A' }, { ...pairs, name: 'B' }] });
+    await expect.poll(() => drawnLines(page)).toBe(2);
+    await page.locator('#states__state').first().click();
+    await expect.poll(() => drawnLines(page)).toBe(1);
+    await page.locator('#states__state').last().click();
+    await expect.poll(() => drawnLines(page)).toBe(2);
+    // Under the mouse in the header, only the other series and its line fade
+    await page.locator('#states__state').first().hover();
+    await expect(page.locator('#graph .apexcharts-series.legend-mouseover-inactive')).toHaveCount(2);
+  });
+
+  test('an xy chart cuts the names of its axes that are longer than its plot, and has none with an empty one', async ({ page }) => {
+    const long = { name: 'Weather station in the garden, average temperature', unit: 'kWh' };
+    const serie = { entity: 'sensor.temperature', ...long, data_generator: 'return [[0, 1], [5, 9], [10, 12]];', x: { ...long, unit: '°C' } };
+    const small = { kind: 'section', rows: 4, columns: 6, width: 242 } as const;
+    await openHarness(page);
+    await mountCard(page, { ...FAST, chart_type: 'xy', series: [serie] }, small);
+    const title = (axis: string) => page.locator(`#graph .apexcharts-${axis}-title-text`);
+    await expect(title('xaxis')).toHaveText(/^Weather.*… \(°C\)$/);
+    await expect(title('yaxis')).toHaveText(/^Weather.*… \(kWh\)$/);
+    const inside = async () => {
+      const [card, x, y] = await Promise.all([page.locator('ha-card').boundingBox(), title('xaxis').boundingBox(), title('yaxis').boundingBox()]);
+      return x!.x >= card!.x && x!.x + x!.width <= card!.x + card!.width && y!.y >= card!.y && y!.y + y!.height <= card!.y + card!.height;
+    };
+    expect(await inside()).toBe(true);
+    // Wide enough again
+    await mountCard(page, { ...FAST, chart_type: 'xy', series: [serie] }, MASONRY);
+    await expect(title('xaxis')).toHaveText('Weather station in the garden, average temperature (°C)');
+    // Without them, more room for the plot
+    const plot = async () => (await page.locator('#graph .apexcharts-grid').first().boundingBox())!;
+    const before = await plot();
+    const none = { title: { text: '' } };
+    await mountCard(page, { ...FAST, chart_type: 'xy', apex_config: { xaxis: none, yaxis: none }, series: [serie] }, MASONRY);
+    await expect.poll(async () => (await plot()).width).toBeGreaterThan(before.width + 5);
+    await expect.poll(async () => (await plot()).height).toBeGreaterThan(before.height + 5);
+  });
+
+  test('an xy chart keeps its tooltip inside a narrow card', async ({ page }) => {
+    const names = { name: 'Living Room Sensor Temperature', unit: '°C' };
+    const serie = { entity: 'sensor.temperature', ...names, data_generator: 'return Array.from({ length: 9 }, (_, i) => [i, i * 3]);', x: { ...names, name: 'Outdoor Sensor Temperature' } };
+    await openHarness(page);
+    await mountCard(page, { ...FAST, chart_type: 'xy', series: [serie] }, { kind: 'masonry', width: 300 });
+    const points = page.locator('#graph .apexcharts-marker[index="0"]');
+    await expect(points).toHaveCount(9);
+    const card = (await page.locator('ha-card').boundingBox())!;
+    for (const point of [0, 4, 8]) {
+      await points.nth(point).hover({ force: true });
+      await expect(tooltip(page)).toHaveText(new RegExp(`Outdoor Sensor Temperature\\s*${point} °C`));
+      await expect
+        .poll(async () => {
+          const box = (await tooltip(page).boundingBox())!;
+          return box.x >= card.x - 1 && box.x + box.width <= card.x + card.width + 1;
+        })
+        .toBe(true);
+    }
+  });
+
+  test('an xy chart does not send the value under the mouse to its sync group as a time', async ({ page }) => {
+    const pairs = 'return Array.from({ length: 11 }, (_, i) => [i, 30 - 2 * i]);';
+    await open(page, { chart_type: 'xy', sync: { group: 'xy' }, series: [{ entity: 'sensor.temperature', data_generator: pairs }] });
+    await page.evaluate(() => {
+      const card = document.querySelector('apexcharts-card') as any;
+      (window as any).sent = [];
+      card._syncSend = (kind: string, value: unknown) => (window as any).sent.push([kind, value]);
+    });
+    await page.locator('#graph .apexcharts-marker[index="0"]').nth(3).hover({ force: true });
+    await expect(tooltip(page)).toHaveText(/24/);
+    await page.waitForTimeout(200);
+    // Nor its zoom, turned on in apex_config
+    await page.evaluate(() => {
+      const chart = (document.querySelector('apexcharts-card') as any)._apexChart;
+      chart.w.config.chart.events.zoomed(chart, { xaxis: { min: 2, max: 5 } });
+    });
+    expect(await page.evaluate(() => (window as any).sent.filter(([, value]: [string, unknown]) => value !== undefined))).toEqual([]);
+  });
+
+  test('a time chart in place of a bar chart has the tooltip of its own series', async ({ page }) => {
+    await open(page, { chart_type: 'bar', series: [{ name: 'Rooms', entities: ROOMS.slice(0, 2) }] });
+    await expect(page.locator(`#graph ${SHAPES.bar}`)).toHaveCount(2);
+    await page.evaluate(() => {
+      const card = document.querySelector('apexcharts-card') as any;
+      const data_generator = 'return [[start.getTime(), 3], [end.getTime(), 3]];';
+      card.setConfig({ ...card._givenConfig, chart_type: 'line', series: [{ entity: 'sensor.humidity', name: 'Own', data_generator }, { entity: 'sensor.temperature', name: 'Other', data_generator }] });
+    });
+    await expect(page.locator('#graph .apexcharts-line')).toHaveCount(2);
+    const box = (await page.locator('#graph .apexcharts-grid').first().boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2 - 4, box.y + box.height / 2);
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(tooltip(page)).toHaveText(/Own\s*3 %\s*Other\s*3 °C/);
+  });
+
+  test('a heatmap of the days, hour by hour, names the hours that fit', async ({ page }) => {
+    const serie = { ...day, rows: 'day' };
+    await open(page, { chart_type: 'heatmap', graph_span: '2d', hours_12: false, series: [serie] });
+    await expect.poll(() => names(page)).toEqual(['00:00', '03:00', '06:00', '09:00', '12:00', '15:00', '18:00', '21:00']);
+    // The cells grow in one after the other
+    await expect.poll(async () => (await cells(page))[0]?.map(({ value }) => value)).toEqual(Array.from({ length: 24 }, (_, hour) => hour));
+    await page.locator('#graph .apexcharts-heatmap-rect[val="13"]').first().hover();
+    await expect(tooltip(page)).toHaveText(/· 13:00\s*Hour\s*13 h/);
+  });
+
+  // The build patch scripts/slot-lanes.mjs: ApexCharts keeps a place for every series in every slot
+  test('the columns of a slot close up in its middle', async ({ page }) => {
+    await open(page, { chart_type: 'bar', series: [{ name: 'A', entities: ROOMS.slice(0, 2) }, { name: 'B', entities: [ROOMS[0]] }] });
+    const centers = await page.evaluate(() => {
+      const root = document.querySelector('apexcharts-card')!.shadowRoot!;
+      const center = (e: Element) => {
+        const box = e.getBoundingClientRect();
+        return box.left + box.width / 2;
+      };
+      const column = (i: number, j: number) => center(root.querySelector(`#graph .apexcharts-bar-area[index="${i}"][j="${j}"]`)!);
+      const labels = [...root.querySelectorAll('#graph .apexcharts-xaxis-texts-g text')].map(center);
+      return { kitchen: (column(0, 0) + column(1, 0)) / 2, kitchenLabel: labels[0], bedroom: column(0, 1), bedroomLabel: labels[1] };
+    });
+    expect(Math.abs(centers.kitchen - centers.kitchenLabel), 'both columns of Kitchen around its label').toBeLessThan(2);
+    expect(Math.abs(centers.bedroom - centers.bedroomLabel), "Bedroom's only column on its label").toBeLessThan(2);
+  });
+
+  // The build patch scripts/radar-fit.mjs: ApexCharts draws a circle's room, a triangle used little more than half of it
+  test('a radar fills the height of its chart', async ({ page }) => {
+    await open(page, { chart_type: 'radar', series: [levels] });
+    const { shape, chart } = await page.evaluate(() => {
+      const root = document.querySelector('apexcharts-card')!.shadowRoot!;
+      const height = (selector: string) => root.querySelector(selector)!.getBoundingClientRect().height;
+      return { shape: height('#graph .apexcharts-radar-series'), chart: height('#graph svg.apexcharts-svg') };
+    });
+    expect(shape / chart).toBeGreaterThan(0.8);
+  });
+
+  // ApexCharts animates a radar from its size without data to its size, in a transform of the group of its series
+  test('a radar with a z_index keeps its size: its series in order, not in a copy of their moving group', async ({ page }) => {
+    const limit = { name: 'Limit', entity: 'sensor.temperature', transform: 'return 100;', z_index: -1, entities: ROOMS.map(({ name }) => ({ name })) };
+    const animated = { chart: { animations: { enabled: true } } };
+    await open(page, { chart_type: 'radar', header: { show: true, show_states: true }, apex_config: animated, series: [levels, limit] });
+    const drawn = () =>
+      page.evaluate(() => {
+        const groups = [...document.querySelector('apexcharts-card')!.shadowRoot!.querySelectorAll('#graph .apexcharts-radar-series')];
+        return groups.map((g) => ({
+          scaled: /scale/.test(g.getAttribute('transform') ?? ''),
+          series: [...g.querySelectorAll(':scope > .apexcharts-series')].map((serie) => serie.getAttribute('data:realIndex')),
+        }));
+      });
+    await page.waitForTimeout(2000);
+    expect(await drawn()).toEqual([{ scaled: false, series: ['1', '0'] }]);
+  });
 });
 
 test('a series left out of the header keeps the dots of the others (#1423)', async ({ page }) => {

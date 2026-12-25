@@ -51,6 +51,14 @@ describe('configError', () => {
     expect(configError(card({ series: [{ entity: 'sensor.a' }] }))).toBeUndefined();
     expect(configError(card({ zoom: true, series: [{ entity: 'sensor.a', show: { in_brush: true } }] }))).toMatch(/^zoom:/);
     expect(configError(card({ chart_type: 'timeline', series: [{ entity: 'sensor.a', show: { in_brush: true } }] }))).toMatch(/timeline/);
+    expect(configError(card({ chart_type: 'bar', now: { show: true }, series: [{ entity: 'sensor.a' }] }))).toBe(
+      'now is not supported with chart_type: bar',
+    );
+  });
+
+  it('needs no entity on a series with entities: its entries have theirs', () => {
+    const series = [{ name: 'T', entities: [{ entity: 'sensor.a' }] }];
+    expect(configError(card({ chart_type: 'bar', series }))).toBeUndefined();
   });
 
   it('refuses two series with the same id, not the compared periods that copy it', () => {
@@ -62,9 +70,9 @@ describe('configError', () => {
 });
 
 describe('fillSeries', () => {
-  const filled = (serie: Record<string, unknown>, chartType?: string) => {
+  const filled = (serie: Record<string, unknown>, chartType?: string, graphSpan = '24h') => {
     const copy = { entity: 'sensor.a', ...serie } as unknown as ChartCardSeriesConfig;
-    fillSeries(copy, 2, chartType as Parameters<typeof fillSeries>[2]);
+    fillSeries(copy, 2, chartType as Parameters<typeof fillSeries>[2], graphSpan);
     return copy;
   };
 
@@ -104,6 +112,33 @@ describe('fillSeries', () => {
     expect(filled({ group_by: { func: 'raw' } }, 'pie').ignore_history).toBe(true);
     for (const own of [{ group_by: { func: 'avg' } }, { offset: '-1d' }, { statistics: { type: 'mean' } }, { data_generator: 'return [];' }]) {
       expect(filled(own, 'pie').ignore_history).toBe(false);
+    }
+  });
+
+  it('draws columns by default in a bar chart, and only its own shapes in the other category charts', () => {
+    expect(filled({}, 'bar').type).toBe('column');
+    expect(filled({ type: 'line' }, 'bar').type).toBe('line');
+    for (const chartType of ['radar', 'polarArea', 'treemap', 'funnel']) expect(filled({}, chartType).type).toBeUndefined();
+  });
+
+  it('groups the whole span in one bucket by default in a category chart: buckets count back from its end', () => {
+    expect(filled({ group_by: { func: 'max' } }, 'bar', '7d').group_by.duration).toBe('7d');
+    expect(filled({ group_by: { func: 'max', duration: '1d' } }, 'radar', '7d').group_by.duration).toBe('1d');
+    expect(filled({ group_by: { func: 'max' } }, undefined, '7d').group_by.duration).toBe('1h');
+  });
+
+  it('groups a series with a cycle in its slots, from its history or its statistics', () => {
+    expect(filled({ cycle: 'week' }, 'bar', '30d')).toMatchObject({ ignore_history: false, group_by: { duration: '1d', func: 'time_avg', fill: 'last' } });
+    expect(filled({ cycle: 'day', statistics: { type: 'max' } }, 'bar', '30d')).toMatchObject({
+      group_by: { duration: '1h', func: 'max', fill: 'null' },
+      statistics: { period: 'hour' },
+    });
+  });
+
+  it('needs no history for the current state in a category chart', () => {
+    for (const chartType of ['bar', 'radar', 'polarArea', 'treemap', 'funnel']) {
+      expect(filled({}, chartType).ignore_history).toBe(true);
+      expect(filled({ group_by: { func: 'max' } }, chartType).ignore_history).toBe(false);
     }
   });
 

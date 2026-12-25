@@ -375,6 +375,8 @@ describe('12 or 24 hours, and the language', () => {
     expect(getLang(config({ locale: 'de' }), hass(undefined, 'fr'))).toBe('de');
     expect(getLang(config({}), hass(undefined, 'fr'))).toBe('fr');
     expect(getLang(undefined, undefined)).toBe('en');
+    // As Home Assistant and Linux write it in places: Intl throws on it
+    expect(getLang(config({ locale: 'pt_BR' }), undefined)).toBe('pt-BR');
   });
 
   it('writes a date with them', () => {

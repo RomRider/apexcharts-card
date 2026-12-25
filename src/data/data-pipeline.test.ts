@@ -97,7 +97,7 @@ function fakeHass(rows: Row[], clock: { now: number }) {
   });
   const hass = {
     config: { time_zone: 'UTC' },
-    locale: {},
+    locale: { time_zone: 'server' },
     get states() {
       const current = last(known());
       return current ? { [ENTITY]: entry(current, false) } : {};
@@ -430,10 +430,12 @@ describe('data pipeline: on/off states', () => {
     expect(entry.history.map((point) => point[1])).toEqual([0, 10, null, 0]);
   });
 
-  it('draws what a transform returns, and still knows the states', async () => {
-    const entry = await load({ transform: "return x === 'on' ? 5 : 2;" });
-    expect(entry.history.map((point) => point[1])).toEqual([2, 5, 2, 2]);
-    expect(entry.hasStates).toBe(true);
+  it('draws what a transform returns: numbers, not states', async () => {
+    const entry = await load({ transform: "return x === 'on' ? 1 : 0;" });
+    expect(entry.history.map((point) => point[1])).toEqual([0, 1, 0, 0]);
+    expect(entry.hasStates).toBe(false);
+    // A band is still only drawn while its entity is on
+    expect(entry.ofStates).toBe(true);
   });
 
   it('has no states for a sensor of numbers', async () => {
@@ -709,6 +711,58 @@ describe('data pipeline: group_by', () => {
   });
 });
 
+describe('data pipeline: cycle', () => {
+  // The states of the true timeline over a bucket, each weighted by how long it held; none while unavailable
+  const average = (rows: Row[], from: number, to: number): number | null => {
+    const changes = [from, ...rows.map((row) => ms(row.updated)).filter((ts) => ts > from && ts < to), to];
+    let [sum, total] = [0, 0];
+    changes.slice(0, -1).forEach((ts, i) => {
+      const value = num(rowAt(rows, ts)?.state);
+      if (value === null || value === undefined) return;
+      sum += value * (changes[i + 1] - ts);
+      total += changes[i + 1] - ts;
+    });
+    return total ? sum / total : null;
+  };
+
+  // The highest state over a bucket, the one it starts with too
+  const highest = (rows: Row[], from: number, to: number): number | null => {
+    const states = [from, ...rows.map((row) => ms(row.updated)).filter((ts) => ts > from && ts < to)].map((ts) => num(rowAt(rows, ts)?.state) ?? null);
+    const known = states.filter((value): value is number => value !== null);
+    return known.length ? Math.max(...known) : null;
+  };
+
+  for (const [minutes, periods, func] of [[60, undefined, 'avg'], [15, undefined, 'avg'], [60, 1, 'avg'], [60, undefined, 'max']] as const) {
+    const name = `${func}, slots of ${minutes} minutes${periods ? ', the last day' : ''}`;
+    it(`folds the state at each time of the day over the days of the chart, cached or not: ${name}`, async () => {
+      const [bucketFunc, valueOf] = func === 'max' ? ['max', highest] : ['time_avg', average];
+      const extra = { cycle: { length: 'day', periods, func }, group_by: { func: bucketFunc, duration: `${minutes}min`, fill: 'last' } };
+      await run(3, extra, (cached, fresh, start, end, rows) => {
+        const slot = minutes * MIN;
+        const midnight = Math.floor((end - 1) / DAY) * DAY;
+        const values = Array.from({ length: DAY / slot }, (_, i) => {
+          const buckets: { value: number | null; whole: boolean }[] = [];
+          for (let from = Math.ceil(start / DAY - 1) * DAY + i * slot; from < end; from += DAY) {
+            if (from >= start && (!periods || from >= midnight)) buckets.push({ value: valueOf(rows, from, Math.min(from + slot, end)), whole: from + slot <= end });
+          }
+          const known = buckets.filter(({ value }) => value !== null);
+          if (func === 'max') return known.length ? Math.max(...known.map(({ value }) => value as number)) : null;
+          const whole = known.filter((bucket) => bucket.whole);
+          const counted = whole.length ? whole : known;
+          return counted.length ? counted.reduce((sum, { value }) => sum + (value as number), 0) / counted.length : null;
+        });
+        for (const series of [cached, fresh]) {
+          const wrong = values.findIndex((value, i) => {
+            const drawn = series.slots?.[i][1] ?? null;
+            return value === null || drawn === null ? value !== drawn : Math.abs(value - drawn) > 1e-6;
+          });
+          if (wrong >= 0) expect(series.slots?.[wrong], `the slot ${wrong} at ${new Date(end).toISOString()}`).toEqual([expect.anything(), values[wrong]]);
+        }
+      }, { graphSpan: '60h', rows: timeline(3, 4), step: 53 * MIN + 3001 });
+    });
+  }
+});
+
 describe('data pipeline: charts that do not end now', () => {
   const spans: [string, ChartCardSpanExtConfig | undefined][] = [
     ['24h', { end: 'day' }],
@@ -898,6 +952,34 @@ describe('data pipeline: statistics', () => {
     expect(leadOut[0]).toBeGreaterThan(end);
     // The mean grows hour after hour: the point after would be the highest
     expect(series.minMaxWithTimestamp(start, end, 0)?.max).toEqual(series.history[series.history.length - 2]);
+  });
+
+  // #1412
+  it('a past window with extend_to: false: ends at its last point, still led in by the one before the start', async () => {
+    const series = statsEntry({ type: 'mean', period: 'hour', align: 'start' }, past, '6h', { extend_to: false });
+    const { start, end } = await load(series, now, '6h', past);
+    const last = series.history[series.history.length - 1];
+    expect(last[0]).toBe(end - (end % HOUR));
+    expect(series.lastState).toBe(last[1]);
+    expect(series.history[0][0]).toBeLessThan(start);
+    // The y-axis doesn't fit a point that isn't drawn
+    expect(series.minMaxWithTimestampForYAxis(start, end)?.max).toEqual(last);
+  });
+
+  it('gives the times of its points outside the chart, on its start too', async () => {
+    const outside = async (statistics: Record<string, unknown>, span: ChartCardSpanExtConfig, extra = {}) => {
+      const series = statsEntry({ period: 'hour', ...statistics }, span, '6h', extra);
+      const window = await load(series, now, '6h', span);
+      return { ...window, times: series.outsideTimes };
+    };
+    const onHour = { end: 'hour', offset: '-1d' } as ChartCardSpanExtConfig;
+    const byStart = await outside({ type: 'mean', align: 'start' }, onHour);
+    expect(byStart.times).toEqual([byStart.end]);
+    const byEnd = await outside({ type: 'mean', align: 'end' }, onHour);
+    expect(byEnd.times).toEqual([byEnd.start]);
+    const band = await outside({ align: 'start' }, onHour, { type: 'rangeArea' });
+    expect(band.times).toEqual([band.end]);
+    expect((await outside({ type: 'mean', align: 'start' }, onHour, { type: 'column' })).times).toEqual([]);
   });
 
   it('align middle: none, the hour the end is in is already drawn after it', async () => {

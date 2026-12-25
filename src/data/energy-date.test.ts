@@ -131,6 +131,37 @@ describe('energyConfig, the config that shows the picked period', () => {
     expect(config.series[3].group_by?.duration).toBe('10min');
   });
 
+  it('leaves group_by without a bucket on a category chart: one over the whole period', () => {
+    const config = energyConfig({ ...card, chart_type: 'bar' }, { period }, TZ);
+    expect(config.series[0].statistics?.period).toBe('day');
+    expect(config.series[2].group_by?.duration).toBeUndefined();
+  });
+
+  it('leaves the statistics of a series with a cycle alone: their period is that of its slots', () => {
+    const series = [{ entity: 'sensor.a', statistics: { type: 'change' as const }, cycle: 'week' as const }];
+    expect(energyConfig({ ...card, chart_type: 'bar', series }, { period }, TZ).series[0].statistics?.period).toBeUndefined();
+  });
+
+  it('leaves the length of the points of an xy chart alone', () => {
+    const series = [{ entity: 'sensor.a', x: 'sensor.b', statistics: { type: 'change' as const } }, { entity: 'sensor.a', x: 'sensor.b', group_by: { func: 'avg' as const } }];
+    const config = energyConfig({ ...card, chart_type: 'xy', series }, { period }, TZ);
+    expect(config.series.map((serie) => [serie.statistics?.period, serie.group_by?.duration])).toEqual([[undefined, undefined], [undefined, undefined]]);
+  });
+
+  it('gives the statistics of the entries of a category chart without a period of their own the picker\'s', () => {
+    const series = [{ name: 'Energy', entities: [{ entity: 'sensor.a', statistics: { type: 'change' as const } }, { entity: 'sensor.b', statistics: { period: 'hour' as const } }] }];
+    const config = energyConfig({ ...card, chart_type: 'bar', series }, { period }, TZ);
+    expect(config.series[0].entities?.map((entry) => entry.statistics?.period)).toEqual(['day', 'hour']);
+  });
+
+  it("doesn't compare a polar area, a funnel or a treemap, which draw no previous period", () => {
+    const series = [{ name: 'Energy', entities: [{ entity: 'sensor.a' }] }];
+    const compare = { period, compare: at('2026-11-01') };
+    for (const chart_type of ['polarArea', 'funnel', 'treemap'] as const)
+      expect(energyConfig({ ...card, chart_type, series }, compare, TZ).series.map((s) => s.compare)).toEqual([undefined]);
+    expect(energyConfig({ ...card, chart_type: 'bar', series }, compare, TZ).series.length).toBe(2);
+  });
+
   it('compares the series with the previous period when the picker does, unless they compare more', () => {
     const series = [{ entity: 'sensor.a' }, { entity: 'sensor.b', compare: 3 }];
     const compare = { period, compare: at('2026-11-01') };

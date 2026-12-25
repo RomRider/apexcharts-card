@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { highlightPoints, hoveredPoints, placeTooltip, tooltipGap, TooltipContext, spansDays, hoverTime, timeClientX, nearestIndex, nearestPoint, overPlot, timeTooltip, TimeTooltipW, HighlightW } from './time-tooltip';
+import { categoryTooltip, highlightPoints, hoveredPoints, placeTooltip, tooltipGap, TooltipContext, spansDays, hoverTime, timeClientX, nearestIndex, nearestPoint, overPlot, timeTooltip, TimeTooltipW, HighlightW } from './time-tooltip';
 
 describe('nearestIndex', () => {
   it('is the point nearest in time', () => {
@@ -165,7 +165,7 @@ describe('timeTooltip', () => {
 
   describe('compared series (series compare)', () => {
     // Power is Humidity one day back
-    const power = { of: 0, label: '-1d', color: '#ff980099', dash: [2, 3], width: 1 };
+    const power = { of: 0, label: '-1d', color: 'var(--accent-color)', dash: [2, 3], width: 1, opacity: 0.7 };
     const compared = [undefined, power];
 
     it('shows a previous period as a sub-entry under its series: its offset and its value, without a dot', () => {
@@ -176,9 +176,9 @@ describe('timeTooltip', () => {
       expect(html.indexOf('Humidity')).toBeLessThan(html.indexOf('-1d'));
     });
 
-    it("shows, in place of the dot, a sample of the period's line: its colour, its dash", () => {
+    it("shows, in place of the dot, a sample of the period's line: its colour, its dash, faded", () => {
       const html = timeTooltip(w(), 27, formatX, formatY, undefined, compared);
-      expect(html).toContain('<line x1="0" y1="6" x2="12" y2="6" stroke="#ff980099" stroke-width="1.5" stroke-dasharray="2 3"/>');
+      expect(html).toContain('<line x1="0" y1="6" x2="12" y2="6" stroke="var(--accent-color)" stroke-opacity="0.7" stroke-width="1.5" stroke-dasharray="2 3"/>');
     });
 
     it("shows a column's as a square of its colour, faded", () => {
@@ -449,5 +449,62 @@ describe('highlightPoints', () => {
     highlightPoints(w as unknown as HighlightW, 5);
     expect(node.appendChild).toHaveBeenCalledWith(group);
     expect(group.innerHTML).toMatch(/<filter [^>]*filterUnits="userSpaceOnUse"/);
+  });
+});
+
+describe('categoryTooltip', () => {
+  // Two series in three slots, the second without a value in the middle one
+  const w = (collapsed: number[] = [], enabledOnSeries?: number[]): TimeTooltipW => ({
+    globals: { seriesNames: ['Temperature', 'Target'], colors: ['orange', 'blue'], collapsedSeriesIndices: collapsed },
+    seriesData: {
+      seriesX: [],
+      series: [
+        [21, 19, 23],
+        [20, null, 22],
+      ],
+    },
+    config: { series: [{}, {}], tooltip: { enabledOnSeries } },
+  });
+  const formatY = (value: number, i: number, j: number) => [`<strong>${value} (${i}, ${j})</strong>`];
+
+  it('lists every series that has a value in the slot, under its label', () => {
+    const html = categoryTooltip(w(), 1, 'Bedroom', formatY);
+    expect(html).toContain('<div class="apexcharts-tooltip-title">Bedroom</div>');
+    expect(html).toContain('Temperature');
+    expect(html).toContain('<strong>19 (0, 1)</strong>');
+    expect(html).not.toContain('Target');
+    expect(categoryTooltip(w(), 2, 'Office', formatY)).toContain('<strong>22 (1, 2)</strong>');
+  });
+
+  it('leaves out the series hidden from the legend and those with show.in_tooltip: false', () => {
+    expect(categoryTooltip(w([0]), 0, 'Kitchen', formatY)).not.toContain('Temperature');
+    expect(categoryTooltip(w([], [1]), 0, 'Kitchen', formatY)).not.toContain('Temperature');
+  });
+
+  it('is empty in a slot without any value', () => {
+    expect(categoryTooltip(w([0]), 1, 'Bedroom', formatY)).toBe('');
+  });
+
+  it('gives modern_tooltip.custom the slot and its rows, without a time', () => {
+    let context: TooltipContext | undefined;
+    const html = categoryTooltip(w([], [0]), 0, 'K&B', formatY, (c) => {
+      context = c;
+      return 'mine';
+    });
+    expect(html).toBe('mine');
+    expect(context?.category).toBe('K&B');
+    expect(context?.title).toBe('K&#38;B');
+    expect(context?.time).toBeUndefined();
+    expect(context?.rows.map((row) => [row.name, row.value, row.dataPointIndex])).toEqual([['Temperature', 21, 0]]);
+    // Every series with a value, those out of the tooltip too
+    expect(context?.points.map((row) => row.name)).toEqual(['Temperature', 'Target']);
+  });
+
+  it('shows a compared period under its series, with the change', () => {
+    const compared = [undefined, { of: 0, label: '-1d', color: 'orange', opacity: 0.5, change: (own: number, then: number) => ({ text: `${own - then}` }) }];
+    const html = categoryTooltip(w(), 0, 'Kitchen', formatY, undefined, compared);
+    expect(html).toContain('compare-row');
+    expect(html).toContain('-1d');
+    expect(html).toContain('<span class="compare-change">1</span>');
   });
 });

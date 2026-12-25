@@ -84,6 +84,14 @@ describe('apexForCompared, the lists of apex_config with compared periods', () =
     });
   });
 
+  it('fades the copies from an opacity given once for every series too', () => {
+    const series = chart({ opacity: 0.5 }, {}, { compare_of: 0, opacity: 0.4 }, { compare_of: 1, opacity: 0.6 });
+    const apex = { fill: { opacity: 0.5, gradient: { opacityFrom: 1, opacityTo: 0 } } };
+    expect(apexForCompared(apex, series)).toEqual({
+      fill: { opacity: [0.5, 0.5, 0.4, 0.3], gradient: { opacityFrom: [1, 1, 0.8, 0.6], opacityTo: [0, 0, 0, 0] } },
+    });
+  });
+
   it('keeps color stops given once for every series', () => {
     const apex = { fill: { gradient: { colorStops: [{ offset: 0, color: 'red', opacity: 1 }] } } };
     expect(apexForCompared(apex, copied)).toEqual(apex);
@@ -113,6 +121,16 @@ describe('comparedYAxes, the axes of apex_config.yaxis, one per series', () => {
       ['b', 'b (-1d)', 'b (-2d)'],
       ['a', 'a (-1d)'],
     ]);
+  });
+
+  it("draws the trend lines of an xy chart on their series' axis", () => {
+    // a, b, a -1, then the trend lines of each
+    const trends = chart({}, {}, { compare_of: 0 }, { trend_of: 0 }, { trend_of: 1 }, { trend_of: 2 });
+    expect(comparedYAxes([{}, {}], trends, ['a', 'b', 'a -1', 'ta', 'tb', 'ta -1']).map((axis) => axis.seriesName)).toEqual([
+      ['a', 'a -1', 'ta', 'ta -1'],
+      ['b', 'tb'],
+    ]);
+    expect(comparedYAxes([{}, {}], chart({}, {}, { trend_of: 0 }), ['a', 'b', 'ta']).map((axis) => axis.seriesName)).toEqual([['a', 'ta'], ['b']]);
   });
 
   it('leaves a single axis, and a chart without a copy, as they are', () => {

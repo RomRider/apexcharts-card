@@ -68,6 +68,113 @@ cards:
               - { entity: input_boolean.test_boolean, name: Pump }
               - { entity: cover.garage_door, name: Garage }
               - { entity: lock.front_door, name: Front door }
+      # charts_type_category.png: the grid 1026px wide with 4px around it, and the borders of the cards back
+      # (--ha-card-border-width: 1px, --ha-card-border-radius: 12px on the grid), as in charts_type.png
+      - type: grid
+        columns: 3
+        square: false
+        cards:
+          - type: custom:apexcharts-card
+            chart_type: bar
+            header: { show: true, title: bar }
+            yaxis: [{ min: 15, max: 25 }]
+            all_series_config: { unit: °C }
+            series:
+              - name: Temperature
+                entities:
+                  - { entity: sensor.temperature, name: Living room, data_generator: 'return [[Date.now(), 21.4]];' }
+                  - { entity: sensor.temperature, name: Bedroom, data_generator: 'return [[Date.now(), 18.6]];' }
+                  - { entity: sensor.temperature, name: Office, data_generator: 'return [[Date.now(), 20.2]];' }
+                  - { entity: sensor.temperature, name: Kitchen, data_generator: 'return [[Date.now(), 22.7]];' }
+              - name: Target
+                type: scatter
+                entities:
+                  - { entity: sensor.temperature, name: Living room, data_generator: 'return [[Date.now(), 21]];' }
+                  - { entity: sensor.temperature, name: Bedroom, data_generator: 'return [[Date.now(), 19]];' }
+                  - { entity: sensor.temperature, name: Office, data_generator: 'return [[Date.now(), 20.5]];' }
+          - type: custom:apexcharts-card
+            chart_type: heatmap
+            graph_span: 8w
+            header: { show: true, title: heatmap }
+            # As tall as the others of its row, which have the names of their series in the header
+            apex_config: { chart: { height: 225 } }
+            series:
+              - entity: sensor.temperature
+                name: Power
+                unit: W
+                float_precision: 0
+                cycle: day
+                rows: weekday
+                data_generator: |
+                  const HOUR = 3600000, points = [];
+                  for (let t = Math.ceil(start.getTime() / HOUR) * HOUR; t < end.getTime(); t += HOUR) {
+                    const at = new Date(t), h = at.getHours() + 0.5, weekend = [0, 6].includes(at.getDay());
+                    const peak = (hour, width, high) => high * Math.exp(-(((h - hour) / width) ** 2));
+                    points.push([t, 210 + peak(weekend ? 9.5 : 7.3, 1.3, weekend ? 500 : 900) + peak(12.7, 1.3, weekend ? 1200 : 450) + peak(19, 1.9, 1700)]);
+                  }
+                  return points;
+          - type: custom:apexcharts-card
+            chart_type: radar
+            header: { show: true, title: radar }
+            all_series_config: { unit: '%', float_precision: 0 }
+            series:
+              - name: Living room
+                entities:
+                  - { entity: sensor.humidity, name: CO₂, data_generator: 'return [[Date.now(), 78]];' }
+                  - { entity: sensor.humidity, name: PM2.5, data_generator: 'return [[Date.now(), 42]];' }
+                  - { entity: sensor.humidity, name: VOC, data_generator: 'return [[Date.now(), 55]];' }
+                  - { entity: sensor.humidity, name: Humidity, data_generator: 'return [[Date.now(), 70]];' }
+                  - { entity: sensor.humidity, name: Noise, data_generator: 'return [[Date.now(), 35]];' }
+              - name: Bedroom
+                entities:
+                  - { entity: sensor.humidity, name: CO₂, data_generator: 'return [[Date.now(), 92]];' }
+                  - { entity: sensor.humidity, name: PM2.5, data_generator: 'return [[Date.now(), 25]];' }
+                  - { entity: sensor.humidity, name: VOC, data_generator: 'return [[Date.now(), 38]];' }
+                  - { entity: sensor.humidity, name: Humidity, data_generator: 'return [[Date.now(), 58]];' }
+                  - { entity: sensor.humidity, name: Noise, data_generator: 'return [[Date.now(), 15]];' }
+          - type: custom:apexcharts-card
+            chart_type: polarArea
+            header: { show: true, title: polarArea }
+            # The three cards of the row as tall as one another
+            apex_config: { chart: { height: 265 } }
+            series:
+              - name: Running time
+                unit: h
+                entities:
+                  - { entity: sensor.temperature, name: Heating, data_generator: 'return [[Date.now(), 5.2]];' }
+                  - { entity: sensor.temperature, name: Computer, data_generator: 'return [[Date.now(), 3.8]];' }
+                  - { entity: sensor.temperature, name: Dehumidifier, data_generator: 'return [[Date.now(), 2.5]];' }
+                  - { entity: sensor.temperature, name: TV, data_generator: 'return [[Date.now(), 1.9]];' }
+          - type: custom:apexcharts-card
+            chart_type: funnel
+            header: { show: true, title: funnel }
+            apex_config: { chart: { height: 225 } }
+            series:
+              - name: Solar
+                unit: kWh
+                entities:
+                  - { entity: sensor.temperature, name: Produced, data_generator: 'return [[Date.now(), 24.1]];' }
+                  - { entity: sensor.temperature, name: Used at home, data_generator: 'return [[Date.now(), 15.3]];' }
+                  - { entity: sensor.temperature, name: Stored, data_generator: 'return [[Date.now(), 6.2]];' }
+                  - { entity: sensor.temperature, name: Sold, data_generator: 'return [[Date.now(), 2.6]];' }
+          - type: custom:apexcharts-card
+            chart_type: treemap
+            # No states: its tiles carry the values
+            header: { show: true, title: treemap, show_states: false }
+            apex_config: { chart: { height: 297 } }
+            all_series_config: { unit: kWh }
+            series:
+              - name: Kitchen
+                entities:
+                  - { entity: sensor.temperature, name: Oven, data_generator: 'return [[Date.now(), 8.4]];' }
+                  - { entity: sensor.temperature, name: Dishwasher, data_generator: 'return [[Date.now(), 5.1]];' }
+                  - { entity: sensor.temperature, name: Fridge, data_generator: 'return [[Date.now(), 3.6]];' }
+              - name: Laundry
+                entities:
+                  - { entity: sensor.temperature, name: Washer, data_generator: 'return [[Date.now(), 4.8]];' }
+                  - { entity: sensor.temperature, name: Dryer, data_generator: 'return [[Date.now(), 6.9]];' }
+              - { entity: sensor.temperature, name: Water heater, data_generator: 'return [[Date.now(), 12.3]];' }
+              - { entity: sensor.temperature, name: Lights, data_generator: 'return [[Date.now(), 2.7]];' }
       # color_threshold.png
       - type: grid
         columns: 3

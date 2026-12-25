@@ -2,6 +2,7 @@ import { DEFAULT_GRAPH_SPAN, moment } from '../card/const';
 import { parseDuration, parseOffset, subtractDuration } from '../data/duration';
 import { spanDates } from '../data/span';
 import { presetConfig, RangePreset, SAMPLINGS } from './range-selector';
+import { isCategoryChart } from '../series/category';
 import { ChartCardExternalConfig, StatisticsPeriod } from '../types/types-config';
 import { log } from '../utils/utils';
 
@@ -120,9 +121,15 @@ export function samplingOptions(periodMs: number): { id: StatisticsPeriod; tooMa
 
 /** What "Auto" samples by: the bucket of the first series that groups its data in that config */
 export function autoSampling(config: ChartCardExternalConfig): string | undefined {
+  // The points of an xy chart keep their length
+  if (config.chart_type === 'xy') return undefined;
+  // A category chart's group_by covers the whole window: the sampling doesn't change it
+  const groups = !isCategoryChart(config.chart_type);
   for (const serie of config.series) {
     if (serie.statistics) return serie.statistics.period ?? 'hour';
-    if (serie.group_by?.func && serie.group_by.func !== 'raw') return serie.group_by.duration;
+    const entry = serie.entities?.find((e) => e.statistics);
+    if (entry) return entry.statistics?.period ?? 'hour';
+    if (groups && serie.group_by?.func && serie.group_by.func !== 'raw') return serie.group_by.duration;
   }
   return undefined;
 }

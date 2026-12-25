@@ -11,7 +11,7 @@ The card has actions of its own for `header_actions`, which act on the series in
 * `show-series` always shows the series, however often you tap.
 * `hide-series` always hides the series, however often you tap.
 
-Without `header_actions`, with the [`modern` layout](layouts.md), a tap on a series in the header does `toggle-series` and a hold opens its more-info dialog. With the other layouts, a tap opens the more-info dialog. A [statistic without an entity](statistics.md#statistics-without-an-entity) has no more-info dialog. Setting `header_actions` replaces these defaults: with the `modern` layout, to only add a hold action, set `tap_action: { action: toggle-series }` again.
+Without `header_actions`, with the [`modern` layout](layouts.md), a tap on a series in the header does `toggle-series` and a hold opens its more-info dialog. With the other layouts, and on a [funnel](../charts/category.md#polar-area-and-funnel), whose stages can't be hidden, a tap opens the more-info dialog. A [statistic without an entity](statistics.md#statistics-without-an-entity) has no more-info dialog. Setting `header_actions` replaces these defaults: with the `modern` layout, to only add a hold action, set `tap_action: { action: toggle-series }` again.
 
 The header shows the hidden series dimmed. Buttons of other cards can run them too, see [below](#hide-or-show-series-from-another-card).
 
@@ -84,6 +84,8 @@ A chart acts on the series it has and leaves out the others, so one button can d
 * `toggle-series` hides all the series picked when one of them is shown in any of the charts, and shows them all otherwise.
 * `isolate-series` shows only the series picked in every chart. When every chart already does, it shows every series again.
 * `show-series` and `hide-series` always show or always hide them.
+
+On a [category chart](../charts/category.md#header-and-legend), a series with `entities` is picked by its `id` or `index`, an entry by its `entity`. On a bar chart or a radar, picking an entry hides or shows its whole series. A series whose `data_generator` [names the slots](../charts/category.md#slots-from-a-data_generator) is picked by its `id` or `index` too. A button can't hide a funnel's stages, the tiles of a treemap's series of a single value, the rows of a heatmap, nor the slices of a polar area that come from a [`cycle`](../charts/cycle.md) or that a `data_generator` names: tap those slices in the header.
 
 A mistake in the `apexcharts_card` part (an unknown action, a series picked with both `id` and `entity`, ...) is logged in the browser console, and the button does nothing.
 

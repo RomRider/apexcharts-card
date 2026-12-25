@@ -1,6 +1,6 @@
 import { forwardHaptic } from 'custom-card-helpers';
 import { hideHoldIndicator, showHoldIndicator } from '../card/action-handler-directive';
-import { timeTooltipOn } from '../layouts/apex-layouts';
+import { timeTooltipOn, xyTooltipOn } from '../layouts/apex-layouts';
 import { ChartCardConfig } from '../types/types';
 import { clearHighlight, highlightPoints, HighlightW, overPlot, placeTooltip, pointerTime, timeClientX, tooltipGap } from './time-tooltip';
 import { touchGesture } from './touch-gesture';
@@ -71,6 +71,7 @@ export function listenPointer(
   // The tooltip shows the series at the time under the pointer: before ApexCharts handles the move.
   // The highlight of those points is drawn after it, on the next frame, so ApexCharts' crosshair doesn't undo it
   let frame = 0;
+  let later = 0;
   const pointer = (ev: Event) => {
     const { clientX: x, clientY: y } = (ev as TouchEvent).touches?.[0] ?? (ev as PointerEvent);
     o.moved(x);
@@ -78,14 +79,22 @@ export function listenPointer(
     const fromUser = ev.isTrusted;
     const gap = tooltipGap(ev);
     const config = o.config();
-    if (!config || (!timeTooltipOn(config) && !config.sync)) return;
+    if (!config || (!timeTooltipOn(config) && !xyTooltipOn(config) && !config.sync)) return;
     cancelAnimationFrame(frame);
+    clearTimeout(later);
     frame = requestAnimationFrame(() => {
       const w = chartW(o.chart());
       // Over the legend or an axis, ApexCharts shows no tooltip: no highlight either
       const time = w && overPlot(w, x, y) ? pointerTime(w, x) : undefined;
       if (fromUser) o.hover(time);
       const shown = o.config();
+      if (shown && xyTooltipOn(shown)) {
+        const place = () => moveTooltip(graph, o.card()?.getBoundingClientRect(), { x, y }, gap);
+        place();
+        // ApexCharts shows it up to 20ms after a move that quickly follows another
+        later = window.setTimeout(place, 30);
+        return;
+      }
       if (!shown || !timeTooltipOn(shown)) return;
       if (w && time !== undefined) highlightPoints(w, time);
       else clearHighlight(graph.querySelector('.apexcharts-graphical'));

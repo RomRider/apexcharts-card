@@ -18,6 +18,9 @@ describe('zoomOn', () => {
   it('is off by default with a brush, which already zooms the chart', () => {
     expect(zoomOn(config({ layout: 'modern' }, true))).toBe(false);
   });
+  it('is off by default on category charts, whose slots are no window of time', () => {
+    expect(zoomOn(config({ layout: 'modern', chart_type: 'bar' }))).toBe(false);
+  });
   it('follows zoom when it is set', () => {
     expect(zoomOn(config({ layout: 'modern', zoom: false }))).toBe(false);
     expect(zoomOn(config({ layout: 'classic', zoom: true }))).toBe(true);

@@ -1,9 +1,15 @@
 // The options of the card that a `range_selector` preset can change too
 export interface ChartCardOptionsExternalConfig {
   color_list?: string[];
+  // Picks black or white for the labels drawn on a color as Home Assistant's history graph does
+  ha_label_contrast?: boolean;
   locale?: string;
   hours_12?: boolean;
   chart_type?: ChartCardChartType;
+  // chart_type: bar: horizontal bars
+  horizontal?: boolean;
+  // Category charts: their slots in this order, kept when empty; the other labels follow in order of appearance
+  categories?: string[];
   update_interval?: string;
   // Does nothing any more, accepted for the configs that have it
   update_delay?: string;
@@ -175,7 +181,20 @@ export interface ChartCardRangePresetSeriesConfig extends ChartCardAllSeriesExte
   index?: number;
 }
 
-export type ChartCardChartType = 'line' | 'scatter' | 'pie' | 'donut' | 'radialBar' | 'timeline';
+export type ChartCardChartType =
+  | 'line'
+  | 'scatter'
+  | 'pie'
+  | 'donut'
+  | 'radialBar'
+  | 'timeline'
+  | 'bar'
+  | 'radar'
+  | 'polarArea'
+  | 'treemap'
+  | 'heatmap'
+  | 'xy'
+  | 'funnel';
 
 export interface ChartCardBrushExtConfig {
   selection_span?: string;
@@ -204,7 +223,8 @@ export interface ChartCardAllSeriesExternalConfig {
   entity?: string;
   attribute?: string;
   name?: EntityName;
-  type?: 'line' | 'column' | 'area' | 'rangeArea' | 'candlestick';
+  // scatter: in a chart_type: bar or xy only
+  type?: 'line' | 'column' | 'area' | 'rangeArea' | 'candlestick' | 'scatter';
   stack_group?: string;
   z_index?: number;
   color?: string;
@@ -217,6 +237,7 @@ export interface ChartCardAllSeriesExternalConfig {
   unit?: string;
   invert?: boolean;
   data_generator?: string;
+  data_action?: ChartCardDataActionConfig;
   statistics?: ChartCardStatisticsConfig;
   float_precision?: number;
   min?: number;
@@ -235,6 +256,14 @@ export interface ChartCardAllSeriesExternalConfig {
     start_with_last?: boolean;
     align?: GroupByAlign;
   };
+  // Category charts: folds the period on a day, a week, a month or a year, a slot per bucket of group_by.duration
+  // The lengths written out: the config's check names them in its error
+  cycle?: 'day' | 'week' | 'month' | 'year' | ChartCardCycleConfig;
+  // Heatmaps: a row for each day, week, month or year of the period, or for each day of the week, its weeks averaged
+  rows?: 'weekday' | 'day' | 'week' | 'month' | 'year';
+  // xy charts: what the points are drawn against, an entity or its options, and a line through them
+  x?: string | ChartCardXConfig;
+  trend?: boolean;
   transform?: string;
   color_threshold?: ChartCardColorThreshold[];
   state_map?: ChartCardStateMap;
@@ -245,6 +274,38 @@ export interface ChartCardAllSeriesExternalConfig {
     low?: ChartCardRangeEdgeConfig | string;
     high?: ChartCardRangeEdgeConfig | string;
   };
+}
+
+export interface ChartCardXConfig {
+  // The series' own by default, with another attribute
+  entity?: string;
+  attribute?: string;
+  // Of its values over the time of a point
+  func?: 'avg' | 'min' | 'max' | 'last' | 'first' | 'sum' | 'median' | 'delta' | 'diff' | 'increase' | 'time_avg';
+  statistics?: ChartCardStatisticsConfig;
+  transform?: string;
+  name?: string;
+  unit?: string;
+  float_precision?: number;
+}
+
+export type CycleLength = 'day' | 'week' | 'month' | 'year';
+
+export interface ChartCardCycleConfig {
+  length: CycleLength;
+  // Of the values of each slot
+  func?: 'avg' | 'median' | 'min' | 'max' | 'sum' | 'last';
+  // Only the last ones, counted back from the end of the chart
+  periods?: number;
+  // Whether the slot not over yet counts: by default, not for avg, median and min
+  include_current?: boolean;
+}
+
+// A Home Assistant action that returns data, for the data_generator. Home Assistant checks the target and the data
+export interface ChartCardDataActionConfig {
+  action: string;
+  target?: unknown;
+  data?: unknown;
 }
 
 // An edge of the band of a rangeArea series
@@ -305,6 +366,8 @@ export interface ChartCardSeriesShowConfigExt {
   tooltip_compare?: boolean | TooltipCompare;
   in_chart?: boolean;
   datalabels?: boolean | 'total' | 'percent';
+  // false: no points on a radar or a bar chart's scatter
+  points?: boolean;
   hidden_by_default?: boolean;
   extremas?: boolean | 'time' | 'min' | 'max' | 'min+time' | 'max+time';
   in_brush?: boolean;
@@ -316,6 +379,34 @@ export interface ChartCardSeriesExternalConfig extends ChartCardAllSeriesExterna
   entity?: string;
   // Names the series for range_selector presets and buttons, unique in the card
   id?: string;
+  // Category charts: the series' slots, one entry each, with the series' options
+  entities?: ChartCardEntryExternalConfig[];
+}
+
+// A slot of a series in a category chart: its data options override the series'. Drawing options stay on the series
+export interface ChartCardEntryExternalConfig {
+  entity?: string;
+  // The slot's label: the entity's name by default
+  name?: EntityName;
+  attribute?: string;
+  statistics?: ChartCardStatisticsConfig;
+  group_by?: {
+    duration?: string;
+    func?: GroupByFunc;
+    fill?: GroupByFill;
+    start_with_last?: boolean;
+    align?: GroupByAlign;
+  };
+  transform?: string;
+  offset?: string;
+  invert?: boolean;
+  state_map?: ChartCardStateMap;
+  fill_raw?: GroupByFill;
+  data_generator?: string;
+  data_action?: ChartCardDataActionConfig;
+  show?: {
+    in_header?: boolean | 'raw';
+  };
 }
 
 export type ChartCardPrettyTime = 'millisecond' | 'second' | 'minute' | 'hour' | 'day' | 'week' | 'month' | 'year';
@@ -350,6 +441,7 @@ export interface ChartCardStateMapEntry {
   value?: number;
 }
 
+// By state. A number gives its name to that number: `1: { label: Heating }`
 export interface ChartCardStateMap {
   [state: string]: ChartCardStateMapEntry;
 }

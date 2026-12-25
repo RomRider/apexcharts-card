@@ -20,3 +20,27 @@ sections:
         header: { title: 'position: bottom, compact', position: bottom, mode: compact }
         yaxis: !include shared/header_layout_yaxis.yaml
         series: !include shared/header_layout_series.yaml
+  # At most half of the card, then they scroll
+  - type: grid
+    cards:
+      - type: custom:apexcharts-card
+        chart_type: polarArea
+        graph_span: 1y
+        grid_options: { columns: 6 }
+        header: { title: A year of slices }
+        series:
+          - &slices { entity: sensor.random0_100, cycle: year, unit: kWh, data_generator: 'const points = []; for (let t = start.getTime(); t < end.getTime(); t += 86400000) points.push([t, 1000 + 100 * new Date(t).getMonth()]); return points;' }
+      - type: custom:apexcharts-card
+        chart_type: funnel
+        graph_span: 1y
+        grid_options: { columns: 6 }
+        header: { title: 'position: bottom', position: bottom }
+        series:
+          - *slices
+      - type: custom:apexcharts-card
+        chart_type: polarArea
+        graph_span: 1d
+        grid_options: { rows: 4 }
+        header: { title: A day of slices }
+        series:
+          - { <<: *slices, cycle: day }

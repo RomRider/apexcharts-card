@@ -7,6 +7,7 @@ type ApexYAxis = ApexCharts.ApexYAxis;
 
 // #1386: states that aren't numbers, like a binary_sensor's, are drawn at a number: their state_map `value`, or 1 for
 // on and 0 for off. Wherever the card shows a value of such a series, a value found here shows its state.
+// A number shows as a number, unless the state_map names it: `1: { label: Heating }`.
 
 const DEFAULTS: [string, number][] = [
   ['on', 1],
@@ -24,12 +25,20 @@ export function stateValue(state: unknown, map?: ChartCardStateMap): number | un
   return DEFAULTS.find(([name]) => name === state)?.[1];
 }
 
-/** The states of a series and their numbers: the state_map values first, then on and off unless mapped. */
-export function stateTable(map?: ChartCardStateMap): [string, number][] {
-  const mapped = Object.entries(map ?? {}).flatMap(([key, entry]): [string, number][] =>
-    typeof entry?.value === 'number' ? [[KEY_STATES[key] ?? key, entry.value]] : [],
+/**
+ * The states of a series and their numbers: the state_map values first, then the numbers the state_map names, then on
+ * and off unless mapped. Only the named numbers for a series of numbers (without `hasStates`).
+ */
+export function stateTable(map?: ChartCardStateMap, hasStates = true): [string, number][] {
+  const entries = Object.entries(map ?? {});
+  const named = entries.flatMap(([key, entry]): [string, number][] =>
+    entry?.label && !Number.isNaN(parseFloat(key)) ? [[key, parseFloat(key)]] : [],
   );
-  return [...mapped, ...DEFAULTS.filter(([state]) => !mapped.some(([name]) => name === state))];
+  if (!hasStates) return named;
+  const mapped = entries.flatMap(([key, entry]): [string, number][] =>
+    typeof entry?.value === 'number' && Number.isNaN(parseFloat(key)) ? [[KEY_STATES[key] ?? key, entry.value]] : [],
+  );
+  return [...mapped, ...named, ...DEFAULTS.filter(([state]) => !mapped.some(([name]) => name === state))];
 }
 
 /** The state drawn at `value`, the first one when several are; undefined for any other value. */
@@ -60,36 +69,62 @@ export function stateFormatter(
   return (state) => ha.formatEntityState?.(stateObj, state) ?? state;
 }
 
-/**
- * The text shown for a value of a series that has states (GraphEntry.hasStates): the label of the state drawn at
- * that value. undefined for any other value, which shows as a number.
- */
-export function valueLabel(
-  value: number | null | undefined,
-  serie: { entity: string; attribute?: string; state_map?: ChartCardStateMap },
-  hasStates: boolean | undefined,
-  hass: unknown,
-): string | undefined {
-  if (!hasStates) return undefined;
-  const state = valueState(value, stateTable(serie.state_map));
-  return state === undefined ? undefined : stateLabel(state, serie.state_map, stateFormatter(hass, serie.entity, serie.attribute));
+type LabelledSerie = { entity: string; attribute?: string; state_map?: ChartCardStateMap };
+
+function labelOf(state: string, serie: LabelledSerie, hass: unknown): string {
+  return stateLabel(state, serie.state_map, stateFormatter(hass, serie.entity, serie.attribute));
 }
 
 /**
- * The label of `value` on a y-axis whose series all draw states: the state drawn there, each one when the series draw
- * different states there ("On / Eco"), empty between states. undefined when one of the series doesn't draw states (or
- * there is none): the axis keeps its numbers.
+ * The text shown for a value of a series: the label of the state drawn at that value when the series has states
+ * (GraphEntry.hasStates), or the name the state_map gives to the number. undefined for any other value, which shows
+ * as a number.
  */
-export function axisStateLabel(
-  series: { entity: string; attribute?: string; state_map?: ChartCardStateMap; invert?: boolean; index: number }[],
-  value: number,
-  hasStates: (serie: { index: number }) => boolean | undefined,
+export function valueLabel(
+  value: number | null | undefined,
+  serie: LabelledSerie,
+  hasStates: boolean | undefined,
   hass: unknown,
 ): string | undefined {
-  if (!series.length || !series.every(hasStates)) return undefined;
-  // An inverted series is drawn upside down
-  const labels = series.flatMap((serie) => valueLabel(serie.invert ? -value : value, serie, true, hass) ?? []);
-  return [...new Set(labels)].join(' / ');
+  const state = valueState(value, stateTable(serie.state_map, !!hasStates));
+  return state === undefined ? undefined : labelOf(state, serie, hass);
+}
+
+/** The text of the entity's own state or attribute, which `raw` shows. undefined for a number without a name. */
+export function rawLabel(entity: HassEntityState | undefined, serie: LabelledSerie, hass: unknown): string | undefined {
+  const state = serie.attribute ? entity?.attributes[serie.attribute] : entity?.state;
+  if (stateValue(state, serie.state_map) !== undefined) return labelOf(state, serie, hass);
+  return valueLabel(parseFloat(state), serie, false, hass);
+}
+
+// What a series draws (GraphEntry): states that aren't numbers, or only numbers the state_map names
+type Drawn = { hasStates: boolean; onlyNamed: boolean };
+// undefined for a series that doesn't draw its values
+type DrawnOf = (serie: { index: number }) => Drawn | undefined;
+
+const drawsStates = (drawn: Drawn | undefined): drawn is Drawn => !!drawn && (drawn.hasStates || drawn.onlyNamed);
+
+/**
+ * The label of `value` on a y-axis whose series all have one there: the state drawn there, each one when the series
+ * draw different states there ("On / Eco"). When the series only draw states, it's empty between them. undefined
+ * otherwise: the axis keeps its number.
+ */
+export function axisStateLabel(
+  series: (LabelledSerie & { invert?: boolean; index: number })[],
+  value: number,
+  drawnOf: DrawnOf,
+  hass: unknown,
+): string | undefined {
+  // ApexCharts stacks positive columns a millionth higher (Range.js), which its top tick takes
+  const tick = Number(value.toPrecision(6));
+  const labels = series.map((serie) => {
+    const drawn = drawnOf(serie);
+    // An inverted series is drawn upside down
+    return drawn && valueLabel(serie.invert ? -tick : tick, serie, drawn.hasStates, hass);
+  });
+  const texts = labels.filter((label) => label !== undefined);
+  if (!series.length || (texts.length < labels.length && !series.every((serie) => drawsStates(drawnOf(serie))))) return undefined;
+  return [...new Set(texts)].join(' / ');
 }
 
 type AxisFormatter = (value: number, ...rest: unknown[]) => string | string[];
@@ -123,10 +158,12 @@ export function statShowsState(stat: string): boolean {
  */
 export function axisStateRange(
   series: { state_map?: ChartCardStateMap; invert?: boolean; index: number }[],
-  hasStates: (serie: { index: number }) => boolean | undefined,
+  drawnOf: DrawnOf,
 ): [number, number] | undefined {
-  if (!series.length || !series.every(hasStates)) return undefined;
-  const values = series.flatMap((serie) => stateTable(serie.state_map).map(([, value]) => (serie.invert && value ? -value : value)));
+  if (!series.length || !series.every((serie) => drawsStates(drawnOf(serie)))) return undefined;
+  const values = series.flatMap((serie) =>
+    stateTable(serie.state_map, drawnOf(serie)?.hasStates).map(([, value]) => (serie.invert && value ? -value : value)),
+  );
   return [Math.min(...values), Math.max(...values)];
 }
 
@@ -136,10 +173,10 @@ type Extremes = { min: [number, number | null]; max: [number, number | null] };
 export function withStateRange<T extends Extremes>(
   range: T | undefined,
   map: ChartCardStateMap | undefined,
-  hasStates: boolean | undefined,
+  drawn: Drawn | undefined,
 ): T | undefined {
-  if (!range || !hasStates) return range;
-  const values = stateTable(map).map(([, value]) => value);
+  if (!range || !drawsStates(drawn)) return range;
+  const values = stateTable(map, drawn.hasStates).map(([, value]) => value);
   const lowest = Math.min(...values);
   const highest = Math.max(...values);
   const [min, max] = [range.min[1], range.max[1]];

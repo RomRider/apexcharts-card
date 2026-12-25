@@ -1,0 +1,65 @@
+title: Data action
+path: data-action
+panel: true
+cards:
+  - type: grid
+    columns: 2
+    square: false
+    cards:
+      # Both series share one call
+      - type: custom:apexcharts-card
+        graph_span: 7d
+        span: { start: day }
+        header: { title: 'Forecast: one call for two series' }
+        all_series_config:
+          entity: weather.demo_weather_south
+          data_action:
+            action: weather.get_forecasts
+            data: { type: daily }
+        series:
+          - name: Temperature
+            type: rangeArea
+            unit: °C
+            data_generator: |
+              return response[entity.entity_id].forecast.map((day) => [day.datetime, [day.templow, day.temperature], day.temperature]);
+          - name: Rain
+            type: column
+            unit: mm
+            data_generator: |
+              return response[entity.entity_id].forecast.map((day) => [day.datetime, day.precipitation]);
+      # The arrows ask for the events of the period shown
+      - type: custom:apexcharts-card
+        chart_type: timeline
+        graph_span: 1d
+        span: { start: day }
+        header: { title: 'Calendar: the events of the period', show_states: false }
+        range_selector: { navigation: true, presets: [{ name: 1d, max: 4 }] }
+        series:
+          - entity: calendar.calendar_1
+            data_action:
+              action: calendar.get_events
+              data:
+                start_date_time: '[[[ return start; ]]]'
+                end_date_time: '[[[ return end; ]]]'
+            data_generator: |
+              return response[entity.entity_id].events.flatMap((event) => [[event.start, event.summary], [event.end, null]]);
+      # This entity has no hourly forecast: the message of Home Assistant, and the other series
+      - type: custom:apexcharts-card
+        graph_span: 7d
+        span: { start: day }
+        header: { title: 'A failed action and one that works' }
+        all_series_config: { entity: weather.demo_weather_south }
+        series:
+          - name: Hourly
+            data_action: { action: weather.get_forecasts, data: { type: hourly } }
+            data_generator: return response[entity.entity_id].forecast.map((day) => [day.datetime, day.temperature]);
+          - name: Daily
+            data_action: { action: weather.get_forecasts, data: { type: daily } }
+            data_generator: return response[entity.entity_id].forecast.map((day) => [day.datetime, day.temperature]);
+      # Returns nothing: Home Assistant refuses it, the light must not change
+      - type: custom:apexcharts-card
+        header: { title: 'An action that returns nothing: the light stays as it is' }
+        series:
+          - entity: light.bed_light
+            data_action: { action: light.toggle }
+            data_generator: return [];

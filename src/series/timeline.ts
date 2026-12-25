@@ -117,6 +117,14 @@ export function timelineState(value: unknown): string | null {
   return typeof value === 'string' ? value : String(value);
 }
 
+/** The states a timeline series' data_generator returns, as `[timestamp, state]` points, in order */
+export function generatedStates(data: unknown): StatePoint[] {
+  if (!Array.isArray(data) || !data.every((point) => Array.isArray(point) && Number.isFinite(point[0]))) {
+    throw new Error('data_generator of a timeline series must return [timestamp, state] points');
+  }
+  return data.map(([time, state]): StatePoint => [time, timelineState(state)]).sort((a, b) => a[0] - b[0]);
+}
+
 /**
  * What to keep from the cached states, and where to fetch the rest from: the state in
  * effect at the start and everything after it are kept, and only newer states are
@@ -155,7 +163,7 @@ export interface TimelinePoint {
 /**
  * The series given to ApexCharts: one per row, one bar per segment. `resolve` turns the
  * colors into ones ApexCharts can draw (see computeColor()). Labels written on the bars are
- * black or white, whichever reads better on the bar; on a (mostly) transparent bar, they
+ * black or white, depending on the bar (see computeTextColor); on a (mostly) transparent bar, they
  * use `transparentText`, the card's text color.
  */
 export function timelineSeries(
@@ -163,6 +171,7 @@ export function timelineSeries(
   colors: StateColors,
   resolve: (color: string) => string = (color) => color,
   transparentText = '#000',
+  haContrast?: boolean,
 ): { name: string; data: TimelinePoint[] }[] {
   return rows.map((row) => ({
     name: row.name,
@@ -175,7 +184,7 @@ export function timelineSeries(
         fillColor,
         state: segment.state,
         label: stateLabel(segment.state, row.stateMap, row.format),
-        textColor: fill.isValid && fill.getAlpha() >= 0.5 ? computeTextColor(fillColor) : transparentText,
+        textColor: fill.isValid && fill.getAlpha() >= 0.5 ? computeTextColor(fillColor, haContrast) : transparentText,
       };
     }),
   }));
@@ -201,7 +210,7 @@ export function timelineTooltip(point: TimelinePoint, formatTime: (time: number)
   );
 }
 
-const UNSUPPORTED_SERIES_OPTIONS = ['statistics', 'data_generator', 'color_threshold', 'type', 'invert'];
+const UNSUPPORTED_SERIES_OPTIONS = ['statistics', 'color_threshold', 'type', 'invert'];
 
 /** Why a `chart_type: timeline` config can't be drawn, or undefined when it can. */
 export function timelineConfigError(config: ChartCardExternalConfig): string | undefined {
@@ -221,8 +230,8 @@ export function timelineConfigError(config: ChartCardExternalConfig): string | u
 }
 
 /**
- * Where the last state of a row ends: now (the default, never past the end of the chart),
- * the end of the chart, or its own change with extend_to: false (it is then not drawn).
+ * Where the last state of a row ends, never past the end of the chart: now (the default), the end
+ * of the chart, or its own change with extend_to: false or when it starts after now (it is then not drawn).
  */
 export function timelineRowEnd(
   extendTo: 'end' | 'now' | false | undefined,
@@ -230,9 +239,8 @@ export function timelineRowEnd(
   now: number,
   end: number,
 ): number {
-  if (extendTo === false) return lastChange;
   if (extendTo === 'end') return end;
-  return Math.min(now, end);
+  return Math.min(extendTo === false ? lastChange : Math.max(now, lastChange), end);
 }
 
 /**

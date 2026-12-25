@@ -1,6 +1,6 @@
 # `color_threshold` Options
 
-`color_threshold` colors a series by its values: a list of thresholds, each with a `value` and a `color`. A line or an area blends from the color of one threshold to the next; a column takes the color of the threshold below its value. For a hard break instead of a blend, give two thresholds the same `value`, see [Hard color breaks](../examples/features.md#hard-color-breaks).
+`color_threshold` colors a series by its values: a list of thresholds, each with a `value` and a `color`. A line or an area blends from the color of one threshold to the next; a column takes the color of the threshold below its value. The cells of a [heatmap](../charts/heatmap.md#colors) blend like a line. For a hard break instead of a blend, give two thresholds the same `value`, see [Hard color breaks](../examples/features.md#hard-color-breaks).
 
 | Name | Type | Default | Description |
 | ---- | :--: | :-----: | ----------- |
@@ -16,7 +16,7 @@ When a series of the card has a `color_threshold`:
 
 It works with:
 
-* `chart_type`: `radialBar`, `line`, `scatter`, `pie`, `donut`
+* `chart_type`: `radialBar`, `line`, `scatter`, `pie`, `donut`, `bar` for its columns only, and [`heatmap`](../charts/heatmap.md#colors): the other [category charts](../charts/category.md) refuse it
 * `series`'s `type`: `column`, `area`, `line`, `rangeArea`
 
 Some notes:
@@ -25,6 +25,7 @@ Some notes:
 * For `series`'s `type: area`:
     * Only the filled area will be displayed with the gradient. It is not possible to do so for the line.
     * It works better with `stroke_width: 1` or `stroke_width: 0`
+* In a `bar` chart, the percentages and `min`/`max` are of the values in the series' slots: those of its [entries](../charts/category.md#series-with-entities), those its `data_generator` [names](../charts/category.md#slots-from-a-data_generator), or those of its [`cycle`](../charts/cycle.md). In a heatmap, they are of all the values of the chart
 * For `chart_type: radialBar`, the values are compared with the state of the entity, not with the percentage that its `min` and `max` give
 * If using `invert: true`, the values in `color_threshold` should stay the same as with `invert: false`.
 

@@ -370,6 +370,63 @@ describe('presetConfig', () => {
     expect(custom.series[1].group_by?.duration).toBe('5min');
   });
 
+  it('leaves the buckets of group_by alone on a category chart, whose group_by covers the whole window', () => {
+    const bar = card({ chart_type: 'bar' });
+    const adapted = presetConfig(bar, builtIn('this_year'), true);
+    expect(adapted.series[0].statistics).toEqual({ type: 'change', period: 'month' });
+    expect(adapted.series[1].group_by).toEqual({ func: 'avg', duration: '1h' });
+    expect(presetConfig(bar, builtIn('this_month'), true, 'week').series[1].group_by).toEqual({ func: 'avg', duration: '1h' });
+  });
+
+  it('leaves the statistics of a series with a cycle alone: their period is that of its slots', () => {
+    const statistics = { type: 'change' as const };
+    const bar = card({ chart_type: 'bar', series: [{ entity: 'sensor.a', statistics, cycle: 'day' }, { entity: 'sensor.a', statistics }] });
+    for (const config of [presetConfig(bar, builtIn('this_year'), true), presetConfig(bar, preset({}), false, 'month')]) {
+      expect(config.series.map((serie) => serie.statistics?.period)).toEqual([undefined, 'month']);
+    }
+  });
+
+  it('leaves the buckets alone too when it is the preset that sets the cycle', () => {
+    const usual = { chart_type: 'bar' as const, all_series_config: { cycle: 'week' as const } };
+    const adapted = presetConfig(card(), builtIn('last_year', { config: usual }), true);
+    expect(adapted.series.map((serie) => [serie.cycle, serie.statistics?.period, serie.group_by?.duration]).slice(0, 2)).toEqual([
+      ['week', 'hour', undefined],
+      ['week', undefined, '1h'],
+    ]);
+    const one = presetConfig(card(), builtIn('last_year', { config: { chart_type: 'bar', series: [{ index: 1, cycle: 'week' }] } }), true);
+    expect(one.series[1].group_by?.duration).toBe('1h');
+  });
+
+  it('leaves the length of the points of an xy chart alone, also when it is the preset that makes the chart one', () => {
+    const statistics = { type: 'change' as const };
+    const series = [{ entity: 'sensor.a', x: 'sensor.b', statistics, group_by: { duration: '1d' } }, { entity: 'sensor.a', x: 'sensor.b', group_by: { func: 'avg' as const } }];
+    const kept = [[undefined, '1d'], [undefined, undefined]];
+    const buckets = (config: ReturnType<typeof presetConfig>) => config.series.map((serie) => [serie.statistics?.period, serie.group_by?.duration]);
+    expect(buckets(presetConfig(card({ chart_type: 'xy', series }), builtIn('this_year'), true))).toEqual(kept);
+    expect(buckets(presetConfig(card({ series }), builtIn('this_year', { config: { chart_type: 'xy' } }), true))).toEqual(kept);
+  });
+
+  it('gives the statistics of the entries of a category chart the bucket size too', () => {
+    const bar = card({
+      chart_type: 'bar',
+      series: [{ name: 'Energy', entities: [{ entity: 'sensor.a', statistics: { type: 'change', period: 'hour' } }, { entity: 'sensor.b' }] }],
+    });
+    const entries = (config: ChartCardExternalConfig) => config.series[0].entities?.map((entry) => entry.statistics);
+    expect(entries(presetConfig(bar, builtIn('this_year'), true))).toEqual([{ type: 'change', period: 'month' }, undefined]);
+    expect(entries(presetConfig(bar, preset({}), false, 'week'))).toEqual([{ type: 'change', period: 'week' }, undefined]);
+  });
+
+  it('compares the series on the category charts that draw a previous period only', () => {
+    const compares = (chart_type: ChartCardExternalConfig['chart_type']) =>
+      presetConfig(card({ chart_type }), preset({}), false, undefined, ['-1span']).series[0].compare;
+    expect(compares('bar')).toEqual(['-1span']);
+    expect(compares('radar')).toEqual(['-1span']);
+    expect(compares('line')).toEqual(['-1span']);
+    expect(compares('polarArea')).toBeUndefined();
+    expect(compares('funnel')).toBeUndefined();
+    expect(compares('treemap')).toBeUndefined();
+  });
+
   it("merges the card's all_series_config into the series, as a default", () => {
     const cfg = presetConfig(
       card({ all_series_config: { type: 'column', statistics: { type: 'max' } } }),

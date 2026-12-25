@@ -115,6 +115,12 @@ describe('configFromForm', () => {
     expect(config.series[0].group_by).toBe('');
   });
 
+  it("drops an empty category, which the list's Add leaves, and the list once empty", () => {
+    const config = { type: 'custom:apexcharts-card', chart_type: 'bar', categories: ['Kitchen', ''] };
+    expect(configFromForm(config).categories).toEqual(['Kitchen']);
+    expect(configFromForm({ ...config, categories: [''] })).not.toHaveProperty('categories');
+  });
+
   it('keeps the config as it is when there is nothing to change', () => {
     const config = { type: 'custom:apexcharts-card', series: 'not a list', header: { title: '' } };
     expect(configFromForm(config)).toEqual(config);
@@ -285,6 +291,25 @@ describe('the summary of each series in the list of series', () => {
     expect(seriesSummary({ type: 'area', name: 'Forecast', data_generator: 'return [];' })).toBe(
       'Forecast · area · data_generator',
     );
+  });
+
+  it("names the entries of a series with entities, and a category chart's group_by over the whole period", () => {
+    const levels = {
+      name: 'Levels',
+      group_by: { func: 'avg' },
+      entities: [{ entity: 'sensor.a', name: 'Kitchen' }, { entity: 'sensor.b' }, { entity: 'sensor.c', name: { entity: true } }],
+    };
+    expect(seriesSummary(levels, { chart_type: 'bar' })).toBe('Levels · Kitchen, sensor.b, sensor.c · avg');
+    expect(seriesSummary({ entity: 'sensor.a', group_by: { func: 'max', duration: '1d' } }, { chart_type: 'radar' })).toBe('max 1d');
+    expect(seriesSummary({ entity: 'sensor.a', cycle: 'week' }, { chart_type: 'bar' })).toBe('cycle: week');
+    expect(seriesSummary({ entity: 'sensor.a', cycle: { length: 'day' }, statistics: { type: 'max' } }, { chart_type: 'bar' })).toBe('statistics: max · cycle: day');
+    expect(seriesSummary({ entity: 'sensor.a', cycle: 'day', rows: 'weekday' }, { chart_type: 'heatmap' })).toBe('cycle: day · rows: weekday');
+    const day = { entity: 'sensor.a', statistics: { type: 'change' }, group_by: { duration: '1d' } };
+    expect(seriesSummary({ ...day, x: 'sensor.b' }, { chart_type: 'xy' })).toBe('statistics: change · x: sensor.b');
+    expect(seriesSummary({ ...day, x: { entity: 'sensor.b' } }, { chart_type: 'xy' })).toBe('statistics: change · x: sensor.b');
+    // The summary of the form: with the card's chart type
+    const form = configToForm({ type: 'custom:apexcharts-card', chart_type: 'treemap', series: [levels] });
+    expect(form.series.map((s) => (s as { summary?: string }).summary)).toEqual(['Levels · Kitchen, sensor.b, sensor.c · avg']);
   });
 
   it('is in the form only: shown under each series, and never given back to the card', () => {

@@ -97,6 +97,7 @@ export const stylesApex: CSSResultGroup = css`
   .states-left div#header__states,
   .states-right div#header__states {
     flex-flow: column nowrap;
+    align-items: stretch;
     height: calc(100% + 10px);
   }
   #header__states.valign-start {
@@ -107,6 +108,21 @@ export const stylesApex: CSSResultGroup = css`
   }
   #header__states.valign-end {
     justify-content: flex-end;
+  }
+
+  /* The slices of a polar area or a funnel, as a legend: at most half of the card with the title, they scroll */
+  ha-card.section .wrapper.header-slices {
+    grid-template-rows: fit-content(50%) min-content 1fr min-content;
+  }
+  ha-card.section .wrapper.header-slices.states-bottom {
+    grid-template-rows: min-content min-content 1fr fit-content(40%) min-content;
+  }
+  ha-card.section .wrapper.header-slices #header:not(.floating) {
+    overflow-y: auto;
+  }
+  /* A negative margin would leave some pixels to scroll: a scrollbar on every card */
+  ha-card.section .wrapper.header-slices #header #header__states {
+    margin-bottom: 0;
   }
 
   /* header.size, and the CSS variables a theme or card-mod can set, which win over the preset */
@@ -222,6 +238,11 @@ export const stylesApex: CSSResultGroup = css`
     flex: 0 1 auto;
     min-width: 10%;
     position: relative;
+  }
+
+  /* Reached with the keyboard: the ring inside, or the header cuts it */
+  #states__state:focus-visible {
+    outline-offset: -2px;
   }
 
   /* header.states_align */
@@ -635,6 +656,14 @@ export const stylesApex: CSSResultGroup = css`
   .card-tooltip-on .apexcharts-xcrosshairs {
     display: none;
   }
+  /* The points of an xy chart's line don't show, but its dot in the legend does */
+  .apexcharts-legend-marker [fill-opacity='0'] {
+    fill-opacity: 1;
+  }
+  /* A heatmap's cell without a value, which ApexCharts colors as a 0 */
+  .apexcharts-heatmap-rect:not([val]) {
+    display: none;
+  }
   /* The time tooltip is placed by the card (_placeTooltip): ApexCharts' own position, which it writes on the element
      at each move, would show in the frames before the card's, and put it out of the card */
   ha-card.time-tooltip .apexcharts-tooltip[data-card-placed] {
@@ -734,7 +763,10 @@ export const stylesApex: CSSResultGroup = css`
     font-weight: 500;
   }
 
-  /* header.mode: compact: the name, value and stats of a series on one line */
+  /* header.mode: compact: the name, value and stats of a series on one line. A name alone on the line of the others */
+  #header__states.mode-compact {
+    align-items: baseline;
+  }
   #header__states.mode-compact #states__state {
     display: flex;
     align-items: baseline;
@@ -745,6 +777,10 @@ export const stylesApex: CSSResultGroup = css`
     padding-top: 2px;
     padding-bottom: 2px;
     line-height: 1.4;
+  }
+  /* The states' box only takes back the padding under them, or the header cuts the tails of their letters */
+  #header #header__states.mode-compact {
+    margin-bottom: -2px;
   }
   #header__states.mode-compact #state__name {
     order: -1;

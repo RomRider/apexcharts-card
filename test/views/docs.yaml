@@ -374,6 +374,41 @@ cards:
       - { entity: cover.garage_door, name: Garage }
       - { entity: lock.front_door, name: Front door }
       - { entity: climate.hvac, attribute: hvac_action, name: HVAC }
+  # timeline_generator.png
+  - type: custom:apexcharts-card
+    chart_type: timeline
+    graph_span: 24h
+    span: { start: day }
+    now: { show: true }
+    header: { show: true, title: Today, show_states: true, colorize_states: true }
+    all_series_config: { show: { datalabels: true, in_header: before_now } }
+    series:
+      - entity: sensor.temperature
+        name: Tariff
+        extend_to: end
+        data_generator: |
+          const h = 3600 * 1000;
+          return [[0, 'cheap'], [7, 'expensive'], [11, 'cheap'], [17, 'expensive'], [21, 'cheap']]
+            .map(([hour, state]) => [start.getTime() + hour * h, state]);
+        state_map:
+          cheap: { color: '#2ecc71', label: Cheap }
+          expensive: { color: '#e74c3c', label: Expensive }
+      - entity: sensor.temperature
+        name: Lawn
+        data_generator: |
+          return [[5, 7.5], [19, 22]].flatMap(([from, to]) => [
+            [start.getTime() + from * 3600 * 1000, 'watering'],
+            [start.getTime() + to * 3600 * 1000, null],
+          ]);
+        state_map: { watering: { color: '#3498db', label: Watering } }
+      - entity: sensor.temperature
+        name: Flower beds
+        data_generator: |
+          return [[7.5, 9.5], [13, 15]].flatMap(([from, to]) => [
+            [start.getTime() + from * 3600 * 1000, 'watering'],
+            [start.getTime() + to * 3600 * 1000, null],
+          ]);
+        state_map: { watering: { color: '#3498db', label: Watering } }
   # area_fade_zero.png
   - type: custom:apexcharts-card
     graph_span: 24h
@@ -466,3 +501,238 @@ cards:
             if (t + 2.4e6 <= last) pts.push([t + 2.4e6, 'off']);
           }
           return pts;
+  # category-todo.png: the to-do lists of docs/source/charts/category.md, their answer made up (no todo entities here)
+  - type: custom:apexcharts-card
+    chart_type: bar
+    header:
+      title: To-do lists
+      icon: mdi:clipboard-list
+    series:
+      - entity: sensor.outside_temperature
+        name: To do
+        data_generator: "return [['Shopping list', 7], ['Chores', 4], ['Garden', 2]];"
+      - entity: sensor.outside_temperature
+        name: Done
+        data_generator: "return [['Shopping list', 12], ['Chores', 9], ['Garden', 5]];"
+  # cycle-solar.png: the solar power of docs/source/charts/cycle.md, made up: 7 days, today until 14:00
+  - type: custom:apexcharts-card
+    chart_type: bar
+    graph_span: 7d
+    span: { end: day }
+    header:
+      title: Solar power
+      icon: mdi:solar-power
+    all_series_config:
+      entity: sensor.outside_temperature
+      unit: W
+      float_precision: 0
+      group_by: { duration: 30min, func: avg, fill: 'null' }
+      data_generator: |
+        const HALF = 1800000, points = [];
+        const clouds = [0.9, 0.55, 1, 0.8, 0.95, 0.7];
+        const dips = [1, 1, 1, 1, 1, 1, 1, 1, 0.95, 0.6, 0.75, 1, 1, 0.97, 0.8, 1, 1];
+        const midnight = end.getTime() - 24 * 2 * HALF;
+        for (let t = start.getTime(); t < end.getTime(); t += HALF) {
+          const h = (new Date(t).getHours() + new Date(t).getMinutes() / 60) + 0.25;
+          const sun = h < 6 || h > 21 ? 0 : 4200 * Math.sin(((h - 6) / 15) * Math.PI) ** 1.4;
+          if (t < midnight) points.push([t, sun * clouds[Math.floor((t - start.getTime()) / (48 * HALF)) % 6]]);
+          else if (h < 14) points.push([t, sun * dips[Math.max(0, Math.floor((h - 6) * 2))]]);
+        }
+        return points;
+    series:
+      - name: Usual day
+        type: area
+        color: gray
+        cycle: day
+      - name: Today
+        type: line
+        color: orange
+        cycle: { length: day, periods: 1 }
+  # cycle-temperature.png: the first example of docs/source/charts/cycle.md, its temperature made up
+  - type: custom:apexcharts-card
+    chart_type: bar
+    graph_span: 30d
+    header:
+      title: Average temperature
+      icon: mdi:thermometer
+    series:
+      - entity: sensor.outside_temperature
+        cycle: day
+        data_generator: |
+          const HOUR = 3600000, points = [];
+          for (let t = Math.ceil(start.getTime() / HOUR) * HOUR; t < end.getTime(); t += HOUR) {
+            const h = new Date(t).getHours();
+            // The coldest at 6:00, the warmest at 16:00
+            const day = h < 6 || h > 16 ? Math.cos((((h + 8) % 24) / 14) * Math.PI) : -Math.cos(((h - 6) / 10) * Math.PI);
+            points.push([t, 15.5 + 4.5 * day + 1.5 * Math.sin(t / (40 * HOUR))]);
+          }
+          return points;
+  # cycle-year.png: this year against the last one of docs/source/charts/cycle.md, made up: October not over
+  - type: custom:apexcharts-card
+    chart_type: bar
+    graph_span: 1y
+    span: { start: year }
+    header:
+      title: Energy by month
+      icon: mdi:calendar
+    series:
+      - entity: sensor.energy_consumption
+        name: Energy
+        cycle: year
+        compare: -1y
+        group_by: { func: avg, fill: 'null' }
+        data_generator: |
+          const months = [612, 548, 497, 402, 338, 301, 322, 315, 334, 168];
+          const before = [655, 590, 521, 446, 352, 318, 309, 331, 362, 437, 541, 633];
+          const last = end.getFullYear() < new Date().getFullYear() || (end.getMonth() === 0 && end.getFullYear() === new Date().getFullYear());
+          return (last ? before : months).map((value, month) => [new Date(start.getFullYear(), month, 2).getTime(), value]);
+  # heatmap-week.png: the first example of docs/source/charts/heatmap.md, its power made up
+  - type: custom:apexcharts-card
+    chart_type: heatmap
+    graph_span: 8w
+    header:
+      title: Power
+      icon: mdi:flash
+    series:
+      - entity: sensor.outside_temperature
+        name: Power
+        unit: W
+        float_precision: 0
+        cycle: day
+        rows: weekday
+        data_generator: |
+          const HOUR = 3600000, points = [];
+          for (let t = Math.ceil(start.getTime() / HOUR) * HOUR; t < end.getTime(); t += HOUR) {
+            const at = new Date(t), h = at.getHours() + 0.5, day = at.getDay(), weekend = day === 0 || day === 6;
+            const peak = (hour, width, high) => high * Math.exp(-(((h - hour) / width) ** 2));
+            // Washing on Wednesday, late on Friday and Saturday
+            const own = (day === 3 ? peak(10, 1.6, 900) : 0) + (day === 5 || day === 6 ? peak(22, 1.8, 700) : 0);
+            points.push([t, 210 + peak(weekend ? 9.5 : 7.3, 1.3, weekend ? 500 : 900) + peak(12.7, 1.3, weekend ? 1200 : 450) + peak(19, 1.9, 1700) + (weekend ? peak(15.5, 2.4, 650) : 0) + own]);
+          }
+          return points;
+  # heatmap-rooms.png: the rooms of docs/source/charts/heatmap.md, made up: this month until the 24th
+  - type: custom:apexcharts-card
+    chart_type: heatmap
+    graph_span: 1month
+    span: { start: month }
+    header:
+      title: Rooms
+      icon: mdi:thermometer
+    all_series_config:
+      entity: sensor.outside_temperature
+      unit: °C
+      cycle: month
+      color_threshold: [{ value: 17, color: blue }, { value: 20, color: green }, { value: 23, color: orange }, { value: 25, color: red }]
+    series:
+      - { name: Living room, group_by: &daily { func: avg, fill: 'null' }, data_generator: "return Array.from({ length: 24 }, (_, i) => [start.getTime() + (i + 0.5) * 86400000, 21.4 + 0.9 * Math.sin(i / 3) + 0.4 * Math.sin(i * 2.3)]);" }
+      - { name: Bedroom, group_by: *daily, data_generator: "return Array.from({ length: 24 }, (_, i) => [start.getTime() + (i + 0.5) * 86400000, 18.6 + 0.9 * Math.sin(i / 3 + 0.8) + 0.4 * Math.sin(i * 1.9)]);" }
+      - { name: Bathroom, group_by: *daily, data_generator: "return Array.from({ length: 24 }, (_, i) => [start.getTime() + (i + 0.5) * 86400000, 22.8 + 1.5 * Math.sin(i / 4 + 2) + 0.5 * Math.sin(i * 2.9)]);" }
+  # heatmap-lessons.png: the table of docs/source/charts/heatmap.md
+  - type: custom:apexcharts-card
+    chart_type: heatmap
+    header:
+      title: Lessons
+      icon: mdi:school
+    categories: [Mon, Tue, Wed, Thu, Fri]
+    series:
+      - entity: sensor.outside_temperature
+        name: Lessons
+        unit: h
+        float_precision: 0
+        show: { datalabels: true }
+        data_generator: |
+          const lessons = {
+            Maths: { Mon: 2, Thu: 1, Fri: 1 },
+            English: { Mon: 1, Tue: 2, Fri: 1 },
+            History: { Tue: 1, Thu: 2 },
+            Science: { Mon: 1, Wed: 2, Fri: 2 },
+            Sport: { Wed: 3 },
+          };
+          return Object.entries(lessons).flatMap(([lesson, days]) => Object.entries(days).map(([day, hours]) => [lesson, day, hours]));
+  # xy-heating.png: the first example of docs/source/charts/xy.md, made up
+  - type: custom:apexcharts-card
+    chart_type: xy
+    header:
+      title: Heating by outdoor temperature
+      icon: mdi:heat-pump
+    series:
+      - entity: sensor.heat_pump_energy
+        name: Heat pump
+        trend: true
+        show: { in_header: true }
+        x: { name: Outdoor temperature, unit: °C }
+        data_generator: |
+          const seed = (n) => { const x = Math.sin(n * 12.9898) * 43758.5453; return x - Math.floor(x); };
+          return Array.from({ length: 90 }, (_, i) => {
+            const t = 9 - i / 9 + 3.5 * Math.sin(i / 4.3) + 4 * (seed(i) - 0.5);
+            return [t, Math.max(2, 25 - 1.25 * t + 5 * (seed(i + 200) - 0.5))];
+          });
+  # xy-compare.png: this winter against the last one of docs/source/charts/xy.md, made up
+  - type: custom:apexcharts-card
+    chart_type: xy
+    header:
+      title: Since the new insulation
+      icon: mdi:home-thermometer
+    graph_span: 90d
+    series:
+      - entity: sensor.heat_pump_energy
+        name: Heat pump
+        trend: true
+        compare: -1y
+        show: { in_header: true, header_compare: false }
+        x: { name: Outdoor temperature, unit: °C }
+        data_generator: |
+          const seed = (n) => { const x = Math.sin(n * 12.9898) * 43758.5453; return x - Math.floor(x); };
+          const before = end.getTime() < Date.now() - 86400000;
+          const from = before ? 400 : 0;
+          return Array.from({ length: 90 }, (_, i) => {
+            const t = 8 - i / 11 + 3.5 * Math.sin(i / (before ? 5.1 : 4.3)) + 4 * (seed(i + from) - 0.5);
+            return [t, Math.max(2, (before ? 31 - 1.5 * t : 23 - 1.1 * t) + 4 * (seed(i + from + 200) - 0.5))];
+          });
+  # xy-sun.png: the sun of docs/source/charts/xy.md, made up: at 45° north on December 21st, until 14:00
+  - type: custom:apexcharts-card
+    chart_type: xy
+    header:
+      title: The sun today
+      icon: mdi:weather-sunny
+    series:
+      - entity: sensor.outside_temperature
+        name: Elevation
+        unit: °
+        type: area
+        color: orange
+        show: { in_header: true }
+        x: { name: Azimuth, unit: ° }
+        data_generator: |
+          const rad = Math.PI / 180, lat = 45 * rad, dec = -23.4 * rad, points = [];
+          for (let minutes = 0; minutes <= 14 * 60; minutes += 10) {
+            const hour = (minutes / 4 - 180) * rad;
+            const height = Math.asin(Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * Math.cos(hour));
+            const side = Math.atan2(Math.sin(hour), Math.cos(hour) * Math.sin(lat) - Math.tan(dec) * Math.cos(lat));
+            if (height > 0) points.push([180 + side / rad, height / rad]);
+          }
+          return points;
+  # xy-curve.png: the heating curve of docs/source/charts/xy.md, its points made up
+  - type: custom:apexcharts-card
+    chart_type: xy
+    header:
+      title: Heating curve
+      icon: mdi:radiator
+    series:
+      - entity: sensor.outside_temperature
+        name: Flow temperature
+        opacity: 0.5
+        show: { in_header: true }
+        x: { name: Outdoor temperature, unit: °C }
+        data_generator: |
+          const seed = (n) => { const x = Math.sin(n * 12.9898) * 43758.5453; return x - Math.floor(x); };
+          return Array.from({ length: 168 }, (_, i) => {
+            const t = 4 + 4 * Math.sin(i / 24 * 2 * Math.PI - 2) + 5 * Math.sin(i / 60) + seed(i) - 0.5;
+            return [t, 37.5 - 0.62 * t + (t < 0 ? 0.35 * t : 0) + 2.4 * (seed(i + 300) - 0.5)];
+          });
+      - entity: sensor.outside_temperature
+        name: Curve
+        type: line
+        z_index: 1
+        data_generator: |
+          return [[-15, 48], [0, 38], [20, 25]];

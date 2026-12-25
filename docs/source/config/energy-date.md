@@ -32,8 +32,8 @@ cards:
       today: graph_span
     ```
 
-* The series that group their data and don't set their bucket themselves (`statistics` without `period`, `group_by` without `duration`) take the buckets of Home Assistant's energy cards: hours up to 3 days, days beyond, months for whole months over 35 days. Those that set it keep theirs.
-* When the picker **compares**, with the previous period or with the same period a year before, the series are drawn again over it, as with [`compare: true`](series.md#comparing-with-previous-periods) on each of them, but as far back as the picker's compared period: `Consumption (-1y)`. A series with a bigger `compare` keeps its own number of periods, each that far back.
+* The series that group their data and don't set their bucket themselves (`statistics` without `period`, `group_by` without `duration`) take the buckets of Home Assistant's energy cards: hours up to 3 days, days beyond, months for whole months over 35 days. Those that set it keep theirs. On a [category chart](../charts/category.md#over-a-period), a `group_by` keeps its own `duration`, by default the whole period: only the `statistics` `period` changes. A series with a [`cycle`](../charts/cycle.md) keeps both, and so do those of an [xy chart](../charts/xy.md#what-a-point-is).
+* When the picker **compares**, with the previous period or with the same period a year before, the series are drawn again over it, as with [`compare: true`](series.md#comparing-with-previous-periods) on each of them, but as far back as the picker's compared period: `Consumption (-1y)`. A polar area, a funnel, a treemap and a heatmap aren't compared. A series with a bigger `compare` keeps its own number of periods, each that far back.
 * A period that ends later than now: the last value is drawn up to its end, as with any span that ends in the future. `extend_to: now` on the series stops it at now.
 * Until the dashboard has a picker, the chart shows its own `graph_span`.
 * The picker sets the period: a `range_selector`, or `sync` with `follow`, can't be used with it. Other cards can still share the hover and the zoom with `sync`.

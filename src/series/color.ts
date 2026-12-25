@@ -178,6 +178,16 @@ export function computeColor(color: string | undefined, host?: HTMLElement): str
   return value;
 }
 
+/**
+ * A transparent color (as computeColor() gives it), more so by `opacity`: ApexCharts draws it without the opacity of its
+ * series. Any other color as it is.
+ */
+export function fadeTransparent(color: string, opacity: number): string {
+  const parsed = new TinyColor(color);
+  const alpha = parsed.getAlpha();
+  return parsed.isValid && alpha < 1 ? parsed.setAlpha(alpha * opacity).toHex8String() : color;
+}
+
 export function computeColors(colors: string[] | undefined, host?: HTMLElement): string[] {
   if (!colors) return [];
   return colors.map((color) => computeColor(color, host));

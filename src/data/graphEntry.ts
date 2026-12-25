@@ -1,5 +1,8 @@
 import { CodeScope, liveHass, variablesOf } from './eval-hass';
+import { callDataAction, DataActionError } from './data-action';
 import { timeWeightedAverage } from './time-weighted';
+import { Cycle, CycleFormat, cycleLabels, cycleOf, cycleStarts, cycleTicks, foldCycle, foldRows, rowLabels } from './cycle';
+import { firstWeekday } from './first-weekday';
 import { HomeAssistant } from 'custom-card-helpers';
 import {
   ChartCardSeriesConfig,
@@ -14,7 +17,7 @@ import {
   Statistics,
   StatisticValue,
 } from '../types/types';
-import { isUsingServerTimezone, log, pointFromObject } from '../utils/utils';
+import { errorText, isUsingServerTimezone, log, pointFromObject } from '../utils/utils';
 import { addDuration, bucketStarts, Duration, historyStart, parseDuration, subtractDuration } from './duration';
 import { periodStart, pointsToDate, sumToDate } from './to-date';
 import { drawnAt, statisticsPeriodDuration } from './column-buckets';
@@ -26,10 +29,14 @@ import { DEFAULT_STATISTICS_PERIOD, DEFAULT_STATISTICS_TYPE, moment } from '../c
 import SparkMD5 from 'spark-md5';
 import { ChartCardSpanExtConfig, GroupByFunc, StatisticsPeriod } from '../types/types-config';
 import * as pjson from '../../package.json';
-import { resumeStateCache, StatePoint, timelineState } from '../series/timeline';
+import { valueAtNow } from '../series/series-state';
+import { generatedStates, resumeStateCache, StatePoint, timelineState } from '../series/timeline';
 import { edgeConfig, mergeEdges, rangePoints, splitGeneratedRange } from '../series/range-area';
 import { curveBetween, isChartEdge } from '../series/band-edges';
 import { candlePoints, splitGeneratedCandles } from '../series/candlestick';
+import { GeneratedSlot, generatedSlots } from '../series/category';
+import { generatedGrid, GridRow } from '../series/heatmap';
+import { generatedPairs } from '../series/xy';
 import { windowPoints } from './window-points';
 import { stateTable, stateValue } from '../series/state-values';
 
@@ -101,7 +108,6 @@ const LOOK: { [option in keyof ChartCardSeriesConfig]?: undefined } = {
   stack_group: undefined,
   z_index: undefined,
   yaxis_id: undefined,
-  extend_to: undefined,
   invert: undefined,
   unit: undefined,
   float_precision: undefined,
@@ -197,19 +203,47 @@ export default class GraphEntry {
 
   private _groupByDuration: Duration;
 
+  private _cycle?: Cycle;
+  // The buckets on the calendar of a cycle, or of the points of an xy chart, in place of those counted back from the end
+  private _slot?: Cycle['slot'];
+
   // The same for two series that load the same data: the card keeps the data loaded when only their look differs
   public readonly dataKey: string;
 
   // Whether the data came once
   public loaded = false;
-  // Whether the series met states that aren't numbers (on, off, a state_map's): its values show as these states
-  public hasStates = false;
+  // Whether the series met states that aren't numbers (on, off, a state_map's), whatever a transform makes of them
+  public ofStates = false;
+  // `onlyNamed`, for the history or the slots it was read from
+  private _named?: { points: [unknown, number | null][]; only: boolean };
+  // Why the last `data_action` failed, for the card to show
+  public actionError?: string;
+  // How the card writes hours and days, for the names of the slots of a `cycle`
+  public cycleFormat: () => Omit<CycleFormat, 'weekStart'> = () => ({ lang: 'en', hour12: false });
+  // On a category chart, set by the card: the points of its data_generator named by text are slots (see `slots`)
+  public namesSlots = false;
+  // On a heatmap, set by the card: its data_generator may give rows and columns
+  public givesRows = false;
+  // On an xy chart, set by the card for a series without `x`: its data_generator gives [x, y], no times
+  public givesPairs = false;
+  // Why the slots its data_generator names can't be drawn, for the card to show
+  public slotsError?: string;
+  // The slots of a category chart its data_generator names, its values those of no time (see generatedSlots), or those of
+  // its `cycle`
+  public slots?: GeneratedSlot[];
+  // The rows of a heatmap its `rows` splits its `cycle` into, or its data_generator gives: `slots` has the cells of all
+  public grid?: GridRow[];
+  // The names of the slots of its `cycle` under the axis (see cycleTicks)
+  public ticks?: string[][];
+  // `series[index]`, in its messages
+  private _name: string;
   // The end of the window it came for
   private _loadedTo?: number;
 
   // The series' `transform`, compiled once: it runs for every point of the history
   private _transform?: Transform;
 
+  private _codeHass: HomeAssistant;
   private _variables: Record<string, unknown>;
 
   constructor(
@@ -221,7 +255,8 @@ export default class GraphEntry {
     scope: CodeScope = {},
   ) {
     // The card's `variables`, for transform and data_generator: their code reads the hass of the moment
-    this._variables = variablesOf(liveHass(() => this._hass, scope).hass);
+    this._codeHass = liveHass(() => this._hass, scope).hass;
+    this._variables = variablesOf(this._codeHass);
     const aggregateFuncMap = {
       avg: this._average,
       max: this._maximum,
@@ -236,13 +271,17 @@ export default class GraphEntry {
       time_avg: timeWeightedAverage,
     };
     this._cache = config.statistics ? false : cache;
+    // A compared period is its series', the one of the config
+    this._name = `series[${config.compare_of ?? index}]`;
     this._entityID = config.entity;
     this._graphSpan = graphSpan;
     this._config = config;
     this._func = aggregateFuncMap[config.group_by.func];
     this._groupByDuration = parseDuration(config.group_by.duration, `series[${index}].group_by.duration`);
+    this._cycle = cycleOf(config, `series[${index}]`);
+    this._slot = this._cycle ? this._cycle.slot : config.point_slot;
     // The values of the `variables` too, when the code that makes the points uses them
-    const variables = [config.transform, config.data_generator].some((code) => /\bvariables\b/.test(code ?? '')) && scope.variables;
+    const variables = [config.transform, config.data_generator, JSON.stringify(config.data_action)].some((code) => /\bvariables\b/.test(code ?? '')) && scope.variables;
     // A state_map's labels and colors are its look, its values are data
     const stateMap = config.state_map && stateTable(config.state_map);
     this.dataKey = SparkMD5.hash(
@@ -262,12 +301,28 @@ export default class GraphEntry {
   set hass(hass: HomeAssistant) {
     this._hass = hass;
     this._entityState = this._hass.states[this._entityID];
-    if (this._entityState && stateValue(this._rawState(this._entityState), this._config.state_map) !== undefined) {
-      this.hasStates = true;
-    }
+    // Not with a data_generator: its points tell, a calendar that is on may have numbers
+    const state = this._entityState && this._rawState(this._entityState);
+    if (stateValue(state, this._config.state_map) !== undefined && !this._config.data_generator) this.ofStates = true;
     // Home Assistant's feed leaves out the first state of an entity that comes back: opened again then
     if (!this._entityState) this._closeFeed();
     this._edges?.forEach((edge) => (edge.hass = hass));
+  }
+
+  /** Whether its values show as these states: not with a transform, which returns numbers (not run on a data_generator) */
+  get hasStates(): boolean {
+    return this.ofStates && (!this._config.transform || !!this._config.data_generator);
+  }
+
+  /** Whether all its values are numbers the state_map names, of two or more: its y-axis shows the names, like states */
+  get onlyNamed(): boolean {
+    const points: [unknown, number | null][] = this.slots ?? this.history;
+    if (this._named?.points !== points) {
+      const names = stateTable(this._config.state_map, false).map(([, value]) => value);
+      const values = names.length > 1 ? points.flatMap(([, value]) => (value === null ? [] : [value])) : [];
+      this._named = { points, only: values.length > 0 && values.every((value) => names.includes(value)) };
+    }
+    return this._named.only;
   }
 
   /** Called when the history has new states, for the next update */
@@ -299,11 +354,6 @@ export default class GraphEntry {
   // The raw states of a timeline series, as text (null for a gap)
   get states(): StatePoint[] {
     return this._states || [];
-  }
-
-  get lastStateText(): string | null {
-    const states = this.states;
-    return states.length > 0 ? states[states.length - 1][1] : null;
   }
 
   set cache(cache: boolean) {
@@ -351,22 +401,20 @@ export default class GraphEntry {
     return this.history.slice(this._leadIn, this.history.length - this._leadOut);
   }
 
+  /** The times of the points left out of historyInside, or of a band's edges */
+  get outsideTimes(): number[] {
+    const [points = []] = this._points(false);
+    const [before, after] = this._computedLow ? [this._bandLeadIn, this._bandLeadOut] : [this._leadIn, this._leadOut];
+    return [...points.slice(0, before), ...points.slice(points.length - after)].map(([ts]) => ts);
+  }
+
   get lastState(): number | null {
     const history = this.historyInside;
     return history.length > 0 ? history[history.length - 1][1] : null;
   }
 
   public nowValue(now: number, before: boolean): number | null {
-    const history = this.historyInside;
-    if (history.length === 0) return null;
-    const index = history.findIndex((point, index, arr) => {
-      if (!before && point[0] > now) return true;
-      // The point in effect at now: the last one, when the data stops before now
-      if (before && point[0] <= now && (!arr[index + 1] || arr[index + 1][0] > now)) return true;
-      return false;
-    });
-    if (index === -1) return null;
-    return history[index][1];
+    return valueAtNow(this.historyInside, now, before);
   }
 
   /**
@@ -594,8 +642,16 @@ export default class GraphEntry {
     // Already checked in _updateHistory(), but TS doesn't carry the narrowing
     // across methods, so _entityState needs to be checked again here.
     if (!this._entityState) return false;
+    // The days and months of statistics are Home Assistant's: the same dates there, wherever the browser is
+    if (this._slot && this._cycleTimezone !== this._timezone) {
+      [start, end] = [start, end].map((date) => moment(date).tz(this._cycleTimezone as string, true).toDate());
+    }
     let startHistory = new Date(start);
-    if (this._config.group_by.func !== 'raw') {
+    const starts = this._slot && cycleStarts(start.getTime(), end.getTime(), this._slot, this._cycleTimezone);
+    if (starts) {
+      if (starts.length < 3) return this._keepSlots([], start, end, []);
+      startHistory = new Date(starts[0]);
+    } else if (this._config.group_by.func !== 'raw') {
       startHistory = new Date(historyStart(start.getTime(), end.getTime(), this._groupByDuration, this._timezone));
     }
 
@@ -615,19 +671,47 @@ export default class GraphEntry {
 
     if (this._config.data_generator) {
       history = await this._generateData(start, end);
+      if (this.givesPairs) {
+        this._computedHistory = generatedPairs(history.data, (raw) => (typeof raw === 'number' ? raw : this._value(String(raw))));
+        return this._computedHistory.length > 0;
+      }
       if (this._config.type === 'rangeArea') {
         const band = splitGeneratedRange(history.data);
         [history.data, lowData, highData] = [band.history, band.low, band.high];
       } else if (candle) {
         const candles = splitGeneratedCandles(history.data);
         [history.data, openData, highData, lowData] = [candles.history, candles.open, candles.high, candles.low];
-      } else {
+      }
+      const timed = this._cycle ? 'cycle' : this._config.group_by.func !== 'raw' ? 'group_by.func' : undefined;
+      let grid = this.givesRows ? generatedGrid(history.data, this._name, timed, (raw) => (typeof raw === 'number' ? raw : this._value(String(raw)))) : undefined;
+      if (!grid && this._config.type !== 'rangeArea' && !candle) {
         // Text values are states, numbers in text are numbers. What comes after the value stays (see pointFromObject)
         history.data = history.data.map((point) =>
           Array.isArray(point) && typeof point[1] === 'string'
             ? ([point[0], this._value(point[1]), ...point.slice(2)] as unknown as HistoryPoint)
             : point,
         );
+      }
+      let named: ReturnType<typeof generatedSlots> = grid
+        ? { slots: grid.rows.flatMap(({ slots }) => slots), error: grid.error }
+        : this.namesSlots
+          ? generatedSlots(history.data, this._name, timed)
+          : undefined;
+      // Nothing after names: no slots, rather than one of its own
+      if (this.slots && !this._cycle && !history.data.length) {
+        named = { slots: [] };
+        if (this.grid) grid = { rows: [] };
+      }
+      if (this.givesRows && !named && !this._cycle && history.data.length) {
+        named = { slots: [], error: `${this._name}.data_generator: on a heatmap, gives [column, value] or [row, column, value] with names as text, or the times of a cycle` };
+      }
+      // Only now: a run that failed leaves the slots it had
+      this.slots = named?.slots;
+      this.grid = grid?.rows;
+      this.slotsError = named?.error;
+      if (named) {
+        this._computedHistory = undefined;
+        return named.slots.length > 0;
       }
     } else {
       let skipInitialState = false;
@@ -674,7 +758,8 @@ export default class GraphEntry {
         const newHistory = await this._fetchPeriodOnce(fetchStart, fetchEnd, leadsIn);
         if (newHistory && newHistory.length > 0) {
           updateGraphHistory = true;
-          const { align } = this._config.statistics;
+          // In the bucket on the calendar they start in
+          const align = this._slot ? 'start' : this._config.statistics.align;
           const period = this.statisticsPeriod;
           // HA writes no row for a period without a valid state: an empty row for each marks the gap, as unavailable
           // does in the history. Periods follow HA's calendar (months, DST), in its time zone.
@@ -730,7 +815,8 @@ export default class GraphEntry {
             let keep = first;
             while (keep > 0 && newStateHistory[keep][0] > from) keep--;
             let stop = last;
-            while (stop >= 0 && stop < rows.length - 1 && newStateHistory[stop][0] < to) stop++;
+            // With `extend_to: false`, the line ends at its last point in the chart (#1412)
+            while (this._config.extend_to !== false && stop >= 0 && stop < rows.length - 1 && newStateHistory[stop][0] < to) stop++;
             const empty = first === -1 || first > last;
             [leadIn, leadOut] = empty ? [0, 0] : [first - keep, stop - last];
             const cut = (points: EntityCachePoints) => (empty ? [] : points.slice(keep, stop + 1));
@@ -810,7 +896,7 @@ export default class GraphEntry {
     [this._bandLeadIn, this._bandLeadOut] = [leadIn, leadOut];
     if (!history || history.data.length === 0) {
       this._computedHistory = undefined;
-      return false;
+      return this._slot ? this._keepSlots([], start, end, starts || []) : false;
     }
     if (candle) {
       // A candle opens and closes on the value of the series; from a history, its high and low are its states too
@@ -823,12 +909,19 @@ export default class GraphEntry {
       // A bucket ends where the next starts, the last one at the end of the graph, and none after now
       const limit = this._config.data_generator ? Infinity : Date.now();
       const bucketed = (data: EntityCachePoints, func: (items: EntityCachePoints, end: number) => number | null) =>
-        this._dataBucketer({ ...cache, data }, startHistory, end).map(
+        this._dataBucketer({ ...cache, data }, startHistory, end, starts || undefined).map(
           (bucket, i, all): HistoryPoint => [
             bucket.timestamp,
             func(bucket.data, Math.min(all[i + 1]?.timestamp ?? end.getTime(), limit)),
           ],
         );
+      if (starts) {
+        // A bucket of nulls has no value, where a sum of them is 0
+        const values = bucketed(history.data, (items, bucketEnd) =>
+          items.every(([, value]) => value === null) ? null : this._func(items, bucketEnd),
+        );
+        return this._keepSlots(values.map(([ts, value], i) => ({ start: ts, end: starts[i + 2], value })), start, end, starts);
+      }
       const res = bucketed(history.data, (items, bucketEnd) => this._func(items, bucketEnd));
       this._ungrouped = { points: history.data, from: startHistory.getTime(), to: end.getTime() };
       // A bucket of a band spans from its lowest low to its highest high
@@ -856,8 +949,56 @@ export default class GraphEntry {
     return true;
   }
 
+  // The time zone of the slots of a cycle: the chart's, but the days and months of statistics are Home Assistant's. So
+  // are those of an xy chart, whatever they come from: its two sides pair by the start of the day
+  private get _cycleTimezone(): string | undefined {
+    const days = typeof this._config.point_slot === 'string' || ['day', 'month'].includes(this._config.statistics?.period ?? '');
+    return days ? this._hass?.config.time_zone : this._timezone;
+  }
+
+  // What the buckets on the calendar are for: the slots of a cycle, or the points of an xy chart, those that are over
+  private _keepSlots(buckets: Parameters<typeof foldCycle>[0], start: Date, end: Date, starts: number[]): boolean {
+    if (this._cycle) return this._foldCycle(buckets, start, end, starts);
+    const until = this._until(end);
+    const over = buckets.filter((bucket) => bucket.end <= until).map(({ start: ts, value }): HistoryPoint => [ts, value]);
+    this._computedHistory = over.length ? over : undefined;
+    return over.some(([, value]) => value !== null);
+  }
+
+  // Up to when a bucket is over: now, or the end of a window in the past. The points of a data_generator all are, those to come too
+  private _until(end: Date): number {
+    return this._config.data_generator ? end.getTime() : Math.min(Date.now(), end.getTime());
+  }
+
+  // The slots of a `cycle`, all of them, from its buckets in the window from `start` to `end`, in the rows of its `rows`. Whether one
+  // has a value. `starts`: see cycleStarts
+  private _foldCycle(buckets: Parameters<typeof foldCycle>[0], start: Date, end: Date, starts: number[]): boolean {
+    const cycle = this._cycle as Cycle;
+    const weekStart = firstWeekday(this._hass?.locale);
+    const until = this._until(end);
+    const format = { ...this.cycleFormat(), weekStart };
+    const labels = cycleLabels(cycle, format);
+    const slotsOf = (cells: (number | null)[]) => labels.map((label, i): GeneratedSlot => [label, cells[i]]);
+    const { rows } = this._config;
+    if (rows) {
+      const folded = foldRows(buckets, starts.slice(1, -1), cycle, rows, start.getTime(), until, this._cycleTimezone, weekStart);
+      const names = rowLabels(rows, folded.map(({ start }) => start), format, this._cycleTimezone);
+      this.grid = folded.map(({ values }, i) => ({ name: names[i], slots: slotsOf(values) }));
+      this.slots = this.grid.flatMap(({ slots }) => slots);
+    } else {
+      this.slots = slotsOf(foldCycle(buckets, cycle, until, this._cycleTimezone, weekStart));
+    }
+    this.ticks = cycleTicks(cycle, format);
+    this._computedHistory = undefined;
+    return this.slots.some(([, value]) => value !== null);
+  }
+
   // Timeline series: the raw states as text, cached like the numeric history.
   private async _fetchStates(start: Date, end: Date): Promise<boolean> {
+    if (this._config.data_generator) {
+      this._states = generatedStates((await this._generateData(start, end)).data);
+      return this._states.length > 0;
+    }
     const cached = this._cache ? await this._getCache<StateEntryCache>(this._entityID) : undefined;
     const usable = cached?.span === this._graphSpan ? cached : undefined;
     const resumed = resumeStateCache(usable?.data, start.getTime(), usable?.last_updated);
@@ -912,7 +1053,7 @@ export default class GraphEntry {
   // The number drawn for a state: what the transform returns, else the number of a state that isn't one (stateValue)
   private _value(state: unknown, item?: HassHistoryEntry | StatisticValue | HassEntityState): number | null {
     const mapped = stateValue(state, this._config.state_map);
-    if (mapped !== undefined) this.hasStates = true;
+    if (mapped !== undefined) this.ofStates = true;
     if (this._config.transform && item) return parseState(this._applyTransform(state, item));
     return mapped ?? parseState(state);
   }
@@ -961,7 +1102,21 @@ export default class GraphEntry {
     return this._hass?.callApi('GET', url);
   }
 
+  // The answer of the `data_action`, if any
+  private async _actionResponse(start: Date, end: Date): Promise<unknown> {
+    if (!this._config.data_action) return undefined;
+    try {
+      const response = await callDataAction(this._config.data_action, this._entityID, this._codeHass, start, end);
+      this.actionError = undefined;
+      return response;
+    } catch (e) {
+      if (e instanceof DataActionError) this.actionError = e.message;
+      throw e;
+    }
+  }
+
   private async _generateData(start: Date, end: Date): Promise<EntityEntryCache> {
+    const response = await this._actionResponse(start, end);
     const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
     let data;
     try {
@@ -972,25 +1127,30 @@ export default class GraphEntry {
         'hass',
         'moment',
         'variables',
+        // Only with a data_action: a generator may have its own `const response`, which would be a syntax error
+        ...(this._config.data_action ? ['response'] : []),
         `'use strict'; ${this._config.data_generator}`,
       );
       // Nothing, like an attribute that isn't there yet: no points
-      data = (await datafn(this._entityState, start, end, this._hass, moment, this._variables)) ?? [];
+      data = (await datafn(this._entityState, start, end, this._hass, moment, this._variables, response)) ?? [];
     } catch (e) {
       const generator = this._config.data_generator || '';
       const funcTrimmed = generator.length <= 100 ? generator.trim() : `${generator.trim().substring(0, 98)}...`;
-      if (!(e instanceof Error)) throw new Error(`${e} in '${funcTrimmed}'`);
+      if (!(e instanceof Error)) throw new Error(`${errorText(e)} in '${funcTrimmed}'`);
       e.message = `${e.name}: ${e.message} in '${funcTrimmed}'`;
       e.name = 'Error';
       throw e;
     }
     // A Date or date string timestamp becomes a number, which time_delta and offsets can add to (#1225)
-    if (Array.isArray(data)) {
+    if (Array.isArray(data) && !this.givesPairs) {
       // rangeArea and candlestick points are arrays only, their checks reject anything else
       const objects = this._config.type !== 'rangeArea' && this._config.type !== 'candlestick';
       data = data
         .map((point) => (objects ? pointFromObject(point) : point))
-        .map((point) => (Array.isArray(point) ? [new Date(point[0]).getTime(), ...point.slice(1)] : point));
+        // A name of a slot stays text (see namesSlots)
+        .map((point) =>
+          Array.isArray(point) && !(this.namesSlots && typeof point[0] === 'string') ? [new Date(point[0]).getTime(), ...point.slice(1)] : point,
+        );
     }
     return {
       span: 0,
@@ -1063,7 +1223,8 @@ export default class GraphEntry {
     const { period, type, align } = this._config.statistics || {};
     const rows = await this._fetchStatistics(from(period), to(period), period);
     const first = rows?.find((row) => row.end > start.getTime())?.start ?? Infinity;
-    const line = ['line', 'area', 'rangeArea'].includes(this._config.type || 'line') && type !== 'change';
+    // Not on the calendar: the hours would only count in the first of their buckets
+    const line = !this._slot && ['line', 'area', 'rangeArea'].includes(this._config.type || 'line') && type !== 'change';
     this._hourlyBefore = -Infinity;
     this._loadedPeriod = period;
     if (period === '5minute' && (line || this._config.period_picked) && first - start.getTime() >= 5 * 60 * 1000) {
@@ -1103,20 +1264,24 @@ export default class GraphEntry {
     return undefined;
   }
 
-  private _dataBucketer(history: EntityEntryCache, from: Date, to: Date): HistoryBuckets {
-    const buckets: HistoryBuckets = bucketStarts(
-      from.getTime(),
-      to.getTime(),
-      this._groupByDuration,
-      this._timezone,
-    ).map((timestamp) => ({ timestamp, data: [] }));
+  // `starts`: of the buckets of a cycle, else counted back from the end
+  private _dataBucketer(
+    history: EntityEntryCache,
+    from: Date,
+    to: Date,
+    starts = bucketStarts(from.getTime(), to.getTime(), this._groupByDuration, this._timezone),
+  ): HistoryBuckets {
+    const buckets: HistoryBuckets = starts.map((timestamp) => ({ timestamp, data: [] }));
     // Each entry goes into the last bucket starting at or before it. Entries before the first
     // bucket or at/after the start of the last one are dropped. Bucket timestamps are sorted,
     // so a binary search keeps this fast with many points and small group_by durations.
     // `before[i]`: the state strictly before bucket i starts: the last real one for start_with_last, the last one with
     // time_avg, which leaves the unavailable time out
     const before: (EntityCachePoints[number] | undefined)[] = [];
-    const timeAvg = this._config.group_by.func === 'time_avg';
+    const { func } = this._config.group_by;
+    // On the calendar, the highest and the lowest count the state a bucket starts with, as the average does
+    const extreme = !!this._slot && !this._config.statistics && (func === 'min' || func === 'max');
+    const held = func === 'time_avg' || extreme;
     // The last point before the first bucket: a cached history has it there, where a fresh one has the state in
     // effect at the start of the first bucket. fill: last carries it either way.
     let beforeFirst: EntityCachePoints[number] | undefined;
@@ -1131,7 +1296,7 @@ export default class GraphEntry {
       }
       if (lo > 0 && lo < buckets.length) buckets[lo - 1].data.push(entry);
       if (lo === 0 && (beforeFirst?.[0] ?? -Infinity) <= entry[0]) beforeFirst = entry;
-      if ((entry[1] !== null || timeAvg) && lo < buckets.length && (before[lo]?.[0] ?? -Infinity) <= entry[0]) before[lo] = entry;
+      if ((entry[1] !== null || held) && lo < buckets.length && (before[lo]?.[0] ?? -Infinity) <= entry[0]) before[lo] = entry;
     });
     for (let i = 1; i < buckets.length; i++) before[i] ??= before[i - 1];
     let lastNonNullBucketValue: number | null = beforeFirst?.[1] ?? null;
@@ -1141,9 +1306,11 @@ export default class GraphEntry {
       // `last` and `zero` don't fill the future, unless the data is generated
       const past = bucket.timestamp <= now || !!this._config.data_generator;
       // An empty bucket keeps its fill value: starting it too would turn `fill: zero` into a drop.
-      // With time_avg, a past bucket always starts with the state it holds: its true average when empty
+      // `held`: a past bucket always starts with the state it holds, its true average when empty. Unless it has its own
+      // there, as the hourly statistics before the history do
       const start = before[index];
-      if (start && ((this._config.group_by.start_with_last && bucket.data.length > 0) || (timeAvg && past))) {
+      const holds = held && past && bucket.data[0]?.[0] !== bucket.timestamp;
+      if (start && ((this._config.group_by.start_with_last && bucket.data.length > 0) || holds)) {
         bucket.data.unshift([bucket.timestamp, start[1]]);
       }
       // `zero` fills a bucket without a value, whether it has no data or only unavailable states

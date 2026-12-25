@@ -50,11 +50,67 @@ Unquoted `on`, `off`, `yes` and `no` keys work too: Home Assistant's YAML reads 
         color: grey
 ```
 
-Other things to know:
+## Schedules and future states
 
-* The header shows the current state of each series.
-* With `show: { datalabels: true }` on a series, its state is written on each bar that is wide enough, in black or white depending on the bar's color.
-* The last state lasts until now, not until the end of the chart: with `span: end: day`, the rest of the day stays empty. Use `extend_to: end` to change that, or `extend_to: false` to stop at the last change.
+A [`data_generator`](../advanced/data-generator.md) gives a row its states instead of the entity's history, for example from a schedule in an attribute. They can be in the future.
+
+![Timeline with a data_generator](../images/timeline_generator.png)
+
+```yaml
+type: custom:apexcharts-card
+chart_type: timeline
+graph_span: 24h
+span:
+  start: day
+now:
+  show: true
+header:
+  show: true
+  show_states: true
+  colorize_states: true
+all_series_config:
+  show:
+    datalabels: true
+    # The state in effect now, not the last one of the day
+    in_header: before_now
+series:
+  # tariffs: [{ start: '2026-12-16T00:00:00', name: 'cheap' }, ...]
+  - entity: sensor.electricity_tariff
+    name: Tariff
+    extend_to: end
+    data_generator: |
+      return entity.attributes.tariffs.map((tariff) => [new Date(tariff.start), tariff.name]);
+    state_map:
+      cheap:
+        color: '#2ecc71'
+        label: Cheap
+      expensive:
+        color: '#e74c3c'
+        label: Expensive
+  # runs: [{ start: '2026-12-16T06:00:00', end: '2026-12-16T08:00:00' }, ...]
+  - entity: sensor.irrigation_lawn
+    name: Lawn
+    data_generator: |
+      return entity.attributes.runs.flatMap((run) => [
+        [new Date(run.start), 'watering'],
+        [new Date(run.end), null],
+      ]);
+    state_map:
+      watering:
+        color: '#3498db'
+        label: Watering
+  # Flower beds: the same as Lawn, with its own entity
+```
+
+* Return `[timestamp, state]` points. Each state lasts until the next point, and `null` leaves a gap: end a run with a `null` point.
+* A last state that starts in the future has no end, so it isn't drawn. Add a `null` point where it ends, or set `extend_to: end` to draw it until the end of the chart.
+* Without a `label` in `state_map`, a state is written the way Home Assistant writes the states of the entity.
+
+## Other things to know
+
+* The header shows the last state of each series. Choose another one with [`in_header`](../config/series.md#series-show-options): `before_now` for the state in effect now, `after_now` for the next one, or `raw` for the entity's own state.
+* With `show: { datalabels: true }` on a series, its state is written on each bar that is wide enough, in black or white depending on the bar's color. To get the same choice as in Home Assistant's history graph, set [`ha_label_contrast: true`](../config/main.md) on the card.
+* A last state in the past lasts until now, not until the end of the chart: with `span: end: day`, the rest of the day stays empty. Use `extend_to: end` to change that, or `extend_to: false` to stop at the last change.
 * `transform` can return any value (it becomes the state's text) or `null` to hide that period.
 * Outside a sections view, the chart is as tall as its rows (36px each, plus the time axis): change it with `apex_config: { chart: { height: 300 } }`. In a sections view, it fills its cell: change it with `grid_options.rows`. Change the bar thickness with `apex_config: { plotOptions: { bar: { barHeight: '50%' } } }`.
-* `group_by` (other than `raw`), `statistics`, `data_generator`, `color_threshold`, `invert`, `series.type`, `stacked`, `yaxis`, `compare`, `show.header_stats`, `show.chart_stats` and the brush are not available with `timeline`.
+* `group_by` (other than `raw`), `statistics`, `color_threshold`, `invert`, `series.type`, `stacked`, `yaxis`, `compare`, `show.header_stats`, `show.chart_stats` and the brush are not available with `timeline`.

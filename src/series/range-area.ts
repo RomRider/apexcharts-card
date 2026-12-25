@@ -37,7 +37,8 @@ export function rangeAreaConfigError(config: ChartCardExternalConfig): string | 
     if (!serie.entity && followsSeries(serie)) {
       return `series[${index}]: entity is required for a band along another series or up to the top or bottom: the band is drawn while its state is on`;
     }
-    if (!serie.entity && !(entityEdge(range?.low)?.entity && entityEdge(range?.high)?.entity)) {
+    // A series with entities has no value of its own (see entrySeries)
+    if (!serie.entity && !serie.entities && !(entityEdge(range?.low)?.entity && entityEdge(range?.high)?.entity)) {
       return `series[${index}]: entity is required, unless range.low.entity and range.high.entity are both set`;
     }
     if (range && serie.type !== 'rangeArea') return `series[${index}]: range is only supported with type: rangeArea`;

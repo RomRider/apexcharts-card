@@ -15,7 +15,7 @@ export function chartHeight(config: Config): string {
   const given = chartPixels(config.apex_config);
   // In a section, the chart fills its cell
   if (config.section_mode || width !== undefined || Number.isNaN(given)) return '0px';
-  const round = ['pie', 'donut', 'radialBar'].includes(config.chart_type ?? '');
+  const round = ['pie', 'donut', 'radialBar', 'polarArea'].includes(config.chart_type ?? '');
   const space = round || sparkline?.enabled ? 0 : chartBottomSpace(config);
   if (given !== undefined) return `${given + space}px`;
   if (config.chart_type === 'timeline')

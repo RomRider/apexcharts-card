@@ -120,6 +120,41 @@ cards:
         series:
           - entity: cover.garage_door
           - entity: lock.front_door
+      # data_generator (#137): all rows cheap, then expensive 2 hours from now; the last state, on (On), only with extend_to: end
+      - type: custom:apexcharts-card
+        chart_type: timeline
+        graph_span: 12h
+        span: { start: hour, offset: -4h }
+        now: { show: true }
+        header: { show: true, title: 'data_generator: future states, in_header', show_states: true, colorize_states: true }
+        all_series_config: { show: { datalabels: true } }
+        series:
+          - entity: input_boolean.test_boolean
+            name: 'in_header true: On'
+            extend_to: now
+            data_generator: |
+              const now = Date.now();
+              return [[now - 2 * 3600000, 'cheap'], [now + 2 * 3600000, 'expensive'], [now + 4 * 3600000, 'on']];
+          - entity: input_boolean.test_boolean
+            name: 'before_now: cheap'
+            extend_to: end
+            show: { in_header: before_now }
+            data_generator: |
+              const now = Date.now();
+              return [[now - 2 * 3600000, 'cheap'], [now + 2 * 3600000, 'expensive'], [now + 4 * 3600000, 'on']];
+          - entity: input_boolean.test_boolean
+            name: 'after_now: expensive'
+            extend_to: false
+            show: { in_header: after_now }
+            data_generator: |
+              const now = Date.now();
+              return [[now - 2 * 3600000, 'cheap'], [now + 2 * 3600000, 'expensive'], [now + 4 * 3600000, 'on']];
+          - entity: input_boolean.test_boolean
+            name: 'raw: the real state'
+            show: { in_header: raw }
+            data_generator: |
+              const now = Date.now();
+              return [[now - 2 * 3600000, 'cheap'], [now + 2 * 3600000, 'expensive'], [now + 4 * 3600000, 'on']];
       # Options a timeline can't use show an error
       - type: custom:apexcharts-card
         chart_type: timeline

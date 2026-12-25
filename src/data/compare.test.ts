@@ -52,6 +52,12 @@ describe('spanOffsets, series offsets in graph_spans', () => {
     expect(offsets(undefined, '-1span')).toEqual(['-24h']);
   });
 
+  it("is the same in an entry of a category chart's series", () => {
+    const series = [{ name: 'Energy', entity: 'sensor.e', entities: [{ name: 'This week' }, { name: 'Last week', offset: '-1span' }] }];
+    const [serie] = spanOffsets({ graph_span: '1w', series } as unknown as ChartCardExternalConfig);
+    expect(serie.entities?.map((entry) => entry.offset)).toEqual([undefined, '-1w']);
+  });
+
   it('leaves other offsets and the series without one as they are', () => {
     const series = [{ entity: 'sensor.a', offset: '-1d' }, { entity: 'sensor.b' }];
     expect(spanOffsets({ graph_span: '1w', series } as ChartCardExternalConfig)).toBe(series);
@@ -117,7 +123,7 @@ describe('compareSeries, series drawn again over their previous periods', () => 
       offset: '-1w',
       compare_of: 0,
       color: DEFAULT_COLORS[0],
-      opacity: 0.35,
+      opacity: 0.5,
       show: { in_header: false, offset_in_name: true },
     });
     expect(compareOf(series[5])).toBe(1);
@@ -134,22 +140,23 @@ describe('compareSeries, series drawn again over their previous periods', () => 
       ],
     });
     // a, b, c, a -1, a -2, b -1, c -1
-    expect(series[3]).toMatchObject({ color: 'red', opacity: 0.35 });
-    expect(series[4].opacity).toBeLessThan(0.35);
+    expect(series[3]).toMatchObject({ color: 'red', opacity: 0.5 });
+    expect(series[4].opacity).toBeCloseTo(0.375);
     expect(series[5]).toMatchObject({ color: 'green', stroke_dash: [6, 4] });
-    expect(series[5].opacity).toBeUndefined();
+    expect(series[5].opacity).toBe(0.8);
     expect(series[6]).toMatchObject({ color: 'pink', stroke_dash: [6, 4] });
-    expect(series[6].opacity).toBeCloseTo(0.21);
+    expect(series[6].opacity).toBeCloseTo(0.3);
 
   });
 
   it('draws the lines of each period back fainter, thinner, and dashed then dotted', () => {
     const series = compareSeries({ ...card, series: [{ entity: 'sensor.a', color: '#ff9800', compare: 3 }] });
-    expect(series.slice(1).map((s) => [s.color, s.stroke_width, s.stroke_dash])).toEqual([
-      ['#ff980099', 1.5, [6, 4]],
-      ['#ff98005c', 1, [2, 3]],
-      ['#ff980037', 1, [8, 3, 2, 3]],
+    expect(series.slice(1).map((s) => [s.stroke_width, s.stroke_dash])).toEqual([
+      [1.5, [6, 4]],
+      [1, [2, 3]],
+      [1, [8, 3, 2, 3]],
     ]);
+    [0.8, 0.6, 0.45].forEach((opacity, i) => expect(series[i + 1].opacity).toBeCloseTo(opacity));
   });
 
   it("thins the lines from the series' own width, or the layout's", () => {
@@ -159,16 +166,16 @@ describe('compareSeries, series drawn again over their previous periods', () => 
     expect(classic[1].stroke_width).toBe(3.75);
   });
 
-  it('fades a short hex colour too, and keeps any other colour as it is', () => {
-    const series = compareSeries({
-      ...card,
-      series: [
-        { entity: 'sensor.a', color: '#f90', compare: 1 },
-        { entity: 'sensor.b', color: 'var(--accent-color)', compare: 1 },
-      ],
-    });
-    expect(series[2].color).toBe('#ff990099');
-    expect(series[3].color).toBe('var(--accent-color)');
+  it.each(['#ff9800', '#f90', 'var(--accent-color)', 'red', 'rgb(255, 0, 0)'])('fades a line in %s, keeping its colour', (color) => {
+    const series = compareSeries({ ...card, series: [{ entity: 'sensor.a', color, compare: 1 }] });
+    expect(series[1]).toMatchObject({ color, opacity: 0.8 });
+  });
+
+  it("fades a line from its series' own opacity", () => {
+    const opacities = (opacity: number) =>
+      compareSeries({ ...card, series: [{ entity: 'sensor.a', opacity, compare: 1 }] }).map((s) => s.opacity);
+    expect(opacities(0.5)).toEqual([0.5, 0.4]);
+    expect(opacities(0)).toEqual([0, 0]);
   });
 
   it("keeps the series' own show options", () => {
@@ -185,6 +192,49 @@ describe('compareSeries, series drawn again over their previous periods', () => 
     expect(compareSeries({ ...card, series }).map((s) => s.entity)).toEqual(['sensor.a', 'sensor.b', 'sensor.c', 'sensor.c']);
     expect(compareOf(compareSeries({ ...card, series })[3])).toBe(2);
     expect(compareSeries({ ...card, chart_type: 'donut', series })).toHaveLength(3);
+  });
+
+  describe('in a bar chart', () => {
+    const bar = (series: object[], options: object = {}) =>
+      compareSeries({ ...card, chart_type: 'bar', ...options, series: series as ChartCardExternalConfig['series'] });
+
+    it('draws the columns again, faded, without dashes: the default of a bar chart', () => {
+      const [, copy] = bar([{ entity: 'sensor.a', compare: true }]);
+      expect(copy).toMatchObject({ entity: 'sensor.a', offset: '-1w', compare_of: 0, opacity: 0.5 });
+      expect(copy.stroke_dash).toBeUndefined();
+      const [, line] = bar([{ entity: 'sensor.a', type: 'line', compare: true }]);
+      expect(line.stroke_dash).toEqual([6, 4]);
+    });
+
+    it('stacks the columns of each period, the default type of a bar chart', () => {
+      expect(bar([{ entity: 'sensor.a', compare: true }], { stacked: true })[1].stack_group).toBe('axis  -1w');
+    });
+
+    it('copies the entries of a series, out of the header: their own show is only in_header', () => {
+      const [, copy] = bar([
+        { name: 'T', show: { in_header: true }, compare: true, entities: [{ entity: 'sensor.a', show: { in_header: true } }, { entity: 'sensor.b' }] },
+      ]);
+      expect(copy).toMatchObject({ name: 'T', offset: '-1w', compare_of: 0, show: { in_header: false } });
+      expect(copy.entities).toEqual([{ entity: 'sensor.a' }, { entity: 'sensor.b' }]);
+    });
+
+    it('draws no copy of a series whose entries all have an offset of their own', () => {
+      expect(bar([{ name: 'T', compare: true, entities: [{ entity: 'sensor.a', offset: '-1d' }] }])).toHaveLength(1);
+      expect(bar([{ name: 'T', compare: true, entities: [{ entity: 'sensor.a', offset: '-1d' }, { entity: 'sensor.b' }] }])).toHaveLength(2);
+    });
+
+    it('compares on a radar too, not on the other charts without a time axis', () => {
+      expect(compareSeries({ ...card, chart_type: 'radar', series: [{ entity: 'sensor.a', compare: true }] })).toHaveLength(2);
+      expect(compareSeries({ ...card, chart_type: 'pie', series: [{ entity: 'sensor.a', compare: true }] })).toHaveLength(1);
+    });
+
+    it("fades a radar's fill from its own, 0.2 without an opacity, and dashes its outline", () => {
+      const [, copy] = compareSeries({ ...card, chart_type: 'radar', series: [{ entity: 'sensor.a', compare: true }] });
+      expect(copy.opacity).toBeCloseTo(0.2 * 0.8);
+      expect(copy.stroke_dash).toEqual([6, 4]);
+      const [, own] = compareSeries({ ...card, chart_type: 'radar', series: [{ entity: 'sensor.a', compare: true, opacity: 0.5 }] });
+      expect(own.opacity).toBeCloseTo(0.5 * 0.8);
+    });
   });
 
   describe('in a stacked chart', () => {
@@ -241,7 +291,7 @@ describe('compareSeries, series drawn again over their previous periods', () => 
       ['sensor.b', '-1y', 1],
     ]);
     // Faded by their place in the list
-    expect(copies[0].opacity).toBe(0.35);
+    expect(copies[0].opacity).toBe(0.5);
     expect(copies[1].stroke_dash).toEqual([6, 4]);
     expect(copies[2].stroke_dash).toEqual([2, 3]);
   });

@@ -1,6 +1,8 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import GraphEntry from './graphEntry';
 import { moment } from '../card/const';
+import { fillSeries } from '../card/card-defaults';
+import { fillXY } from '../series/xy';
 import { EntityCachePoints, EntityEntryCache, HistoryBuckets } from '../types/types';
 
 const HOUR = 3600 * 1000;
@@ -481,6 +483,15 @@ describe('GraphEntry data_generator errors', () => {
     );
   });
 
+  // Home Assistant rejects with an object
+  it.each([
+    ["{ code: 'not_found', message: 'Not found' }", 'Not found in '],
+    ["'text'", 'text in '],
+  ])('says what a generator threw: %s', async (thrown, message) => {
+    const entry = makeEntry({}, { data_generator: `throw ${thrown};` });
+    await expect(entry._generateData(new Date(T0), new Date(T0 + HOUR))).rejects.toThrow(message);
+  });
+
   it.each(['return null;', 'return entity?.attributes.prices;'])('has no points when it returns nothing (%s)', async (data_generator) => {
     const entry = makeEntry({}, { data_generator });
     entry.hass = { states: { 'sensor.test': { state: '1', attributes: {}, last_updated: '2026' } } };
@@ -514,6 +525,422 @@ describe('GraphEntry data_generator errors', () => {
     );
     const { data } = await (entry as any)._generateData(new Date(T0), new Date(T0 + HOUR));
     expect(data).toEqual([[T0, 42]]);
+  });
+});
+
+describe('GraphEntry data_action', () => {
+  const data_action = { action: 'weather.get_forecasts' };
+  const load = async (extra: Record<string, unknown>, callWS: () => Promise<unknown>) => {
+    const entry = makeEntry({ func: 'raw' }, extra);
+    entry.hass = {
+      states: { 'sensor.test': { state: '1', attributes: {}, last_updated: '2026' } },
+      services: { weather: { get_forecasts: {} } },
+      callWS,
+    };
+    const update = () => entry._updateHistory(new Date(T0), new Date(T0 + HOUR));
+    return { entry, update };
+  };
+
+  it('gives the answer to the data_generator, as `response`', async () => {
+    const { entry, update } = await load(
+      { data_action, data_generator: 'return response.list.map((v, i) => [start.getTime() + i, v]);' },
+      async () => ({ response: { list: [4, 5] } }),
+    );
+    await update();
+    expect(entry.history).toEqual([
+      [T0, 4],
+      [T0 + 1, 5],
+    ]);
+  });
+
+  it('leaves the name `response` to the generators without a data_action', async () => {
+    const { entry, update } = await load({ data_generator: 'const response = [[start.getTime(), 1]]; return response;' }, vi.fn());
+    await update();
+    expect(entry.history).toEqual([[T0, 1]]);
+  });
+
+  it('keeps the message of a failed action until one works', async () => {
+    let answer = async (): Promise<unknown> => Promise.reject({ code: 'not_found', message: 'Not found' });
+    const { entry, update } = await load({ data_action, data_generator: 'return [];' }, () => answer());
+    await expect(update()).rejects.toThrow('Not found');
+    expect(entry.actionError).toBe('data_action weather.get_forecasts: Not found');
+    answer = async () => ({ response: {} });
+    await update();
+    expect(entry.actionError).toBeUndefined();
+  });
+});
+
+// On a category chart (the card sets namesSlots), a data_generator's points named by text are slots
+describe('GraphEntry slots named by a data_generator', () => {
+  const named = async (data_generator: string, func = 'raw', state = '1') => {
+    const entry = makeEntry({ func }, { data_generator });
+    entry.namesSlots = true;
+    entry.hass = { states: { 'sensor.test': { state, attributes: {}, last_updated: '2026' } } };
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    return entry;
+  };
+
+  it('reads them as slots, text values as states, {x, y} too, and no history of its own', async () => {
+    const entry = await named("return [['Kitchen', 4], ['Door', 'on'], { x: 'Office', y: '2.5' }, ['2026-12-23', 1]];");
+    expect(entry.slots).toEqual([
+      ['Kitchen', 4],
+      ['Door', 1],
+      ['Office', 2.5],
+      ['2026-12-23', 1],
+    ]);
+    expect(entry.history).toEqual([]);
+    expect(entry.lastState).toBeNull();
+    expect(entry.slotsError).toBeUndefined();
+  });
+
+  it('keeps times, numbers or Dates, as one value', async () => {
+    const entry = await named(`return [[${T0}, 1], [new Date(${T0 + HOUR}), 2]];`);
+    expect(entry.slots).toBeUndefined();
+    expect(entry.lastState).toBe(2);
+  });
+
+  it('reads text as a time on the other charts', async () => {
+    const entry = makeEntry({ func: 'raw' }, { data_generator: `return [[new Date(${T0}).toISOString(), 3]];` });
+    entry.hass = { states: { 'sensor.test': { state: '1', attributes: {}, last_updated: '2026' } } };
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    expect(entry.slots).toBeUndefined();
+    expect(entry.history).toEqual([[T0, 3]]);
+  });
+
+  it('says why it draws nothing: names among times, or names with a group_by func', async () => {
+    const mixed = await named(`return [['A', 1], [${T0}, 2]];`);
+    expect(mixed.slots).toEqual([]);
+    expect(mixed.slotsError).toBe(
+      'series[0].data_generator: gives both slot names and times. On a category chart, a time is a number or a Date, not text',
+    );
+    const grouped = await named("return [['A', 1]];", 'avg');
+    expect(grouped.slots).toEqual([]);
+    expect(grouped.slotsError).toBe('series[0].group_by.func: needs times, and the data_generator gives slot names');
+  });
+
+  it('follows what the generator gives each time', async () => {
+    const entry = await named("return entity.state === 'names' ? [['A', 1]] : [[start.getTime(), 2], ['B', 3]];", 'raw', 'names');
+    expect(entry.slots).toEqual([['A', 1]]);
+    entry.hass = { states: { 'sensor.test': { state: 'times', attributes: {}, last_updated: '2026' } } };
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    expect(entry.slots).toEqual([]);
+    expect(entry.slotsError).toMatch(/both slot names and times/);
+    entry.hass = { states: { 'sensor.test': { state: 'names', attributes: {}, last_updated: '2026' } } };
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    expect(entry.slots).toEqual([['A', 1]]);
+    expect(entry.slotsError).toBeUndefined();
+  });
+
+  it('has no slots, rather than one of its own, once its code returns nothing after names', async () => {
+    const entry = await named("return entity.state === 'names' ? [['A', 1]] : [];", 'raw', 'names');
+    entry.hass = { states: { 'sensor.test': { state: 'none', attributes: {}, last_updated: '2026' } } };
+    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    expect(entry.slots).toEqual([]);
+    // Never any name: not known to name slots
+    expect((await named('return [];')).slots).toBeUndefined();
+  });
+
+  it('keeps its slots when a later run fails, as other series keep their points, not when it gives times', async () => {
+    const code = `if (entity.state === 'fails') throw new Error('down');
+      return entity.state === 'names' ? [['A', 1]] : [[start.getTime(), 2]];`;
+    const entry = await named(code, 'raw', 'names');
+    const update = (state: string) => {
+      entry.hass = { states: { 'sensor.test': { state, attributes: {}, last_updated: '2026' } } };
+      return entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+    };
+    await expect(update('fails')).rejects.toThrow('down');
+    expect(entry.slots).toEqual([['A', 1]]);
+    await update('times');
+    expect(entry.slots).toBeUndefined();
+    expect(entry.lastState).toBe(2);
+  });
+});
+
+describe('GraphEntry cycle', () => {
+  const DAY = 24 * HOUR;
+  // A series of the card's, its defaults filled in; T0 is a Monday
+  const folded = async (extra: Record<string, unknown>, days: number, hass: Record<string, unknown> = {}, from = T0) => {
+    const serie = { entity: 'sensor.test', ...extra } as any;
+    fillSeries(serie, 0, 'bar', `${days}d`);
+    const entry = new GraphEntry(0, days * DAY, false, serie, undefined);
+    entry.namesSlots = true;
+    entry.cycleFormat = () => ({ lang: 'en', hour12: false });
+    entry.hass = {
+      states: { 'sensor.test': { entity_id: 'sensor.test', state: '1', attributes: {}, last_updated: '2024', last_changed: '2024' } },
+      config: { time_zone: 'UTC' },
+      locale: { time_zone: 'server', first_weekday: 'monday' },
+      ...hass,
+    } as any;
+    const hasData = await entry._updateHistory(new Date(from), new Date(from + days * DAY));
+    return { entry, hasData };
+  };
+  const state = (at: number, value: string) => ({ entity_id: 'sensor.test', state: value, last_updated: new Date(at).toISOString(), last_changed: new Date(at).toISOString() });
+  const values = (entry: GraphEntry) => entry.slots?.map(([, value]) => value);
+
+  it('averages the hours of the days of its history, each held as long as it lasted', async () => {
+    // 10 the first day, 20 the second, but 0 from 6:00 to 6:30 on both
+    const history = [0, 1].flatMap((day) => [state(T0 + day * DAY, String(10 + day * 10)), state(T0 + day * DAY + 6 * HOUR, '0'), state(T0 + day * DAY + 6.5 * HOUR, String(10 + day * 10))]);
+    const { entry, hasData } = await folded({ cycle: 'day' }, 2, { callApi: async () => [history] });
+    expect(hasData).toBe(true);
+    expect(entry.slots).toHaveLength(24);
+    expect(entry.slots?.[0]).toEqual(['00:00', 15]);
+    expect(entry.slots?.[6]).toEqual(['06:00', 7.5]);
+    expect(entry.slots?.[23]).toEqual(['23:00', 15]);
+    // Its slots are its data: no points nor state of its own
+    expect(entry.history).toEqual([]);
+    expect(entry.lastState).toBeNull();
+  });
+
+  // Statistics of `length` ms from T0, asked with the period of the slots
+  const statistics = (length: number, changes: (number | null)[]) => {
+    const asked: string[] = [];
+    const callWS = async ({ period }: { period: string }) => {
+      asked.push(period);
+      return {
+        'sensor.test': changes.flatMap((change, i) =>
+          change === null ? [] : [{ start: T0 + i * length, end: T0 + (i + 1) * length, change, mean: null, min: null, max: null, sum: null, state: null, last_reset: null }],
+        ),
+      };
+    };
+    return { asked, callWS };
+  };
+
+  it('averages the days of the week of its statistics, without those Home Assistant has none for', async () => {
+    const { asked, callWS } = statistics(DAY, [1, 2, 3, 4, 5, 6, 7, 3, null, 5]);
+    const { entry } = await folded({ cycle: 'week', statistics: { type: 'change' } }, 14, { callWS });
+    expect(asked).toEqual(['day']);
+    expect(entry.slots).toEqual([['Mon', 2], ['Tue', 2], ['Wed', 4], ['Thu', 4], ['Fri', 5], ['Sat', 6], ['Sun', 7]]);
+  });
+
+  it('adds up shorter statistics in its slots first', async () => {
+    const { callWS } = statistics(HOUR, Array.from({ length: 48 }, (_, i) => (i < 24 ? 1 : 2)));
+    const { entry } = await folded({ cycle: 'week', statistics: { type: 'change', period: 'hour' } }, 7, { callWS });
+    expect(values(entry)).toEqual([24, 48, null, null, null, null, null]);
+  });
+
+  it("reads the days of the statistics in Home Assistant's time zone, wherever the browser is", async () => {
+    const callWS = async () => ({
+      'sensor.test': [{ start: Date.UTC(2024, 0, 1, 12), end: Date.UTC(2024, 0, 2, 12), change: 5 }],
+    });
+    // A day of Fiji starts at 12:00 UTC the day before: this one is a Tuesday there, shown with the browser's time zone (UTC)
+    const hass = { callWS, config: { time_zone: 'Pacific/Fiji' }, locale: { time_zone: 'local', first_weekday: 'monday' } };
+    const { entry } = await folded({ cycle: 'week', statistics: { type: 'change' } }, 7, hass);
+    expect(entry.slots?.[1]).toEqual(['Tue', 5]);
+  });
+
+  it('folds the times a data_generator gives, and says why with the names of slots', async () => {
+    const data_generator = `return [[${T0 + HOUR}, 4], [${T0 + DAY + HOUR}, 6]];`;
+    const { entry } = await folded({ cycle: 'day', data_generator, group_by: { func: 'avg', fill: 'null' } }, 2);
+    expect(entry.slots?.[1]).toEqual(['01:00', 5]);
+    const { entry: named } = await folded({ cycle: 'day', data_generator: "return [['Kitchen', 4]];" }, 2);
+    expect(named.slotsError).toBe('series[0].cycle: needs times, and the data_generator gives slot names');
+  });
+
+  it('has all its slots, empty, without data or in a window shorter than one', async () => {
+    const { entry, hasData } = await folded({ cycle: 'week' }, 7, { callApi: async () => [] });
+    expect(hasData).toBe(false);
+    expect(values(entry)).toEqual(Array(7).fill(null));
+    const { entry: short } = await folded({ cycle: 'year' }, 7, { callApi: async () => [[state(T0, '1')]] }, T0 + DAY);
+    expect(values(short)).toEqual(Array(12).fill(null));
+  });
+
+  it('starts at the first whole hour of the window', async () => {
+    const callApi = async () => [[state(T0, '1'), state(T0 + 1 * HOUR, '5')]];
+    const { entry } = await folded({ cycle: 'day' }, 1, { callApi }, T0 + 0.5 * HOUR);
+    // 0:30 to 1:00 isn't one; 0:00 is the next day's, held at 5
+    expect(entry.slots?.[0]).toEqual(['00:00', 5]);
+  });
+
+  it('counts the state a slot starts with in its highest and its lowest, as in its average', async () => {
+    // A setpoint: 17 at night, 21 from 6:30 to 22:30
+    const history = [0, 1].flatMap((day) => [state(T0 + (day * 24 + 6.5) * HOUR, '21'), state(T0 + (day * 24 + 22.5) * HOUR, '17')]);
+    const callApi = async () => [[state(T0 - HOUR, '17'), ...history]];
+    const of = async (func: string) => values((await folded({ cycle: { length: 'day', func } }, 2, { callApi })).entry) as number[];
+    const [highest, lowest] = [await of('max'), await of('min')];
+    expect([highest[22], highest[12], highest[23]]).toEqual([21, 21, 17]);
+    expect([lowest[6], lowest[12], lowest[5]]).toEqual([17, 21, 17]);
+  });
+
+  it('gives the highest of the values that start with a slot: the one before is not in it', async () => {
+    const data_generator = `return Array.from({ length: 24 }, (_, i) => [${T0} + i * ${HOUR}, 24 - i]);`;
+    const { entry } = await folded({ cycle: { length: 'day', func: 'max' }, data_generator }, 1);
+    expect(values(entry)).toEqual(Array.from({ length: 24 }, (_, i) => 24 - i));
+  });
+
+  it('counts the same days in all its slots of less than an hour, on a line too: no hours before the 5 minutes kept', async () => {
+    const asked: string[] = [];
+    // Home Assistant only has the last day of the 5 minute ones
+    const callWS = async ({ period }: { period: string }) => {
+      asked.push(period);
+      const [length, first, mean] = period === 'hour' ? [HOUR, T0, 10] : [HOUR / 12, T0 + DAY, 40];
+      const rows = Array.from({ length: (T0 + 2 * DAY - first) / length }, (_, i) => ({ start: first + i * length, end: first + (i + 1) * length, mean }));
+      return { 'sensor.test': rows };
+    };
+    const { entry } = await folded({ type: 'line', cycle: 'day', group_by: { duration: '15min' }, statistics: { type: 'mean' } }, 2, { callWS });
+    expect(asked).toEqual(['5minute']);
+    expect(values(entry)?.slice(0, 5)).toEqual([40, 40, 40, 40, 40]);
+  });
+
+  it('keeps its statistics in the slot they start in, whatever their align', async () => {
+    const { callWS } = statistics(DAY, [1, 2, 3, 4, 5, 6, 7]);
+    const { entry } = await folded({ cycle: 'week', statistics: { type: 'change', align: 'end' } }, 7, { callWS });
+    expect(values(entry)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  });
+
+  describe('in a window that ends later', () => {
+    // The second day at 12:30, in a window up to its end
+    beforeEach(() => vi.useFakeTimers({ now: T0 + DAY + 12.5 * HOUR, toFake: ['Date'] }));
+    afterEach(() => vi.useRealTimers());
+
+    it('leaves the hour not over yet out of the average, and those to come empty', async () => {
+      const callApi = async () => [[state(T0, '10'), state(T0 + DAY + 12 * HOUR, '100')]];
+      const { entry } = await folded({ cycle: 'day' }, 2, { callApi });
+      expect(values(entry)?.slice(11, 14)).toEqual([10, 10, 10]);
+      const { entry: all } = await folded({ cycle: { length: 'day', include_current: true } }, 2, { callApi });
+      expect(values(all)?.slice(11, 14)).toEqual([10, 55, 10]);
+    });
+
+    it('counts all the values its code gives, also those to come', async () => {
+      const data_generator = `return [0, 1].flatMap((day) => Array.from({ length: 24 }, (_, i) => [${T0} + (day * 24 + i) * ${HOUR}, day * 10]));`;
+      const { entry } = await folded({ cycle: 'day', data_generator }, 2);
+      expect(values(entry)).toEqual(Array(24).fill(5));
+    });
+  });
+});
+
+describe('GraphEntry rows of a heatmap', () => {
+  const DAY = 24 * HOUR;
+  const heatmap = async (extra: Record<string, unknown>, days: number, hass: Record<string, unknown> = {}) => {
+    const serie = { entity: 'sensor.test', ...extra } as any;
+    fillSeries(serie, 0, 'heatmap', `${days}d`);
+    const entry = new GraphEntry(0, days * DAY, false, serie, undefined);
+    entry.namesSlots = true;
+    entry.givesRows = true;
+    entry.cycleFormat = () => ({ lang: 'en', hour12: false });
+    entry.hass = {
+      states: { 'sensor.test': { entity_id: 'sensor.test', state: '1', attributes: {}, last_updated: '2024', last_changed: '2024' } },
+      config: { time_zone: 'UTC' },
+      locale: { time_zone: 'server', first_weekday: 'monday' },
+      ...hass,
+    } as any;
+    const update = () => entry._updateHistory(new Date(T0), new Date(T0 + days * DAY));
+    return { entry, hasData: await update(), update };
+  };
+  const days = (count: number) => async () => ({
+    'sensor.test': Array.from({ length: count }, (_, i) => ({ start: T0 + i * DAY, end: T0 + (i + 1) * DAY, change: i + 1 })),
+  });
+
+  it('splits its cycle into rows, its slots their cells', async () => {
+    const { entry, hasData } = await heatmap({ cycle: 'week', rows: 'week', statistics: { type: 'change' } }, 14, { callWS: days(9) });
+    expect(hasData).toBe(true);
+    expect(entry.grid?.map(({ name }) => name)).toEqual(['Jan 1', 'Jan 8']);
+    expect(entry.grid?.[1].slots.slice(0, 3)).toEqual([['Mon', 8], ['Tue', 9], ['Wed', null]]);
+    // All its values, for its thresholds, and no value of its own
+    expect(entry.slots).toHaveLength(14);
+    expect(entry.lastState).toBeNull();
+  });
+
+  it('has the days of the window in the statistics of a Home Assistant further east', async () => {
+    // Midnight in the browser (UTC) is 1:00 in Paris, where these days start
+    const callWS = async () => ({
+      'sensor.test': Array.from({ length: 14 }, (_, i) => ({ start: T0 - HOUR + i * DAY, end: T0 - HOUR + (i + 1) * DAY, change: i + 1 })),
+    });
+    const east = { callWS, config: { time_zone: 'Europe/Paris' }, locale: { time_zone: 'local', first_weekday: 'monday' } };
+    const { entry } = await heatmap({ cycle: 'week', rows: 'week', statistics: { type: 'change' } }, 14, east);
+    expect(entry.grid?.map(({ name, slots }) => [name, slots.map(([, value]) => value)])).toEqual([
+      ['Jan 1', [1, 2, 3, 4, 5, 6, 7]],
+      ['Jan 8', [8, 9, 10, 11, 12, 13, 14]],
+    ]);
+  });
+
+  it('has its rows without data too, and none without a cycle', async () => {
+    const { entry, hasData } = await heatmap({ cycle: 'week', rows: 'week', statistics: { type: 'change' } }, 14, { callWS: days(0) });
+    expect(hasData).toBe(false);
+    expect(entry.grid?.map(({ slots }) => slots.length)).toEqual([7, 7]);
+    const { entry: week } = await heatmap({ cycle: 'week', statistics: { type: 'change' } }, 14, { callWS: days(9) });
+    expect(week.grid).toBeUndefined();
+    expect(week.slots).toHaveLength(7);
+  });
+
+  it('takes the rows and columns its data_generator gives, kept when a later run fails', async () => {
+    const code = `if (entity.state === 'fails') throw new Error('down');
+      return entity.state === 'none' ? [] : [['Kitchen', 'Door', '80'], ['Hall', 'Door', 'on']];`;
+    const { entry, hasData, update } = await heatmap({ data_generator: code }, 1);
+    expect(hasData).toBe(true);
+    const rows = [{ name: 'Kitchen', slots: [['Door', 80]] }, { name: 'Hall', slots: [['Door', 1]] }];
+    expect(entry.grid).toEqual(rows);
+    const state = (value: string) => (entry.hass = { states: { 'sensor.test': { state: value, attributes: {}, last_updated: '2025' } } } as any);
+    state('fails');
+    await expect(update()).rejects.toThrow('down');
+    expect(entry.grid).toEqual(rows);
+    state('none');
+    await update();
+    expect([entry.grid, entry.slots]).toEqual([[], []]);
+  });
+
+  it('says when its code gives neither rows, columns nor times of a cycle', async () => {
+    const { entry } = await heatmap({ data_generator: 'return [[start, 5]];' }, 1);
+    expect(entry.slotsError).toBe('series[0].data_generator: on a heatmap, gives [column, value] or [row, column, value] with names as text, or the times of a cycle');
+    const { entry: named } = await heatmap({ data_generator: "return [['Door', 5]];" }, 1);
+    expect([named.slotsError, named.slots, named.grid]).toEqual([undefined, [['Door', 5]], undefined]);
+    const { entry: both } = await heatmap({ data_generator: "return [['Hall', 'Door', 5], ['Door', 5]];" }, 1);
+    expect(both.slotsError).toBe('series[0].data_generator: gives both [row, column, value] and other points');
+  });
+});
+
+describe('GraphEntry points of an xy chart', () => {
+  const DAY = 24 * HOUR;
+  const point = async (extra: Record<string, unknown>, days: number, hass: Record<string, unknown> = {}, from = T0) => {
+    const serie = { entity: 'sensor.test', x: 'sensor.other', ...extra } as any;
+    fillXY(serie);
+    fillSeries(serie, 0, 'xy', `${days}d`);
+    const entry = new GraphEntry(0, days * DAY, false, serie, undefined);
+    entry.givesPairs = !!extra.data_generator && extra.x === null;
+    entry.hass = {
+      states: { 'sensor.test': { entity_id: 'sensor.test', state: '1', attributes: {}, last_updated: '2024', last_changed: '2024' } },
+      config: { time_zone: 'UTC' },
+      locale: { time_zone: 'server', first_weekday: 'monday' },
+      ...hass,
+    } as any;
+    const hasData = await entry._updateHistory(new Date(from), new Date(from + days * DAY));
+    return { entry, hasData };
+  };
+
+  it('has a value for each whole day of its statistics, on the calendar', async () => {
+    const asked: string[] = [];
+    const callWS = async ({ period }: { period: string }) => {
+      asked.push(period);
+      return { 'sensor.test': [1, 2, 3, 4].map((change, i) => ({ start: T0 + i * DAY, end: T0 + (i + 1) * DAY, change })) };
+    };
+    // From the first day at 9:00: the second is the first whole one
+    const { entry, hasData } = await point({ statistics: { type: 'change' }, group_by: { duration: '1d' } }, 3, { callWS }, T0 + 9 * HOUR);
+    expect([asked, hasData]).toEqual([['day'], true]);
+    expect(entry.history).toEqual([[T0 + DAY, 2], [T0 + 2 * DAY, 3]]);
+    expect(entry.lastState).toBe(3);
+  });
+
+  it('leaves out the hour not over yet', async () => {
+    vi.useFakeTimers({ now: T0 + 2.5 * HOUR, toFake: ['Date'] });
+    try {
+      const at = new Date(T0 - HOUR).toISOString();
+      const callApi = async () => [[{ entity_id: 'sensor.test', state: '7', last_updated: at, last_changed: at }]];
+      const { entry } = await point({}, 1, { callApi });
+      expect(entry.history).toEqual([[T0, 7], [T0 + HOUR, 7]]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the pairs its data_generator gives as they are, no times', async () => {
+    const { entry, hasData } = await point({ x: null, data_generator: "return [[16.13, 1.2], ['18.75', '0.2'], { x: -3, y: 4 }, [5, null]];" }, 1);
+    expect(hasData).toBe(true);
+    expect(entry.history).toEqual([[16.13, 1.2], [18.75, 0.2], [-3, 4]]);
+    expect((await point({ x: null, data_generator: 'return [];' }, 1)).hasData).toBe(false);
+  });
+
+  it('reads the times of a data_generator of a series with an x', async () => {
+    const { entry } = await point({ data_generator: `return [[${T0}, 1], [${T0 + HOUR}, 5]];`, group_by: { func: 'avg', fill: 'null' } }, 1);
+    expect(entry.history).toEqual([[T0, 1], [T0 + HOUR, 5]]);
   });
 });
 
@@ -610,14 +1037,35 @@ describe('GraphEntry timeline states', () => {
     expect(entry.states).toEqual([]);
   });
 
-  it('gives the current state as text', async () => {
-    const { entry } = timelineEntry({}, [
-      { state: 'off', last_changed: iso(T0), last_updated: iso(T0) },
-      { state: 'on', last_changed: iso(T0 + HOUR), last_updated: iso(T0 + HOUR) },
-    ]);
-    expect(entry.lastStateText).toBeNull();
-    await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
-    expect(entry.lastStateText).toBe('on');
+  describe('with a data_generator', () => {
+    const generated = async (code: string) => {
+      const { entry, calls } = timelineEntry({ data_generator: code });
+      const hasData = await entry._updateHistory(new Date(T0), new Date(T0 + 4 * HOUR));
+      expect(calls).toEqual([]);
+      return { hasData, states: entry.states };
+    };
+
+    it('takes its states as text, in order, without reading the history', async () => {
+      const code = `const t = start.getTime();
+        return [[t + 7200000, null], [new Date(t), entity.state], { x: t + 3600000, y: 2, fillColor: 'red' }];`;
+      expect(await generated(code)).toEqual({
+        hasData: true,
+        states: [
+          [T0, 'on'],
+          [T0 + HOUR, '2'],
+          [T0 + 2 * HOUR, null],
+        ],
+      });
+    });
+
+    it('is empty when it returns nothing', async () => {
+      expect(await generated('return undefined;')).toEqual({ hasData: false, states: [] });
+      expect(await generated('return [];')).toEqual({ hasData: false, states: [] });
+    });
+
+    it.each(["return 'on';", "return ['on'];", "return [[undefined, 'on']];"])('refuses %s', async (code) => {
+      await expect(generated(code)).rejects.toThrow('data_generator of a timeline series must return [timestamp, state] points');
+    });
   });
 });
 
@@ -1677,9 +2125,11 @@ describe('GraphEntry.dataKey: whether two configs of a series load the same data
     ['type', { type: 'column' }],
     ['transform', { transform: 'return x * 2;' }],
     ['data_generator', { data_generator: 'return [];' }],
+    ['data_action', { data_action: { action: 'a.b' } }],
     ['statistics', { statistics: { type: 'mean' } }],
     ['offset', { offset: '-1d' }],
     ['fill_raw', { fill_raw: 'zero' }],
+    ['extend_to', { extend_to: false }],
     ['range', { range: { low: { entity: 'sensor.low' } } }],
     ['an option it does not know', { some_new_option: 1 }],
   ])('differs with another %s', (_name, extra) => {
@@ -1708,6 +2158,8 @@ describe('GraphEntry.dataKey: whether two configs of a series load the same data
     const data_generator = 'return [[start.getTime(), variables.factor]];';
     expect(entry({ transform }, 1)).not.toBe(entry({ transform }, 10));
     expect(entry({ data_generator }, 1)).not.toBe(entry({ data_generator }, 10));
+    const data_action = { action: 'a.b', data: { x: '[[[ return variables.factor ]]]' } };
+    expect(entry({ data_action }, 1)).not.toBe(entry({ data_action }, 10));
     expect(entry({ transform }, 1)).toBe(entry({ transform }, 1));
     // Nothing to load again when only another option uses them
     expect(entry({ transform: 'return x * 2;' }, 1)).toBe(entry({ transform: 'return x * 2;' }, 10));
@@ -1910,9 +2362,9 @@ describe('GraphEntry text states', () => {
     expect(entry.history).toEqual([[T0, 1, { label: 'x' }]]);
   });
 
-  it('has no states with numbers only', async () => {
+  it.each(['1', 'on'])('has no states with numbers only, its entity being %s', async (state) => {
     const entry = makeEntry({ func: 'raw' }, { data_generator: `return [[${T0}, 1], [${T0 + HOUR}, '2']];` });
-    entry.hass = hass();
+    entry.hass = hass(state);
     await entry._updateHistory(new Date(T0), new Date(T0 + 2 * HOUR));
     expect(entry.history).toEqual([
       [T0, 1],
@@ -1925,6 +2377,36 @@ describe('GraphEntry text states', () => {
     const entry = makeEntry();
     entry.hass = hass('off');
     expect(entry.hasStates).toBe(true);
+  });
+
+  it('has no states with a transform, except those of a data_generator, which it does not run on', async () => {
+    const transform = "return x === 'on' ? 1 : 0;";
+    const entry = makeEntry({ func: 'raw' }, { transform });
+    entry.hass = hass('on');
+    expect([entry.hasStates, entry.ofStates]).toEqual([false, true]);
+    const generated = makeEntry({ func: 'raw' }, { transform, data_generator: `return [[${T0}, 'on']];` });
+    generated.hass = hass('on');
+    await generated._updateHistory(new Date(T0), new Date(T0 + HOUR));
+    expect(generated.hasStates).toBe(true);
+  });
+
+  it('knows whether all its values have a name, at each update', async () => {
+    const state_map = { 0: { label: 'Idle' }, 1: { label: 'Heating' } };
+    const onlyNamed = async (points: string, map: object = state_map) => {
+      const entry = makeEntry({ func: 'raw' }, { data_generator: `return hass.points ?? ${points};`, state_map: map });
+      entry.hass = hass('on');
+      await entry._updateHistory(new Date(T0), new Date(T0 + 2 * HOUR));
+      return entry;
+    };
+    const entry = await onlyNamed(`[[${T0}, 1], [${T0 + HOUR}, null]]`);
+    expect(entry.onlyNamed).toBe(true);
+    entry.hass = { ...hass('on'), points: [[T0, 1], [T0 + HOUR, 0.5]] };
+    await entry._updateHistory(new Date(T0), new Date(T0 + 2 * HOUR));
+    expect(entry.onlyNamed).toBe(false);
+    expect((await onlyNamed('[]')).onlyNamed).toBe(false);
+    expect((await onlyNamed(`[[${T0}, 1]]`, {})).onlyNamed).toBe(false);
+    // One name is not a range for an axis
+    expect((await onlyNamed(`[[${T0}, 1]]`, { 1: { label: 'Heating' } })).onlyNamed).toBe(false);
   });
 
   it('draws the state of a series that ignores the history', async () => {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { computeColor, computeColors, haColor } from './color';
+import { computeColor, computeColors, fadeTransparent, haColor } from './color';
 
 describe('computeColor', () => {
   it('returns opaque colors as 6-digit hex, as before', () => {
@@ -29,6 +29,14 @@ describe('computeColor', () => {
   it('is empty without a color', () => {
     expect(computeColor(undefined)).toBe('');
     expect(computeColor('')).toBe('');
+  });
+});
+
+describe('fadeTransparent', () => {
+  it('fades a transparent color, and leaves the others to the opacity of the series', () => {
+    expect(fadeTransparent('#ff980080', 0.5)).toBe('#ff980040');
+    expect(fadeTransparent('#ff9800', 0.5)).toBe('#ff9800');
+    expect(fadeTransparent('not-a-color', 0.5)).toBe('not-a-color');
   });
 });
 

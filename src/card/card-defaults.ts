@@ -9,6 +9,7 @@ import {
 import { ChartCardConfig, ChartCardSeriesConfig } from '../types/types';
 import { ChartCardExternalConfig, ChartCardSeriesExternalConfig, ChartCardSeriesShowConfigExt } from '../types/types-config';
 import { mergeDeep, mergeDeepConfig, seriesShowWithDefaults, validateInterval } from '../utils/utils';
+import { dataActionConfigError } from '../data/data-action';
 import { statsConfigError } from '../header/header-stats';
 import { zoomConfigError } from '../interaction/zoom';
 import { candlestickConfigError } from '../series/candlestick';
@@ -16,6 +17,9 @@ import { withSeriesName } from '../series/entity-name';
 import { rangeAreaConfigError } from '../series/range-area';
 import { entityEdge } from '../series/band-edges';
 import { timelineConfigError } from '../series/timeline';
+import { fillCycle } from '../data/cycle';
+import { categoryConfigError, isCategoryChart } from '../series/category';
+import { fillXY, xyConfigError } from '../series/xy';
 
 // The card's options a config leaves out. `layout: classic` (or any other name) keeps the look of the card before 3.0.0
 export function withCardDefaults(config: Partial<ChartCardExternalConfig>): ChartCardConfig {
@@ -44,9 +48,12 @@ export function applyAllSeriesConfig(config: ChartCardExternalConfig): void {
 export function configError(config: ChartCardExternalConfig): string | undefined {
   return (
     timelineConfigError(config) ||
+    categoryConfigError(config) ||
+    xyConfigError(config) ||
     rangeAreaConfigError(config) ||
     candlestickConfigError(config) ||
     statsConfigError(config) ||
+    dataActionConfigError(config) ||
     zoomConfigError(config) ||
     seriesIdError(config)
   );
@@ -65,10 +72,17 @@ function seriesIdError(config: ChartCardExternalConfig): string | undefined {
 }
 
 /** Fills in what a series of the card's config leaves out, in the series itself */
-export function fillSeries(serie: ChartCardSeriesConfig, index: number, chartType: ChartCardConfig['chart_type']): void {
+export function fillSeries(
+  serie: ChartCardSeriesConfig,
+  index: number,
+  chartType: ChartCardConfig['chart_type'],
+  graphSpan: string,
+): void {
   serie.index = index;
+  fillCycle(serie);
+  if (chartType === 'xy') fillXY(serie);
   serie.ignore_history =
-    ['donut', 'pie', 'radialBar'].includes(chartType ?? '') &&
+    (['donut', 'pie', 'radialBar'].includes(chartType ?? '') || isCategoryChart(chartType)) &&
     (!serie.group_by || serie.group_by.func === 'raw') &&
     !serie.data_generator &&
     !serie.statistics &&
@@ -77,10 +91,12 @@ export function fillSeries(serie: ChartCardSeriesConfig, index: number, chartTyp
   serie.timeline = chartType === 'timeline';
   // A timeline shows the current state until now, like Home Assistant's history graph
   serie.extend_to = serie.extend_to !== undefined ? serie.extend_to : serie.timeline ? 'now' : 'end';
-  serie.type = chartType ? undefined : serie.type || DEFAULT_SERIE_TYPE;
+  // A bar chart mixes columns (its default), lines, areas and points, an xy chart all but columns
+  serie.type = chartType === 'bar' ? serie.type || 'column' : chartType === 'xy' ? serie.type || 'scatter' : chartType ? undefined : serie.type || DEFAULT_SERIE_TYPE;
   serie.group_by = {
     ...serie.group_by,
-    duration: serie.group_by?.duration || DEFAULT_DURATION,
+    // Category charts: one bucket over the span, the buckets counting back from its end
+    duration: serie.group_by?.duration || (isCategoryChart(chartType) ? graphSpan : DEFAULT_DURATION),
     // The close of a candle is the last value of its bucket
     func: serie.group_by?.func || (serie.type === 'candlestick' && serie.group_by?.duration ? 'last' : DEFAULT_FUNC),
     fill: serie.group_by?.fill || DEFAULT_GROUP_BY_FILL,

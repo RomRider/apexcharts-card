@@ -43,6 +43,9 @@ else {
 // Charts with a layout of their own: not with everything, the header and range positions that differ most
 add(combine({ chart: chart.filter((c) => c !== 'line'), container, title, header: ['states top stacked', 'states bottom compact', 'states right table'], range: ['no range', 'range bottom'] }));
 add(combine({ series: series.filter((s) => s !== 1), layout: ['modern', 'minimal'], container, title, header, range: ['no range', 'range bottom'] }));
+// The charts without a time axis, without axes nor margins
+const MINIMAL = ['donut', 'bar', 'radar', 'polarArea', 'funnel', 'treemap', 'heatmap', 'xy'];
+add(combine({ chart: chart.filter((c) => MINIMAL.includes(c)), layout: ['minimal'], container, title, header: ['states top stacked'], range: ['no range', 'range bottom'] }));
 // Several states between range_selector pieces
 add(combine({ series: series.filter((s) => s !== 1), container, title, header, range: ['range split', 'range header sides', 'range three zones'] }));
 
@@ -129,6 +132,33 @@ test.describe('range pieces in the column of the states', () => {
       expect.soft(Math.abs(at!.end.bottom - bottom), `compare at ${at!.end.bottom}, chart bottom at ${l.blocks.chart!.bottom}`).toBeLessThanOrEqual(12);
     });
   }
+});
+
+// The slices the header lists take at most half of a section's card, and scroll: the chart had no room left
+test.describe('a long list of slices leaves room for the chart', () => {
+  for (const where of ['section half width', 'section 4 rows'])
+    for (const chart_type of ['polarArea', 'funnel'])
+      for (const position of ['top', 'bottom'])
+        test(`${where} · ${chart_type} · states ${position}`, async ({ cardPage }) => {
+          const card = (count: number) => {
+            const slots = Array.from({ length: count }, (_, i) => [`Device ${i + 1}`, 1000.5 + i * 100]);
+            const series = [{ entity: 'sensor.temperature', unit: 'kWh', data_generator: `return ${JSON.stringify(slots)};` }];
+            return { chart_type, header: { title: 'Devices', position }, series };
+          };
+          const scrolls = () =>
+            cardPage.evaluate(() => {
+              const root = document.querySelector('apexcharts-card')!.shadowRoot!;
+              return [...root.querySelectorAll('#header, #states-box')].some((box) => box.scrollHeight > box.clientHeight);
+            });
+          await mountCard(cardPage, card(24), CONTAINERS[where]);
+          const l = await measure(cardPage);
+          checkLayout(l);
+          expect.soft(l.plotHeight).toBeGreaterThan(where === 'section 4 rows' ? 40 : 100);
+          expect.soft(await scrolls(), 'the list scrolls').toBe(true);
+          await mountCard(cardPage, card(3), CONTAINERS[where]);
+          checkLayout(await measure(cardPage));
+          expect.soft(await scrolls(), 'a short list scrolls').toBe(false);
+        });
 });
 
 // States under the chart: at the same distance from it in every mode, for each header size

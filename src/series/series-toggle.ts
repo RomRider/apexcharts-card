@@ -25,6 +25,7 @@ export interface ApexSeriesInternals {
       seriesYAxisReverseMap: Record<number, number>;
     };
     dom: { baseEl?: { querySelectorAll(selectors: string): ArrayLike<SeriesElement> } | null };
+    layout?: { gridWidth: number; gridHeight: number };
   };
   legend?: { legendHelpers: { toggleDataSeries(index: number, isHidden: boolean): void } } | null;
 }
