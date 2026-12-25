@@ -1,3 +1,40 @@
+## [3.3.0-dev.4](https://github.com/RomRider/apexcharts-card/compare/v3.3.0-dev.3...v3.3.0-dev.4) (2026-12-25)
+
+### Features
+
+* **charts:** `cycle` shows a usual day, week, month or year ([#1418](https://github.com/RomRider/apexcharts-card/pull/1418)) ([bd4b982](https://github.com/RomRider/apexcharts-card/commit/bd4b9829aa2a655614def82cebebe3187f9d1811))
+
+  The series option `cycle` shows a usual day, week, month or year on a bar, radar or polar area chart: the average power at each hour of the day over the last 30 days, the energy of each day of the week, or today's solar power over a usual day. See [A usual day, week or year](https://romrider.github.io/apexcharts-card/stable/charts/cycle/).
+
+  ![Solar power: today over a usual day](https://github.com/RomRider/apexcharts-card/blob/9c3014dac00170f1e0bdbc39a99df6ea18a58412/docs/source/images/cycle-solar.png?raw=true)
+
+* **charts:** a data_generator can name the slots of a bar, radar, polar area, funnel or treemap chart ([#1417](https://github.com/RomRider/apexcharts-card/pull/1417)) ([e0e3371](https://github.com/RomRider/apexcharts-card/commit/e0e337141ce36c25648f540a5a20239d1447da77))
+
+  A `data_generator` can name the slots of a bar, radar, polar area, funnel or treemap chart: a series whose code returns `[name, value]` pairs gets a slot for each pair. For example a slot per to-do list with its number of items from `todo.get_items`, a slot per day of a forecast, or a slot per key of an attribute. See [Slots from a data_generator](https://romrider.github.io/apexcharts-card/stable/charts/category/#slots-from-a-data_generator).
+
+  ![Items to do and done on each to-do list](https://github.com/RomRider/apexcharts-card/blob/7b12a043c32a3daac99682a09e97179d0ff4b16b/docs/source/images/category-todo.png?raw=true)
+
+* **charts:** bar, radar, polar area, funnel and treemap charts ([#1416](https://github.com/RomRider/apexcharts-card/pull/1416)) ([65958ca](https://github.com/RomRider/apexcharts-card/commit/65958caf2dab09590fb59b85236c8b8995847172)), closes [#598](https://github.com/RomRider/apexcharts-card/issues/598) [#232](https://github.com/RomRider/apexcharts-card/issues/232) [#934](https://github.com/RomRider/apexcharts-card/issues/934) [#995](https://github.com/RomRider/apexcharts-card/issues/995)
+
+  Bar, radar, polar area, funnel and treemap charts put rooms, devices or sensors side by side instead of over time. A series' `entities` gives each of them its slot, with its current state or a value over the period: the max of the day, the energy of the week from statistics, next to the week before with `compare`. See [Bar, radar and more](https://romrider.github.io/apexcharts-card/stable/charts/category/).
+
+  ![Bar, radar, polar area, funnel and treemap charts](https://github.com/RomRider/apexcharts-card/blob/5aa53273500e379648aa0089ec1d9ea49ac3eb92/docs/source/images/charts_type_category.png?raw=true)
+
+  ![Energy per device, last week and the week before](https://github.com/RomRider/apexcharts-card/blob/4962680a3d19c44c9199f1f871f4dd0b26901800/docs/source/images/examples/category-energy.png?raw=true)
+
+* **charts:** heatmap charts ([#1419](https://github.com/RomRider/apexcharts-card/pull/1419)) ([e98b051](https://github.com/RomRider/apexcharts-card/commit/e98b051f6f65e18b3520ecba1724f69394980941)), closes [#415](https://github.com/RomRider/apexcharts-card/issues/415)
+
+  New chart type `heatmap`: a table of cells colored by their value. It shows at a glance the hours of the week when the house uses the most power, the energy of each day of the year, or the temperature of each room day by day. See [Heatmap](https://romrider.github.io/apexcharts-card/stable/charts/heatmap/).
+
+  ![Power by hour and day of the week](https://github.com/RomRider/apexcharts-card/blob/25005c06c1aec3c87d7625f1149d62b40a04f2ec/docs/source/images/heatmap-week.png?raw=true)
+
+* **charts:** the header is the legend of polar areas and funnels too ([#1421](https://github.com/RomRider/apexcharts-card/pull/1421)) ([43f92ce](https://github.com/RomRider/apexcharts-card/commit/43f92cef9015352a364cba05d6b03c6db7afa9e4))
+* **charts:** xy charts, a sensor against another ([#1420](https://github.com/RomRider/apexcharts-card/pull/1420)) ([db093fb](https://github.com/RomRider/apexcharts-card/commit/db093fbce045aec000c03a71e1366d8b2e845c14)), closes [#1414](https://github.com/RomRider/apexcharts-card/issues/1414) [#995](https://github.com/RomRider/apexcharts-card/issues/995) [#869](https://github.com/RomRider/apexcharts-card/issues/869)
+
+  New chart type `xy`: a sensor against another instead of over time. It shows how the energy of the heating follows the outdoor temperature, whether this winter uses less than the last one at the same temperatures, or the way of the sun across the sky. `trend: true` draws the line through the points. A `data_generator` can also return its own `[x, y]` points, eg. from an attribute. See [A sensor against another](https://romrider.github.io/apexcharts-card/stable/charts/xy/).
+
+  ![Energy of the heat pump by outdoor temperature](https://github.com/RomRider/apexcharts-card/blob/ab9b3f531e29a9399e4a5c99b44c972112309c05/docs/source/images/xy-heating.png?raw=true)
+
 ## [3.3.0-dev.3](https://github.com/RomRider/apexcharts-card/compare/v3.3.0-dev.2...v3.3.0-dev.3) (2026-12-21)
 
 ### Bug Fixes
