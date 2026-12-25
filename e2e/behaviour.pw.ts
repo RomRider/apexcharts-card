@@ -1914,3 +1914,22 @@ test('show_dots: true shows the dots with the other layouts too', async ({ page 
   await mountCard(page, { ...config, header: { show_dots: true } }, MASONRY);
   await expect(page.locator('#state__name .legend-dot')).toBeVisible();
 });
+
+test('highlight_on_hover: true fades the other series with the other layouts too', async ({ page }) => {
+  await openHarness(page);
+  await fakeHistory(page);
+  const card = (show = {}) => ({ ...FAST, layout: 'classic', series: [{ ...SENSOR, show }, { ...SENSOR, name: 'Other' }] });
+  const faded = page.locator('.apexcharts-series.legend-mouseover-inactive');
+  await mountCard(page, card(), MASONRY);
+  await expect(page.locator('.apexcharts-series')).toHaveCount(2);
+  await page.locator('#states__state').first().hover();
+  await page.waitForTimeout(200);
+  await expect(faded).toHaveCount(0);
+  await page.mouse.move(0, 0);
+  await mountCard(page, card({ highlight_on_hover: true }), MASONRY);
+  await expect(page.locator('.apexcharts-series')).toHaveCount(2);
+  await page.locator('#states__state').first().hover();
+  await expect(faded).toHaveCount(1);
+  await page.mouse.move(0, 0);
+  await expect(faded).toHaveCount(0);
+});

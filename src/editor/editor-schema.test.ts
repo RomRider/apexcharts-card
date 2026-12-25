@@ -506,11 +506,19 @@ describe('the color fields', () => {
 });
 
 describe('withLayoutDefaults', () => {
-  it('shows the dots of the header as on by default with the modern layout only', () => {
-    const dots = (layout?: string) =>
-      withLayoutDefaults(configForm.schema, layout)
-        .find((f) => f.name === 'header')
-        ?.schema?.find((f) => f.name === 'show_dots')?.default;
-    expect([dots(), dots('modern'), dots('classic'), dots('minimal')]).toEqual([true, true, false, false]);
+  const at = (path: string[], layout?: string) =>
+    path.reduce<FormField | undefined>(
+      (field, name) => (field ? subFields(field) : withLayoutDefaults(configForm.schema, layout))?.find((f) => f.name === name),
+      undefined,
+    )?.default;
+
+  it('shows the dots and the highlight of the header as on by default with the modern layout only', () => {
+    for (const path of [['header', 'show_dots'], ['series', 'show', 'highlight_on_hover'], ['all_series_config', 'show', 'highlight_on_hover']]) {
+      expect([at(path), at(path, 'modern'), at(path, 'classic'), at(path, 'minimal')]).toEqual([true, true, undefined, undefined]);
+    }
+  });
+
+  it('leaves the other defaults', () => {
+    expect([at(['header', 'show_states'], 'classic'), at(['series', 'show', 'in_chart'], 'classic')]).toEqual([true, true]);
   });
 });

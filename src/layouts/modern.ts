@@ -1,4 +1,4 @@
-import { ChartCardConfig } from '../types/types';
+import { ChartCardConfig, ChartCardSeriesConfig } from '../types/types';
 
 // `layout: modern`: the look of Home Assistant's own charts. Faint horizontal grid lines, axes without borders or
 // ticks, small grey labels. Its thin lines and faded areas are defaults of each series: see `apex-layouts.ts`.
@@ -48,4 +48,9 @@ export function defaultLineWidth(layout: string | undefined): number {
 // replaces the legend
 export function headerShowsDots(config: ChartCardConfig): boolean {
   return config.header?.show_dots ?? config.layout === 'modern';
+}
+
+// Whether hovering a series in the header fades the others, like a hover on the legend: by default with the modern layout
+export function headerHighlights(config: ChartCardConfig | undefined, serie: ChartCardSeriesConfig): boolean {
+  return serie.show.highlight_on_hover ?? config?.layout === 'modern';
 }

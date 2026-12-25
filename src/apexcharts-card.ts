@@ -85,7 +85,7 @@ import { applyZIndex } from './card/z-index';
 import { hoverAt, listenPointer, listenTouch } from './interaction/chart-listeners';
 import { joinCommands, SeriesChart } from './interaction/series-command';
 import { joinSync, syncSend, SyncMember, SyncWindow } from './interaction/sync';
-import { headerShowsDots } from './layouts/modern';
+import { headerHighlights, headerShowsDots } from './layouts/modern';
 import { headerIsLegend, namedInHeader, slicesInHeader, withNames } from './header/series-names';
 import { applyAllSeriesConfig, configError, fillSeries, withCardDefaults } from './card/card-defaults';
 import { onlyHeaderChanged } from './card/header-change';
@@ -2418,7 +2418,7 @@ class ChartsCard extends LitElement {
       classes: `${disabled ? 'disabled' : 'actions'}${hidden ? ' hidden' : ''}${right ? ' right' : ''}`,
       onAction: (ev: CustomEvent<ActionHandlerDetail | undefined>) =>
         this._handleAction(ev, actions, serie.entity, inChart, drawn),
-      onMove: () => inChart >= 0 && !hidden && serie.show.highlight_on_hover && this._highlightSeries(inChart, drawn),
+      onMove: () => inChart >= 0 && !hidden && headerHighlights(this._config, serie) && this._highlightSeries(inChart, drawn),
       handler: actionHandler(actionHandlerOptions(actions)),
     };
   }
@@ -3861,12 +3861,12 @@ class ChartsCard extends LitElement {
     fireEvent(this, 'hass-action', { config: { ...actions, entity }, action });
   }
 
-  // In the modern layout, hovering a series in the header fades the others, like a hover on the legend. On every
+  // Hovering a series in the header fades the others, like a hover on the legend (see headerHighlights). On every
   // move, like the legend: a redraw of the chart, after a tap that hides and shows it again, drops the fading
   // `index`: the series' in the config, whose compared periods stay highlighted with it
   private _highlightSeries(inChart: number | undefined, index?: number) {
     const chart = this._apexInternals();
-    if (!chart || this._config?.layout !== 'modern') return;
+    if (!chart || !this._config) return;
     const kept = inChart === undefined ? undefined : [inChart, ...this._comparedInChart(index)];
     // With their trend lines
     const { series_in_graph: drawn } = this._config;
