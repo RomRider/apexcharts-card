@@ -527,10 +527,9 @@ cards:
 
       - type: custom:apexcharts-card
         chart_type: polarArea
-        header: { show: true, title: 'polarArea: the entries of a series, each its colour, in the header too' }
+        header: { show: true, title: 'polarArea: the entries of a series, each its colour, in the header' }
         series:
           - name: Levels
-            show: { in_header: true }
             entities: &levels
               - { entity: sensor.outside_humidity, name: Humidity }
               - { entity: sensor.random0_100, name: Random }
@@ -556,6 +555,43 @@ cards:
           - name: Levels
             show: { datalabels: percent }
             entities: *levels
+
+      - type: custom:apexcharts-card
+        chart_type: polarArea
+        header: { show: true, title: 'polarArea: show.in_header: false, the legend with apex_config' }
+        apex_config: { legend: { show: true } }
+        series:
+          - name: Levels
+            show: { in_header: false }
+            entities: *levels
+
+      - type: custom:apexcharts-card
+        chart_type: polarArea
+        header: { show: true, title: 'polarArea: show_dots: false, mode: stacked', show_dots: false, mode: stacked }
+        series:
+          - name: Levels
+            entities: *levels
+
+      - type: custom:apexcharts-card
+        chart_type: polarArea
+        categories: [CO2, Garage]
+        header: { show: true, title: 'polarArea: categories: CO2, Garage empty, then the others; one left out of the header, the dots stay' }
+        series:
+          - name: Levels
+            entities:
+              - { entity: sensor.outside_humidity, name: Humidity }
+              - { entity: sensor.carbon_monoxide, name: CO, show: { in_header: false } }
+              - { entity: sensor.carbon_dioxide, name: CO2 }
+
+      - type: custom:apexcharts-card
+        chart_type: funnel
+        categories: [Used, Stored]
+        header: { show: true, title: 'funnel: names from the code, invert (-6, -4, -2 in the header too), Stored empty, Sold N/A; a tap opens the more-info' }
+        series:
+          - entity: sensor.outside_temperature
+            unit: kWh
+            invert: true
+            data_generator: "return [['Produced', -6], ['Used', -4], ['Lost', -2], ['Sold', null]];"
 
       - type: custom:apexcharts-card
         chart_type: funnel
@@ -948,7 +984,7 @@ cards:
 
       - type: custom:apexcharts-card
         chart_type: polarArea
-        header: { show: true, title: 'polarArea: a colour per generated name, like entries; header taps none' }
+        header: { show: true, title: 'polarArea: a colour per generated name, each in the header, which a tap hides' }
         series:
           - entity: sensor.outside_temperature
             name: Running time
@@ -1185,7 +1221,7 @@ cards:
 
       - type: custom:apexcharts-card
         chart_type: bar
-        header: { show: true, title: 'show_dots: false, the legend names the series', show_dots: false }
+        header: { show: true, title: 'show_dots: false: the names stay, without dots', show_dots: false }
         series: *named
 
       - type: custom:apexcharts-card
@@ -1199,3 +1235,11 @@ cards:
         header: { show: true, title: 'names, and the legend with apex_config' }
         apex_config: { legend: { show: true } }
         series: *named
+
+      - type: custom:apexcharts-card
+        chart_type: radar
+        header: { show: true, title: 'show_states: false, the legend with apex_config', show_states: false }
+        apex_config: { legend: { show: true } }
+        series:
+          - { name: Energy, entities: *rooms_named }
+          - { name: Twice as much, transform: 'return x * 2;', entities: *rooms_named }

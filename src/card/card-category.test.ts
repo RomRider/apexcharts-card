@@ -566,32 +566,101 @@ describe('a data_generator that names slots', () => {
       ['Kitchen', true],
     ]);
     expect(card._headerDots()).toBe(true);
-    expect(card._legendShown()).toBe(false);
     // Alone, it needs no name
     expect(inHeader((await drawn({ header, series: [energy] })).card)).toEqual([]);
     // A generator of one value has its state
     const one = { entity: 'sensor.panel', data_generator: 'return [[Date.now(), 3]];' };
     expect(inHeader((await drawn({ header, series: [one] })).card)).toEqual([['Panel', true]]);
-    // In the other layouts, and without dots, the legend names it
-    for (const other of [{ layout: 'classic', header }, { header: { ...header, show_dots: false } }]) {
-      const { card: legend } = await drawn({ ...other, series: [energy, { entity: 'sensor.kitchen' }] });
-      expect(inHeader(legend)).toEqual([['Kitchen', true]]);
-      expect(legend._headerDots()).toBe(false);
+    // Not in the other layouts, where the legend names it
+    const { card: classic } = await drawn({ layout: 'classic', header, series: [energy, { entity: 'sensor.kitchen' }] });
+    expect(inHeader(classic)).toEqual([['Kitchen', true]]);
+    // Without dots, the names stay
+    const { card: plain } = await drawn({ header: { ...header, show_dots: false }, series: [energy, { entity: 'sensor.kitchen' }] });
+    expect(inHeader(plain)).toEqual([['Energy', false], ['Kitchen', true]]);
+    expect(plain._headerDots()).toBe(false);
+  });
+
+  it('has its slices in the header of a polar area or a funnel, in place of the legend', async () => {
+    const header = { show: true, show_states: true, colorize_states: true };
+    const items = (card: any) => card._stateItems().map(({ slice }: any) => slice && [slice.name, slice.value]);
+    for (const chart_type of ['polarArea', 'funnel']) {
+      const { card } = await drawn({ chart_type, header, categories: ['Garage', 'Office'], series: [energy] });
+      // In the order of the chart, with the slot of `categories` that has no value: the chart keeps its place
+      expect(items(card)).toEqual([['Garage', null], ['Office', 2], ['Kitchen', 4]]);
+      expect(card._headerDots()).toBe(true);
+      expect(card._statesHeader()).toMatchObject({ mode: 'compact', states_align: 'start' });
+      // Each in its colour, and hidden by itself: a funnel's stages are the points of one series
+      const slices = card._stateItems().map(({ slice }: any) => slice);
+      expect(slices.map(({ color }: any) => color)).toEqual(card._computeChartColors(false));
+      const [, state] = card._stateItems();
+      card._hiddenInChart = [1];
+      expect(card._stateEntry(state.serie, state.slice).classes.includes('hidden')).toBe(chart_type === 'polarArea');
     }
   });
 
-  it('leaves it to the legend of a polar area to name the slices, unless apex_config sets it', async () => {
+  it('shows the values of its slices before `invert`, as their labels and the tooltip', async () => {
+    const series = [{ ...energy, invert: true, data_generator: "return [['A', -1], ['B', 2], ['C', null]];" }];
+    const { card } = await drawn({ chart_type: 'polarArea', header: { show: true, show_states: true }, series });
+    expect(card._stateItems().map(({ slice }: any) => slice.value)).toEqual([-1, 2, null]);
+  });
+
+  it('has none of them there when the series is out of the header, nor in the other layouts, whose legend has them', async () => {
     const header = { show: true, show_states: true };
-    const { card } = await drawn({ chart_type: 'polarArea', header, series: [energy] });
-    expect(inHeader(card)).toEqual([]);
-    expect(card._headerDots()).toBe(false);
-    expect(card._legendShown()).toBe(true);
-    const own = await drawn({ chart_type: 'polarArea', header, apex_config: { legend: { show: false } }, series: [energy] });
-    expect(own.card._legendShown()).toBeUndefined();
-    // Left out of the legend, it has no legend, and the header keeps its dots
-    const out = await drawn({ chart_type: 'polarArea', header, series: [{ ...energy, show: { in_legend: false } }] });
-    expect(out.card._headerDots()).toBe(true);
-    expect(out.card._legendShown()).toBe(false);
+    for (const card of [{ series: [{ ...energy, show: { in_header: false } }] }, { layout: 'classic', series: [energy] }]) {
+      expect((await drawn({ chart_type: 'polarArea', header, ...card })).card._stateItems()).toEqual([]);
+    }
+    // Nor those without a value, or at 0, as any state
+    const some = { ...energy, data_generator: "return [['A', 0], ['B', null], ['C', 1]];" };
+    const names = async (show: object) =>
+      (await drawn({ chart_type: 'polarArea', header, series: [{ ...some, show }] })).card._stateItems().map(({ slice }: any) => slice.name);
+    expect(await names({})).toEqual(['A', 'B', 'C']);
+    expect(await names({ zero_in_header: false, null_in_header: false })).toEqual(['C']);
+    // On a bar chart, the series is one item, its name
+    const { card: bar } = await drawn({ header, series: [energy, { entity: 'sensor.kitchen' }] });
+    expect(bar._stateItems().map(({ slice }: any) => slice)).toEqual([undefined, undefined]);
+  });
+
+  it('lists the slices of a polar area or a funnel in the header, with their own names, in place of the legend', async () => {
+    const header = { show: true, show_states: true };
+    const slices = { name: 'Rooms', entities: [{ entity: 'sensor.kitchen', name: 'Kitchen' }, { entity: 'sensor.panel', name: 'Panel' }] };
+    for (const chart_type of ['polarArea', 'funnel']) {
+      const { card } = await drawn({ chart_type, header, series: [slices] });
+      expect(inHeader(card)).toEqual([['Kitchen', true], ['Panel', true]]);
+      expect(card._headerDots()).toBe(true);
+      expect(card._statesHeader()).toMatchObject({ mode: 'compact', states_align: 'start' });
+      // Its room in a section
+      const rows = (series: object[]) => {
+        const c = new Card();
+        c.setConfig({ type: 'custom:apexcharts-card', chart_type, header, series });
+        return c.getGridOptions().min_rows;
+      };
+      expect(rows([slices])).toBeGreaterThan(rows([{ ...slices, show: { in_header: false } }]));
+      // A tap on a stage, which ApexCharts can't hide, opens its more-info dialog
+      const [{ serie }] = card._stateItems();
+      const fired: any[] = [];
+      card.dispatchEvent = (ev: any) => fired.push(ev.detail);
+      card._stateEntry(serie).onAction({ detail: { action: 'tap' } });
+      expect(fired).toEqual(chart_type === 'funnel' ? [{ config: { entity: 'sensor.kitchen' }, action: 'tap' }] : []);
+    }
+    // Without dots, or with a mode of its own
+    const { card: plain } = await drawn({ chart_type: 'polarArea', header: { ...header, show_dots: false, mode: 'stacked' }, series: [slices] });
+    expect(inHeader(plain)).toHaveLength(2);
+    expect([plain._headerDots(), plain._statesHeader().mode]).toEqual([false, 'stacked']);
+    // On a bar chart, with the name of their series
+    const { card: bar } = await drawn({ header, series: [{ ...slices, show: { in_header: true } }] });
+    expect(inHeader(bar)).toEqual([['Rooms · Kitchen', true], ['Rooms · Panel', true]]);
+  });
+
+  it('lists the entries in the order `categories` gives the chart, with its empty slots', async () => {
+    const entities = [{ entity: 'sensor.kitchen' }, { entity: 'sensor.bedroom' }, { entity: 'sensor.panel' }];
+    const { card } = await drawn({
+      chart_type: 'funnel',
+      header: { show: true, show_states: true },
+      categories: ['Panel', 'Garage', 'Bedroom'],
+      series: [{ name: 'Rooms', entities }, { entity: 'binary_sensor.front', show: { in_chart: false } }],
+    });
+    const names = card._stateItems().map(({ serie, slice }: any) => slice?.name ?? card._headerName(serie));
+    expect(names).toEqual(['Panel', 'Garage', 'Bedroom', 'Kitchen', 'Front']);
   });
 
   it('draws a line over its slots without points, as over entries, and one of a single slot as its point', async () => {
@@ -863,6 +932,29 @@ describe('a cycle', () => {
     const [first, second] = updateOptions.mock.calls.map(([options]) => options.xaxis.labels.formatter);
     expect(first).toBeInstanceOf(Function);
     expect(second).toBe(first);
+  });
+
+  it('names its slices in the header of a polar area, also before they load, for the card not to grow then', async () => {
+    const config = { chart_type: 'polarArea', header: { show: true, show_states: true }, series: [{ ...power, cycle: 'week' }] };
+    const { card: c } = await card(config);
+    const items = () => c._stateItems().map(({ slice }: any) => slice);
+    const loaded = items();
+    expect(loaded).toHaveLength(7);
+    expect(loaded.some(({ value }: any) => value === 20)).toBe(true);
+    c._slices = undefined;
+    c._graphs[0].slots = undefined;
+    expect(items().map(({ name, color }: any) => [name, color])).toEqual(loaded.map(({ name, color }: any) => [name, color]));
+    expect(items().every(({ value }: any) => value === null)).toBe(true);
+    // And for the room they take in a section
+    const rows = (series: object) => {
+      const own = new Card();
+      own.setConfig({ type: 'custom:apexcharts-card', ...config, series: [series] });
+      return own.getGridOptions().min_rows;
+    };
+    expect(rows({ ...power, cycle: 'day' })).toBeGreaterThan(rows({ ...power, cycle: 'week' }));
+    expect(rows({ ...power, cycle: 'day', show: { in_header: false } })).toBe(rows({ ...power, cycle: 'week', show: { in_header: false } }));
+    // At most the rows a card has by default: a longer list scrolls
+    for (const slots of [{ cycle: 'day' }, { cycle: 'year', group_by: { duration: '1d' } }]) expect(rows({ ...power, ...slots })).toBeLessThanOrEqual(6);
   });
 
   it('compares the previous period, slot by slot', async () => {

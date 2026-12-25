@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ChartCardConfig } from '../types/types';
-import { namedInHeader, withNames } from './series-names';
+import { headerIsLegend, namedInHeader, withNames } from './series-names';
 
 type Graphs = Parameters<typeof namedInHeader>[1];
 
@@ -59,9 +59,35 @@ describe('namedInHeader', () => {
 
   it('is none where the header is not the legend', () => {
     expect(names([rooms, target], { layout: 'classic' })).toEqual([]);
-    for (const header of [undefined, { show: false }, { show: true }, { show: true, show_states: true, show_dots: false }]) {
-      expect(names([rooms, target], { header })).toEqual([]);
-    }
+    for (const header of [undefined, { show: false }, { show: true }]) expect(names([rooms, target], { header })).toEqual([]);
+  });
+
+  it('is there without dots too', () => {
+    expect(names([rooms, target], { header: { show: true, show_states: true, show_dots: false } })).toEqual(['Rooms', 'Target']);
+  });
+});
+
+describe('headerIsLegend', () => {
+  const rooms = { name: 'Rooms', entities: [{}] };
+  const entry = { entry_of: 0, show: { in_chart: false, in_header: true } };
+  const legend = (series: object[], card: object = {}) =>
+    headerIsLegend({ chart_type: 'polarArea', layout: 'modern', header: { show: true, show_states: true }, series, ...card } as unknown as ChartCardConfig);
+
+  it('is one with the slices of a series, or with names', () => {
+    expect(legend([rooms, entry])).toBe(true);
+    expect(legend([rooms, entry], { chart_type: 'funnel' })).toBe(true);
+    expect(legend([rooms, { ...rooms, name: 'Target' }], { chart_type: 'bar' })).toBe(true);
+    // Those of a cycle, or that a data_generator names, once it has
+    expect(legend([{ entity: 'sensor.a', cycle: 'week' }])).toBe(true);
+    const generated = { entity: 'sensor.a', data_generator: 'return [];' };
+    expect([legend([generated]), headerIsLegend({ chart_type: 'polarArea', layout: 'modern', series: [generated] } as unknown as ChartCardConfig, [{ slots: [['A', 1]] }])]).toEqual([false, true]);
+  });
+
+  it('is not one with the values of the series, as on time charts', () => {
+    expect(legend([{ entity: 'sensor.a' }, { entity: 'sensor.b' }])).toBe(false);
+    expect(legend([rooms, { ...entry, show: { in_header: false } }])).toBe(false);
+    expect(legend([rooms, entry], { layout: 'classic' })).toBe(false);
+    expect(legend([rooms, entry], { chart_type: 'bar' })).toBe(false);
   });
 });
 

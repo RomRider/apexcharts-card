@@ -611,8 +611,9 @@ cards:
     chart_type: treemap
     graph_span: 7d
     header:
-      title: Energy, last 7 days
+      title: Energy in kWh, last 7 days
       icon: mdi:home-lightning-bolt
+      show_states: false
     all_series_config:
       unit: kWh
       float_precision: 1

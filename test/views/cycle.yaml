@@ -172,6 +172,20 @@ cards:
           - { <<: *energy, show: { datalabels: false }, cycle: year }
 
       - type: custom:apexcharts-card
+        chart_type: funnel
+        graph_span: 4w
+        header: { show: true, title: 'funnel: a week, its days in a table', mode: table }
+        series:
+          - { <<: *energy, cycle: week }
+
+      - type: custom:apexcharts-card
+        chart_type: polarArea
+        graph_span: 4w
+        header: { show: true, title: 'polarArea: a week out of the header' }
+        series:
+          - { <<: *energy, cycle: week, show: { in_header: false } }
+
+      - type: custom:apexcharts-card
         chart_type: treemap
         graph_span: 4w
         header: { show: true, title: 'treemap: a week' }

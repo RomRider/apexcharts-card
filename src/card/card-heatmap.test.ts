@@ -216,6 +216,5 @@ describe('a heatmap', () => {
     expect(card._categoryData().slots.labels).toEqual([]);
     expect(card._stateShown(card._config.series[0])).toBe(false);
     expect(card._stateShown(card._config.series[1])).toBe(true);
-    expect(card._legendShown()).toBeUndefined();
   });
 });

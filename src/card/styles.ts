@@ -110,6 +110,21 @@ export const stylesApex: CSSResultGroup = css`
     justify-content: flex-end;
   }
 
+  /* The slices of a polar area or a funnel, as a legend: at most half of the card with the title, they scroll */
+  ha-card.section .wrapper.header-slices {
+    grid-template-rows: fit-content(50%) min-content 1fr min-content;
+  }
+  ha-card.section .wrapper.header-slices.states-bottom {
+    grid-template-rows: min-content min-content 1fr fit-content(40%) min-content;
+  }
+  ha-card.section .wrapper.header-slices #header:not(.floating) {
+    overflow-y: auto;
+  }
+  /* A negative margin would leave some pixels to scroll: a scrollbar on every card */
+  ha-card.section .wrapper.header-slices #header #header__states {
+    margin-bottom: 0;
+  }
+
   /* header.size, and the CSS variables a theme or card-mod can set, which win over the preset */
   .wrapper.header-small {
     --ac-header-scale: 0.8;
@@ -223,6 +238,11 @@ export const stylesApex: CSSResultGroup = css`
     flex: 0 1 auto;
     min-width: 10%;
     position: relative;
+  }
+
+  /* Reached with the keyboard: the ring inside, or the header cuts it */
+  #states__state:focus-visible {
+    outline-offset: -2px;
   }
 
   /* header.states_align */

@@ -36,7 +36,7 @@ import {
   timeTooltip,
   TooltipContext,
 } from '../interaction/time-tooltip';
-import { defaultLineWidth, headerShowsDots, layoutModern, MODERN_AREA_OPACITY, modernBar } from './modern';
+import { defaultLineWidth, layoutModern, MODERN_AREA_OPACITY, modernBar } from './modern';
 import { cellColor } from '../series/heatmap';
 import { barGroup, hasSlotAxis, hasSlots, isCategoryChart, isOneRow, oneRowName, POLAR_OPACITY, slotLane } from '../series/category';
 import { RADAR_MARKER_SIZE, RADAR_OPACITY, RADAR_STROKE_WIDTH, radarFitOf } from '../series/radar';
@@ -178,13 +178,13 @@ export function getLayoutConfig(
     },
     legend: {
       position: 'bottom',
-      // The modern header already names every series with its value: apex_config.legend.show brings the legend back.
-      // Not the entries of a polar area or a funnel, which stay out of it unless asked. A treemap's tiles have their names
+      // In the modern layout, the header is the legend, and none shows without it: apex_config.legend.show brings it back.
+      // A treemap's tiles have their names
       show:
         config.chart_type !== 'treemap' &&
         // ApexCharts would show it for a series and its trend line, not for a series alone
         (config.chart_type !== 'xy' || config.series_in_graph.filter((serie) => serie.trend_of === undefined).length > 1) &&
-        (config.layout !== 'modern' || (isCategoryChart(config.chart_type) && !headerShowsDots(config))),
+        config.layout !== 'modern',
       formatter: getLegendFormatter(config, getHass, graphs, getLegendState, slotSerie),
       markers: getLegendMarkers(config),
       // The groups of a bar chart's columns are the card's own (see barGroup)
@@ -1067,7 +1067,10 @@ function getDataLabelsFormatter(
       if (!serie || serie.show.datalabels === false) return '';
       const drawn = polar && serie.show.datalabels !== 'percent' ? (opts.w.globals.series[slot] as number) : value;
       const shown = serie.invert && drawn ? -drawn : drawn;
-      const text = myFormatNumber(shown, getHass()?.locale, serie.float_precision);
+      // Without a value, a slice is drawn as 0
+      const graph = graphs?.[serie.index];
+      const own = graph?.slots ? graph.slots.find(([name]) => name === opts.w.globals.labels?.[slot])?.[1] : graph?.lastState;
+      const text = graph && own == null ? NO_VALUE : myFormatNumber(shown, getHass()?.locale, serie.float_precision);
       return polar ? text : `${opts.w.globals.labels?.[slot] ?? ''}: ${text}`;
     };
   }

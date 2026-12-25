@@ -171,7 +171,8 @@ const LEAP_YEAR = 366;
 // 29 February among the days of a year, in its slots
 const LEAP_DAY = 59;
 
-function slotCount({ length, slot }: Cycle): number {
+/** How many slots a cycle has */
+export function slotCount({ length, slot }: Cycle): number {
   if (length === 'month') return 31;
   if (length === 'year') return slot === 'month' ? 12 : LEAP_YEAR;
   return (length === 'week' ? 7 : 1) * (typeof slot === 'number' ? DAY_MINUTES / slot : 1);

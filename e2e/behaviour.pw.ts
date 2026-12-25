@@ -1516,11 +1516,90 @@ test.describe('category charts', () => {
     // Panel's column only
     await expect.poll(columns).toBe(1);
 
-    await mountCard(page, { ...FAST, chart_type: 'polarArea', header, series: [{ ...levels, show: { in_header: true } }] }, MASONRY);
+    // Its slices are in the header by default, with their dots, in place of the legend
+    await mountCard(page, { ...FAST, chart_type: 'polarArea', header, series: [levels] }, MASONRY);
+    await expect(states).toHaveCount(3);
+    await expect(states.nth(1)).toHaveText(/21\.4/);
+    await expect(states.nth(1)).not.toHaveText(/Levels/);
+    await expect(page.locator('.legend-dot')).toHaveCount(3);
+    await expect(page.locator('#graph .apexcharts-legend-series')).toHaveCount(0);
     const slice = page.locator(`#graph ${SHAPES.polarArea}[j="1"]`);
     await expect(slice).toHaveAttribute('data:value', '21.4');
     await states.nth(1).click();
     await expect(slice).toHaveAttribute('data:value', '0');
+    // Those a data_generator names too
+    const named = { entity: 'sensor.temperature', unit: 'h', data_generator: "return [['TV', 2], ['Computer', 5], ['Oven', 1]];" };
+    await mountCard(page, { ...FAST, chart_type: 'polarArea', header, series: [named] }, MASONRY);
+    await expect(states).toHaveText([/2\s*h\s*TV/, /5\s*h\s*Computer/, /1\s*h\s*Oven/]);
+    // Each in the colour of its slice
+    const dots = await page.locator('.legend-dot').evaluateAll((all) => all.map((dot) => getComputedStyle(dot).backgroundColor));
+    expect(new Set(dots).size).toBe(3);
+    await expect(page.locator('#graph .apexcharts-legend-series')).toHaveCount(0);
+    await expect(slice).toHaveAttribute('data:value', '5');
+    await states.nth(1).click();
+    await expect(slice).toHaveAttribute('data:value', '0');
+    await expect(states.nth(1)).toHaveClass(/hidden/);
+    await states.nth(1).click();
+    await expect(slice).toHaveAttribute('data:value', '5');
+    // Hovering one fades the others
+    await states.nth(1).hover();
+    const faded = () => page.locator('#graph .apexcharts-pie-series').evaluateAll((all) => all.map((s) => s.classList.contains('legend-mouseover-inactive')));
+    await expect.poll(faded).toEqual([true, false, true]);
+    await page.mouse.move(0, 0);
+    await expect.poll(faded).toEqual([false, false, false]);
+    // An empty slot of `categories`: its name, no unit
+    await mountCard(page, { ...FAST, chart_type: 'polarArea', header, categories: ['TV', 'Fridge'], series: [named] }, MASONRY);
+    await expect(states).toHaveText([/2\s*h\s*TV/, /^\s*N\/A\s*Fridge\s*$/, /5\s*h\s*Computer/, /1\s*h\s*Oven/]);
+    await mountCard(page, { ...FAST, chart_type: 'polarArea', header, series: [named] }, MASONRY);
+    // With the keyboard, as ApexCharts' legend
+    await expect(states.nth(1)).toHaveAttribute('aria-pressed', 'true');
+    await states.nth(1).focus();
+    for (const [key, value, pressed] of [['Enter', '0', 'false'], ['Space', '5', 'true']]) {
+      await page.keyboard.press(key);
+      await expect(slice).toHaveAttribute('data:value', value);
+      await expect(states.nth(1)).toHaveAttribute('aria-pressed', pressed);
+    }
+  });
+
+  test('the slices stay in the header when the card comes back to the page, and when a picked period loads', async ({ page }) => {
+    const data_generator = "if (window.slow) await new Promise((done) => setTimeout(done, 700)); return [['TV', 2], ['Computer', 5], ['Oven', 1]];";
+    const header = { show: true, show_states: true, position: 'bottom' };
+    const range_selector = { presets: ['last_24h', 'last_7d'], default: 'last_24h' };
+    await open(page, { chart_type: 'polarArea', header, range_selector, series: [{ entity: 'sensor.temperature', unit: 'h', data_generator }] });
+    await expect(page.locator('#states__state')).toHaveCount(3);
+    // What the header lists and where, on every frame until the data is there
+    const seen = (action: 'back' | 'pick') =>
+      page.evaluate(async (action) => {
+        const w = window as any;
+        const card = document.querySelector('apexcharts-card') as any;
+        const count = () => card.shadowRoot.querySelectorAll('#states__state').length;
+        const top = () => card.shadowRoot.querySelector('#states-box').getBoundingClientRect().top;
+        const before = top();
+        w.slow = true;
+        if (action === 'pick') card.shadowRoot.querySelectorAll('.range-preset')[1].click();
+        else {
+          const cell = card.parentElement;
+          card.remove();
+          await new Promise((done) => setTimeout(done, 400));
+          cell.append(card);
+        }
+        const counts = new Set<number>();
+        let moved = 0;
+        const until = performance.now() + 1500;
+        while (performance.now() < until) {
+          await new Promise(requestAnimationFrame);
+          counts.add(count());
+          moved = Math.max(moved, Math.abs(top() - before));
+        }
+        w.slow = false;
+        return { counts: [...counts], moved };
+      }, action);
+    for (const action of ['pick', 'back'] as const) {
+      const { counts, moved } = await seen(action);
+      expect(counts, action).toEqual([3]);
+      // A redraw of the chart may take a pixel for a frame
+      expect(moved, action).toBeLessThan(2);
+    }
   });
 
   test("the header names the series of several slots in place of the legend, on a line with the others' values", async ({ page }) => {
@@ -1539,6 +1618,17 @@ test.describe('category charts', () => {
     await states.first().click();
     await expect(states.first()).toHaveClass(/hidden/);
     await expect.poll(columns).toBe(1);
+    // Without dots, the names stay
+    await mountCard(page, { ...FAST, chart_type: 'bar', header: { ...header, show_dots: false }, series: [levels, target] }, MASONRY);
+    await expect(states).toHaveText([/^\s*Levels\s*$/, /^\s*Target\s*$/]);
+    await expect(page.locator('.legend-dot')).toHaveCount(0);
+    // No legend without a header either, unless apex_config asks for it
+    const bare = { ...FAST, chart_type: 'bar', header: { show: false }, series: [levels, target] };
+    await mountCard(page, bare, MASONRY);
+    await expect.poll(columns).toBe(3);
+    await expect(page.locator('#graph .apexcharts-legend-series')).toHaveCount(0);
+    await mountCard(page, { ...bare, apex_config: { legend: { show: true } } }, MASONRY);
+    await expect(page.locator('#graph .apexcharts-legend-text')).toHaveText(['Levels', 'Target']);
   });
 
   // Every hour of the last two days, its value the hour it is
