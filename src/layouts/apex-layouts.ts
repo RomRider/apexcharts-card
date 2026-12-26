@@ -886,13 +886,14 @@ function xValue(value: number, config: ChartCardConfig, serie: ChartCardSeriesCo
   return { name: String(config.apex_config?.xaxis?.title?.text ?? 'x'), text: `<strong>${myFormatNumber(value, hass?.locale, serie?.float_precision)}</strong>` };
 }
 
-// The points of an xy chart. Those of its lines don't show: ApexCharts only shows its tooltip on a point
+// The points of an xy chart. Those of its lines don't show: ApexCharts only shows its tooltip on a point. The opacity of
+// the series is its fill's, which ApexCharts multiplies this one by
 function xyMarkers(config: ChartCardConfig): ApexCharts.ApexMarkers {
   const series = config.series_in_graph;
   const own = <T>(of: (serie: ChartCardSeriesConfig) => T) => series.map(of);
   return {
     size: own((serie) => (serie.trend_of !== undefined ? 0 : 4)),
-    fillOpacity: own((serie) => (serie.type === 'scatter' ? (serie.opacity ?? 1) : 0)),
+    fillOpacity: own((serie) => (serie.type === 'scatter' ? 1 : 0)),
     strokeWidth: 0,
   } as ApexCharts.ApexMarkers;
 }

@@ -84,7 +84,7 @@ Home Assistant keeps the states of the last 10 days only, unless you changed it.
 
 With few points, or all at about the same `x`, the line doesn't tell much: take a period with warm and cold days.
 
-With hundreds of points, the line gets lost among them, as it has their color. Set `opacity: 0.3` on the series: the points get lighter, not the line. Or draw fewer points, with a longer `group_by.duration`.
+With hundreds of points, the line gets lost among them, as it has their color. Set `opacity: 0.1` on the series: the points get lighter, not the line. Or draw fewer points, with a longer `group_by.duration`.
 
 ## This winter against the last
 

@@ -3465,7 +3465,10 @@ class ChartsCard extends LitElement {
             this,
           );
         };
-      } else if (serie.compare_of !== undefined && (serie.type === 'line' || serie.type === 'column')) {
+      } else if (
+        (this._config?.chart_type === 'xy' && serie.type === 'scatter') ||
+        (serie.compare_of !== undefined && (serie.type === 'line' || serie.type === 'column'))
+      ) {
         chartColors[index] = fadeTransparent(chartColors[index] as string, serie.opacity ?? 1);
       }
     });

@@ -127,13 +127,13 @@ cards:
 
       - type: custom:apexcharts-card
         chart_type: xy
-        header: { show: true, title: 'many points: opacity 0.3, no titles' }
+        header: { show: true, title: 'many points: opacity 0.1, no titles' }
         apex_config: { xaxis: { title: { text: '' } }, yaxis: { title: { text: '' } } }
         series:
           - entity: sensor.outside_temperature
             name: Hours
             type: scatter
-            opacity: 0.3
+            opacity: 0.1
             trend: true
             data_generator: |
               const seed = (n) => { const x = Math.sin(n * 12.9898) * 43758.5453; return x - Math.floor(x); };

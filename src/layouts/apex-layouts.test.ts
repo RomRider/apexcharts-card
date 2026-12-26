@@ -1725,6 +1725,12 @@ describe('an xy chart', () => {
     expect(grid?.xaxis?.lines?.show).toBe(true);
   });
 
+  it("fades the points by the series' opacity once", () => {
+    // ApexCharts multiplies the two
+    const { fill, markers } = options([{ ...energy, opacity: 0.4 }]);
+    expect([fill?.opacity, (markers as unknown as { fillOpacity: number[] }).fillOpacity]).toEqual([[0.4], [1]]);
+  });
+
   it('names its axes after its entities, with their units', () => {
     const titles = (series: Record<string, unknown>[], card = {}) => {
       const { xaxis, yaxis } = options(series, card);

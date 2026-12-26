@@ -59,6 +59,13 @@ describe('colors of the compared periods', () => {
     expect(colors({ color: 'rgba(255, 152, 0, 0.5)', type: 'column' })).toEqual(['#ff980080', '#ff980040']);
   });
 
+  it('fade with the opacity of the points of an xy chart, those of the series too', () => {
+    const c = new Card();
+    const serie = { entity: 'sensor.a', color: 'rgba(255, 152, 0, 0.5)', opacity: 0.4, compare: 1, data_generator: 'return [[1, 2]];' };
+    c.setConfig({ type: 'custom:apexcharts-card', chart_type: 'xy', series: [serie] });
+    expect(c._computeChartColors(false)).toEqual(['#ff980033', '#ff98001a']);
+  });
+
   it('are those of the series otherwise, and for an area, whose line does not fade', () => {
     expect(colors({ color: '#ff9800' })).toEqual(['#ff9800', '#ff9800']);
     expect(colors({ color: 'rgba(255, 152, 0, 0.5)', type: 'area', opacity: 0.5 })).toEqual(['#ff980080', '#ff980080']);
