@@ -2277,7 +2277,7 @@
 <h2 id="trend-line">Trend line<a class="headerlink" href="#trend-line" title="Permanent link">&para;</a></h2>
 <p><code>trend: true</code> draws the straight line closest to the points of the series (a linear regression), thin and dashed. The closer they are to it, the more the two values go together. It has no name of its own, and hides with its series.</p>
 <p>With few points, or all at about the same <code>x</code>, the line doesn't tell much: take a period with warm and cold days.</p>
-<p>With hundreds of points, the line gets lost among them, as it has their color. Set <code>opacity: 0.3</code> on the series: the points get lighter, not the line. Or draw fewer points, with a longer <code>group_by.duration</code>.</p>
+<p>With hundreds of points, the line gets lost among them, as it has their color. Set <code>opacity: 0.1</code> on the series: the points get lighter, not the line. Or draw fewer points, with a longer <code>group_by.duration</code>.</p>
 <h2 id="this-winter-against-the-last">This winter against the last<a class="headerlink" href="#this-winter-against-the-last" title="Permanent link">&para;</a></h2>
 <p>Did the new insulation help? The energy used in two winters doesn't tell: one may have been warmer. Against the temperature, they can be compared. With <a href="../../config/series/#comparing-with-previous-periods"><code>compare</code></a>, the points of the period before are fainter, with a trend line of their own. Here at 0 °C, the heat pump uses about 8 kWh a day less than a year before:</p>
 <p><img alt="This winter against the last one" src="../../images/xy-compare.png" /></p>
