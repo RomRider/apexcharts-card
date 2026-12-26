@@ -31,6 +31,7 @@
 | `statistics` | object | | Use HA statistical data (long-term). See [statistics](statistics.md) |
 | `offset` | string | | This is different from the main `offset` parameter. This is at the series level. It is only useful if you want to display data from for eg. yesterday on top of the data from today for the same sensor and compare the data. The time displayed in the tooltip will be wrong as will the x-axis information, unless you also set `time_delta` to the same value. Valid values are any time string starting with `-` or `+`, eg: `-1h`, `-12min`, `-1d`, `-1h25`, `-10sec`, `-1month`, `-1y`, `+15min`, ... Combined with `group_by`, it also shifts where this series' buckets start, see [group_by](group-by.md).<br/>`-1span`, `+2span`... is a number of `graph_span`s: with `graph_span: 1w`, `-1span` is `-1w`. It follows the `graph_span` shown, so with a [range selector](range-selector.md) the series always shows the period before the one on screen.<br/>With a whole number of days, weeks, months or years, each point keeps its date: with `-1y`, last year's 1 March is drawn on this year's 1 March, and with `-1month` the 15th of last month on the 15th of this one. A date the graph doesn't have is left out: 29 February drawn in a year without one, or 29 to 31 January drawn in February. Monthly and yearly `group_by` buckets always start on the 1st, so they are never left out: 29 February counts in last year's February. |
 | `compare` | boolean, number, string or list | | `true`: the series is drawn again over the previous period, one `graph_span` back. A number: over that many previous periods. An offset, or a list of them (`-1y`, `[-1span, -1y]`): over the period that far back, like a series `offset`. See [Comparing with previous periods](#comparing-with-previous-periods) |
+| `compare_styles` | list | | The color, opacity and line of the compared periods, instead of those the card picks. See [Look of the compared periods](#look-of-the-compared-periods) |
 | `time_delta` | string | | This applies a time delta to all the data points of your chart **after** fetching them. You can cumulate it with `offset`. Valid values are any time strings starting with `+` or `-`, eg: `-30min`, `+2h`, `-2d`, ...<br/>It only moves what is drawn: `before_now` and `after_now` ([`in_header`](#series-show-options), `legend_value`) take the points at their own time, before `time_delta`. |
 | `min` | number | `0` | Only used when `chart_type = radialBar`, see [chart_type](../charts/chart-type.md). Used to convert the value into a percentage. Minimum value of the sensor |
 | `max` | number | `100` | Only used when `chart_type = radialBar`, see [chart_type](../charts/chart-type.md). Used to convert the value into a percentage. Maximum value of the sensor |
@@ -44,7 +45,7 @@
 
 ## Colors
 
-The colors of the card's own options (a series, `color_list`, [`color_threshold`](color-threshold.md), [`state_map`](../charts/timeline.md), [`now`](now.md)) take the color names of Home Assistant's cards:
+The colors of the card's own options (a series, [`compare_styles`](#look-of-the-compared-periods), `color_list`, [`color_threshold`](color-threshold.md), [`state_map`](../charts/timeline.md), [`now`](now.md)) take the color names of Home Assistant's cards:
 
 `primary`, `accent`, `red`, `pink`, `purple`, `deep-purple`, `indigo`, `blue`, `light-blue`, `cyan`, `teal`, `green`, `light-green`, `lime`, `yellow`, `amber`, `orange`, `deep-orange`, `brown`, `light-grey`, `grey`, `dark-grey`, `blue-grey`, `black`, `white`, `primary-text`, `secondary-text` and `disabled`.
 
@@ -158,7 +159,7 @@ series:
       period: day
 ```
 
-* Each previous period is in the series' colour, fainter the further back it is: a lighter column, or a thinner line, dashed, then dotted, then dash-dot. With an `opacity` on the series, the previous periods fade from it. They have their own dashes, not the `stroke_dash` of the series. Its name says how far back it is: `Consumption (-1w)`. It isn't in the header.
+* Unless [`compare_styles`](#look-of-the-compared-periods) says otherwise, each previous period is in the series' colour, fainter the further back it is: a lighter column, or a thinner line, dashed, then dotted, then dash-dot. With an `opacity` on the series, the previous periods fade from it. They have their own dashes, not the `stroke_dash` of the series. Its name says how far back it is: `Consumption (-1w)`. It isn't in the header.
 * Beside the series' value, the header shows the change against the same moment of the first compared period: `▼ 2.3% vs -1d`. [`show.header_compare`](#series-show-options) shows the change in the series' unit instead (`diff`: `▼ 0.5 °C vs -1d`), the compared value (`last`: `-1d: 20.8 °C`), or nothing (`false`). In a `table` header (`header.mode: table`), it's a `vs -1d` column. [`show.header_stats_color`](#series-show-options) colours the change. The moment is the one of the value shown: now, or a later point when the header shows one, like the last point of a forecast (`data_generator`) or the next point with `in_header: after_now`.
 * A series whose buckets add up (`statistics: { type: change }` by day, week or month, or a `group_by` with `sum`, `delta`, `diff` or `increase`) shows in the header a bucket still filling up: today so far. Its compared bucket is then counted up to the same moment too, today until 14:37 against yesterday until 14:37, not against the whole of yesterday. This is only while the chart shows now: in a past period, whole buckets are compared. Statistics are counted in whole hours, like the bucket of today, which Home Assistant fills hour by hour: until 14:00 at 14:37, and nothing yet in the first hour of the period. The chart and the tooltip still show whole buckets.
 * In the tooltip, the previous periods are listed under their series, with how far back they are, the change of the series' value against them, and a sample of their line or column: `-1w +12.4%  29.2 kWh`. [`show.tooltip_compare`](#series-show-options) shows the change in the series' unit instead (`diff`), or nothing (`false`). [`show.header_stats_color`](#series-show-options) colours the change too. When the series itself has no value at that time, they keep their full name.
@@ -189,9 +190,49 @@ series:
 * `-1y` keeps the dates: on a chart of a week, last year's week starts on another day. `-52w` keeps the days of the week instead.
 * Home Assistant purges the history after 10 days (`purge_keep_days`). Older periods are drawn from its hourly long-term statistics, for entities that have a `state_class`. Without one, there's nothing to draw a year back.
 
+### Look of the compared periods
+
+With `compare_styles`, you choose how the compared periods of a series are drawn. For example, today's temperature against a solid grey line for yesterday and a dotted purple one for last week:
+
+![compare_styles](../images/compare_styles.png)
+
+```yaml
+graph_span: 1d
+span:
+  start: day
+series:
+  - entity: sensor.temperature
+    # today's line stops at the current time
+    extend_to: now
+    compare: [-1d, -1w]
+    compare_styles:
+      - offset: -1d
+        color: grey
+        stroke_dash: 0
+      - offset: -1w
+        color: purple
+        opacity: 0.6
+        stroke_width: 2
+```
+
+| Name | Type | Default | Description |
+| ---- | :--: | :-----: | ----------- |
+| `offset` | string | any period | The period this look is for, written like the offsets of `compare`: `-1span` is the previous period, `-1y` the same period last year |
+| `color` | string | the series' | The color of the period, see [Colors](#colors). It also replaces the series' [`color_threshold`](color-threshold.md) |
+| `opacity` | number | fainter for each period back. For an `area` without an `opacity`, the series' | From `0` to `1`. It is used as it is: it doesn't fade with the periods further back. On an area, it is the opacity of the fill. A `color_threshold` with an `opacity` of its own keeps it |
+| `stroke_width` | number | thinner than the series' | The width of the line |
+| `stroke_dash` | number or array | a pattern for each period | The dashes of the line, like the series' `stroke_dash`: `0` is a solid line |
+
+* The first look of the list that fits a period is used. To give all the periods the same one, leave `offset` out: `compare_styles: [{ color: grey }]`.
+* `compare_styles` only sets the look, not which periods are drawn: these are the ones of `compare`, those ticked in the [range selector](range-selector.md#comparing), or the one the [energy date picker](energy-date.md) compares with.
+* `-1span` follows the [range selector](range-selector.md): it is yesterday on `today`, and last week on `this_week`. `-1d` is always one day back.
+* `stroke_width` and `stroke_dash` are for lines, and for the lines around areas, bands (`rangeArea`) and candles. Without them, those of bands and candles are neither thinner nor dashed.
+* The [trend line](../charts/xy.md) of an xy chart only takes the `color`. Candles don't take it: they keep [their colors](../charts/candlestick.md).
+* With `compare_styles` both on a series and in `all_series_config`, the two lists are [merged entry by entry](../advanced/templates.md#lists-in-templates): the series' first look changes the first one of `all_series_config`, and so on. Set them in one place only.
+
 ### With `apex_config`
 
-Write your `apex_config` as if there was no `compare`. When an option has one value per series, each previous period uses the value of its associated series:
+Write your `apex_config` as if there was no `compare`. When an option has one value per series, each previous period uses the value of its associated series. What [`compare_styles`](#look-of-the-compared-periods) sets for a period comes first:
 
 ```yaml
 graph_span: 1d

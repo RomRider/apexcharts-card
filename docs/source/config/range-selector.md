@@ -272,7 +272,7 @@ range_selector:
     - this_week
 ```
 
-Each period is one period of the chart further back: the last weeks on a week, the last days on today. The periods ticked stay while you switch presets, move with the arrows or pick dates in the calendar. A series with a `compare` of its own keeps it (`compare: false` leaves it out), and so does a series that a preset gives one. In a [`sync`](sync.md) group, the main card's comparison also applies to the cards that follow it, so a range bar can compare the charts of a whole dashboard.
+Each period is one period of the chart further back: the last weeks on a week, the last days on today. The periods ticked stay while you switch presets, move with the arrows or pick dates in the calendar. Each series can set how they are drawn, with [`compare_styles`](series.md#look-of-the-compared-periods). A series with a `compare` of its own keeps it (`compare: false` leaves it out), and so does a series that a preset gives one. In a [`sync`](sync.md) group, the main card's comparison also applies to the cards that follow it, so a range bar can compare the charts of a whole dashboard.
 
 ## Navigation
 

@@ -867,13 +867,22 @@ describe('time tooltip', () => {
         globals: { seriesNames: ['a', 'b'], colors: ['red', 'red'], collapsedSeriesIndices: [] },
         seriesData: { seriesX: [[27], [27]], series: [[1], [2]] },
       };
-      return /(?:stroke|fill)-opacity="([^"]+)"/.exec(draw({ w, seriesIndex: 0, dataPointIndex: 0 }))?.[1];
+      // Its shape and its opacity
+      const html = draw({ w, seriesIndex: 0, dataPointIndex: 0 });
+      return /<(line|rect) [^>]*(?:stroke|fill)-opacity="([^"]+)"/.exec(html)?.slice(1).join(' ');
     };
-    expect(sample({ type: 'line', stroke_dash: [6, 4] })).toBe('0.8');
-    expect(sample({ type: 'column' })).toBe('0.8');
-    expect(sample({ type: 'rangeArea' })).toBe('0.8');
-    expect(sample({ type: 'area', stroke_dash: [6, 4] })).toBe('1');
-    expect(sample({ type: 'rangeArea', stroke_dash: 4 })).toBe('1');
+    const dashed = { stroke_width: 2, stroke_dash: [6, 4] };
+    expect(sample({ type: 'line', ...dashed })).toBe('line 0.8');
+    expect(sample({ type: 'column' })).toBe('rect 0.8');
+    expect(sample({ type: 'rangeArea' })).toBe('rect 0.8');
+    expect(sample({ type: 'area', ...dashed })).toBe('line 1');
+    expect(sample({ type: 'rangeArea', ...dashed })).toBe('line 1');
+    // A radar's series have no type
+    expect(sample({ type: undefined, ...dashed })).toBe('line 1');
+    // Without a line in the chart, a dash changes nothing
+    (['column', 'scatter', 'candlestick'] as const).forEach((type) => expect(sample({ type, ...dashed }), type).toBe('rect 0.8'));
+    expect(sample({ type: 'rangeArea', stroke_dash: 0 })).toBe('rect 0.8');
+    expect(sample({ type: 'area', stroke_width: 0, stroke_dash: 4 })).toBe('rect 0.8');
   });
 
   it('follows the mouse, so it does not cover the highlight', () => {
@@ -1714,6 +1723,12 @@ describe('an xy chart', () => {
     expect(size.map((own) => own > 0)).toEqual([true, true, true, false]);
     expect(fillOpacity).toEqual([1, 0, 0, 0]);
     expect(grid?.xaxis?.lines?.show).toBe(true);
+  });
+
+  it("fades the points by the series' opacity once", () => {
+    // ApexCharts multiplies the two
+    const { fill, markers } = options([{ ...energy, opacity: 0.4 }]);
+    expect([fill?.opacity, (markers as unknown as { fillOpacity: number[] }).fillOpacity]).toEqual([[0.4], [1]]);
   });
 
   it('names its axes after its entities, with their units', () => {

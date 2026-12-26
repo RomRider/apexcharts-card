@@ -1,4 +1,4 @@
-import { compareSeries, periodSpan } from './compare';
+import { compareConfigError, compareSeries, periodSpan } from './compare';
 import { DEFAULT_GRAPH_SPAN, moment } from '../card/const';
 import { CalendarPeriod } from '../interaction/range-calendar';
 import { followedPreset, presetConfig, SAMPLINGS } from '../interaction/range-selector';
@@ -13,14 +13,15 @@ export interface EnergyState {
   start: Date;
   // The last millisecond of the period, none for "until now"
   end?: Date;
-  compareMode?: boolean;
+  compareMode?: '' | 'previous' | 'yoy' | boolean;
   startCompare?: Date;
 }
 
-/** The period shown, and where the compared one starts when the picker compares */
+/** The period shown, and where the compared one starts when the picker compares. `previous`: with the period before */
 export interface EnergyWindow {
   period: CalendarPeriod;
   compare?: number;
+  previous?: boolean;
 }
 
 /**
@@ -54,7 +55,7 @@ export function energyPeriod(state: EnergyState, now: number = Date.now()): Cale
 
 export function energyWindow(state: EnergyState, now?: number): EnergyWindow {
   const compare = state.compareMode && state.startCompare ? state.startCompare.getTime() : undefined;
-  return { period: energyPeriod(state, now), compare };
+  return { period: energyPeriod(state, now), compare, previous: state.compareMode === 'previous' };
 }
 
 /** The bucket Home Assistant's energy cards draw a period with: hours up to 3 days, days, months for whole months */
@@ -117,7 +118,11 @@ export function energyConfig(
     config.series.forEach((serie) => {
       if (!serie.compare) serie.compare = 1;
     });
-    config.series = compareSeries(config, periodSpan(window.compare, start, timezone));
+    const error = compareConfigError(config);
+    if (error) throw new Error(error);
+    const back = periodSpan(window.compare, start, timezone);
+    // The period before is a graph_span back for the looks, also when it has another length (31 days after a month)
+    config.series = compareSeries(config, back, window.previous ? back : undefined);
   }
   return config;
 }

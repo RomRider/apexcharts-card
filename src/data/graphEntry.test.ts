@@ -2115,6 +2115,8 @@ describe('GraphEntry.dataKey: whether two configs of a series load the same data
       unit: 'W',
       show: { legend_value: false },
       color_threshold: [{ value: 1, color: 'red' }],
+      compare_styles: [{ color: 'red' }],
+      compare_style: { color: 'red' },
     };
     expect(key(look)).toBe(key());
   });

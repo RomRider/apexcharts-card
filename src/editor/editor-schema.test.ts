@@ -487,7 +487,7 @@ describe('the color fields', () => {
   };
   const everywhere = (selector: unknown) =>
     Object.fromEntries(
-      ['series.', 'series.color_threshold.', 'all_series_config.', 'all_series_config.color_threshold.', 'now.'].map((path) => [path, selector]),
+      ['series.', 'all_series_config.'].flatMap((path) => [path, `${path}compare_styles.`, `${path}color_threshold.`]).concat('now.').map((path) => [path, selector]),
     );
 
   it("are Home Assistant's color picker", () => {

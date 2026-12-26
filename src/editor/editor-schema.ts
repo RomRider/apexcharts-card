@@ -183,6 +183,20 @@ const seriesFields: FormField[] = [
   { name: 'max', selector: number },
   { name: 'offset', selector: text },
   { name: 'compare', ...compareList(true, ['-1span', '-2span', '-1y']) },
+  {
+    name: 'compare_styles',
+    selector: list(
+      [
+        { name: 'offset', selector: text },
+        { name: 'color', selector: color },
+        { name: 'opacity', selector: { number: { mode: 'box', min: 0, max: 1, step: 0.05 } } },
+        { name: 'stroke_width', selector: number },
+        { name: 'stroke_dash', selector: yaml },
+      ],
+      'offset',
+      'color',
+    ),
+  },
   { name: 'time_delta', selector: text },
   { name: 'fill_raw', selector: select('null', 'last', 'zero') },
   { name: 'group_by', selector: single([...groupBy, { name: 'align', selector: select('start', 'middle', 'end') }]) },

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { apexForCompared, comparedYAxes, drawColumnsInOrder, ownPositions } from './compare-apex';
 import { ChartCardSeriesConfig } from '../types/types';
+import { ChartCardCompareStyle } from '../types/types-config';
 
 const chart = (...series: Partial<ChartCardSeriesConfig>[]) =>
   series.map((serie, index) => ({ index, ...serie })) as ChartCardSeriesConfig[];
@@ -90,6 +91,78 @@ describe('apexForCompared, the lists of apex_config with compared periods', () =
     expect(apexForCompared(apex, series)).toEqual({
       fill: { opacity: [0.5, 0.5, 0.4, 0.3], gradient: { opacityFrom: [1, 1, 0.8, 0.6], opacityTo: [0, 0, 0, 0] } },
     });
+  });
+
+  it("keeps the color and the opacity of a copy's compare_styles", () => {
+    const series = chart({}, {}, { compare_of: 0, opacity: 0.6, compare_style: { color: 'accent', opacity: 0.6 } }, { compare_of: 1, opacity: 0.5 });
+    const apex = {
+      stroke: { colors: ['red', 'blue'] },
+      markers: { colors: ['red', 'blue'], strokeColors: ['white', 'black'] },
+      fill: { opacity: 0.5, gradient: { colorStops: [[{ offset: 0, color: 'red' }], [{ offset: 0, color: 'blue' }]] } },
+    };
+    const own = 'var(--accent-color, accent)';
+    expect(apexForCompared(apex, series)).toEqual({
+      stroke: { colors: ['red', 'blue', own, 'blue'] },
+      markers: { colors: ['red', 'blue', own, 'blue'], strokeColors: ['white', 'black', 'white', 'black'] },
+      fill: {
+        opacity: [0.5, 0.5, 0.6, 0.25],
+        gradient: {
+          colorStops: [
+            [{ offset: 0, color: 'red' }],
+            [{ offset: 0, color: 'blue' }],
+            [{ offset: 0, color: own, opacity: 0.6 }],
+            [{ offset: 0, color: 'blue', opacity: 0.5 }],
+          ],
+        },
+      },
+    });
+  });
+
+  it("draws a copy in the color of its compare_styles everywhere its series has one, with nothing else in the style", () => {
+    // An area without an opacity: its copy has none either
+    const series = chart({}, { compare_of: 0, compare_style: { color: 'purple' } });
+    const apex = {
+      colors: ['red'],
+      fill: { colors: ['red'], opacity: [0.5], gradient: { gradientToColors: ['red'], colorStops: [[{ offset: 0, color: 'red' }]] } },
+      legend: { markers: { fillColors: ['red'] } },
+      tooltip: { marker: { fillColors: ['red'] } },
+    };
+    const both = ['red', 'var(--purple-color, purple)'];
+    expect(apexForCompared(apex, series)).toEqual({
+      colors: both,
+      fill: {
+        colors: both,
+        opacity: [0.5, 0.5],
+        gradient: { gradientToColors: both, colorStops: [[{ offset: 0, color: 'red' }], [{ offset: 0, color: both[1], opacity: 1 }]] },
+      },
+      legend: { markers: { fillColors: both } },
+      tooltip: { marker: { fillColors: both } },
+    });
+  });
+
+  it('gives ApexCharts a color it can fade', () => {
+    const color = (own: string) =>
+      apexForCompared({ stroke: { colors: ['red'] } }, chart({}, { compare_of: 0, compare_style: { color: own } })).stroke.colors[1];
+    expect([color('salmon'), color('hsl(120, 50%, 40%)'), color('#abc')]).toEqual(['#fa8072', '#339933', '#aabbcc']);
+    expect(color('var(--my-color)')).toBe('var(--my-color)');
+  });
+
+  it("keeps the width and the dash of a copy's compare_styles over one number for every series", () => {
+    const apex = { stroke: { width: 6, dashArray: 3 } };
+    const copies = (...styles: ChartCardCompareStyle[]) =>
+      chart({}, ...styles.map((style) => ({ compare_of: 0, stroke_width: 1.5, stroke_dash: [6, 4], ...style, compare_style: style })));
+    expect(apexForCompared(apex, copies({ stroke_width: 1, stroke_dash: 0 }, {}))).toEqual({ stroke: { width: [6, 1, 6], dashArray: [3, 0, 3] } });
+    expect(apexForCompared(apex, copies({ stroke_width: 0 }))).toEqual({ stroke: { width: [6, 0], dashArray: 3 } });
+    // The automatic ones give way to it, as without compare_styles
+    expect(apexForCompared(apex, copies({ color: 'grey' }))).toEqual(apex);
+  });
+
+  it("scales a gradient by the opacity of a copy's compare_styles, whatever that of its series", () => {
+    const apex = { fill: { gradient: { opacityFrom: 0.8, opacityTo: [0.5] } } };
+    const gradient = (opacity?: number) =>
+      apexForCompared(apex, chart({ opacity }, { compare_of: 0, opacity: 0.5, compare_style: { opacity: 0.5 } })).fill.gradient;
+    expect(gradient(0.5)).toEqual({ opacityFrom: [0.8, 0.4], opacityTo: [0.5, 0.25] });
+    expect(gradient()).toEqual(gradient(0.5));
   });
 
   it('keeps color stops given once for every series', () => {

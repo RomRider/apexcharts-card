@@ -246,6 +246,8 @@ export interface ChartCardAllSeriesExternalConfig {
   // The series drawn again over the previous period, that many previous periods, or the periods at these offsets
   // (-1y, -1span)
   compare?: boolean | number | string | string[];
+  // How the compared periods are drawn, whatever compares them: `compare`, the range_selector or the energy date picker
+  compare_styles?: ChartCardCompareStyle[];
   time_delta?: string;
   fill_raw?: GroupByFill;
   show?: ChartCardSeriesShowConfigExt;
@@ -274,6 +276,16 @@ export interface ChartCardAllSeriesExternalConfig {
     low?: ChartCardRangeEdgeConfig | string;
     high?: ChartCardRangeEdgeConfig | string;
   };
+}
+
+export interface ChartCardCompareStyle {
+  // The period it is for, like those of `compare` (-1y, -1span). Any period by default: the first style that fits is used
+  offset?: string;
+  // In place of what the card picks for the period
+  color?: string;
+  opacity?: number;
+  stroke_width?: number;
+  stroke_dash?: number | number[];
 }
 
 export interface ChartCardXConfig {

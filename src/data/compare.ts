@@ -1,6 +1,6 @@
 import { DEFAULT_COLORS, DEFAULT_GRAPH_SPAN, DEFAULT_SERIE_TYPE, moment } from '../card/const';
 import { defaultLineWidth } from '../layouts/modern';
-import { ChartCardExternalConfig, ChartCardSeriesExternalConfig } from '../types/types-config';
+import { ChartCardCompareStyle, ChartCardExternalConfig, ChartCardSeriesExternalConfig } from '../types/types-config';
 import { validateInterval } from '../utils/utils';
 import { parseOffset } from './duration';
 import { COMPARE_TYPES } from '../series/category';
@@ -93,6 +93,10 @@ export function isCompareOffset(offset: unknown): boolean {
 
 export function compareConfigError(config: ChartCardExternalConfig): string | undefined {
   for (const [index, serie] of (config.series || []).entries()) {
+    const wrong = serie.compare_styles?.findIndex(({ offset }) => offset !== undefined && !isCompareOffset(offset)) ?? -1;
+    if (wrong >= 0) {
+      return `series[${index}].compare_styles[${wrong}].offset: ${JSON.stringify(serie.compare_styles?.[wrong].offset)} should be an offset (-1y, -1span)`;
+    }
     const compare = serie.compare;
     if (compare === undefined || typeof compare === 'boolean' || (Number.isInteger(compare) && (compare as number) >= 1)) continue;
     const offsets = Array.isArray(compare) ? compare : [compare];
@@ -103,12 +107,21 @@ export function compareConfigError(config: ChartCardExternalConfig): string | un
   return undefined;
 }
 
+// The first of a series' `compare_styles` for the period at `offset`, however that is written (-1d, -24h). A style's
+// graph_spans are the chart's
+function styleOf(serie: ChartCardSeriesExternalConfig, offset: string, graphSpan: string): ChartCardCompareStyle | undefined {
+  const ms = (value: string) => parseOffset(resolveSpanOffset(value, graphSpan), 'compare_styles').ms;
+  return serie.compare_styles?.find((style) => style.offset === undefined || ms(style.offset) === ms(offset));
+}
+
 /**
  * The series, then those that `compare` drawn again over each of their previous periods, nearest period first, or at
  * each of their `compare` offsets in order. After all the series: these keep their index, whether they are compared
- * or not. A period goes back by `span`, the graph_span unless given another; so does an offset in graph_spans.
+ * or not. A period goes back by `span`, the graph_span unless given another; so does an offset in graph_spans, but
+ * those of `compare_styles`, which go back by `styleSpan`.
  * A copy has its series' colour, faded (a lighter fill, or a dashed
- * line) more for each period back, and stays out of the header; `compare_of` is its series' index. The series given back have no `compare` any
+ * line) more for each period back, unless its series' `compare_styles` give it another look, and stays out of the header;
+ * `compare_of` is its series' index. The series given back have no `compare` any
  * more: a second pass adds nothing. Not for series with an `offset` of their own,
  * those out of the chart, or charts without a time axis but bar, radar and xy. In a stacked chart, the columns of each period have their own
  * stack; not the lines and areas, which ApexCharts always stacks together. A series with entities is copied with them
@@ -117,6 +130,7 @@ export function compareConfigError(config: ChartCardExternalConfig): string | un
 export function compareSeries(
   config: ChartCardExternalConfig,
   span: string = config.graph_span || DEFAULT_GRAPH_SPAN,
+  styleSpan: string = config.graph_span || DEFAULT_GRAPH_SPAN,
 ): ChartCardSeriesExternalConfig[] {
   // The offsets a series is drawn again at, nearest first
   const offsets = (serie: ChartCardSeriesExternalConfig): string[] => {
@@ -137,7 +151,7 @@ export function compareSeries(
   const series = config.series.map((serie, index) => {
     const color = serie.color || colors[index % colors.length];
     offsets(serie).forEach((offset, period) => {
-      const copy: ChartCardSeriesExternalConfig & { compare_of: number } = {
+      const copy: ChartCardSeriesExternalConfig & { compare_of: number; compare_style?: ChartCardCompareStyle } = {
         ...JSON.parse(JSON.stringify(serie)),
         offset,
         compare_of: index,
@@ -145,6 +159,7 @@ export function compareSeries(
         show: { ...serie.show, in_header: false, offset_in_name: true },
       };
       delete copy.compare;
+      delete copy.compare_styles;
       // `in_header` is an entry's only show option
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       if (copy.entities) copy.entities = copy.entities.map(({ show, ...entry }) => entry);
@@ -162,6 +177,16 @@ export function compareSeries(
       // A radar's opacity is its fill's
       const opacity = serie.opacity ?? (config.chart_type === 'radar' ? RADAR_OPACITY : 1);
       if (type !== 'area' || serie.opacity !== undefined) copy.opacity = opacity * fade;
+      const style = styleOf(serie, offset, styleSpan);
+      if (style) {
+        copy.compare_style = style;
+        copy.color = style.color || copy.color;
+        copy.opacity = style.opacity ?? copy.opacity;
+        copy.stroke_width = style.stroke_width ?? copy.stroke_width;
+        copy.stroke_dash = style.stroke_dash ?? copy.stroke_dash;
+        // Its colors would hide that of the style
+        if (style.color) delete copy.color_threshold;
+      }
       copies.push(copy);
     });
     const original = { ...serie };

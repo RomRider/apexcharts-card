@@ -749,14 +749,17 @@ function comparedSeries(
     const base = config.series_in_graph[of];
     const colored = base.show.header_stats_color;
     const func = tooltipCompareFunc(base.show.tooltip_compare);
+    // Of a line, or the one around an area or a band, if it has one
+    const lined = [undefined, 'line', 'area', 'rangeArea'].includes(serie.type) && serie.stroke_width;
+    const dash = lined ? serie.stroke_dash : undefined;
     return {
       of,
       label: formatOffset(serie.offset, getLang(config, getHass())),
       color: haColor(serie.color ?? ''),
-      dash: serie.stroke_dash,
+      dash,
       width: serie.stroke_width,
       // The line around an area or a band isn't faded: the opacity is their fill's
-      opacity: serie.type !== 'line' && serie.stroke_dash !== undefined ? undefined : serie.opacity,
+      opacity: serie.type !== 'line' && dash !== undefined ? undefined : serie.opacity,
       change: (own: number, compared: number, dataPointIndex?: number) => {
         const hass = getHass();
         const slot = (dataPointIndex !== undefined && slotSerie?.(of, dataPointIndex)) || base;
@@ -883,13 +886,14 @@ function xValue(value: number, config: ChartCardConfig, serie: ChartCardSeriesCo
   return { name: String(config.apex_config?.xaxis?.title?.text ?? 'x'), text: `<strong>${myFormatNumber(value, hass?.locale, serie?.float_precision)}</strong>` };
 }
 
-// The points of an xy chart. Those of its lines don't show: ApexCharts only shows its tooltip on a point
+// The points of an xy chart. Those of its lines don't show: ApexCharts only shows its tooltip on a point. The opacity of
+// the series is its fill's, which ApexCharts multiplies this one by
 function xyMarkers(config: ChartCardConfig): ApexCharts.ApexMarkers {
   const series = config.series_in_graph;
   const own = <T>(of: (serie: ChartCardSeriesConfig) => T) => series.map(of);
   return {
     size: own((serie) => (serie.trend_of !== undefined ? 0 : 4)),
-    fillOpacity: own((serie) => (serie.type === 'scatter' ? (serie.opacity ?? 1) : 0)),
+    fillOpacity: own((serie) => (serie.type === 'scatter' ? 1 : 0)),
     strokeWidth: 0,
   } as ApexCharts.ApexMarkers;
 }

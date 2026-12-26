@@ -1648,9 +1648,7 @@ class ChartsCard extends LitElement {
   private _energyChanged(state: EnergyState) {
     const window = energyWindow(state);
     const shown = this._energyWindow;
-    if (shown && shown.period.start === window.period.start && shown.period.end === window.period.end && shown.compare === window.compare) {
-      return;
-    }
+    if (shown && deepEqual(shown, window)) return;
     this._energyWindow = window;
     if (!this._rawConfig) return;
     const shownData = this._shownData();
@@ -3467,7 +3465,10 @@ class ChartsCard extends LitElement {
             this,
           );
         };
-      } else if (serie.compare_of !== undefined && (serie.type === 'line' || serie.type === 'column')) {
+      } else if (
+        (this._config?.chart_type === 'xy' && serie.type === 'scatter') ||
+        (serie.compare_of !== undefined && (serie.type === 'line' || serie.type === 'column'))
+      ) {
         chartColors[index] = fadeTransparent(chartColors[index] as string, serie.opacity ?? 1);
       }
     });

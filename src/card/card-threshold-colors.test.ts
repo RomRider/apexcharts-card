@@ -59,8 +59,50 @@ describe('colors of the compared periods', () => {
     expect(colors({ color: 'rgba(255, 152, 0, 0.5)', type: 'column' })).toEqual(['#ff980080', '#ff980040']);
   });
 
+  it('fade with the opacity of the points of an xy chart, those of the series too', () => {
+    const c = new Card();
+    const serie = { entity: 'sensor.a', color: 'rgba(255, 152, 0, 0.5)', opacity: 0.4, compare: 1, data_generator: 'return [[1, 2]];' };
+    c.setConfig({ type: 'custom:apexcharts-card', chart_type: 'xy', series: [serie] });
+    expect(c._computeChartColors(false)).toEqual(['#ff980033', '#ff98001a']);
+  });
+
   it('are those of the series otherwise, and for an area, whose line does not fade', () => {
     expect(colors({ color: '#ff9800' })).toEqual(['#ff9800', '#ff9800']);
     expect(colors({ color: 'rgba(255, 152, 0, 0.5)', type: 'area', opacity: 0.5 })).toEqual(['#ff980080', '#ff980080']);
+  });
+
+  it('are those of compare_styles, over color_threshold too', () => {
+    const grey = { compare_styles: [{ color: '#888888' }] };
+    expect(colors({ color: '#ff9800', ...grey })).toEqual(['#ff9800', '#888888']);
+    const c = new Card();
+    const color_threshold = [{ value: 0, color: '#ff0000' }];
+    c.setConfig({ type: 'custom:apexcharts-card', series: [{ entity: 'sensor.a', type: 'column', compare: 1, color_threshold, ...grey }] });
+    c._resolveThresholds(new Date(0), new Date(1));
+    const [own, copy] = c._computeChartColors(false);
+    expect([own({ value: 1 }), copy]).toEqual(['#ff0000', '#888888']);
+  });
+
+  it('are those of compare_styles for a period ticked in the range_selector, on the series that has some', () => {
+    const c = new Card();
+    c.setConfig({
+      type: 'custom:apexcharts-card',
+      range_selector: { compare: { choices: [1, '-1y'], default: [1, '-1y'] }, presets: ['this_week'] },
+      series: [
+        { entity: 'sensor.a', color: '#ff9800', compare_styles: [{ offset: '-1span', color: '#888888' }, { offset: '-1y', color: '#00ff00' }] },
+        { entity: 'sensor.b', color: '#0000ff' },
+      ],
+    });
+    expect(c._computeChartColors(false)).toEqual(['#ff9800', '#0000ff', '#888888', '#00ff00', '#0000ff', '#0000ff']);
+  });
+
+  it('are those of compare_styles for the bars of a series with entities', () => {
+    const c = new Card();
+    const entities = [{ entity: 'sensor.a', name: 'A' }, { entity: 'sensor.b', name: 'B' }];
+    c.setConfig({
+      type: 'custom:apexcharts-card',
+      chart_type: 'bar',
+      series: [{ name: 'Energy', color: '#ff9800', compare: true, compare_styles: [{ color: '#888888' }], entities }],
+    });
+    expect(c._computeChartColors(false)).toEqual(['#ff9800', '#888888']);
   });
 });
