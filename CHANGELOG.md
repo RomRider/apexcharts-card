@@ -1,3 +1,10 @@
+## [3.3.0-dev.5](https://github.com/RomRider/apexcharts-card/compare/v3.3.0-dev.4...v3.3.0-dev.5) (2026-12-26)
+
+### Features
+
+* **compare:** `compare_styles` sets the color, opacity and line of the compared periods ([#1425](https://github.com/RomRider/apexcharts-card/pull/1425)) ([4fb6e5a](https://github.com/RomRider/apexcharts-card/commit/4fb6e5ac66bfe0d90b1da49d38b96a35ec674364)), closes [#1422](https://github.com/RomRider/apexcharts-card/issues/1422)
+* **header:** `show_dots` and `highlight_on_hover` work with every layout, and the dots always show with `modern` ([#1424](https://github.com/RomRider/apexcharts-card/pull/1424)) ([cd5ec9c](https://github.com/RomRider/apexcharts-card/commit/cd5ec9c3595bcac758b6772974f99478311a6434)), closes [#1423](https://github.com/RomRider/apexcharts-card/issues/1423)
+
 ## [3.3.0-dev.4](https://github.com/RomRider/apexcharts-card/compare/v3.3.0-dev.3...v3.3.0-dev.4) (2026-12-25)
 
 ### Features
