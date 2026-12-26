@@ -749,14 +749,17 @@ function comparedSeries(
     const base = config.series_in_graph[of];
     const colored = base.show.header_stats_color;
     const func = tooltipCompareFunc(base.show.tooltip_compare);
+    // Of a line, or the one around an area or a band, if it has one
+    const lined = [undefined, 'line', 'area', 'rangeArea'].includes(serie.type) && serie.stroke_width;
+    const dash = lined ? serie.stroke_dash : undefined;
     return {
       of,
       label: formatOffset(serie.offset, getLang(config, getHass())),
       color: haColor(serie.color ?? ''),
-      dash: serie.stroke_dash,
+      dash,
       width: serie.stroke_width,
       // The line around an area or a band isn't faded: the opacity is their fill's
-      opacity: serie.type !== 'line' && serie.stroke_dash !== undefined ? undefined : serie.opacity,
+      opacity: serie.type !== 'line' && dash !== undefined ? undefined : serie.opacity,
       change: (own: number, compared: number, dataPointIndex?: number) => {
         const hass = getHass();
         const slot = (dataPointIndex !== undefined && slotSerie?.(of, dataPointIndex)) || base;

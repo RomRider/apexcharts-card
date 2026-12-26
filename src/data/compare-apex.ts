@@ -1,10 +1,11 @@
+import { computeColor, haColor } from '../series/color';
 import { ChartCardSeriesConfig } from '../types/types';
 
 // The copies `compare` draws come after all the series of the card's config, which so keep their position in the chart:
 // the positions and lists of `apex_config` fit them as written. Here, the copies get what is set for their series, and
 // their columns are drawn beside its own.
 
-type Series = Pick<ChartCardSeriesConfig, 'index' | 'compare_of' | 'trend_of' | 'opacity' | 'stroke_width' | 'stroke_dash'>;
+type Series = Pick<ChartCardSeriesConfig, 'index' | 'compare_of' | 'compare_style' | 'trend_of' | 'opacity' | 'stroke_width' | 'stroke_dash'>;
 type Options = Record<string, unknown>;
 type ApexYAxis = ApexCharts.ApexYAxis;
 
@@ -52,6 +53,18 @@ const PER_SERIES = [
 const FIRST_REPEATED = ['fill.image.src', 'markers.size', 'stroke.width'];
 // Those where one number stands for every series: made a list, for the copies to fade from it
 const FADED = ['fill.opacity', 'fill.gradient.opacityFrom', 'fill.gradient.opacityTo'];
+// Those where one number stands for every series too: made a list only for the copies whose compare_styles set theirs
+const STYLED: Record<string, 'stroke_width' | 'stroke_dash'> = { 'stroke.width': 'stroke_width', 'stroke.dashArray': 'stroke_dash' };
+// Those that draw the series in a color of its own: a copy's compare_styles have theirs
+const OWN_COLORS = [
+  'colors',
+  'fill.colors',
+  'fill.gradient.gradientToColors',
+  'legend.markers.fillColors',
+  'markers.colors',
+  'stroke.colors',
+  'tooltip.marker.fillColors',
+];
 // Those that list positions of series
 const POSITIONS = ['chart.dropShadow.enabledOnSeries', 'dataLabels.enabledOnSeries', 'tooltip.enabledOnSeries'];
 
@@ -62,24 +75,36 @@ export function ownPositions(series: Series[]): number[] {
 }
 
 // A copy of the options with the list at `path` changed, if there is one. `repeat`: a number there is a list of as many
-function mapList(options: Options, [key, ...rest]: string[], change: (list: unknown[]) => unknown[], repeat = 0): Options {
-  const value = repeat && typeof options[key] === 'number' ? Array(repeat).fill(options[key]) : options[key];
-  if (!rest.length) return Array.isArray(value) ? { ...options, [key]: change(value) } : options;
+function mapList(
+  options: Options,
+  [key, ...rest]: string[],
+  change: (list: unknown[], single: boolean) => unknown[],
+  repeat = 0,
+): Options {
+  const single = !!repeat && typeof options[key] === 'number';
+  const value = single ? Array(repeat).fill(options[key]) : options[key];
+  if (!rest.length) return Array.isArray(value) ? { ...options, [key]: change(value, single) } : options;
   if (!value || typeof value !== 'object' || Array.isArray(value)) return options;
   return { ...options, [key]: mapList(value as Options, rest, change, repeat) };
 }
 
-// The value of a copy, from its series': as thin, dashed or faint as compareSeries made the copy
-function copyValue(path: string, value: unknown, copy: Series, of: Series | undefined): unknown {
-  if (path === 'stroke.width') return copy.stroke_width ?? value;
-  if (path === 'stroke.dashArray') return copy.stroke_dash ?? value;
-  if (copy.opacity === undefined) return value;
-  const fade = copy.opacity / (of?.opacity || 1);
+// The value of a copy, from its series': as thin, dashed or faint as compareSeries made the copy. `single`: from one
+// number for every series, which only the copy's compare_styles change the width and the dash of
+function copyValue(path: string, value: unknown, copy: Series, of: Series | undefined, single: boolean): unknown {
+  const style = copy.compare_style;
+  if (STYLED[path]) return (single ? style : copy)?.[STYLED[path]] ?? value;
+  const own = style?.color && haColor(style.color);
+  // ApexCharts fades hex colors, not CSS names
+  const color = own && !own.startsWith('var(') ? computeColor(own) : own;
+  if (color && OWN_COLORS.includes(path)) return color;
+  if (path === 'fill.opacity' && style?.opacity !== undefined) return style.opacity;
+  if (copy.opacity === undefined && !color) return value;
+  const fade = style?.opacity ?? (copy.opacity === undefined ? 1 : copy.opacity / (of?.opacity || 1));
   if (FADED.includes(path)) {
     return typeof value === 'number' ? value * fade : value;
   }
   if (path === 'fill.gradient.colorStops' && Array.isArray(value)) {
-    return value.map((stop) => ({ ...stop, opacity: (stop.opacity ?? 1) * fade }));
+    return value.map((stop) => ({ ...stop, ...(color ? { color } : {}), opacity: (stop.opacity ?? 1) * fade }));
   }
   return value;
 }
@@ -90,7 +115,8 @@ export function apexForCompared<T extends object | undefined>(apexConfig: T, ser
   const positions = ownPositions(series);
   let result = apexConfig as Options;
   PER_SERIES.forEach((path) => {
-    result = mapList(result, path.split('.'), (list) => {
+    const repeated = FADED.includes(path) || series.some((serie) => serie.compare_style?.[STYLED[path]] !== undefined);
+    result = mapList(result, path.split('.'), (list, single) => {
       // Color stops can also be one list for every series
       if (!list.length || (path === 'fill.gradient.colorStops' && !Array.isArray(list[0]))) return list;
       return series.map((serie, index) => {
@@ -102,9 +128,9 @@ export function apexForCompared<T extends object | undefined>(apexConfig: T, ser
             : undefined;
         const value = positions[index] < list.length ? list[positions[index]] : missing;
         if (serie.compare_of === undefined) return value;
-        return copyValue(path, value, serie, series[positions[index]]);
+        return copyValue(path, value, serie, series[positions[index]], single);
       });
-    }, FADED.includes(path) ? series.length : 0);
+    }, repeated ? series.length : 0);
   });
   POSITIONS.forEach((path) => {
     result = mapList(result, path.split('.'), (list) =>

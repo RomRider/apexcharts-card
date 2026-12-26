@@ -3,6 +3,7 @@ import type { ColorThreshold } from '../series/color-threshold';
 import type { Cycle } from '../data/cycle';
 import {
   ChartCardBrushExtConfig,
+  ChartCardCompareStyle,
   ChartCardExternalConfig,
   ChartCardSeriesExternalConfig,
   ChartCardSeriesShowConfigExt,
@@ -30,6 +31,8 @@ export interface ChartCardSeriesConfig extends ChartCardSeriesExternalConfig {
   band_only?: boolean;
   // A copy `compare` draws over a previous period: the index of its series
   compare_of?: number;
+  // Its style among its series' `compare_styles`
+  compare_style?: ChartCardCompareStyle;
   // xy charts: the series whose x this one is, or whose trend line (see xySeries), and how long a point is (see Cycle.slot)
   x_of?: number;
   trend_of?: number;

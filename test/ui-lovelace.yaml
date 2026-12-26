@@ -90,6 +90,7 @@ views:
   - !include views/range-layout-sections.yaml
   - !include views/energy-date.yaml
   - !include views/compare.yaml
+  - !include views/compare-styles.yaml
   - !include views/compare-header.yaml
   - !include views/templates.yaml
   - !include views/template-changes.yaml

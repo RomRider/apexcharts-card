@@ -99,6 +99,8 @@ function widest(ranges: ({ min: HistoryPoint; max: HistoryPoint } | undefined)[]
 const LOOK: { [option in keyof ChartCardSeriesConfig]?: undefined } = {
   index: undefined,
   compare_of: undefined,
+  compare_styles: undefined,
+  compare_style: undefined,
   name: undefined,
   color: undefined,
   opacity: undefined,

@@ -6,6 +6,8 @@ import {
   energyPeriod,
   energySampling,
   energyToday,
+  EnergyState,
+  energyWindow,
 } from './energy-date';
 import { moment } from '../card/const';
 import { ChartCardExternalConfig } from '../types/types-config';
@@ -181,6 +183,34 @@ describe('energyConfig, the config that shows the picked period', () => {
     const series = [{ entity: 'sensor.a' }];
     const yoy = energyConfig({ ...card, series }, { period, compare: at('2025-12-01') }, TZ).series;
     expect(yoy.map((s) => s.offset)).toEqual([undefined, '-1y']);
+  });
+
+  it('draws the period the picker compares with in its compare_styles', () => {
+    const series = [{ entity: 'sensor.a', compare_styles: [{ offset: '-1span', color: 'grey' }, { offset: '-1y', color: 'orange' }] }];
+    const colors = (compare: string) => energyConfig({ ...card, series }, { period, compare: at(compare) }, TZ).series.slice(1).map((s) => s.color);
+    expect(colors('2026-11-01')).toEqual(['grey']);
+    expect(colors('2025-12-01')).toEqual(['orange']);
+  });
+
+  it('is -1span back when the picker compares with the previous period, also when the two are named differently', () => {
+    const styles = [{ offset: '-1span', color: 'grey' }, { offset: '-1y', color: 'orange' }];
+    const color = (state: EnergyState, options: Partial<ChartCardExternalConfig> = {}, now?: number) =>
+      energyConfig({ ...card, ...options, series: [{ entity: 'sensor.a', compare_styles: styles }] }, energyWindow(state), TZ, now).series[1].color;
+    const state = (start: string, end: string, startCompare: string, compareMode: 'previous' | 'yoy' = 'previous') =>
+      ({ start: new Date(at(start)), end: new Date(at(end) - 1), startCompare: new Date(at(startCompare)), compareMode });
+    // The picker's "Last 30 days", 31 days with today: 31d against 1month
+    expect(color(state('2026-11-25', '2026-12-26', '2026-10-25'))).toBe('grey');
+    // "Last 365 days", 366 with today: 366d against 1y, which is not last year's look
+    expect(color(state('2024-12-25', '2025-12-26', '2023-12-25'))).toBe('grey');
+    expect(color(state('2026-12-01', '2027-01-01', '2025-12-01', 'yoy'))).toBe('orange');
+    // Today, its last 12 hours
+    const rolling = { graph_span: '12h', energy_date_selection: { today: 'graph_span' as const } };
+    expect(color(state('2026-12-14', '2026-12-15', '2026-12-13'), rolling, at('2026-12-14 09:30'))).toBe('grey');
+  });
+
+  it("names the series whose compare_styles are wrong", () => {
+    const series = [{ entity: 'sensor.a' }, { entity: 'sensor.b', compare_styles: [{ offset: 'yesterday' }] }];
+    expect(() => energyConfig({ ...card, series }, { period, compare: at('2026-11-01') }, TZ)).toThrow(/series\[1\]\.compare_styles\[0\]\.offset/);
   });
 });
 

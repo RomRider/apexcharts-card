@@ -1,0 +1,198 @@
+title: Compare styles
+path: compare-styles
+cards:
+  - type: vertical-stack
+    cards:
+      # Yesterday and the day before in grey, as faint, thin and dashed as without compare_styles
+      - type: custom:apexcharts-card
+        header: { show: true, title: "color, without an offset: any period", show_states: true }
+        graph_span: 1d
+        span: { start: day }
+        all_series_config:
+          compare: 2
+          compare_styles:
+            - color: grey
+        series:
+          - &temperature
+            entity: sensor.temperature
+            name: Temperature
+            unit: °C
+            group_by: { func: avg, duration: 1h }
+            data_generator: |
+              const points = [];
+              const last = Math.min(end.getTime(), Date.now());
+              for (let t = start.getTime(); t < last; t += 1800 * 1000) {
+                const day = Math.floor(t / 86400000);
+                points.push([t, 20 + (day % 3) + 3 * Math.sin(t / 3600000 / 24 * 2 * Math.PI) + Math.sin(t / 7200000)]);
+              }
+              return points;
+      # Yesterday: a solid, 4px red line. The day before: blue dots at 30%. Three days ago: no style, as the card picks
+      - type: custom:apexcharts-card
+        header: { show: true, title: "Every option, by period", show_states: true }
+        graph_span: 1d
+        span: { start: day }
+        series:
+          - <<: *temperature
+            compare: [-1span, -2d, -3d]
+            compare_styles:
+              - { offset: -24h, color: red, opacity: 1, stroke_width: 4, stroke_dash: 0 }
+              - { offset: -2span, color: blue, opacity: 0.3, stroke_width: 3, stroke_dash: [1, 3] }
+      # The first look that fits: yesterday in red, the two days before in grey
+      - type: custom:apexcharts-card
+        header: { show: true, title: "An offset, then any other period", show_states: true }
+        graph_span: 1d
+        span: { start: day }
+        series:
+          - <<: *temperature
+            compare: 3
+            compare_styles:
+              - { offset: -1span, color: red }
+              - { color: grey }
+      # Each series has its own: the second one has none and stays in its color
+      - type: custom:apexcharts-card
+        header: { show: true, title: "range_selector: the periods ticked", show_states: true }
+        series:
+          - <<: *temperature
+            compare_styles:
+              - { offset: -1span, color: grey, stroke_dash: 0 }
+              - { offset: -1w, color: purple }
+          - entity: sensor.temperature
+            name: No style
+            unit: °C
+            data_generator: |
+              return [[start.getTime(), 26 + (start.getDate() % 5)], [Math.min(end.getTime(), Date.now()), 28 + (start.getDate() % 5)]];
+        range_selector:
+          navigation: true
+          compare: { choices: [1, -1w], default: [1, -1w] }
+          presets: [today, this_week]
+  - type: vertical-stack
+    cards:
+      # Areas: the opacity is the fill's
+      - type: custom:apexcharts-card
+        header: { show: true, title: "Area: blue, fill at 60%", show_states: true }
+        graph_span: 1d
+        span: { start: day }
+        series:
+          - <<: *temperature
+            type: area
+            compare: true
+            compare_styles:
+              - { color: blue, opacity: 0.6, stroke_width: 1, stroke_dash: 0 }
+      # A band, with a line around the previous one
+      - type: custom:apexcharts-card
+        header: { show: true, title: "Band: grey, with a dashed line", show_states: true }
+        graph_span: 1d
+        span: { start: day }
+        series:
+          - entity: sensor.temperature
+            name: Range
+            type: rangeArea
+            unit: °C
+            data_generator: |
+              return Array.from({ length: 24 }, (_, i) => [start.getTime() + i * 3600000, [18 + (start.getDate() % 4) + Math.sin(i / 4), 22 + (start.getDate() % 4) + Math.sin(i / 3)]]);
+            compare: true
+            compare_styles:
+              - { color: grey, opacity: 0.3, stroke_width: 1, stroke_dash: 4 }
+      # The tooltip's sample is a square, with stroke_dash too
+      - type: custom:apexcharts-card
+        header: { show: true, title: "Columns, over color_threshold", show_states: true }
+        graph_span: 1w
+        span: { start: isoWeek }
+        series:
+          - entity: sensor.random0_100
+            name: Consumption
+            type: column
+            unit: kWh
+            data_generator: |
+              return Array.from({ length: 7 }, (_, i) => [moment(start).add(i, 'day').valueOf(), 20 + ((moment(start).add(i, 'day').dayOfYear() * 7) % 30)]);
+            color_threshold: [{ value: 0, color: green }, { value: 35, color: red }]
+            compare: 2
+            compare_styles:
+              - { offset: -1w, color: grey, stroke_dash: 0 }
+              # No color: keeps the thresholds
+              - { offset: -2w, opacity: 0.2 }
+      # Yesterday stays purple at 90%, 2px and dashed, whatever apex_config sets for the series
+      - type: custom:apexcharts-card
+        header: { show: true, title: "apex_config with a value per series", show_states: true }
+        graph_span: 1d
+        span: { start: day }
+        apex_config:
+          stroke: { colors: ['#ff9800'], width: [3], dashArray: [0] }
+          fill: { opacity: 0.4 }
+        series:
+          - <<: *temperature
+            compare: true
+            compare_styles:
+              - { color: purple, opacity: 0.9, stroke_width: 2, stroke_dash: 4 }
+      # One width and dash for every series: yesterday has its own, the day before has them too
+      - type: custom:apexcharts-card
+        header: { show: true, title: "apex_config with one value for all", show_states: true }
+        graph_span: 1d
+        span: { start: day }
+        apex_config:
+          stroke: { width: 5, dashArray: 2 }
+        series:
+          - <<: *temperature
+            compare: 2
+            compare_styles:
+              - { offset: -1span, color: salmon, stroke_width: 1, stroke_dash: 0 }
+  - type: vertical-stack
+    cards:
+      - type: custom:apexcharts-card
+        header: { show: true, title: "Bar chart with entities", show_states: true }
+        chart_type: bar
+        graph_span: 1d
+        series:
+          - name: Energy
+            entity: sensor.random0_100
+            compare: true
+            compare_styles:
+              - { color: grey, opacity: 0.8 }
+            entities:
+              - { entity: sensor.random0_100, name: Kitchen, data_generator: 'return [[start.getTime(), start.getDate() + 5]];' }
+              - { entity: sensor.random0_100, name: Garage, data_generator: 'return [[start.getTime(), 40 - start.getDate()]];' }
+      - type: custom:apexcharts-card
+        header: { show: true, title: Radar, show_states: true }
+        chart_type: radar
+        graph_span: 1d
+        series:
+          - name: Energy
+            entity: sensor.random0_100
+            compare: true
+            compare_styles:
+              - { color: red, stroke_dash: 0 }
+            entities:
+              - { entity: sensor.random0_100, name: A, data_generator: 'return [[start.getTime(), start.getDate() + 5]];' }
+              - { entity: sensor.random0_100, name: B, data_generator: 'return [[start.getTime(), 40 - start.getDate()]];' }
+              - { entity: sensor.random0_100, name: C, data_generator: 'return [[start.getTime(), 25]];' }
+      # The points and the trend line
+      - type: custom:apexcharts-card
+        header: { show: true, title: "xy, with its trend line" }
+        chart_type: xy
+        graph_span: 1w
+        series:
+          - entity: sensor.random0_100
+            name: Heating
+            trend: true
+            data_generator: |
+              return Array.from({ length: 30 }, (_, i) => [i, 60 - i * 1.5 + ((start.getDate() * 7 + i * 13) % 11)]);
+            compare: true
+            compare_styles:
+              - color: green
+      # Pick a period, with or without comparing: the previous one in grey, last year in purple
+      - type: energy-date-selection
+      - type: custom:apexcharts-card
+        header: { show: true, title: "Energy date picker", show_states: true }
+        energy_date_selection: true
+        series:
+          - entity: sensor.random0_100
+            name: Consumption
+            type: column
+            unit: kWh
+            data_generator: |
+              const points = [];
+              for (let day = moment(start); day.isBefore(end); day.add(1, 'day')) points.push([day.valueOf(), 20 + ((day.dayOfYear() * 7 + day.year()) % 30)]);
+              return points;
+            compare_styles:
+              - { offset: -1span, color: grey }
+              - { offset: -1y, color: purple }

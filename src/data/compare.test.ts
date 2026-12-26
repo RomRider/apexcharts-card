@@ -96,6 +96,22 @@ describe('compareConfigError', () => {
   });
 });
 
+describe('compareConfigError, compare_styles', () => {
+  const card = (compare_styles: unknown) => ({ series: [{ entity: 'sensor.a' }, { entity: 'sensor.b', compare_styles }] }) as ChartCardExternalConfig;
+
+  it('takes the offsets of `compare`, or none', () => {
+    expect(compareConfigError(card([{ offset: '-1span', color: 'grey' }, { offset: '-1y' }, { color: 'red' }]))).toBeUndefined();
+    expect(compareConfigError(card([]))).toBeUndefined();
+  });
+
+  it('names the style whose offset is wrong', () => {
+    ['1y', '-0d', 'last year', ''].forEach((offset) =>
+      expect(compareConfigError(card([{ color: 'red' }, { offset }])), offset).toMatch(/series\[1\]\.compare_styles\[1\]\.offset/),
+    );
+    expect(compareConfigError(card([{ offset: '1y' }]))).toMatch(/series\[1\]\.compare_styles\[0\]\.offset/);
+  });
+});
+
 describe('compareSeries, series drawn again over their previous periods', () => {
   const card: ChartCardExternalConfig = {
     type: 'custom:apexcharts-card',
@@ -310,6 +326,79 @@ describe('compareSeries, series drawn again over their previous periods', () => 
   it('is the series as they are when none compares', () => {
     const series = [{ entity: 'sensor.a' }, { entity: 'sensor.b', compare: false }];
     expect(compareSeries({ ...card, series })).toBe(series);
+  });
+});
+
+describe('compareSeries, the looks of `compare_styles`', () => {
+  const copies = (serie: object, options: object = {}, span?: string) =>
+    compareSeries({ type: 'custom:apexcharts-card', graph_span: '1w', ...options, series: [{ entity: 'sensor.a', ...serie }] } as ChartCardExternalConfig, span).slice(1);
+
+  it('gives a period its color, opacity, width and dash, in place of the ones the card picks', () => {
+    const [copy] = copies({
+      color: 'red',
+      opacity: 0.5,
+      stroke_width: 4,
+      compare: true,
+      compare_styles: [{ color: 'grey', opacity: 0.6, stroke_width: 5, stroke_dash: 0 }],
+    });
+    expect(copy).toMatchObject({ color: 'grey', opacity: 0.6, stroke_width: 5, stroke_dash: 0 });
+  });
+
+  it('keeps the look the card picks for what a style leaves out', () => {
+    const [copy] = copies({ compare: true, compare_styles: [{ color: 'grey' }] });
+    expect(copy).toMatchObject({ color: 'grey', opacity: 0.8, stroke_width: 1.5, stroke_dash: [6, 4] });
+    expect(copies({ color: 'red', compare: true, compare_styles: [{ opacity: 0, stroke_width: 0 }] })[0]).toMatchObject({ color: 'red', opacity: 0, stroke_width: 0, stroke_dash: [6, 4] });
+  });
+
+  it('picks the first style of the period: one without an offset is for any', () => {
+    const styles = [{ offset: '-1y', color: 'orange' }, { color: 'grey' }, { offset: '-1span', color: 'never' }];
+    expect(copies({ compare: ['-1span', '-1y'], compare_styles: styles }).map((s) => s.color)).toEqual(['grey', 'orange']);
+  });
+
+  it('gives every period the look without an offset', () => {
+    expect(copies({ compare: 2, compare_styles: [{ color: 'grey' }] }).map((s) => s.color)).toEqual(['grey', 'grey']);
+  });
+
+  it("keeps the series' color with an empty one", () => {
+    expect(copies({ color: 'red', compare: true, compare_styles: [{ color: '' }] })[0].color).toBe('red');
+  });
+
+  it('leaves a period without a style as it is', () => {
+    const [week, year] = copies({ color: 'red', compare: ['-1span', '-1y'], compare_styles: [{ offset: '-1y', color: 'orange' }] });
+    expect([week.color, year.color]).toEqual(['red', 'orange']);
+    expect(week).not.toHaveProperty('compare_style');
+  });
+
+  it('knows a period however its offset is written', () => {
+    const color = (graph_span: string, compare: unknown, offset: string) =>
+      copies({ color: 'red', compare, compare_styles: [{ offset, color: 'grey' }] }, { graph_span })[0].color;
+    expect(color('24h', true, '-1d')).toBe('grey');
+    expect(color('1d', '-1d', '-1span')).toBe('grey');
+    expect(color('1w', true, '-7d')).toBe('grey');
+    expect(color('1month', true, '-30d')).toBe('red');
+    expect(color('1w', true, '-1d')).toBe('red');
+  });
+
+  it("counts a style's graph_spans in the chart's, also when the periods go back by another span", () => {
+    const styles = [{ offset: '-1span', color: 'grey' }, { offset: '-1y', color: 'orange' }];
+    expect(copies({ compare: 1, compare_styles: styles }, {}, '1y')[0].color).toBe('orange');
+    expect(copies({ compare: 1, compare_styles: styles }, {}, '1w')[0].color).toBe('grey');
+  });
+
+  it("wins over the series' color_threshold with a color, not without one", () => {
+    const serie = { type: 'column', compare: true, color_threshold: [{ value: 0, color: 'red' }] };
+    expect(copies({ ...serie, compare_styles: [{ color: 'grey' }] })[0]).not.toHaveProperty('color_threshold');
+    expect(copies({ ...serie, compare_styles: [{ opacity: 0.3 }] })[0].color_threshold).toEqual(serie.color_threshold);
+  });
+
+  it('gives the copy its style, and not the list', () => {
+    const [copy] = copies({ compare: true, compare_styles: [{ color: 'grey' }] });
+    expect(copy).toMatchObject({ compare_style: { color: 'grey' } });
+    expect(copy).not.toHaveProperty('compare_styles');
+  });
+
+  it('draws nothing by itself', () => {
+    expect(copies({ compare_styles: [{ offset: '-1d', color: 'grey' }] })).toEqual([]);
   });
 });
 

@@ -296,6 +296,30 @@ cards:
         float_precision: 1
         compare: 2
         statistics: { type: change, period: day }
+  # compare_styles.png
+  - type: custom:apexcharts-card
+    header: { show: true, title: Temperature today, show_states: true }
+    graph_span: 1d
+    span: { start: day }
+    series:
+      - entity: sensor.temperature
+        name: Temperature
+        unit: °C
+        extend_to: now
+        compare: [-1d, -1w]
+        compare_styles:
+          - { offset: -1d, color: grey, stroke_dash: 0 }
+          - { offset: -1w, color: purple, opacity: 0.6, stroke_width: 2 }
+        # Another height each day, from the time of day in local time
+        data_generator: |
+          const points = [];
+          const last = Math.min(end.getTime(), Date.now());
+          const day = moment(start).dayOfYear();
+          for (let t = start.getTime(); t <= last; t += 1800 * 1000) {
+            const hour = (t - start.getTime()) / 3600000;
+            points.push([t, 20.5 + ((day * 5) % 7) * 0.35 + 2.4 * Math.sin(((hour - 9) / 24) * 2 * Math.PI) + 0.4 * Math.sin(hour / 1.7 + day)]);
+          }
+          return points;
   # range_compare.png
   - type: custom:apexcharts-card
     header: { show: true, title: Energy, show_states: true }

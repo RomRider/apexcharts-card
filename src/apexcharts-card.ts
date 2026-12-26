@@ -1648,9 +1648,7 @@ class ChartsCard extends LitElement {
   private _energyChanged(state: EnergyState) {
     const window = energyWindow(state);
     const shown = this._energyWindow;
-    if (shown && shown.period.start === window.period.start && shown.period.end === window.period.end && shown.compare === window.compare) {
-      return;
-    }
+    if (shown && deepEqual(shown, window)) return;
     this._energyWindow = window;
     if (!this._rawConfig) return;
     const shownData = this._shownData();
