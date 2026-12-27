@@ -12,7 +12,7 @@ type Position = ChartCardBrushExtConfig['selection_position'];
 const SAME_PLACE = 0.005;
 
 // Where the card places the selection, inside the brush
-function anchored(position: Position, brush: Span, now: number, span: number): Span {
+export function brushAnchor(position: Position, brush: Span, now: number, span: number): Span {
   const min = {
     start: brush.min,
     end: brush.max - span,
@@ -25,23 +25,24 @@ function anchored(position: Position, brush: Span, now: number, span: number): S
   return { min: inside, max: inside + span };
 }
 
-// The brush's selection on this update. `current` is the main chart's range now, `last` the selection the card set
-// on the previous update and `oldBrush` the brush's range then. The selection follows its anchor while the user has
-// left it where the card put it, or dragged it back to the brush's edge for `start` and `end`; otherwise it stays
-// where the user left it.
+// The brush's selection on this update. `current` is the main chart's range now, `lastAnchor` where the card placed
+// the selection on the previous update (`brushAnchor`) and `oldBrush` the brush's range then. The selection follows
+// its anchor while the user has left it there, or dragged it back to the brush's edge for `start` and `end`;
+// otherwise it stays where the user left it. `lastAnchor` is not the selection of the previous update: one kept for
+// the user is what the chart shows on the next update, and would pass for untouched.
 export function brushSelection(
   position: Position,
   brush: Span,
   now: number,
   span: number,
-  previous?: { current?: Span; last?: Span; oldBrush?: Span },
+  previous?: { current?: Span; lastAnchor?: Span; oldBrush?: Span },
 ): Span {
-  const next = anchored(position, brush, now, span);
+  const next = brushAnchor(position, brush, now, span);
   const current = previous?.current;
   if (!current) return next;
   const near = (a: number, b: number | undefined) => b !== undefined && Math.abs(a - b) <= (brush.max - brush.min) * SAME_PLACE;
-  const last = previous.last;
-  const untouched = near(current.min, last?.min) && near(current.max, last?.max);
+  const lastAnchor = previous.lastAnchor;
+  const untouched = near(current.min, lastAnchor?.min) && near(current.max, lastAnchor?.max);
   const atEdge =
     (position === 'start' && near(current.min, previous.oldBrush?.min)) ||
     ((position || 'end') === 'end' && near(current.max, previous.oldBrush?.max));

@@ -838,6 +838,32 @@ test.describe('the window shown', () => {
     await quiet(page);
     expect(await shownWindow(page)).toEqual([-6, 0]);
   });
+
+  // The second update took a selection kept by the first one for one the user hadn't moved
+  test("the brush's selection stays where the user moved it, on every update", async ({ page }) => {
+    await open(page, {
+      experimental: { brush: true },
+      brush: { selection_span: '6h' },
+      series: [{ ...SENSOR, show: { in_brush: true } }],
+    });
+    await expect.poll(() => shownWindow(page)).toEqual([-6, 0]);
+    const selection = (await page.locator('#brush .apexcharts-selection-rect').boundingBox())!;
+    const [x, y] = [selection.x + selection.width / 2, selection.y + selection.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - selection.width, y, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(async () => (await shownWindow(page))[1]).toBeLessThan(-3);
+    await quiet(page);
+    const moved = await shownWindow(page);
+    for (const value of ['22', '23', '24']) {
+      const before = await loads(page);
+      await setState(page, value);
+      await expect.poll(() => loads(page)).toBe(before + 1);
+      await quiet(page);
+      expect(await shownWindow(page)).toEqual(moved);
+    }
+  });
 });
 
 test.describe('a sync group whose charts keep their own arrows', () => {
