@@ -3,6 +3,15 @@ import { ChartCardSeriesConfig, HistoryPoint } from '../types/types';
 import { computeTextColor } from '../utils/utils';
 import { extremaLabelOffsets, extremaOnLowSide, ExtremaPlot } from './extremas';
 
+// ApexCharts rounds the ends of an axis to 7 digits, and doesn't draw a point even slightly past them (#1427): such a
+// point goes just inside the axis. One further out, which a fixed `min` or `max` cuts off, stays out.
+function insideAxis(y: number, { min, max }: ExtremaPlot): number {
+  const inside = (max - min) * 1e-9;
+  if (Math.abs(y - min) <= Math.abs(min) * 1e-6 + inside) return min + inside;
+  if (Math.abs(y - max) <= Math.abs(max) * 1e-6 + inside) return max - inside;
+  return y;
+}
+
 /** The labels of `show.extremas` on the min and max points of a series. The colors are plain ones (see computeColor) */
 export function extremaAnnotations(
   serie: ChartCardSeriesConfig,
@@ -35,9 +44,10 @@ export function extremaAnnotations(
     // A 29 February the chart doesn't show
     if (x === undefined) return [];
     const withTime = extremas === 'time' || extremas === `${which}+time`;
+    const y = serie.invert && value ? -value : value;
     const position = {
       x,
-      y: serie.invert && value ? -value : value,
+      y: y !== null && o.plot ? insideAxis(y, o.plot) : y,
       seriesIndex: o.seriesIndex,
       yAxisIndex: o.yAxisIndex,
     };
