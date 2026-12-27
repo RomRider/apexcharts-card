@@ -42,7 +42,7 @@ import {
 import ApexCharts from 'apexcharts';
 import { stylesApex } from './card/styles';
 import { HassEntityState } from 'home-assistant-js-websocket';
-import { brushSelection, Span } from './interaction/brush-selection';
+import { brushAnchor, brushSelection, Span } from './interaction/brush-selection';
 import { barPoints, besidePlot, CARD_BACKGROUND, cycleAxis, NO_ROW, scaleLabel, runApexConfig, getBrushLayoutConfig, getLayoutConfig, modernTooltipOn, withXYTitles } from './layouts/apex-layouts';
 import { fitTitles } from './layouts/fit-titles';
 import { historyState, legendStates, rawState, timelineHeaderState } from './series/series-state';
@@ -468,8 +468,8 @@ class ChartsCard extends LitElement {
 
   private _brushSelectionSpan = 0;
 
-  // The selection the card set last: while the chart still shows it, the user hasn't moved it
-  private _brushLastSelection?: Span;
+  // Where the card placed the selection last: while the chart still shows that, the user hasn't moved it
+  private _brushLastAnchor?: Span;
 
   private _yAxisConfig?: ChartCardYAxis[];
   // The default y-axis of the chart, and the same once it shows states (see _defaultStateYAxis)
@@ -2900,20 +2900,23 @@ class ChartsCard extends LitElement {
       if (this._apexBrush) {
         const { min: newMin, max: newMax } = this._chartAxis(start, end, true);
         brushData.xaxis = { min: newMin, max: newMax };
+        const brush = { min: newMin, max: newMax };
+        const brushNow = this._chartTime(now.getTime());
+        const selectionSpan = this._brushSelectionSpan || this._graphSpan / 4;
         const selectionXAxis = brushSelection(
           this._config.brush?.selection_position,
-          { min: newMin, max: newMax },
-          this._chartTime(now.getTime()),
-          this._brushSelectionSpan || this._graphSpan / 4,
+          brush,
+          brushNow,
+          selectionSpan,
           this._brushInit && chartState && brushState
             ? {
                 current: { min: chartState.minX, max: chartState.maxX },
-                last: this._brushLastSelection,
+                lastAnchor: this._brushLastAnchor,
                 oldBrush: { min: brushState.minX, max: brushState.maxX },
               }
             : undefined,
         );
-        this._brushLastSelection = selectionXAxis;
+        this._brushLastAnchor = brushAnchor(this._config.brush?.selection_position, brush, brushNow, selectionSpan);
         const selectionColor = computeColor('var(--primary-text-color)', this);
         brushData.chart = {
           selection: {
