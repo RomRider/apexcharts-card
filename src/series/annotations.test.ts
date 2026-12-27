@@ -64,6 +64,47 @@ describe('extremaAnnotations', () => {
     expect(texts(serie('min'), point)).toEqual(['5 W']);
   });
 
+  // ApexCharts rounds the ends of an axis to 7 digits, and doesn't draw a point past them (#1427)
+  describe('at the ends of the drawn axis', () => {
+    const drawn = (min: number, max: number, plot: { min: number; max: number }, options = {}) =>
+      extremaAnnotations(
+        serie(true, options),
+        { min: [100, min], max: [200, max] },
+        {
+          seriesIndex: 0,
+          yAxisIndex: 0,
+          color: '#112233',
+          cardBackground: '#ffffff',
+          plot: { ...plot, height: 200 },
+          drawnAt: (ts) => ts,
+          formatValue: String,
+          formatTime: String,
+        },
+      );
+
+    it('moves a point the rounding left out just inside, with its own value', () => {
+      const plot = { min: -1035.36, max: 1611.785 };
+      const [min, max] = drawn(-1035.3604813271018, 1611.7850962149842, plot);
+      expect(min.y).toBeGreaterThan(plot.min);
+      expect(min.y).toBeCloseTo(plot.min, 3);
+      expect(max.y).toBeLessThan(plot.max);
+      expect(max.y).toBeCloseTo(plot.max, 3);
+      expect([min, max].map((point) => point.label?.text)).toEqual(['-1035.3604813271018', '1611.7850962149842']);
+    });
+
+    it('does it for an inverted series too', () => {
+      const plot = { min: -1611.785, max: 1035.36 };
+      const [min, max] = drawn(-1035.3604813271018, 1611.7850962149842, plot, { invert: true });
+      expect(min.y).toBeLessThan(plot.max);
+      expect(max.y).toBeGreaterThan(plot.min);
+    });
+
+    it('leaves the other points where they are, also those a fixed axis cuts off', () => {
+      expect(drawn(-5, 5, { min: -10, max: 10 }).map((point) => point.y)).toEqual([-5, 5]);
+      expect(drawn(-10.1, 10.1, { min: -10, max: 10 }).map((point) => point.y)).toEqual([-10.1, 10.1]);
+    });
+  });
+
   it('is on the point as drawn, on the axis of its series', () => {
     expect(annotations(serie('max'))[0]).toMatchObject({
       x: 201,
