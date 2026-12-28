@@ -1,3 +1,10 @@
+## [3.3.0-dev.6](https://github.com/RomRider/apexcharts-card/compare/v3.3.0-dev.5...v3.3.0-dev.6) (2026-12-28)
+
+### Bug Fixes
+
+* **brush:** a moved selection stays where the user left it on every refresh ([#1428](https://github.com/RomRider/apexcharts-card/pull/1428)) ([7d951cd](https://github.com/RomRider/apexcharts-card/commit/7d951cd2c540180d528fb5b9f73e7283e2d28b6f))
+* **extremas:** the labels of the min and max no longer go missing at random ([#1429](https://github.com/RomRider/apexcharts-card/pull/1429)) ([5a3610b](https://github.com/RomRider/apexcharts-card/commit/5a3610b010ef7ae3f1b31cdd9fa09deb9d0d90a5)), closes [#1427](https://github.com/RomRider/apexcharts-card/issues/1427)
+
 ## [3.3.0-dev.5](https://github.com/RomRider/apexcharts-card/compare/v3.3.0-dev.4...v3.3.0-dev.5) (2026-12-26)
 
 ### Features
