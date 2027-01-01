@@ -864,6 +864,65 @@ test.describe('the window shown', () => {
       expect(await shownWindow(page)).toEqual(moved);
     }
   });
+
+  test("the brush's selection resized at the end keeps its width and advances with the brush", async ({ page }) => {
+    await open(page, {
+      experimental: { brush: true },
+      brush: { selection_span: '6h' },
+      series: [{ ...SENSOR, show: { in_brush: true } }],
+    });
+    await expect.poll(() => shownWindow(page)).toEqual([-6, 0]);
+    const selection = (await page.locator('#brush .apexcharts-selection-rect').boundingBox())!;
+    const [x, y] = [selection.x, selection.y + selection.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    // The left handle to the middle: a 3h selection, still ending at the end of the brush
+    await page.mouse.move(selection.x + selection.width / 2, y, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(() => shownWindow(page)).toEqual([-3, 0]);
+    // An hour later, a new state moves the brush: the 3h selection follows its end
+    await page.clock.setFixedTime(NOW + HOUR);
+    const before = await loads(page);
+    await setState(page, '22');
+    await expect.poll(() => loads(page)).toBe(before + 1);
+    await quiet(page);
+    expect(await shownWindow(page)).toEqual([-2, 1]);
+    await page.clock.setFixedTime(NOW + 2 * HOUR);
+    await setState(page, '23');
+    await expect.poll(() => loads(page)).toBe(before + 2);
+    await quiet(page);
+    expect(await shownWindow(page)).toEqual([-1, 2]);
+  });
+
+  test("an update waits while the user moves the brush's selection", async ({ page }) => {
+    await open(page, {
+      experimental: { brush: true },
+      brush: { selection_span: '6h' },
+      series: [{ ...SENSOR, show: { in_brush: true } }],
+    });
+    await expect.poll(() => shownWindow(page)).toEqual([-6, 0]);
+    const selection = (await page.locator('#brush .apexcharts-selection-rect').boundingBox())!;
+    const [x, y] = [selection.x + selection.width / 2, selection.y + selection.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - selection.width, y, { steps: 8 });
+    await expect.poll(async () => (await shownWindow(page))[1]).toBeLessThan(-3);
+    const moved = await shownWindow(page);
+    // A new state while the button is still down: nothing is loaded nor drawn, the selection stays
+    const before = await loads(page);
+    await setState(page, '22');
+    await quiet(page);
+    expect(await loads(page)).toBe(before);
+    expect(await shownWindow(page)).toEqual(moved);
+    // Once let go, the update runs and keeps the selection
+    await page.mouse.up();
+    await expect.poll(() => loads(page)).toBe(before + 1);
+    await quiet(page);
+    expect(await shownWindow(page)).toEqual(moved);
+    // Later updates still run
+    await setState(page, '23');
+    await expect.poll(() => loads(page)).toBe(before + 2);
+  });
 });
 
 test.describe('a sync group whose charts keep their own arrows', () => {
