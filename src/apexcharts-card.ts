@@ -82,7 +82,7 @@ import { compareParts, compareStat, comparedMoment, headerCompareFunc } from './
 import { stateOnRight, statesAlignClass, statesPosition, tableStatColumns } from './header/header-states';
 import { headerForStates, sideStatesFitAgain, sideStatesFitAgainInHeight, sideStatesTooHigh, sideStatesOverflow } from './header/side-states';
 import { applyZIndex } from './card/z-index';
-import { hoverAt, listenPointer, listenTouch } from './interaction/chart-listeners';
+import { hoverAt, listenBrush, listenPointer, listenTouch } from './interaction/chart-listeners';
 import { joinCommands, SeriesChart } from './interaction/series-command';
 import { joinSync, syncSend, SyncMember, SyncWindow } from './interaction/sync';
 import { headerHighlights, headerShowsDots } from './layouts/modern';
@@ -470,6 +470,14 @@ class ChartsCard extends LitElement {
 
   // Where the card placed the selection last: while the chart still shows that, the user hasn't moved it
   private _brushLastAnchor?: Span;
+
+  // The pointer is down on the brush: the user is drawing or moving its selection, and the chart waits for them
+  private _brushDown = false;
+
+  // An update held back while the user had the brush, for once they let go (see _brushLetGo)
+  private _brushHeld?: 'load' | 'running' | 'loaded';
+
+  private _brushResume?: ReturnType<typeof setTimeout>;
 
   private _yAxisConfig?: ChartCardYAxis[];
   // The default y-axis of the chart, and the same once it shows states (see _defaultStateYAxis)
@@ -960,6 +968,11 @@ class ChartsCard extends LitElement {
   // an update of the data when a y-axis `min` or `max` depends on the states. Not during an update: after it.
   private _refreshForEval(refresh: 'redraw' | 'update') {
     if (!this._apexChart) return;
+    // Not while the user has the brush either: once they let go
+    if (this._brushDown) {
+      this._evalPending = refresh;
+      return;
+    }
     if (this._updating || this._nearScreen.away) {
       this._evalPending = refresh;
       return;
@@ -978,6 +991,12 @@ class ChartsCard extends LitElement {
   private _destroyCharts() {
     this._endSwap();
     this._drawn = false;
+    if (this._brushResume) {
+      clearTimeout(this._brushResume);
+      this._brushResume = undefined;
+    }
+    this._brushDown = false;
+    this._brushHeld = undefined;
     this._leaveSync?.();
     this._leaveSync = undefined;
     this._zoom = undefined;
@@ -1796,7 +1815,7 @@ class ChartsCard extends LitElement {
     this._updateNow();
   }
 
-  private _updateNow() {
+  private _updateNow(data: 'load' | 'running' | 'loaded' = 'load') {
     if (this._updating && this._waitsForDelay && !this._swap) {
       // This update doesn't wait: the state that changed is loaded after it
       clearTimeout(this._delayTimeout);
@@ -1807,8 +1826,44 @@ class ChartsCard extends LitElement {
       this._rerunUpdate = true;
     } else if (this._apexChart) {
       this._updating = true;
-      this._updateData();
+      this._updateData(data);
     }
+  }
+
+  // The pointer went down on the brush or came back up
+  private _brushInput(down: boolean) {
+    if (this._brushDown === down) return;
+    this._brushDown = down;
+    if (this._brushResume) {
+      clearTimeout(this._brushResume);
+      this._brushResume = undefined;
+    }
+    if (!down) this._brushLetGo();
+  }
+
+  // The user let go of the brush: the update held back runs once ApexCharts has told the chart the selection they
+  // made (its own selection event comes a moment after the last move)
+  private _brushLetGo() {
+    if (!this._brushHeld && !this._evalPending) return;
+    this._brushResume = setTimeout(() => {
+      this._brushResume = undefined;
+      if (this._brushDown || !this._apexChart) return;
+      const held = this._brushHeld;
+      if (!held) {
+        if (this._evalPending && !this._updating) this._refreshForEval(this._evalPending);
+        return;
+      }
+      this._brushHeld = undefined;
+      this._updateNow(held);
+    }, 60);
+  }
+
+  // An update asked while the user has the brush: kept for once they let go. A load of new data wins over waiting
+  // for one that runs, which wins over a redraw of the data already there.
+  private _holdUpdate(data: 'load' | 'running' | 'loaded') {
+    this._updating = false;
+    const rank = { loaded: 0, running: 1, load: 2 };
+    if (!this._brushHeld || rank[data] > rank[this._brushHeld]) this._brushHeld = data;
   }
 
   // The "now" of the chart: the real now, moved by the arrows of the range_selector
@@ -2616,6 +2671,7 @@ class ChartsCard extends LitElement {
         drawColumnsInOrder(this._apexBrush, ownPositions(this._config.series_in_brush));
         if (card) holdHeight(this._apexBrush, card);
         this._apexBrush.addEventListener('updated', () => this._applyZIndex(brush, this._config?.series_in_brush));
+        listenBrush(brush, { down: (down) => this._brushInput(down), signal });
         promises.push(this._apexBrush.render());
       }
       // apex_config code that fails on the empty chart costs a label, not the data (#1381)
@@ -2695,6 +2751,11 @@ class ChartsCard extends LitElement {
     }
     // The chart shown isn't the one of this config any more
     if (this._swap) return;
+    // The user is choosing the period on the brush: the chart is left alone until they let go
+    if (this._brushDown) {
+      this._holdUpdate(data);
+      return;
+    }
     // Any update of a new chart is its first one: the arrows or the sync group may ask for one before _firstDataLoad
     this._dataLoaded = true;
     this._drawLoaded = false;
@@ -2897,6 +2958,7 @@ class ChartsCard extends LitElement {
       // The last points of an xy chart, already set (see _xyData): the header shows no value of the moment
       if (this._config.chart_type !== 'xy') this._comparedValues = this._comparedAt(Math.min(viewNow, now.getTime()), viewNow >= now.getTime());
       this._headerState = [...this._headerState];
+      let brushAnchorNext: Span | undefined;
       if (this._apexBrush) {
         const { min: newMin, max: newMax } = this._chartAxis(start, end, true);
         brushData.xaxis = { min: newMin, max: newMax };
@@ -2916,7 +2978,7 @@ class ChartsCard extends LitElement {
               }
             : undefined,
         );
-        this._brushLastAnchor = brushAnchor(this._config.brush?.selection_position, brush, brushNow, selectionSpan);
+        brushAnchorNext = brushAnchor(this._config.brush?.selection_position, brush, brushNow, selectionSpan);
         const selectionColor = computeColor('var(--primary-text-color)', this);
         brushData.chart = {
           selection: {
@@ -2930,7 +2992,6 @@ class ChartsCard extends LitElement {
         // first time; later updates just redraw the rectangle. Updating the main chart's series meanwhile
         // puts its x-axis back to the full span, so set it to the selection on every update (#1113).
         graphData.xaxis = { ...selectionXAxis };
-        this._brushInit = true;
       }
       const legendState = legendStates(this._config.series, this._legendNow, this._hass?.states || {});
       const legendChanged = legendState.some((v) => v !== undefined) && !deepEqual(legendState, this._legendState);
@@ -2938,6 +2999,15 @@ class ChartsCard extends LitElement {
       // The states first: in a section, the chart takes the height they leave. False when this moves them to the top
       if (!(await this.updateComplete)) await this.updateComplete;
       if (!current()) return;
+      // The user took the brush while the data loaded: the chart waits for them to let go
+      if (this._brushDown) {
+        this._holdUpdate('loaded');
+        return;
+      }
+      if (brushAnchorNext) {
+        this._brushLastAnchor = brushAnchorNext;
+        this._brushInit = true;
+      }
       // Nor a heatmap: ApexCharts moves every cell on its own, and grows them all again when its animations are off
       const animate = data !== 'loaded' && !TIMESERIES_TYPES.includes(this._config.chart_type) && !['timeline', 'heatmap', 'xy'].includes(this._config.chart_type ?? '');
       this._redrawn = false;
@@ -2958,31 +3028,34 @@ class ChartsCard extends LitElement {
       if (current()) {
         this._updating = false;
         this._nearScreen.done();
-        const next = nextUpdate({
-          moved: this._rerunUpdate,
-          loadRuns: this._loadRuns,
-          stateChanged: this._stateChanged,
-          rangeEnded: this._stateChanged && this._rangeEnded(),
-          evalPending: this._evalPending,
-        });
-        if (next === 'now') {
-          this._rerunUpdate = false;
-          this._loadRuns = false;
-          this._updating = true;
-          this._updateData();
-        } else if (next === 'running') {
-          this._loadRuns = false;
-          this._updating = true;
-          this._updateData('running');
-        } else if (next === 'delayed') {
-          this._stateChanged = false;
-          // That update refreshes the data for the `EVAL:` code too: only the redraw is left
-          if (this._evalPending) this._evalPending = 'redraw';
-          this._updateSoon();
-        } else if (next) {
-          this._refreshForEval(next);
+        // Held for the user's brush: the update that runs once they let go takes these flags over
+        if (!this._brushHeld) {
+          const next = nextUpdate({
+            moved: this._rerunUpdate,
+            loadRuns: this._loadRuns,
+            stateChanged: this._stateChanged,
+            rangeEnded: this._stateChanged && this._rangeEnded(),
+            evalPending: this._evalPending,
+          });
+          if (next === 'now') {
+            this._rerunUpdate = false;
+            this._loadRuns = false;
+            this._updating = true;
+            this._updateData();
+          } else if (next === 'running') {
+            this._loadRuns = false;
+            this._updating = true;
+            this._updateData('running');
+          } else if (next === 'delayed') {
+            this._stateChanged = false;
+            // That update refreshes the data for the `EVAL:` code too: only the redraw is left
+            if (this._evalPending) this._evalPending = 'redraw';
+            this._updateSoon();
+          } else if (next) {
+            this._refreshForEval(next);
+          }
+          // Else in a past period, _stateChanged stays: that state is loaded once back at now
         }
-        // Else in a past period, _stateChanged stays: that state is loaded once back at now
       }
     }
   }

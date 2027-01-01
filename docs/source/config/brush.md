@@ -20,6 +20,6 @@ Things to know:
 
 ## Where the selection goes
 
-When the chart refreshes, the selection follows its position: the end or the start of the brush, or the current time with `before_now`, `around_now` and `after_now`. Move or resize it and it stays where you left it, until the period shown changes (range selector, navigation). With `start` and `end`, drag it back to that edge of the brush and it follows it again.
+When the chart refreshes, the selection follows its position: the end or the start of the brush, or the current time with `before_now`, `around_now` and `after_now`. Move or resize it and it stays where you left it, until the period shown changes (range selector, navigation). With `start` and `end`, drag it back to that edge of the brush and it follows it again, keeping the width you gave it: a selection at the end moves forward with the brush as new data comes in. While you drag or resize the selection, the chart waits for a pending update until you let go.
 
 `after_now` suits a forecast, which starts now: the selection starts at the left of the brush instead of the far end.

@@ -55,6 +55,30 @@ export function hoverAt(
   svg.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: x, clientY: y }));
 }
 
+// The pointer went down on the brush: the user is drawing a new selection or moving or resizing the one there, until
+// it comes back up, anywhere on the page. `down` is told only when that changes.
+export function listenBrush(brush: Element, o: { down: (down: boolean) => void; signal: AbortSignal }): void {
+  const { signal } = o;
+  let down = false;
+  const press = (ev: Event) => {
+    // A click of the middle or right button does nothing on ApexCharts' selection either
+    if ((ev as MouseEvent).button) return;
+    if (!down) o.down((down = true));
+  };
+  const release = () => {
+    if (down) o.down((down = false));
+  };
+  brush.addEventListener('pointerdown', press, { capture: true, signal });
+  brush.addEventListener('mousedown', press, { capture: true, signal });
+  brush.addEventListener('touchstart', press, { capture: true, passive: true, signal });
+  window.addEventListener('pointerup', release, { signal });
+  window.addEventListener('pointercancel', release, { signal });
+  window.addEventListener('mouseup', release, { signal });
+  window.addEventListener('touchend', release, { signal });
+  window.addEventListener('touchcancel', release, { signal });
+  window.addEventListener('blur', release, { signal });
+}
+
 // The tooltip and the highlight follow the pointer until `signal` stops them. `moved` gets its x, `hover` the time under
 // it, undefined off the plot: not for the moves hoverAt makes up
 export function listenPointer(

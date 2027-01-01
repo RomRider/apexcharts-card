@@ -62,19 +62,36 @@ describe('brushSelection, on refresh', () => {
       max: 350,
     });
   });
-  it('follows the edge again once the user drags the selection back to it', () => {
+  it('follows the edge again once the user drags the selection back to it, keeping its width', () => {
     const lastAnchor = { min: 500, max: 600 };
     const oldBrush = { min: 0, max: 1000 };
     const newBrush = { min: 100, max: 1100 };
+    // The 150 wide selection on the old end edge moves with the brush's end
     expect(brushSelection('end', newBrush, 0, 100, { current: { min: 850, max: 1000 }, lastAnchor, oldBrush })).toEqual(
       {
-        min: 1000,
+        min: 950,
         max: 1100,
       },
     );
     expect(brushSelection('start', newBrush, 0, 100, { current: { min: 0, max: 150 }, lastAnchor, oldBrush })).toEqual({
       min: 100,
-      max: 200,
+      max: 250,
     });
+  });
+  it('advances a resized selection at the end without going back to the default width', () => {
+    // The default span is 100; the user stretched the selection to 200, still ending at the brush's end
+    const oldBrush = { min: 0, max: 1000 };
+    const lastAnchor = brushAnchor('end', oldBrush, 500, 100);
+    const resized = { min: 800, max: 1000 };
+    let current = resized;
+    let old = oldBrush;
+    for (const [now, brush] of [
+      [520, { min: 20, max: 1020 }],
+      [540, { min: 40, max: 1040 }],
+    ] as const) {
+      current = brushSelection('end', brush, now, 100, { current, lastAnchor, oldBrush: old });
+      expect(current).toEqual({ min: brush.max - 200, max: brush.max });
+      old = brush;
+    }
   });
 });
